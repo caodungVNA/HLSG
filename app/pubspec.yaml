@@ -64,3 +64,5 @@ msix_config:
   logo_path: assets/icon.png
   capabilities: internetClient, location, webcam
   languages: vi-vn, en-us
+  # Non-interactive builds (CI): never prompt to install the self-signed test certificate.
+  install_certificate: false
