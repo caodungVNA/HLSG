@@ -1,0 +1,193 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+
+import 'core/services.dart';
+import 'core/settings.dart';
+import 'screens/editor_screen.dart';
+import 'screens/live_map_screen.dart';
+import 'screens/mod_screen.dart';
+import 'screens/settings_screen.dart';
+import 'ui/glass.dart';
+import 'ui/theme.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final settings = await AppSettings.load();
+  final services = Services(settings);
+  unawaited(services.loadConfig());
+  // Keep provider list / tile sessions fresh in long-running sessions.
+  Timer.periodic(const Duration(minutes: 10), (_) => services.loadConfig());
+  runApp(TrackerApp(services: services));
+}
+
+class TrackerApp extends StatelessWidget {
+  const TrackerApp({super.key, required this.services});
+  final Services services;
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsScope(
+      settings: services.settings,
+      child: ServicesScope(
+        services: services,
+        child: Builder(builder: (context) {
+          final st = SettingsScope.of(context);
+          return MaterialApp(
+            title: 'TrackerRT',
+            debugShowCheckedModeBanner: false,
+            themeMode: st.themeMode,
+            theme: buildTheme(Brightness.light),
+            darkTheme: buildTheme(Brightness.dark),
+            locale: Locale(st.lang),
+            supportedLocales: const [Locale('vi'), Locale('en')],
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: const HomeShell(),
+          );
+        }),
+      ),
+    );
+  }
+}
+
+/// Map-first shell: screens under a floating liquid-glass pill tab bar + round report button.
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key});
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int _index = 0;
+  final _navigating = ValueNotifier<bool>(false);
+  final _mapKey = GlobalKey<LiveMapScreenState>();
+  bool _updateChecked = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    ServicesScope.of(context).config.addListener(_checkVersion);
+  }
+
+  /// Tell users when their build is older than the server's minimum supported client.
+  Future<void> _checkVersion() async {
+    final cfg = ServicesScope.of(context).config.value;
+    if (cfg == null || _updateChecked) return;
+    _updateChecked = true;
+    final info = await PackageInfo.fromPlatform();
+    if (_older(info.version, cfg.minClient) && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        duration: const Duration(seconds: 10),
+        content: Text(SettingsScope.of(context).s.t('updateRequired')),
+      ));
+    }
+  }
+
+  static bool _older(String a, String b) {
+    List<int> p(String v) => v.split('+').first.split('.').map((x) => int.tryParse(x) ?? 0).toList();
+    final x = p(a), y = p(b);
+    for (var i = 0; i < 3; i++) {
+      final xi = i < x.length ? x[i] : 0, yi = i < y.length ? y[i] : 0;
+      if (xi != yi) return xi < yi;
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final services = ServicesScope.of(context);
+    final s = services.settings.s;
+    final pad = MediaQuery.of(context).padding;
+    final wide = MediaQuery.of(context).size.width >= 900;
+
+    return Scaffold(
+      extendBody: true,
+      resizeToAvoidBottomInset: false,
+      body: ValueListenableBuilder(
+        valueListenable: services.config,
+        builder: (context, cfg, _) {
+          if (cfg == null) {
+            return Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const CircularProgressIndicator(),
+                const SizedBox(height: 14),
+                ValueListenableBuilder<String?>(
+                  valueListenable: services.configError,
+                  builder: (_, err, __) => err == null
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Text('${services.settings.apiUrl}\n$err', textAlign: TextAlign.center),
+                        ),
+                ),
+              ]),
+            );
+          }
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: IndexedStack(
+                  index: _index,
+                  children: [
+                    LiveMapScreen(key: _mapKey, navigating: _navigating),
+                    const EditorScreen(),
+                    const ModScreen(),
+                    const SettingsScreen(),
+                  ],
+                ),
+              ),
+              ValueListenableBuilder<bool>(
+                valueListenable: _navigating,
+                builder: (_, nav, __) => nav
+                    ? const SizedBox.shrink()
+                    : Positioned(
+                        left: 12,
+                        right: 12,
+                        bottom: pad.bottom + 12,
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: wide ? 620 : 560),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: GlassTabBar(
+                                    index: _index,
+                                    onTap: (i) => setState(() => _index = i),
+                                    items: [
+                                      (icon: Icons.map_rounded, label: s.t('liveMap')),
+                                      (icon: Icons.edit_road_rounded, label: s.t('editor')),
+                                      (icon: Icons.shield_rounded, label: s.t('moderator')),
+                                      (icon: Icons.tune_rounded, label: s.t('settings')),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                GlassCircleButton(
+                                  icon: Icons.add_alert_rounded,
+                                  tooltip: s.t('report'),
+                                  tint: Brand.amber,
+                                  iconColor: Brand.amberInk,
+                                  onPressed: () {
+                                    setState(() => _index = 0);
+                                    _mapKey.currentState?.openReport();
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}

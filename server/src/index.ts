@@ -1,0 +1,116 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import compression from 'compression';
+import cors from 'cors';
+import express from 'express';
+import { apiRouter } from './api.js';
+import { aiConfigured, config } from './config.js';
+import { parseBbox } from './geo.js';
+import { expireDue, reconsiderPending } from './moderation/pipeline.js';
+import { setupRealtime } from './realtime.js';
+import { graphStore } from './routing/store.js';
+import { traffic } from './routing/traffic.js';
+
+const app = express();
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+app.use(compression());
+app.use(cors({ origin: config.corsOrigins === '*' ? true : config.corsOrigins.split(',') }));
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+app.use('/api', apiRouter());
+app.use('/uploads', express.static(config.uploadDir, { maxAge: '30d', immutable: true, fallthrough: false }));
+
+// Flutter web build of the cross-platform app (same features as the mobile/desktop apps) under /app/.
+if (fs.existsSync(path.join(config.flutterWebDist, 'index.html'))) {
+  app.use(
+    '/app',
+    express.static(config.flutterWebDist, {
+      setHeaders: (res, filePath) => {
+        // Flutter's bootstrap files must revalidate so new deploys are picked up immediately.
+        if (/(index\.html|flutter_bootstrap\.js|flutter_service_worker\.js|version\.json|manifest\.json)$/.test(filePath)) {
+          res.setHeader('Cache-Control', 'no-cache');
+        } else {
+          res.setHeader('Cache-Control', 'public, max-age=3600');
+        }
+      },
+    }),
+  );
+  app.get(/^\/app(\/.*)?$/, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(config.flutterWebDist, 'index.html'));
+  });
+}
+
+// Serve the built web app (live map, editor, moderator dashboard) when present.
+if (fs.existsSync(path.join(config.webDist, 'index.html'))) {
+  app.use(
+    express.static(config.webDist, {
+      index: false,
+      // Hashed assets are immutable; version.json/manifest must always be revalidated so clients see new deploys.
+      setHeaders: (res, filePath) => {
+        if (/[\\/]assets[\\/]/.test(filePath)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        else res.setHeader('Cache-Control', 'no-cache');
+      },
+    }),
+  );
+  app.get(/^\/(?!api|uploads|socket\.io).*/, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(config.webDist, 'index.html'));
+  });
+} else {
+  app.get('/', (_req, res) => res.type('text').send('TrackerRT API is running. Build the web app (web/) to serve the UI here.'));
+}
+
+const server = http.createServer(app);
+server.keepAliveTimeout = 65_000;
+setupRealtime(server);
+
+graphStore.onRebuild((g) => traffic.attach(g));
+
+setInterval(() => {
+  try {
+    expireDue();
+    // Live GPS speeds can confirm waiting jam/accident/closure/flood reports: publish them as soon as the data agrees.
+    const promoted = reconsiderPending();
+    if (promoted) console.log(`[review] ${promoted} report(s) confirmed by live traffic data`);
+  } catch (err) {
+    console.error('[expire]', err);
+  }
+}, 10_000).unref();
+
+// Road network freshness: hourly check, re-downloads tiles older than GRAPH_REFRESH_HOURS.
+let refreshing = false;
+setInterval(() => {
+  if (refreshing) return;
+  refreshing = true;
+  graphStore
+    .refreshStale()
+    .then((n) => n && console.log(`[graph] refreshed ${n} tile(s) from OpenStreetMap`))
+    .finally(() => (refreshing = false));
+}, 3_600_000).unref();
+
+server.listen(config.port, config.host, () => {
+  console.log(`TrackerRT server on http://${config.host}:${config.port}  (AI review: ${aiConfigured() ? 'on' : 'off - reports go to moderators'})`);
+  if (config.modTokens.size === 0) console.warn('[warn] MOD_TOKENS is empty: moderator dashboard is disabled.');
+  const pre = parseBbox(config.preloadBbox);
+  if (pre && process.env.NODE_ENV !== 'test') {
+    graphStore
+      .ensure(pre)
+      .then(() => console.log('[graph] preload complete'))
+      .catch((err) => console.warn('[graph] preload failed (will retry on demand):', err.message));
+  }
+});
+
+const shutdown = () => {
+  console.log('Shutting down...');
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 5000).unref();
+};
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

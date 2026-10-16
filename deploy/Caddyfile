@@ -1,0 +1,13 @@
+{$DOMAIN} {
+	encode zstd gzip
+	# Websockets (socket.io) are proxied transparently by Caddy.
+	reverse_proxy trackerrt:8080 {
+		health_uri /api/health
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "geolocation=(self), camera=(self)"
+	}
+}

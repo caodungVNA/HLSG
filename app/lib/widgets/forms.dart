@@ -1,0 +1,594 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
+
+import '../core/api.dart';
+import '../core/i18n.dart';
+import '../core/models.dart';
+import '../core/services.dart';
+import '../core/settings.dart';
+import '../ui/theme.dart';
+
+void toast(BuildContext context, String text, {bool error = false}) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text), backgroundColor: error ? Brand.danger : null));
+}
+
+const kQuickTypes = ['construction', 'metro_works', 'closure', 'jam', 'accident', 'flood', 'hazard', 'police'];
+
+/// Report submission form (used by the live map, editor and moderator "publish").
+class ReportForm extends StatefulWidget {
+  const ReportForm({
+    super.key,
+    required this.location,
+    this.line = const [],
+    this.reporterPos,
+    this.types = kQuickTypes,
+    this.initialType = 'construction',
+    this.modToken,
+    this.onDone,
+  });
+
+  final LatLng? location;
+  final List<LatLng> line;
+  final LatLng? reporterPos;
+  final List<String> types;
+  final String initialType;
+  final String? modToken;
+  final void Function(Report?)? onDone;
+
+  @override
+  State<ReportForm> createState() => _ReportFormState();
+}
+
+class _ReportFormState extends State<ReportForm> {
+  late String _type = widget.initialType;
+  final _title = TextEditingController();
+  final _desc = TextEditingController();
+  String _severity = 'medium';
+  final List<PhotoUpload> _photos = [];
+  bool _busy = false;
+
+  Future<void> _pick(ImageSource src) async {
+    try {
+      final picker = ImagePicker();
+      final files = src == ImageSource.gallery
+          ? await picker.pickMultiImage(imageQuality: 85, maxWidth: 2400)
+          : [if (await picker.pickImage(source: src, imageQuality: 85, maxWidth: 2400) case final XFile f) f];
+      for (final f in files) {
+        if (_photos.length >= 4) break;
+        _photos.add(PhotoUpload(await f.readAsBytes(), f.name));
+      }
+      setState(() {});
+    } catch (_) {
+      if (mounted) toast(context, SettingsScope.of(context).s.t('error'), error: true);
+    }
+  }
+
+  Future<void> _submit() async {
+    final services = ServicesScope.of(context);
+    final s = services.settings.s;
+    final loc = widget.location;
+    if (loc == null) return;
+    setState(() => _busy = true);
+    try {
+      final res = await services.api.submitReport({
+        'type': _type,
+        'lat': loc.latitude,
+        'lng': loc.longitude,
+        'line': widget.line.length >= 2 ? widget.line.map((p) => [p.latitude, p.longitude]).toList() : null,
+        if (_title.text.trim().isNotEmpty) 'title': _title.text.trim(),
+        if (_desc.text.trim().isNotEmpty) 'description': _desc.text.trim(),
+        'severity': _severity,
+        'reporterLat': widget.reporterPos?.latitude,
+        'reporterLng': widget.reporterPos?.longitude,
+      }, _photos, modToken: widget.modToken);
+      if (!mounted) return;
+      toast(context, res.merged ? s.t('merged') : s.t('sent'));
+      widget.onDone?.call(res.report);
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final services = ServicesScope.of(context);
+    final s = services.settings.s;
+    final cfg = services.config.value;
+    final meta = cfg?.reportTypes[_type];
+    final needsPhoto = meta?.needsPhoto ?? false;
+    final canSubmit = widget.location != null && (!needsPhoto || _photos.isNotEmpty) && !_busy;
+    final cameraOk = !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _label(s.t('type')),
+        LayoutBuilder(builder: (context, c) {
+          final cols = c.maxWidth > 520 ? 4 : 3;
+          return GridView.count(
+            crossAxisCount: cols,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 1.15,
+            children: [
+              for (final t in widget.types)
+                _TypeTile(
+                  type: t,
+                  label: cfg?.reportTypes[t]?.localized(s.lang) ?? t,
+                  selected: t == _type,
+                  onTap: () => setState(() => _type = t),
+                ),
+            ],
+          );
+        }),
+        const SizedBox(height: 14),
+        _label(s.t('location')),
+        Text(
+          widget.location == null
+              ? s.t('tapMap')
+              : '${widget.location!.latitude.toStringAsFixed(5)}, ${widget.location!.longitude.toStringAsFixed(5)}'
+                  '${widget.line.length >= 2 ? ' · ${widget.line.length} pts' : ''}',
+          style: TextStyle(
+              color: widget.location == null ? Theme.of(context).hintColor : Brand.ok, fontFeatures: const [FontFeature.tabularFigures()]),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+            controller: _title,
+            maxLength: 120,
+            decoration: InputDecoration(labelText: s.t('title'), hintText: meta?.localized(s.lang), counterText: '')),
+        const SizedBox(height: 10),
+        TextField(
+            controller: _desc,
+            maxLength: 2000,
+            minLines: 2,
+            maxLines: 4,
+            decoration: InputDecoration(labelText: s.t('description'), hintText: s.t('descHint'), counterText: '')),
+        const SizedBox(height: 14),
+        _label(s.t('severity')),
+        SegmentedButton<String>(
+          segments: [
+            for (final v in ['low', 'medium', 'high']) ButtonSegment(value: v, label: Text(s.t(v)))
+          ],
+          selected: {_severity},
+          showSelectedIcon: false,
+          onSelectionChanged: (v) => setState(() => _severity = v.first),
+        ),
+        const SizedBox(height: 14),
+        _label('${s.t('photos')}${needsPhoto ? ' · ${s.t('photoRequired')}' : ''}'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (var i = 0; i < _photos.length; i++)
+              Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Image.memory(_photos[i].bytes, width: 86, height: 86, fit: BoxFit.cover),
+                  ),
+                  Positioned(
+                    top: 2,
+                    right: 2,
+                    child: IconButton.filledTonal(
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 16,
+                      onPressed: () => setState(() => _photos.removeAt(i)),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ),
+                ],
+              ),
+            if (_photos.length < 4) ...[
+              if (cameraOk) _AddPhoto(icon: Icons.photo_camera_rounded, label: s.t('camera'), onTap: () => _pick(ImageSource.camera)),
+              _AddPhoto(icon: Icons.photo_library_rounded, label: s.t('gallery'), onTap: () => _pick(ImageSource.gallery)),
+            ],
+          ],
+        ),
+        if (cfg != null && !cfg.aiReview) ...[
+          const SizedBox(height: 10),
+          Text(s.t('aiOff'), style: const TextStyle(color: Brand.warn)),
+        ],
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            Expanded(child: OutlinedButton(onPressed: () => widget.onDone?.call(null), child: Text(s.t('cancel')))),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 2,
+              child: FilledButton(
+                onPressed: canSubmit ? _submit : null,
+                child:
+                    _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(s.t('submit')),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _label(String t) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Text(t, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+      );
+}
+
+class _TypeTile extends StatelessWidget {
+  const _TypeTile({required this.type, required this.label, required this.selected, required this.onTap});
+  final String type;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Brand.typeColor(type);
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          color: selected ? c.withValues(alpha: 0.14) : Theme.of(context).colorScheme.surface.withValues(alpha: 0.5),
+          border: Border.all(color: selected ? c : Colors.grey.withValues(alpha: 0.25), width: 1.5),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(color: c.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(12)),
+              child: Icon(Brand.typeIcon(type), color: c, size: 22),
+            ),
+            const SizedBox(height: 6),
+            Text(label,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, height: 1.2)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AddPhoto extends StatelessWidget {
+  const _AddPhoto({required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          width: 86,
+          height: 86,
+          decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.grey.withValues(alpha: 0.4), width: 1.5)),
+          child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [Icon(icon), const SizedBox(height: 4), Text(label, style: const TextStyle(fontSize: 11.5))]),
+        ),
+      );
+}
+
+/// Report detail card with community voting.
+class ReportCard extends StatefulWidget {
+  const ReportCard({super.key, required this.report, this.myPos, this.onClose, this.onUpdated});
+  final Report report;
+  final LatLng? myPos;
+  final VoidCallback? onClose;
+  final void Function(Report)? onUpdated;
+  @override
+  State<ReportCard> createState() => _ReportCardState();
+}
+
+class _ReportCardState extends State<ReportCard> {
+  bool _busy = false;
+
+  Future<void> _vote(int v) async {
+    final services = ServicesScope.of(context);
+    setState(() => _busy = true);
+    try {
+      final r = await services.api.vote(widget.report.id, v, widget.myPos);
+      widget.onUpdated?.call(r);
+      if (mounted) toast(context, services.settings.s.t('thanks'));
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final services = ServicesScope.of(context);
+    final s = services.settings.s;
+    final r = widget.report;
+    final c = Brand.typeColor(r.type);
+    final meta = services.config.value?.reportTypes[r.type];
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: c.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(14)),
+                child: Icon(Brand.typeIcon(r.type), color: c),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text((meta?.localized(s.lang) ?? r.type).toUpperCase(),
+                        style: TextStyle(color: c, fontWeight: FontWeight.w800, fontSize: 11.5, letterSpacing: 0.5)),
+                    Text(r.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+                  ],
+                ),
+              ),
+              if (widget.onClose != null) IconButton(onPressed: widget.onClose, icon: const Icon(Icons.close_rounded)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              StatusChip(status: r.status, label: s.t(r.status)),
+              Text(fmtAgo(r.createdAt, s.lang), style: TextStyle(color: Theme.of(context).hintColor)),
+              Text('▲ ${r.upvotes} · ▼ ${r.downvotes}', style: TextStyle(color: Theme.of(context).hintColor)),
+            ],
+          ),
+          if (r.description.isNotEmpty) ...[const SizedBox(height: 8), Text(r.description)],
+          if (r.photos.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 120,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: r.photos.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (_, i) => ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.network(services.api.photoUrl(r.photos[i]),
+                      height: 120,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const SizedBox(width: 120, child: Icon(Icons.broken_image_outlined))),
+                ),
+              ),
+            ),
+          ],
+          if (r.status == 'active' || r.status == 'needs_review' || r.status == 'pending') ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: Brand.ok, foregroundColor: Colors.white),
+                    onPressed: _busy ? null : () => _vote(1),
+                    icon: const Icon(Icons.check_rounded),
+                    label: Text(s.t('stillThere')),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                      onPressed: _busy ? null : () => _vote(-1),
+                      icon: const Icon(Icons.thumb_down_alt_outlined),
+                      label: Text(s.t('notThere'))),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class StatusChip extends StatelessWidget {
+  const StatusChip({super.key, required this.status, required this.label});
+  final String status;
+  final String label;
+  @override
+  Widget build(BuildContext context) {
+    final c = switch (status) {
+      'active' => Brand.ok,
+      'rejected' => Brand.danger,
+      'expired' => Colors.grey,
+      _ => Brand.warn,
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(color: c.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(99)),
+      child: Text(label, style: TextStyle(color: c, fontWeight: FontWeight.w700, fontSize: 12)),
+    );
+  }
+}
+
+/// Debounced place search with suggestions.
+class PlaceSearchField extends StatefulWidget {
+  const PlaceSearchField({super.key, required this.hint, this.near, required this.onPick, this.initial = '', this.leading, this.trailing});
+  final String hint;
+  final LatLng? near;
+  final void Function(Place) onPick;
+  final String initial;
+  final Widget? leading;
+  final Widget? trailing;
+  @override
+  State<PlaceSearchField> createState() => _PlaceSearchFieldState();
+}
+
+class _PlaceSearchFieldState extends State<PlaceSearchField> {
+  late final _ctrl = TextEditingController(text: widget.initial);
+  Timer? _debounce;
+  List<Place> _results = [];
+  bool _loading = false;
+
+  @override
+  void didUpdateWidget(PlaceSearchField old) {
+    super.didUpdateWidget(old);
+    if (old.initial != widget.initial && _ctrl.text != widget.initial) _ctrl.text = widget.initial;
+  }
+
+  void _onChanged(String q) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 320), () async {
+      if (q.trim().length < 2) {
+        setState(() => _results = []);
+        return;
+      }
+      setState(() => _loading = true);
+      try {
+        final r = await ServicesScope.of(context).api.geocode(q.trim(), widget.near);
+        if (mounted) setState(() => _results = r);
+      } catch (_) {
+        // ignore transient search errors
+      } finally {
+        if (mounted) setState(() => _loading = false);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextField(
+          controller: _ctrl,
+          onChanged: _onChanged,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: widget.hint,
+            prefixIcon: widget.leading ?? const Icon(Icons.search_rounded),
+            suffixIcon: _loading
+                ? const Padding(
+                    padding: EdgeInsets.all(14), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))
+                : widget.trailing,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide.none),
+          ),
+        ),
+        if (_results.isNotEmpty)
+          Container(
+            margin: const EdgeInsets.only(top: 6),
+            constraints: const BoxConstraints(maxHeight: 280),
+            decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(18)),
+            child: ListView.builder(
+              shrinkWrap: true,
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              itemCount: _results.length,
+              itemBuilder: (_, i) => ListTile(
+                dense: true,
+                title: Text(_results[i].name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(_results[i].address, maxLines: 1, overflow: TextOverflow.ellipsis),
+                onTap: () {
+                  _ctrl.text = _results[i].name;
+                  widget.onPick(_results[i]);
+                  setState(() => _results = []);
+                  FocusScope.of(context).unfocus();
+                },
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class FeedbackForm extends StatefulWidget {
+  const FeedbackForm({super.key, this.at, this.onDone});
+  final LatLng? at;
+  final VoidCallback? onDone;
+  @override
+  State<FeedbackForm> createState() => _FeedbackFormState();
+}
+
+class _FeedbackFormState extends State<FeedbackForm> {
+  String _kind = 'complaint';
+  final _msg = TextEditingController();
+  final _contact = TextEditingController();
+  bool _busy = false;
+
+  static const kinds = {
+    'bug': ('Lỗi ứng dụng', 'App bug'),
+    'feature': ('Đề xuất tính năng', 'Feature request'),
+    'complaint': ('Phản ánh', 'Complaint'),
+    'map_issue': ('Bản đồ sai', 'Map issue'),
+    'other': ('Khác', 'Other'),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final services = ServicesScope.of(context);
+    final s = services.settings.s;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final e in kinds.entries)
+              ChoiceChip(
+                  label: Text(s.vi ? e.value.$1 : e.value.$2), selected: _kind == e.key, onSelected: (_) => setState(() => _kind = e.key)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        TextField(controller: _msg, minLines: 4, maxLines: 8, maxLength: 4000, decoration: InputDecoration(labelText: s.t('message'))),
+        const SizedBox(height: 8),
+        TextField(controller: _contact, maxLength: 200, decoration: InputDecoration(labelText: s.t('contact'), counterText: '')),
+        const SizedBox(height: 14),
+        FilledButton(
+          onPressed: _busy
+              ? null
+              : () async {
+                  if (_msg.text.trim().length < 5) return;
+                  setState(() => _busy = true);
+                  try {
+                    await services.api
+                        .feedback(_kind, _msg.text.trim(), _contact.text.trim().isEmpty ? null : _contact.text.trim(), widget.at);
+                    if (context.mounted) toast(context, s.t('feedbackSent'));
+                    widget.onDone?.call();
+                  } on ApiException catch (e) {
+                    if (context.mounted) toast(context, e.message, error: true);
+                  } finally {
+                    if (mounted) setState(() => _busy = false);
+                  }
+                },
+          child: Text(s.t('submit')),
+        ),
+      ],
+    );
+  }
+}

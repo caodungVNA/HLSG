@@ -1,0 +1,61 @@
+# docker compose up -d                       -> TrackerRT on http://localhost:8080
+# docker compose --profile https up -d       -> + Caddy with automatic HTTPS for $DOMAIN (Let's Encrypt)
+# docker compose --profile overpass up -d    -> + self-hosted Overpass API with the Vietnam OSM extract
+services:
+  trackerrt:
+    build: .
+    image: ghcr.io/${GITHUB_REPOSITORY:-trackerrt/trackerrt}:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+    ports:
+      - "8080:8080"
+    volumes:
+      - trackerrt-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  caddy:
+    profiles: ["https"]
+    image: caddy:2.8
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - trackerrt
+
+  # Self-hosted road data source: removes the dependency on (rate-limited) public Overpass servers.
+  # First start imports the extract (can take 30-90 min). Then set OVERPASS_URLS=http://overpass/api/interpreter in .env
+  overpass:
+    profiles: ["overpass"]
+    image: wiktorn/overpass-api:latest
+    restart: unless-stopped
+    environment:
+      OVERPASS_META: "no"
+      OVERPASS_MODE: init
+      OVERPASS_PLANET_URL: https://download.geofabrik.de/asia/vietnam-latest.osm.bz2
+      OVERPASS_DIFF_URL: https://download.geofabrik.de/asia/vietnam-updates/
+      OVERPASS_RULES_LOAD: 10
+      OVERPASS_UPDATE_SLEEP: 3600
+    volumes:
+      - overpass-db:/db
+    expose:
+      - "80"
+
+volumes:
+  trackerrt-data:
+  caddy-data:
+  caddy-config:
+  overpass-db:

@@ -1,0 +1,448 @@
+import crypto from 'node:crypto';
+import { angleDiff, bearing, haversine } from '../geo.js';
+import type { LatLng, RouteProfile } from '../types.js';
+import { type Lang, MSG, type Msg, t as tr } from '../i18n.js';
+import { astar, type Goal, type Seed } from './astar.js';
+import {
+  baseSpeedKmh,
+  dirAllowed,
+  PROFILE_VMAX_MS,
+  segAllowed,
+  segPoints,
+  sliceSeg,
+  snap,
+  type Graph,
+  type Snap,
+} from './graph.js';
+import type { TrafficState } from './traffic.js';
+
+export interface RouteStep {
+  instruction: string;
+  maneuver: 'depart' | 'straight' | 'slight_left' | 'left' | 'sharp_left' | 'slight_right' | 'right' | 'sharp_right' | 'uturn' | 'arrive';
+  name: string;
+  distance: number;
+  duration: number;
+  lat: number;
+  lng: number;
+}
+
+export interface PlannedRoute {
+  id: string;
+  distance: number; // meters
+  duration: number; // seconds incl. live traffic, hazards and crowd
+  durationFreeFlow: number; // seconds without any live adjustments
+  geometry: [number, number][];
+  steps: RouteStep[];
+  hazardReportIds: string[];
+  crowd: { othersOnRoute: number; loadIndex: number; peakUsers: number };
+  passesClosure: boolean;
+  label: string;
+}
+
+export interface PlanResult {
+  routes: PlannedRoute[];
+  recommendedIndex: number;
+  shares: number[];
+  computeMs: number;
+  snapped: { from: LatLng; to: LatLng };
+  graphVersion: number;
+}
+
+export class RouteError extends Error {
+  constructor(
+    public code: 'NO_ROAD_NEAR_START' | 'NO_ROAD_NEAR_END' | 'NO_ROUTE' | 'TOO_FAR' | 'GRAPH_UNAVAILABLE',
+    public msg: Msg,
+  ) {
+    super(msg.en);
+  }
+}
+
+interface CostCtx {
+  g: Graph;
+  t: TrafficState;
+  profile: RouteProfile;
+  live: boolean;
+  extra?: Map<number, number>;
+}
+
+function makeEdgeCost(ctx: CostCtx) {
+  const { g, t, profile, live, extra } = ctx;
+  const usesObs = profile === 'car' || profile === 'motorbike';
+  return (seg: number, dir: number): number => {
+    if (!segAllowed(g, seg, profile) || !dirAllowed(g, seg, dir, profile)) return Infinity;
+    let speed = baseSpeedKmh(g, seg, profile);
+    if (live && usesObs) {
+      const obs = t.obsSpeed[seg];
+      if (obs > 0) speed = Math.min(speed, Math.max(3, obs * 1.1));
+    }
+    let time = g.segLen[seg] / (speed / 3.6);
+    if (live) {
+      time *= t.penalty[seg] || 1;
+      if (usesObs) time *= t.crowdMultiplier(seg);
+    }
+    if (extra) time *= extra.get(seg) ?? 1;
+    return time;
+  };
+}
+
+interface RawPath {
+  segs: number[];
+  dirs: number[];
+  startNode: number;
+  goalNode: number;
+  direct: boolean;
+}
+
+function search(g: Graph, ctx: CostCtx, from: Snap, to: Snap): RawPath | null {
+  const cost = makeEdgeCost(ctx);
+  const part = (seg: number, dir: number, meters: number) => {
+    const c = cost(seg, dir);
+    return c === Infinity ? Infinity : (c * meters) / Math.max(0.01, g.segLen[seg]);
+  };
+  const S = from.seg;
+  const T = to.seg;
+  const lenS = g.segLen[S];
+  const lenT = g.segLen[T];
+
+  const seeds: Seed[] = [];
+  const toA = part(S, 0, from.along);
+  const toB = part(S, 1, lenS - from.along);
+  if (toA < Infinity) seeds.push({ node: g.segA[S], cost: toA });
+  if (toB < Infinity) seeds.push({ node: g.segB[S], cost: toB });
+
+  const goals: Goal[] = [];
+  const fromA = part(T, 1, to.along);
+  const fromB = part(T, 0, lenT - to.along);
+  if (fromA < Infinity) goals.push({ node: g.segA[T], cost: fromA });
+  if (fromB < Infinity) goals.push({ node: g.segB[T], cost: fromB });
+
+  let direct = Infinity;
+  if (S === T) direct = to.along >= from.along ? part(S, 1, to.along - from.along) : part(S, 0, from.along - to.along);
+
+  const res = seeds.length && goals.length ? astar(g, seeds, goals, cost, to, PROFILE_VMAX_MS[ctx.profile]) : null;
+  if (direct < Infinity && (!res || direct <= res.cost)) {
+    return { segs: [], dirs: [], startNode: -1, goalNode: -1, direct: true };
+  }
+  if (!res) return null;
+  return { segs: res.segs, dirs: res.dirs, startNode: res.startNode, goalNode: res.goalNode, direct: false };
+}
+
+function evaluate(g: Graph, ctx: CostCtx, p: RawPath, from: Snap, to: Snap) {
+  const cost = makeEdgeCost(ctx);
+  const part = (seg: number, dir: number, m: number) => (cost(seg, dir) * m) / Math.max(0.01, g.segLen[seg]);
+  if (p.direct) {
+    const dir = to.along >= from.along ? 1 : 0;
+    const m = Math.abs(to.along - from.along);
+    return { duration: part(from.seg, dir, m), distance: m };
+  }
+  const startIsA = p.startNode === g.segA[from.seg];
+  const goalIsA = p.goalNode === g.segA[to.seg];
+  let duration = startIsA ? part(from.seg, 0, from.along) : part(from.seg, 1, g.segLen[from.seg] - from.along);
+  let distance = startIsA ? from.along : g.segLen[from.seg] - from.along;
+  for (let i = 0; i < p.segs.length; i++) {
+    duration += cost(p.segs[i], p.dirs[i]);
+    distance += g.segLen[p.segs[i]];
+  }
+  duration += goalIsA ? part(to.seg, 1, to.along) : part(to.seg, 0, g.segLen[to.seg] - to.along);
+  distance += goalIsA ? to.along : g.segLen[to.seg] - to.along;
+  return { duration, distance };
+}
+
+interface Leg {
+  name: string;
+  coords: [number, number][];
+  length: number;
+  duration: number;
+}
+
+function buildLegs(g: Graph, ctx: CostCtx, p: RawPath, from: Snap, to: Snap): Leg[] {
+  const cost = makeEdgeCost(ctx);
+  const name = (seg: number) => g.names[g.segName[seg]] || '';
+  const legOf = (seg: number, dir: number, coords: [number, number][], meters: number): Leg => ({
+    name: name(seg),
+    coords,
+    length: meters,
+    duration: (cost(seg, dir) * meters) / Math.max(0.01, g.segLen[seg]),
+  });
+  if (p.direct) {
+    const dir = to.along >= from.along ? 1 : 0;
+    return [legOf(from.seg, dir, sliceSeg(g, from.seg, from.along, to.along), Math.abs(to.along - from.along))];
+  }
+  const legs: Leg[] = [];
+  const startIsA = p.startNode === g.segA[from.seg];
+  const lenS = g.segLen[from.seg];
+  legs.push(
+    legOf(from.seg, startIsA ? 0 : 1, sliceSeg(g, from.seg, from.along, startIsA ? 0 : lenS), startIsA ? from.along : lenS - from.along),
+  );
+  for (let i = 0; i < p.segs.length; i++) {
+    const seg = p.segs[i];
+    const pts = segPoints(g, seg);
+    if (p.dirs[i] === 0) pts.reverse();
+    legs.push(legOf(seg, p.dirs[i], pts, g.segLen[seg]));
+  }
+  const goalIsA = p.goalNode === g.segA[to.seg];
+  const lenT = g.segLen[to.seg];
+  legs.push(
+    legOf(to.seg, goalIsA ? 1 : 0, sliceSeg(g, to.seg, goalIsA ? 0 : lenT, to.along), goalIsA ? to.along : lenT - to.along),
+  );
+  return legs.filter((l) => l.coords.length >= 2 && l.length > 0.5);
+}
+
+const startBearing = (c: [number, number][]) => bearing(c[0][0], c[0][1], c[Math.min(1, c.length - 1)][0], c[Math.min(1, c.length - 1)][1]);
+const endBearing = (c: [number, number][]) =>
+  bearing(c[Math.max(0, c.length - 2)][0], c[Math.max(0, c.length - 2)][1], c[c.length - 1][0], c[c.length - 1][1]);
+
+function maneuverFor(delta: number): RouteStep['maneuver'] {
+  const a = Math.abs(delta);
+  if (a < 20) return 'straight';
+  if (a > 160) return 'uturn';
+  const side = delta < 0 ? 'left' : 'right';
+  if (a < 45) return `slight_${side}` as RouteStep['maneuver'];
+  if (a < 120) return side;
+  return `sharp_${side}` as RouteStep['maneuver'];
+}
+
+const MANEUVER_EN: Record<RouteStep['maneuver'], string> = {
+  depart: 'Depart',
+  straight: 'Continue',
+  slight_left: 'Bear left',
+  left: 'Turn left',
+  sharp_left: 'Sharp left',
+  slight_right: 'Bear right',
+  right: 'Turn right',
+  sharp_right: 'Sharp right',
+  uturn: 'Make a U-turn',
+  arrive: 'Arrive',
+};
+
+const MANEUVER_VI: Record<RouteStep['maneuver'], string> = {
+  depart: 'Xuất phát',
+  straight: 'Đi thẳng',
+  slight_left: 'Chếch trái',
+  left: 'Rẽ trái',
+  sharp_left: 'Quẹo gắt trái',
+  slight_right: 'Chếch phải',
+  right: 'Rẽ phải',
+  sharp_right: 'Quẹo gắt phải',
+  uturn: 'Quay đầu',
+  arrive: 'Đến nơi',
+};
+
+function buildSteps(legs: Leg[], lang: Lang): RouteStep[] {
+  const M = lang === 'en' ? MANEUVER_EN : MANEUVER_VI;
+  const steps: RouteStep[] = [];
+  let cur: RouteStep | null = null;
+  let prevEnd = 0;
+  for (let i = 0; i < legs.length; i++) {
+    const leg = legs[i];
+    const sb = startBearing(leg.coords);
+    const delta = i === 0 ? 0 : angleDiff(prevEnd, sb);
+    const sameRoad = cur && leg.name === cur.name && Math.abs(delta) < 40;
+    const minorBend = cur && !leg.name && Math.abs(delta) < 25;
+    if (cur && (sameRoad || minorBend)) {
+      cur.distance += leg.length;
+      cur.duration += leg.duration;
+    } else {
+      const maneuver: RouteStep['maneuver'] = i === 0 ? 'depart' : maneuverFor(delta);
+      const road = leg.name || tr(lang, 'đường không tên', 'unnamed road');
+      cur = {
+        maneuver,
+        name: leg.name,
+        instruction:
+          maneuver === 'depart'
+            ? tr(lang, `Xuất phát theo ${road}`, `Head out on ${road}`)
+            : tr(lang, `${M[maneuver]} vào ${road}`, `${M[maneuver]} onto ${road}`),
+        distance: leg.length,
+        duration: leg.duration,
+        lat: leg.coords[0][0],
+        lng: leg.coords[0][1],
+      };
+      steps.push(cur);
+    }
+    prevEnd = endBearing(leg.coords);
+  }
+  const last = legs[legs.length - 1];
+  if (last) {
+    const end = last.coords[last.coords.length - 1];
+    steps.push({ maneuver: 'arrive', name: '', instruction: tr(lang, 'Đã đến nơi', 'You have arrived'), distance: 0, duration: 0, lat: end[0], lng: end[1] });
+  }
+  for (const s of steps) {
+    s.distance = Math.round(s.distance);
+    s.duration = Math.round(s.duration);
+  }
+  return steps;
+}
+
+function pathSegs(p: RawPath, from: Snap, to: Snap): number[] {
+  return p.direct ? [from.seg] : [from.seg, ...p.segs, to.seg];
+}
+
+function overlap(g: Graph, a: number[], b: number[]): number {
+  const setB = new Set(b);
+  let shared = 0;
+  let lenA = 0;
+  let lenB = 0;
+  for (const s of a) {
+    lenA += g.segLen[s];
+    if (setB.has(s)) shared += g.segLen[s];
+  }
+  for (const s of b) lenB += g.segLen[s];
+  return shared / Math.max(1, Math.min(lenA, lenB));
+}
+
+/** Route ids -> segment keys so a client can start a navigation session without resending geometry. */
+const routeCache = new Map<string, { segKeys: string[]; graphVersion: number; created: number }>();
+export function lookupRoute(id: string) {
+  return routeCache.get(id) ?? null;
+}
+function remember(id: string, segKeys: string[], graphVersion: number) {
+  routeCache.set(id, { segKeys, graphVersion, created: Date.now() });
+  if (routeCache.size > 5000) {
+    const oldest = routeCache.keys().next().value;
+    if (oldest) routeCache.delete(oldest);
+  }
+}
+
+export interface PlanOptions {
+  profile: RouteProfile;
+  alternatives?: number;
+  avoidHazards?: boolean;
+  /** Probabilistic recommendation among near-equal routes to spread demand (Waze-style load balancing). */
+  balanceCrowd?: boolean;
+  random?: () => number;
+  lang?: Lang;
+}
+
+export function planRoutes(g: Graph, t: TrafficState, from: LatLng, to: LatLng, opts: PlanOptions): PlanResult {
+  const t0 = performance.now();
+  const profile = opts.profile;
+  const lang: Lang = opts.lang ?? 'vi';
+  const s1 = snap(g, from.lat, from.lng, profile, 1500);
+  if (!s1) throw new RouteError('NO_ROAD_NEAR_START', MSG.noRoadStart);
+  const s2 = snap(g, to.lat, to.lng, profile, 1500);
+  if (!s2) throw new RouteError('NO_ROAD_NEAR_END', MSG.noRoadEnd);
+
+  const live = opts.avoidHazards !== false;
+  const baseCtx: CostCtx = { g, t, profile, live };
+  const freeCtx: CostCtx = { g, t, profile, live: false };
+  const wanted = Math.max(1, Math.min(4, opts.alternatives ?? 3));
+
+  const best = search(g, baseCtx, s1, s2);
+  if (!best) throw new RouteError('NO_ROUTE', MSG.noRoute);
+
+  const found: RawPath[] = [best];
+  const bestEval = evaluate(g, baseCtx, best, s1, s2);
+  // Penalty method for alternatives: inflate the cost of already-used segments and search again.
+  const extra = new Map<number, number>();
+  for (let attempt = 0; attempt < wanted * 2 && found.length < wanted && !best.direct; attempt++) {
+    for (const p of found) for (const s of p.segs) extra.set(s, (extra.get(s) ?? 1) * 1.45);
+    const alt = search(g, { ...baseCtx, extra }, s1, s2);
+    if (!alt || alt.direct) break;
+    const altSegs = pathSegs(alt, s1, s2);
+    if (found.some((f) => overlap(g, pathSegs(f, s1, s2), altSegs) > 0.72)) continue;
+    const ev = evaluate(g, baseCtx, alt, s1, s2);
+    if (ev.duration > bestEval.duration * 1.6 + 120) continue;
+    found.push(alt);
+  }
+
+  const routes: PlannedRoute[] = found.map((p) => {
+    const ev = evaluate(g, baseCtx, p, s1, s2);
+    const free = evaluate(g, freeCtx, p, s1, s2);
+    const legs = buildLegs(g, baseCtx, p, s1, s2);
+    const geometry: [number, number][] = [[s1.lat, s1.lng]];
+    for (const l of legs) for (const c of l.coords) {
+      const lastPt = geometry[geometry.length - 1];
+      if (lastPt[0] !== c[0] || lastPt[1] !== c[1]) geometry.push(c);
+    }
+    const segs = pathSegs(p, s1, s2);
+    const segKeys = segs.map((s) => g.segKey[s]);
+    const keySet = new Set(segKeys);
+    let othersOnRoute = 0;
+    for (const sess of t.sessions.values()) {
+      let hit = 0;
+      for (const k of sess.segKeys) if (keySet.has(k)) hit++;
+      if (hit >= Math.max(2, segKeys.length * 0.3)) othersOnRoute++;
+    }
+    let weighted = 0;
+    let total = 0;
+    let peak = 0;
+    let passesClosure = false;
+    const hazardIds = new Set<string>();
+    for (const s of segs) {
+      const users = t.crowd[s] || 0;
+      weighted += users * g.segLen[s];
+      total += g.segLen[s];
+      if (users > peak) peak = users;
+      if ((t.penalty[s] || 1) >= 1000) passesClosure = true;
+      for (const id of t.hazards.get(s) ?? []) hazardIds.add(id);
+    }
+    const id = crypto.randomBytes(9).toString('base64url');
+    remember(id, segKeys, g.version);
+    return {
+      id,
+      distance: Math.round(ev.distance),
+      duration: Math.round(ev.duration),
+      durationFreeFlow: Math.round(free.duration),
+      geometry,
+      steps: buildSteps(legs, lang),
+      hazardReportIds: [...hazardIds],
+      crowd: { othersOnRoute, loadIndex: Math.round((weighted / Math.max(1, total)) * 100) / 100, peakUsers: peak },
+      passesClosure,
+      label: '',
+    };
+  });
+
+  // Sort by live duration; closures always last.
+  routes.sort((a, b) => Number(a.passesClosure) - Number(b.passesClosure) || a.duration - b.duration);
+  const fastest = routes[0].duration;
+  routes.forEach((r, i) => {
+    const via = r.steps.filter((s) => s.name).sort((a, b) => b.distance - a.distance)[0]?.name;
+    const extraMin = Math.max(0, Math.round((r.duration - fastest) / 60));
+    const viaTxt = via ? tr(lang, ' · qua ', ' · via ') + via : '';
+    r.label =
+      i === 0
+        ? tr(lang, 'Nhanh nhất', 'Fastest') + viaTxt
+        : tr(lang, `Phương án ${i + 1}`, `Option ${i + 1}`) + viaTxt + ` (+${extraMin} ${tr(lang, 'phút', 'min')})`;
+  });
+
+  // Load-balancing recommendation: softmax over routes within 15% of the fastest.
+  const shares = routes.map((r) => {
+    if (opts.balanceCrowd === false || r.passesClosure || r.duration > fastest * 1.15 + 60) return 0;
+    const crowdPenalty = 1 + r.crowd.othersOnRoute * 0.02;
+    return Math.exp(-((r.duration * crowdPenalty - fastest) / Math.max(30, fastest * 0.05)));
+  });
+  const sum = shares.reduce((a, b) => a + b, 0) || 1;
+  const norm = shares.map((s) => Math.round((s / sum) * 1000) / 1000);
+  let recommendedIndex = 0;
+  if (opts.balanceCrowd !== false) {
+    let r = (opts.random ?? Math.random)();
+    for (let i = 0; i < norm.length; i++) {
+      r -= norm[i];
+      if (r <= 0 && norm[i] > 0) {
+        recommendedIndex = i;
+        break;
+      }
+    }
+  }
+
+  return {
+    routes,
+    recommendedIndex,
+    shares: norm,
+    computeMs: Math.round((performance.now() - t0) * 10) / 10,
+    snapped: { from: { lat: s1.lat, lng: s1.lng }, to: { lat: s2.lat, lng: s2.lng } },
+    graphVersion: g.version,
+  };
+}
+
+export function bboxForTrip(from: LatLng, to: LatLng, maxKm: number) {
+  const d = haversine(from.lat, from.lng, to.lat, to.lng);
+  if (d > maxKm * 1000) throw new RouteError('TOO_FAR', { vi: `Khoảng cách vượt quá ${maxKm} km`, en: `Trips longer than ${maxKm} km are not supported` });
+  const pad = Math.min(0.08, 0.015 + (d / 111_000) * 0.25);
+  return {
+    s: Math.min(from.lat, to.lat) - pad,
+    n: Math.max(from.lat, to.lat) + pad,
+    w: Math.min(from.lng, to.lng) - pad,
+    e: Math.max(from.lng, to.lng) + pad,
+  };
+}

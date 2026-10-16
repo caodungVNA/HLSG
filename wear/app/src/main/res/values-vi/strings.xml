@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TrackerRT</string>
+    <string name="nearby">Cảnh báo quanh đây</string>
+    <string name="none">Không có cảnh báo gần bạn</string>
+    <string name="report">Báo cáo</string>
+    <string name="still_there">Vẫn còn</string>
+    <string name="not_there">Không còn</string>
+    <string name="sent">Đã gửi – đang xác minh</string>
+    <string name="thanks">Cảm ơn bạn!</string>
+    <string name="need_location">Cho phép vị trí để xem cảnh báo quanh bạn</string>
+    <string name="grant">Cho phép</string>
+    <string name="offline">Mất kết nối – đang thử lại</string>
+    <string name="live">Trực tiếp</string>
+    <string name="type_jam">Kẹt xe</string>
+    <string name="type_accident">Tai nạn</string>
+    <string name="type_hazard">Nguy hiểm</string>
+    <string name="type_police">CSGT</string>
+    <string name="type_flood">Ngập nước</string>
+    <string name="type_construction">Công trình</string>
+    <string name="type_metro_works">Thi công metro</string>
+    <string name="type_closure">Đường bị chặn</string>
+    <string name="type_map_edit">Sửa bản đồ</string>
+    <string name="away">cách %1$s</string>
+</resources>

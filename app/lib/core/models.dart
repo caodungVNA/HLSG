@@ -1,0 +1,229 @@
+import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
+
+double _d(dynamic v) => (v as num?)?.toDouble() ?? 0;
+
+class AiVerdict {
+  AiVerdict.fromJson(Map<String, dynamic> j)
+      : decision = j['decision'] as String? ?? 'uncertain',
+        confidence = _d(j['confidence']),
+        detectedType = j['detected_type'] as String? ?? '',
+        reasons = (j['reasons'] as List? ?? []).cast<String>(),
+        suspicious = (j['suspicious_signals'] as List? ?? []).cast<String>(),
+        model = j['model'] as String?,
+        verifierAgree = (j['verifier'] as Map?)?['agree'] as bool?,
+        verifierConfidence = _d((j['verifier'] as Map?)?['confidence']),
+        verifierConcerns = ((j['verifier'] as Map?)?['concerns'] as List? ?? []).cast<String>();
+  final bool? verifierAgree;
+  final double verifierConfidence;
+  final List<String> verifierConcerns;
+  final String decision;
+  final double confidence;
+  final String detectedType;
+  final List<String> reasons;
+  final List<String> suspicious;
+  final String? model;
+}
+
+class Report {
+  Report.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        type = j['type'] as String,
+        lat = _d(j['lat']),
+        lng = _d(j['lng']),
+        line = (j['line'] as List?)?.map((p) => LatLng(_d((p as List)[0]), _d(p[1]))).toList(),
+        title = j['title'] as String? ?? '',
+        description = j['description'] as String? ?? '',
+        photos = (j['photos'] as List? ?? []).cast<String>(),
+        severity = j['severity'] as String? ?? 'medium',
+        status = j['status'] as String? ?? 'pending',
+        verifiedBy = j['verifiedBy'] as String?,
+        ai = j['ai'] is Map<String, dynamic> ? AiVerdict.fromJson(j['ai'] as Map<String, dynamic>) : null,
+        flags = (j['flags'] as List? ?? []).cast<String>(),
+        upvotes = (j['upvotes'] as num?)?.toInt() ?? 0,
+        downvotes = (j['downvotes'] as num?)?.toInt() ?? 0,
+        score = _d(j['score']),
+        createdAt = (j['createdAt'] as num?)?.toInt() ?? 0,
+        expiresAt = (j['expiresAt'] as num?)?.toInt(),
+        reporterTrust = _d((j['reporter'] as Map?)?['trust']),
+        reporterBanned = (j['reporter'] as Map?)?['banned'] == true,
+        deviceId = j['deviceId'] as String?;
+
+  final String id;
+  final String type;
+  final double lat;
+  final double lng;
+  final List<LatLng>? line;
+  final String title;
+  final String description;
+  final List<String> photos;
+  final String severity;
+  final String status;
+  final String? verifiedBy;
+  final AiVerdict? ai;
+  final List<String> flags;
+  final int upvotes;
+  final int downvotes;
+  final double score;
+  final int createdAt;
+  final int? expiresAt;
+  // moderator-only fields
+  final double reporterTrust;
+  final bool reporterBanned;
+  final String? deviceId;
+
+  LatLng get point => LatLng(lat, lng);
+}
+
+class RouteStep {
+  RouteStep.fromJson(Map<String, dynamic> j)
+      : instruction = j['instruction'] as String? ?? '',
+        maneuver = j['maneuver'] as String? ?? 'straight',
+        name = j['name'] as String? ?? '',
+        distance = _d(j['distance']),
+        duration = _d(j['duration']),
+        point = LatLng(_d(j['lat']), _d(j['lng']));
+  final String instruction;
+  final String maneuver;
+  final String name;
+  final double distance;
+  final double duration;
+  final LatLng point;
+}
+
+class PlannedRoute {
+  PlannedRoute.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        distance = _d(j['distance']),
+        duration = _d(j['duration']),
+        durationFreeFlow = _d(j['durationFreeFlow']),
+        geometry = (j['geometry'] as List).map((p) => LatLng(_d((p as List)[0]), _d(p[1]))).toList(),
+        steps = (j['steps'] as List).map((s) => RouteStep.fromJson(s as Map<String, dynamic>)).toList(),
+        hazardIds = (j['hazardReportIds'] as List? ?? []).cast<String>(),
+        othersOnRoute = ((j['crowd'] as Map?)?['othersOnRoute'] as num?)?.toInt() ?? 0,
+        passesClosure = j['passesClosure'] == true,
+        label = j['label'] as String? ?? '';
+  final String id;
+  final double distance;
+  final double duration;
+  final double durationFreeFlow;
+  final List<LatLng> geometry;
+  final List<RouteStep> steps;
+  final List<String> hazardIds;
+  final int othersOnRoute;
+  final bool passesClosure;
+  final String label;
+}
+
+class PlanResult {
+  PlanResult.fromJson(Map<String, dynamic> j)
+      : routes = (j['routes'] as List).map((r) => PlannedRoute.fromJson(r as Map<String, dynamic>)).toList(),
+        recommendedIndex = (j['recommendedIndex'] as num?)?.toInt() ?? 0,
+        computeMs = _d(j['computeMs']),
+        hazards = (j['hazards'] as List? ?? []).map((r) => Report.fromJson(r as Map<String, dynamic>)).toList();
+  final List<PlannedRoute> routes;
+  final int recommendedIndex;
+  final double computeMs;
+  final List<Report> hazards;
+}
+
+class Place {
+  Place.fromJson(Map<String, dynamic> j)
+      : name = j['name'] as String? ?? '',
+        address = j['address'] as String? ?? '',
+        point = LatLng(_d(j['lat']), _d(j['lng']));
+  Place(this.name, this.address, this.point);
+  final String name;
+  final String address;
+  final LatLng point;
+}
+
+class TileProviderInfo {
+  TileProviderInfo.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        name = j['name'] as String,
+        url = j['url'] as String,
+        attribution = j['attribution'] as String? ?? '',
+        maxZoom = _d(j['maxZoom']) == 0 ? 19 : _d(j['maxZoom']),
+        subdomains = (j['subdomains'] as List? ?? const []).cast<String>(),
+        tileSize = _d(j['tileSize']) == 0 ? 256 : _d(j['tileSize']),
+        zoomOffset = _d(j['zoomOffset']),
+        dark = j['dark'] == true;
+  final String id;
+  final String name;
+  final String url;
+  final String attribution;
+  final double maxZoom;
+  final List<String> subdomains;
+  final double tileSize;
+  final double zoomOffset;
+  final bool dark;
+}
+
+class ReportTypeMeta {
+  ReportTypeMeta.fromJson(Map<String, dynamic> j)
+      : label = j['label'] as String,
+        labelEn = j['labelEn'] as String? ?? j['label'] as String,
+        needsPhoto = j['needsPhoto'] == true,
+        modOnly = j['modOnly'] == true;
+  final String label;
+  final String labelEn;
+  final bool needsPhoto;
+  final bool modOnly;
+  String localized(String lang) => lang == 'vi' ? label : labelEn;
+}
+
+class AppConfig {
+  AppConfig.fromJson(Map<String, dynamic> j)
+      : providers = (j['providers'] as List).map((p) => TileProviderInfo.fromJson(p as Map<String, dynamic>)).toList(),
+        reportTypes =
+            (j['reportTypes'] as Map<String, dynamic>).map((k, v) => MapEntry(k, ReportTypeMeta.fromJson(v as Map<String, dynamic>))),
+        aiReview = j['aiReview'] == true,
+        maxPhotos = (j['maxPhotos'] as num?)?.toInt() ?? 4,
+        center = LatLng(_d((j['defaultCenter'] as Map)['lat']), _d((j['defaultCenter'] as Map)['lng'])),
+        minClient = ((j['version'] as Map?)?['minClient'] as String?) ?? '0.0.0';
+  final List<TileProviderInfo> providers;
+  final Map<String, ReportTypeMeta> reportTypes;
+  final bool aiReview;
+  final int maxPhotos;
+  final LatLng center;
+  final String minClient;
+}
+
+class HeatCell {
+  HeatCell.fromJson(Map<String, dynamic> j)
+      : point = LatLng(_d(j['lat']), _d(j['lng'])),
+        count = (j['count'] as num?)?.toInt() ?? 0,
+        avgSpeed = _d(j['avgSpeed']),
+        jam = j['jam'] == true;
+  final LatLng point;
+  final int count;
+  final double avgSpeed;
+  final bool jam;
+
+  Color get color => jam
+      ? const Color(0xFFEF4444)
+      : avgSpeed < 12
+          ? const Color(0xFFF97316)
+          : avgSpeed < 25
+              ? const Color(0xFFEAB308)
+              : const Color(0xFF22C55E);
+}
+
+class FeedbackItem {
+  FeedbackItem.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        kind = j['kind'] as String? ?? 'other',
+        message = j['message'] as String? ?? '',
+        contact = j['contact'] as String?,
+        status = j['status'] as String? ?? 'open',
+        response = j['response'] as String?,
+        createdAt = (j['createdAt'] as num?)?.toInt() ?? 0;
+  final String id;
+  final String kind;
+  final String message;
+  final String? contact;
+  final String status;
+  final String? response;
+  final int createdAt;
+}

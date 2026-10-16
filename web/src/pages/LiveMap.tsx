@@ -1,0 +1,684 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FeedbackForm } from '../components/FeedbackForm';
+import {
+  IconChat,
+  IconLayers,
+  IconLocate,
+  IconPlus,
+  IconRoute,
+  IconSwap,
+  IconUser,
+  IconVolume,
+  ManeuverIcon,
+  ReportGlyph,
+  TYPE_COLOR,
+} from '../components/Icons';
+import { MapView, type MapViewHandle } from '../components/MapView';
+import { ReportDetail } from '../components/ReportDetail';
+import { ReportForm } from '../components/ReportForm';
+import { SearchBox } from '../components/SearchBox';
+import { Brand, LiveBadge, NavTabs, Prefs } from '../components/TopBar';
+import { Segmented, Sheet, Spinner, useMediaQuery, useToast } from '../components/ui';
+import { api, ApiError, type LatLng, type PlanResult, type Profile, type Report } from '../lib/api';
+import { useApp } from '../lib/app';
+import { fmtAgo, fmtClock, fmtDistance, fmtDuration, haversine } from '../lib/format';
+import { getOnce, useGeolocation } from '../lib/geo';
+import { useI18n } from '../lib/i18n';
+import { useLiveMap } from '../lib/live';
+import { useNavigation } from '../lib/navigation';
+import { getSocket } from '../lib/socket';
+
+type Mode = 'explore' | 'directions' | 'navigate';
+type Endpoint = { text: string; pos: LatLng | null; isMe?: boolean };
+
+export default function LiveMap() {
+  const { t, lang } = useI18n();
+  const toast = useToast();
+  const { config, provider, setProviderId } = useApp();
+  const narrow = useMediaQuery('(max-width: 899px)');
+  const mapRef = useRef<MapViewHandle>(null);
+
+  const [bbox, setBbox] = useState<string | null>(null);
+  const [mode, setMode] = useState<Mode>('explore');
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [follow, setFollow] = useState(false);
+  const [showHeat, setShowHeat] = useState(true);
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [voice, setVoice] = useState(true);
+
+  const [query, setQuery] = useState('');
+  const [from, setFrom] = useState<Endpoint>({ text: '', pos: null, isMe: true });
+  const [to, setTo] = useState<Endpoint>({ text: '', pos: null });
+  const [profile, setProfile] = useState<Profile>('motorbike');
+  const [plan, setPlan] = useState<PlanResult | null>(null);
+  const [selected, setSelected] = useState(0);
+  const [routing, setRouting] = useState(false);
+
+  const [focus, setFocus] = useState<Report | null>(null);
+  const [reportAt, setReportAt] = useState<LatLng | null>(null);
+  const [showReport, setShowReport] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
+  const [showMine, setShowMine] = useState(false);
+  const [ctxMenu, setCtxMenu] = useState<{ p: LatLng; x: number; y: number } | null>(null);
+
+  const { fix, error: geoError } = useGeolocation(true);
+  const { reports, setReports, heat } = useLiveMap(bbox);
+  const reportList = useMemo(() => [...reports.values()], [reports]);
+  const me = fix ? { lat: fix.lat, lng: fix.lng } : null;
+
+  const activeRoute = plan?.routes[selected] ?? null;
+
+  // Shareable deep links: /?to=lat,lng[&from=lat,lng][&profile=car]
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    const parse = (v: string | null) => {
+      const p = v?.split(',').map(Number);
+      return p && p.length === 2 && p.every(Number.isFinite) ? { lat: p[0], lng: p[1] } : null;
+    };
+    const dest = parse(q.get('to'));
+    const orig = parse(q.get('from'));
+    const prof = q.get('profile');
+    if (prof === 'car' || prof === 'motorbike' || prof === 'bicycle' || prof === 'foot') setProfile(prof);
+    if (dest) {
+      setMode('directions');
+      setTo({ pos: dest, text: `${dest.lat.toFixed(5)}, ${dest.lng.toFixed(5)}` });
+      if (orig) setFrom({ pos: orig, text: `${orig.lat.toFixed(5)}, ${orig.lng.toFixed(5)}`, isMe: false });
+    }
+  }, []);
+
+  // ---------- routing ----------
+  const routeAbort = useRef<AbortController | null>(null);
+  const computeRoute = useCallback(
+    async (origin: LatLng, dest: LatLng, prof: Profile, opts: { fit?: boolean; silent?: boolean } = {}) => {
+      routeAbort.current?.abort();
+      const ctrl = new AbortController();
+      routeAbort.current = ctrl;
+      setRouting(true);
+      try {
+        const res = await api.route(origin, dest, prof, ctrl.signal);
+        setPlan(res);
+        setSelected(res.recommendedIndex);
+        if (opts.fit !== false && res.routes[res.recommendedIndex]) mapRef.current?.fitRoute(res.routes[res.recommendedIndex]);
+        return res;
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return null;
+        if (!opts.silent) toast(e instanceof ApiError ? e.message : t('routeFailed'), 'error');
+        return null;
+      } finally {
+        if (routeAbort.current === ctrl) setRouting(false);
+      }
+    },
+    [t, toast],
+  );
+
+  const fromPos = from.isMe ? me : from.pos;
+  useEffect(() => {
+    if (mode !== 'directions' || !fromPos || !to.pos) return;
+    void computeRoute(fromPos, to.pos, profile);
+    // Recompute when endpoints/profile change; GPS jitter alone must not trigger new requests.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, to.pos, profile, from.isMe ? !!me : from.pos]);
+
+  // ---------- navigation ----------
+  const lastReroute = useRef(0);
+  const reroute = useCallback(
+    async (reason: 'off' | 'hazard') => {
+      if (!me || !to.pos || Date.now() - lastReroute.current < 8000) return;
+      lastReroute.current = Date.now();
+      toast(reason === 'off' ? t('offRoute') : t('rerouteHazard'), 'warn');
+      const res = await computeRoute(me, to.pos, profile, { fit: false, silent: true });
+      const r = res?.routes[res.recommendedIndex];
+      if (r) getSocket().emit('nav:start', r.id);
+    },
+    [me, to.pos, profile, computeRoute, toast, t],
+  );
+
+  const nav = useNavigation(mode === 'navigate' ? activeRoute : null, fix, { lang, voice, onOffRoute: () => void reroute('off') });
+
+  useEffect(() => {
+    const s = getSocket();
+    const onSuggest = () => mode === 'navigate' && void reroute('hazard');
+    s.on('reroute:suggested', onSuggest);
+    return () => {
+      s.off('reroute:suggested', onSuggest);
+    };
+  }, [mode, reroute]);
+
+  useEffect(() => {
+    if (nav?.arrived && mode === 'navigate') {
+      toast(t('arrived'), 'ok');
+      stopNav();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nav?.arrived]);
+
+  // Keep the screen on while navigating.
+  useEffect(() => {
+    if (mode !== 'navigate' || !('wakeLock' in navigator)) return;
+    let lock: { release: () => Promise<void> } | null = null;
+    (navigator as unknown as { wakeLock: { request: (t: string) => Promise<typeof lock> } }).wakeLock
+      .request('screen')
+      .then((l) => (lock = l))
+      .catch(() => {});
+    return () => void lock?.release();
+  }, [mode]);
+
+  const startNav = () => {
+    if (!activeRoute) return;
+    if (!me) {
+      toast(t('geoDenied'), 'error');
+      return;
+    }
+    getSocket().emit('nav:start', activeRoute.id);
+    setMode('navigate');
+    setFollow(true);
+    setSheetOpen(false);
+  };
+
+  function stopNav() {
+    getSocket().emit('nav:stop');
+    setMode('directions');
+    setFollow(false);
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+  }
+
+  // ---------- actions ----------
+  const locate = async () => {
+    try {
+      const p = me ?? (await getOnce());
+      mapRef.current?.flyTo({ lat: p.lat, lng: p.lng }, 16);
+      setFollow(mode === 'navigate');
+    } catch {
+      toast(t('geoDenied'), 'error');
+    }
+  };
+
+  const openDirections = (dest?: { pos: LatLng; text: string }, origin?: { pos: LatLng; text: string }) => {
+    setMode('directions');
+    setSheetOpen(true);
+    if (dest) setTo({ pos: dest.pos, text: dest.text });
+    if (origin) setFrom({ pos: origin.pos, text: origin.text, isMe: false });
+  };
+
+  const labelFor = async (p: LatLng) => {
+    try {
+      return (await api.reverse(p)).result?.name ?? `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;
+    } catch {
+      return `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;
+    }
+  };
+
+  const nearby = useMemo(() => {
+    const c = me ?? (bbox ? mapRef.current?.getCenter() : null);
+    if (!c) return reportList.slice(0, 30);
+    return [...reportList].sort((a, b) => haversine(c, a) - haversine(c, b)).slice(0, 30);
+  }, [reportList, me, bbox]);
+
+  if (!config) return <BootScreen />;
+
+  const step = activeRoute && nav ? activeRoute.steps[Math.min(nav.stepIndex + 1, activeRoute.steps.length - 1)] : null;
+  const stepAfter = activeRoute && nav ? activeRoute.steps[nav.stepIndex + 2] : null;
+  const userMarker = fix
+    ? { lat: nav?.snapped?.lat ?? fix.lat, lng: nav?.snapped?.lng ?? fix.lng, heading: fix.heading, accuracy: fix.accuracy }
+    : null;
+
+  return (
+    <div className={`screen mode-${mode} ${sheetOpen ? 'sheet-open' : ''}`}>
+      <MapView
+        ref={mapRef}
+        provider={provider}
+        initial={config.defaultCenter}
+        reports={reportList}
+        heat={heat}
+        showHeat={showHeat}
+        routes={mode === 'explore' ? [] : plan?.routes ?? []}
+        selectedRoute={selected}
+        navigating={mode === 'navigate'}
+        user={userMarker}
+        follow={follow}
+        from={mode === 'directions' ? fromPos : null}
+        to={mode !== 'explore' ? to.pos : null}
+        focusReportId={focus?.id}
+        onMoveEnd={(b) => setBbox(b)}
+        onUserPan={() => setFollow(false)}
+        onReportClick={(r) => setFocus(r)}
+        onRouteClick={(i) => setSelected(i)}
+        onMapClick={() => {
+          setCtxMenu(null);
+          setLayersOpen(false);
+        }}
+        onContextMenu={(p, s) => setCtxMenu({ p, x: s.x, y: s.y })}
+      />
+
+      {mode !== 'navigate' && (
+        <header className="topbar">
+          <Brand />
+          {!narrow && <NavTabs />}
+          <div className="topbar__right">
+            <LiveBadge />
+            <Prefs />
+          </div>
+        </header>
+      )}
+
+      {mode !== 'navigate' && (
+        <aside className={`panel ${sheetOpen ? 'is-open' : ''}`}>
+          {narrow && <button className="panel__grab" aria-label="Toggle panel" onClick={() => setSheetOpen((o) => !o)} />}
+          {mode === 'explore' ? (
+            <>
+              <div className="panel__search">
+                <SearchBox
+                  value={query}
+                  near={me ?? undefined}
+                  placeholder={t('searchPlaceholder')}
+                  onChange={setQuery}
+                  onPick={(p) => {
+                    setQuery(p.name);
+                    mapRef.current?.flyTo(p, 16);
+                    openDirections({ pos: p, text: p.name });
+                  }}
+                />
+                <button className="btn btn--primary btn--icon" onClick={() => openDirections()} aria-label={t('directions')} title={t('directions')}>
+                  <IconRoute size={20} />
+                </button>
+              </div>
+              <section className="panel__section" onClick={() => narrow && !sheetOpen && setSheetOpen(true)}>
+                <h3 className="section-title">
+                  {t('nearbyAlerts')} <span className="count">{reportList.length}</span>
+                </h3>
+                {nearby.length === 0 ? (
+                  <p className="empty">{t('noAlerts')}</p>
+                ) : (
+                  <ul className="alert-list">
+                    {nearby.map((r) => (
+                      <li key={r.id}>
+                        <button
+                          className="alert-row"
+                          style={{ ['--c' as string]: TYPE_COLOR[r.type] }}
+                          onClick={() => {
+                            setFocus(r);
+                            mapRef.current?.flyTo(r, 16);
+                          }}
+                        >
+                          <span className="alert-row__icon">
+                            <ReportGlyph type={r.type} size={18} />
+                          </span>
+                          <span className="alert-row__text">
+                            <b>{r.title}</b>
+                            <small>
+                              {lang === 'vi' ? config.reportTypes[r.type].label : config.reportTypes[r.type].labelEn} · {fmtAgo(r.createdAt, lang)}
+                              {me ? ` · ${fmtDistance(haversine(me, r), lang)}` : ''}
+                            </small>
+                          </span>
+                          {r.severity === 'high' && <span className="sev-dot" />}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </>
+          ) : (
+            <DirectionsPanel
+              from={from}
+              to={to}
+              me={me}
+              profile={profile}
+              plan={plan}
+              selected={selected}
+              routing={routing}
+              hazards={plan?.hazards ?? []}
+              onFrom={setFrom}
+              onTo={setTo}
+              onProfile={setProfile}
+              onSelect={(i) => {
+                setSelected(i);
+                if (plan?.routes[i]) mapRef.current?.fitRoute(plan.routes[i]);
+              }}
+              onSwap={() => {
+                const f = { ...from, pos: from.isMe ? me : from.pos, text: from.isMe ? t('myLocation') : from.text };
+                setFrom({ ...to, isMe: false });
+                setTo({ text: f.text, pos: f.pos });
+              }}
+              onClose={() => {
+                setMode('explore');
+                setPlan(null);
+              }}
+              onStart={startNav}
+            />
+          )}
+        </aside>
+      )}
+
+      {mode === 'navigate' && activeRoute && (
+        <>
+          <div className="nav-hud" role="status" aria-live="polite">
+            <div className="nav-hud__icon">
+              <ManeuverIcon maneuver={step?.maneuver ?? 'straight'} size={44} />
+            </div>
+            <div className="nav-hud__text">
+              <span className="nav-hud__dist">{nav ? fmtDistance(nav.distToManeuver, lang) : '—'}</span>
+              <span className="nav-hud__instr">{step?.instruction ?? activeRoute.steps[0]?.instruction}</span>
+            </div>
+            {stepAfter && (
+              <div className="nav-hud__then">
+                <span>{t('thenStep')}</span>
+                <ManeuverIcon maneuver={stepAfter.maneuver} size={20} />
+              </div>
+            )}
+          </div>
+          <div className="nav-bar">
+            <div className="nav-bar__eta">
+              <b>{fmtDuration(nav?.remainingDuration ?? activeRoute.duration, lang)}</b>
+              <span>
+                {fmtDistance(nav?.remainingDistance ?? activeRoute.distance, lang)} · {t('arriveAt')}{' '}
+                {fmtClock(Date.now() + (nav?.remainingDuration ?? activeRoute.duration) * 1000, lang)}
+              </span>
+            </div>
+            <button className="icon-btn icon-btn--lg" onClick={() => setVoice((v) => !v)} aria-label={voice ? t('voiceOff') : t('voiceOn')}>
+              <IconVolume off={!voice} />
+            </button>
+            <button className="btn btn--danger" onClick={stopNav}>
+              {t('stopNav')}
+            </button>
+          </div>
+        </>
+      )}
+
+      <div className="fabs">
+        <div className="fab-stack">
+          <button className="fab" onClick={() => setLayersOpen((o) => !o)} aria-label={t('layers')} title={t('layers')}>
+            <IconLayers />
+          </button>
+          {layersOpen && (
+            <div className="popover popover--layers">
+              <h4>{t('mapProvider')}</h4>
+              {config.providers.map((p) => (
+                <label key={p.id} className="radio-row">
+                  <input type="radio" name="prov" checked={provider?.id === p.id} onChange={() => setProviderId(p.id)} />
+                  <span>{p.name}</span>
+                </label>
+              ))}
+              <h4>{t('layers')}</h4>
+              <label className="radio-row">
+                <input type="checkbox" checked={showHeat} onChange={(e) => setShowHeat(e.target.checked)} />
+                <span>{t('trafficLayer')}</span>
+              </label>
+            </div>
+          )}
+          <button className={`fab ${follow ? 'is-on' : ''}`} onClick={locate} aria-label={t('locate')} title={t('locate')}>
+            <IconLocate />
+          </button>
+          {mode !== 'navigate' && (
+            <>
+              <button className="fab" onClick={() => setShowMine(true)} aria-label={t('myContrib')} title={t('myContrib')}>
+                <IconUser />
+              </button>
+              <button className="fab" onClick={() => setShowFeedback(true)} aria-label={t('feedback')} title={t('feedback')}>
+                <IconChat />
+              </button>
+            </>
+          )}
+        </div>
+        <button
+          className="fab fab--report"
+          onClick={() => {
+            setReportAt(me ?? mapRef.current?.getCenter() ?? null);
+            setShowReport(true);
+          }}
+          aria-label={t('report')}
+        >
+          <IconPlus size={26} />
+          <span>{t('report')}</span>
+        </button>
+      </div>
+
+      {geoError && mode === 'navigate' && <div className="banner banner--warn">{t('geoDenied')}</div>}
+
+      {ctxMenu && (
+        <div className="ctx" style={{ left: ctxMenu.x, top: ctxMenu.y }}>
+          <button
+            onClick={async () => {
+              const p = ctxMenu.p;
+              setCtxMenu(null);
+              openDirections(undefined, { pos: p, text: await labelFor(p) });
+            }}
+          >
+            {t('setAsFrom')}
+          </button>
+          <button
+            onClick={async () => {
+              const p = ctxMenu.p;
+              setCtxMenu(null);
+              openDirections({ pos: p, text: await labelFor(p) });
+            }}
+          >
+            {t('setAsTo')}
+          </button>
+          <button
+            onClick={() => {
+              setReportAt(ctxMenu.p);
+              setCtxMenu(null);
+              setShowReport(true);
+            }}
+          >
+            {t('reportHere')}
+          </button>
+        </div>
+      )}
+
+      {focus && (
+        <div className="float-card">
+          <ReportDetail
+            report={reports.get(focus.id) ?? focus}
+            config={config}
+            myPos={me}
+            onClose={() => setFocus(null)}
+            onUpdated={(r) => {
+              setReports((prev) => {
+                const next = new Map(prev);
+                if (r.status === 'active') next.set(r.id, r);
+                else next.delete(r.id);
+                return next;
+              });
+              setFocus(r.status === 'active' ? r : null);
+            }}
+          />
+        </div>
+      )}
+
+      {showReport && (
+        <Sheet title={t('reportTitle')} onClose={() => setShowReport(false)}>
+          <ReportForm
+            config={config}
+            location={reportAt}
+            line={[]}
+            reporterPos={me}
+            allowedTypes={['construction', 'metro_works', 'closure', 'jam', 'accident', 'flood', 'hazard', 'police']}
+            onDone={() => setShowReport(false)}
+          />
+        </Sheet>
+      )}
+      {showFeedback && (
+        <Sheet title={t('feedbackTitle')} onClose={() => setShowFeedback(false)}>
+          <FeedbackForm at={me} onDone={() => setShowFeedback(false)} />
+        </Sheet>
+      )}
+      {showMine && <MyContributions onClose={() => setShowMine(false)} />}
+      {narrow && mode !== 'navigate' && (
+        <div className="bottom-tabs">
+          <NavTabs />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DirectionsPanel(props: {
+  from: Endpoint;
+  to: Endpoint;
+  me: LatLng | null;
+  profile: Profile;
+  plan: PlanResult | null;
+  selected: number;
+  routing: boolean;
+  hazards: Report[];
+  onFrom: (e: Endpoint) => void;
+  onTo: (e: Endpoint) => void;
+  onProfile: (p: Profile) => void;
+  onSelect: (i: number) => void;
+  onSwap: () => void;
+  onClose: () => void;
+  onStart: () => void;
+}) {
+  const { t, lang } = useI18n();
+  const { from, to, plan } = props;
+  return (
+    <div className="directions">
+      <div className="directions__head">
+        <h3>{t('directions')}</h3>
+        <button className="btn btn--ghost btn--sm" onClick={props.onClose}>
+          {t('close')}
+        </button>
+      </div>
+      <div className="od">
+        <div className="od__fields">
+          <SearchBox
+            dot="from"
+            value={from.isMe ? t('myLocation') : from.text}
+            near={props.me}
+            placeholder={t('from')}
+            onChange={(text) => props.onFrom({ text, pos: null, isMe: false })}
+            onPick={(p) => props.onFrom({ text: p.name, pos: p, isMe: false })}
+            onUseMyLocation={() => props.onFrom({ text: '', pos: null, isMe: true })}
+          />
+          <SearchBox
+            dot="to"
+            value={to.text}
+            near={props.me}
+            placeholder={t('to')}
+            autoFocus={!to.pos}
+            onChange={(text) => props.onTo({ text, pos: null })}
+            onPick={(p) => props.onTo({ text: p.name, pos: p })}
+          />
+        </div>
+        <button className="icon-btn" onClick={props.onSwap} aria-label={t('swap')} title={t('swap')}>
+          <IconSwap />
+        </button>
+      </div>
+      <Segmented
+        size="sm"
+        value={props.profile}
+        onChange={props.onProfile}
+        options={(['motorbike', 'car', 'bicycle', 'foot'] as Profile[]).map((p) => ({ value: p, label: t(`profile_${p}`) }))}
+      />
+
+      {props.routing && (
+        <p className="hint">
+          <Spinner /> {t('computing')}
+        </p>
+      )}
+
+      {plan && (
+        <>
+          <ul className="route-list">
+            {plan.routes.map((r, i) => (
+              <li key={r.id}>
+                <button className={`route-card ${i === props.selected ? 'is-on' : ''}`} onClick={() => props.onSelect(i)}>
+                  <div className="route-card__top">
+                    <b className="route-card__time">{fmtDuration(r.duration, lang)}</b>
+                    <span className="route-card__dist">{fmtDistance(r.distance, lang)}</span>
+                    {i === plan.recommendedIndex && <span className="tag tag--rec">{t('recommended')}</span>}
+                  </div>
+                  <span className="route-card__label">{r.label}</span>
+                  <div className="route-card__meta">
+                    {r.crowd.othersOnRoute > 0 && (
+                      <span>
+                        {r.crowd.othersOnRoute} {t('othersOnRoute')}
+                      </span>
+                    )}
+                    {r.hazardReportIds.length > 0 && (
+                      <span className="warn">
+                        {r.hazardReportIds.length} {t('hazardsOnRoute')}
+                      </span>
+                    )}
+                    {r.passesClosure && <span className="danger">{t('passesClosure')}</span>}
+                    {r.duration > r.durationFreeFlow * 1.15 && <span className="slow">+{fmtDuration(r.duration - r.durationFreeFlow, lang)}</span>}
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {plan.recommendedIndex !== 0 && <p className="hint hint--info">{t('recommendedWhy')}</p>}
+          <button className="btn btn--primary btn--block btn--lg" onClick={props.onStart}>
+            <IconRoute size={20} /> {t('startNav')}
+          </button>
+          {plan.routes[props.selected] && (
+            <ol className="steps">
+              {plan.routes[props.selected].steps.map((s, i) => (
+                <li key={i}>
+                  <ManeuverIcon maneuver={s.maneuver} size={20} />
+                  <span>{s.instruction}</span>
+                  {s.distance > 0 && <small>{fmtDistance(s.distance, lang)}</small>}
+                </li>
+              ))}
+            </ol>
+          )}
+          <p className="muted tiny">
+            A* · {t('routeComputed')} {plan.computeMs} ms
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function MyContributions({ onClose }: { onClose: () => void }) {
+  const { t, lang } = useI18n();
+  const [data, setData] = useState<Awaited<ReturnType<typeof api.me>> | null>(null);
+  useEffect(() => {
+    api.me().then(setData).catch(() => {});
+  }, []);
+  return (
+    <Sheet title={t('myContrib')} onClose={onClose}>
+      {!data ? (
+        <Spinner size={22} />
+      ) : (
+        <div className="mine">
+          <div className="trust">
+            <span>{t('trust')}</span>
+            <div className="meter">
+              <i style={{ width: `${Math.round(data.device.trust * 100)}%` }} />
+            </div>
+            <b>{Math.round(data.device.trust * 100)}%</b>
+          </div>
+          <ul className="alert-list">
+            {data.reports.map((r) => (
+              <li key={r.id} className="alert-row alert-row--static" style={{ ['--c' as string]: TYPE_COLOR[r.type] }}>
+                <span className="alert-row__icon">
+                  <ReportGlyph type={r.type} size={18} />
+                </span>
+                <span className="alert-row__text">
+                  <b>{r.title}</b>
+                  <small>{fmtAgo(r.createdAt, lang)}</small>
+                </span>
+                <span className={`chip chip--${r.status}`}>{t(`status_${r.status}` as 'status_active')}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+export function BootScreen() {
+  const { configError } = useApp();
+  return (
+    <div className="boot">
+      <Brand />
+      <Spinner size={22} />
+      {configError && <p className="muted">{configError}</p>}
+    </div>
+  );
+}

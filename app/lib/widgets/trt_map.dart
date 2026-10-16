@@ -1,0 +1,324 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart' hide Path;
+
+import '../core/location.dart';
+import '../core/models.dart';
+import '../core/services.dart';
+import '../ui/theme.dart';
+
+/// Shared map used by the live map, editor and moderator screens.
+class TrtMap extends StatelessWidget {
+  const TrtMap({
+    super.key,
+    required this.controller,
+    required this.center,
+    this.zoom = 13,
+    this.reports = const [],
+    this.pending = const [],
+    this.heat = const [],
+    this.routes = const [],
+    this.selectedRoute = 0,
+    this.navigating = false,
+    this.user,
+    this.userOverride,
+    this.from,
+    this.to,
+    this.draftPoint,
+    this.draftLine = const [],
+    this.onTap,
+    this.onLongPress,
+    this.onMoved,
+    this.onReportTap,
+    this.onRouteTap,
+    this.onUserGesture,
+  });
+
+  final MapController controller;
+  final LatLng center;
+  final double zoom;
+  final List<Report> reports;
+  final List<Report> pending;
+  final List<HeatCell> heat;
+  final List<PlannedRoute> routes;
+  final int selectedRoute;
+  final bool navigating;
+  final Fix? user;
+  final LatLng? userOverride;
+  final LatLng? from;
+  final LatLng? to;
+  final LatLng? draftPoint;
+  final List<LatLng> draftLine;
+  final void Function(LatLng)? onTap;
+  final void Function(LatLng)? onLongPress;
+  final void Function(String bbox)? onMoved;
+  final void Function(Report)? onReportTap;
+  final void Function(int)? onRouteTap;
+  final VoidCallback? onUserGesture;
+
+  static String bboxOf(MapCamera c) {
+    final b = c.visibleBounds;
+    return [b.west, b.south, b.east, b.north].map((v) => v.toStringAsFixed(5)).join(',');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final services = ServicesScope.of(context);
+    final brightness = Theme.of(context).brightness;
+    final provider = services.provider(brightness);
+    final sel = routes.isEmpty ? null : routes[selectedRoute.clamp(0, routes.length - 1)];
+
+    return FlutterMap(
+      mapController: controller,
+      options: MapOptions(
+        initialCenter: center,
+        initialZoom: zoom,
+        minZoom: 3,
+        maxZoom: provider?.maxZoom ?? 19,
+        backgroundColor: brightness == Brightness.dark ? const Color(0xFF0E1525) : const Color(0xFFE8ECF4),
+        interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
+        onTap: onTap == null ? null : (_, p) => onTap!(p),
+        onLongPress: onLongPress == null ? null : (_, p) => onLongPress!(p),
+        onMapReady: () => onMoved?.call(bboxOf(controller.camera)),
+        onPositionChanged: (camera, hasGesture) {
+          if (hasGesture) onUserGesture?.call();
+        },
+        onMapEvent: (e) {
+          if (e is MapEventMoveEnd || e is MapEventFlingAnimationEnd || e is MapEventDoubleTapZoomEnd || e is MapEventScrollWheelZoom) {
+            onMoved?.call(bboxOf(e.camera));
+          }
+        },
+      ),
+      children: [
+        if (provider != null)
+          TileLayer(
+            key: ValueKey(provider.id),
+            urlTemplate: provider.url,
+            subdomains: provider.subdomains.isEmpty ? const ['a', 'b', 'c'] : provider.subdomains,
+            userAgentPackageName: 'vn.trackerrt.app',
+            maxNativeZoom: provider.maxZoom.toInt(),
+            tileSize: provider.tileSize,
+            zoomOffset: provider.zoomOffset,
+            tileBuilder: provider.dark ? _darkTiles : null,
+            keepBuffer: 4,
+          ),
+        if (heat.isNotEmpty)
+          CircleLayer(
+            circles: [
+              for (final c in heat)
+                CircleMarker(
+                  point: c.point,
+                  radius: 90 + (c.count.clamp(0, 20) * 6).toDouble(),
+                  useRadiusInMeter: true,
+                  color: c.color.withValues(alpha: 0.28),
+                ),
+            ],
+          ),
+        PolylineLayer(
+          polylines: [
+            for (final r in reports)
+              if (r.line != null && r.line!.length >= 2)
+                Polyline(points: r.line!, strokeWidth: 6, color: Brand.typeColor(r.type).withValues(alpha: 0.8)),
+            for (var i = 0; i < routes.length; i++)
+              if (i != selectedRoute)
+                Polyline(
+                  points: routes[i].geometry,
+                  strokeWidth: 6,
+                  color: const Color(0xFF94A3B8),
+                  borderStrokeWidth: 2,
+                  borderColor: const Color(0x55000000),
+                ),
+            if (sel != null)
+              Polyline(
+                points: sel.geometry,
+                strokeWidth: navigating ? 9 : 7,
+                color: Brand.blue,
+                borderStrokeWidth: 3,
+                borderColor: const Color(0xAA0B1220),
+              ),
+            if (draftLine.length >= 2) Polyline(points: draftLine, strokeWidth: 5, color: Brand.amber),
+          ],
+        ),
+        MarkerLayer(
+          markers: [
+            for (final r in pending) _reportMarker(r, pending: true),
+            for (final r in reports) _reportMarker(r),
+            for (final p in draftLine)
+              Marker(
+                point: p,
+                width: 14,
+                height: 14,
+                child: Container(
+                  decoration: BoxDecoration(color: Brand.amber, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+                ),
+              ),
+            if (draftPoint != null)
+              Marker(
+                  point: draftPoint!,
+                  width: 40,
+                  height: 48,
+                  alignment: Alignment.topCenter,
+                  child: const _Pin(color: Brand.amber, icon: Icons.add_location_alt_rounded)),
+            if (from != null) Marker(point: from!, width: 24, height: 24, child: const _Endpoint(color: Brand.blue)),
+            if (to != null) Marker(point: to!, width: 24, height: 24, child: const _Endpoint(color: Brand.danger)),
+            if (user != null)
+              Marker(
+                point: userOverride ?? user!.point,
+                width: 48,
+                height: 48,
+                child: _UserDot(heading: user!.heading),
+              ),
+          ],
+        ),
+        RichAttributionWidget(
+          alignment: AttributionAlignment.bottomLeft,
+          attributions: [TextSourceAttribution(provider?.attribution ?? '© OpenStreetMap contributors')],
+        ),
+      ],
+    );
+  }
+
+  Marker _reportMarker(Report r, {bool pending = false}) => Marker(
+        point: r.point,
+        width: 40,
+        height: 48,
+        alignment: Alignment.topCenter,
+        child: GestureDetector(
+          onTap: () => onReportTap?.call(r),
+          child: _Pin(
+              color: pending ? const Color(0xFF94A3B8) : Brand.typeColor(r.type), icon: Brand.typeIcon(r.type), ring: r.severity == 'high'),
+        ),
+      );
+}
+
+/// Dark basemap from standard tiles: invert → hue-rotate(180°) → saturate(0.6) → brightness(0.9).
+/// Same recipe as the web app's `.tiles-dark` CSS filter, so both clients look alike.
+final ColorFilter _darkFilter = ColorFilter.matrix(_buildDarkMatrix());
+
+List<double> _buildDarkMatrix() {
+  // Hue-rotate(180°) per the CSS filter spec; rows sum to 1.
+  const h = [
+    [-0.574, 1.430, 0.144],
+    [0.426, 0.430, 0.144],
+    [0.426, 1.430, -0.856],
+  ];
+  const s = 0.6;
+  final sat = [
+    [0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s],
+    [0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s],
+    [0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s],
+  ];
+  const brightness = 0.9;
+  // M = brightness * sat * h * invert, where invert(x) = 255 - x  =>  linear part -(sat*h), offset 255*(row sums).
+  final out = <double>[];
+  for (var r = 0; r < 3; r++) {
+    final row = List<double>.filled(3, 0);
+    for (var c = 0; c < 3; c++) {
+      for (var k = 0; k < 3; k++) {
+        row[c] += sat[r][k] * h[k][c];
+      }
+    }
+    final rowSum = row.reduce((a, b) => a + b);
+    out.addAll([-row[0] * brightness, -row[1] * brightness, -row[2] * brightness, 0, 255 * rowSum * brightness]);
+  }
+  out.addAll([0, 0, 0, 1, 0]);
+  return out;
+}
+
+Widget _darkTiles(BuildContext context, Widget tileWidget, TileImage tile) => ColorFiltered(colorFilter: _darkFilter, child: tileWidget);
+
+class _Pin extends StatelessWidget {
+  const _Pin({required this.color, required this.icon, this.ring = false});
+  final Color color;
+  final IconData icon;
+  final bool ring;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 2.5),
+            boxShadow: [
+              if (ring) BoxShadow(color: color.withValues(alpha: 0.45), spreadRadius: 4),
+              const BoxShadow(color: Color(0x55000000), blurRadius: 8, offset: Offset(0, 3)),
+            ],
+          ),
+          child: Icon(icon, color: Colors.white, size: 19),
+        ),
+        CustomPaint(size: const Size(12, 8), painter: _TipPainter(color)),
+      ],
+    );
+  }
+}
+
+class _TipPainter extends CustomPainter {
+  _TipPainter(this.color);
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width / 2, size.height)
+      ..close();
+    canvas.drawPath(path, Paint()..color = Colors.white);
+    final inner = Path()
+      ..moveTo(2.5, 0)
+      ..lineTo(size.width - 2.5, 0)
+      ..lineTo(size.width / 2, size.height - 3)
+      ..close();
+    canvas.drawPath(inner, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_TipPainter old) => old.color != color;
+}
+
+class _Endpoint extends StatelessWidget {
+  const _Endpoint({required this.color});
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 4),
+          boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 8)],
+        ),
+      );
+}
+
+class _UserDot extends StatelessWidget {
+  const _UserDot({required this.heading});
+  final double heading;
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        if (heading > 0)
+          Transform.rotate(
+            angle: heading * 3.1415926 / 180,
+            child: const Icon(Icons.navigation_rounded, size: 44, color: Color(0x552563EB)),
+          ),
+        Container(
+          width: 20,
+          height: 20,
+          decoration: BoxDecoration(
+            color: Brand.blue,
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 3),
+            boxShadow: [BoxShadow(color: Brand.blue.withValues(alpha: 0.25), spreadRadius: 7)],
+          ),
+        ),
+      ],
+    );
+  }
+}

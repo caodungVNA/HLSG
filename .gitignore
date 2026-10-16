@@ -1,0 +1,34 @@
+# secrets
+.env
+**/key.properties
+**/*.jks
+**/*.keystore
+
+# node
+node_modules/
+server/dist/
+server/data/
+server/data-test/
+web/dist/
+
+# flutter / dart
+app/.dart_tool/
+app/build/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/android/local.properties
+app/android/.gradle/
+app/ios/Pods/
+app/ios/Flutter/ephemeral/
+app/macos/Flutter/ephemeral/
+app/linux/flutter/ephemeral/
+app/windows/flutter/ephemeral/
+
+# wear os / gradle
+wear/.gradle/
+wear/build/
+wear/app/build/
+wear/local.properties
+.idea/
+*.iml
+.DS_Store

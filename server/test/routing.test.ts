@@ -1,0 +1,172 @@
+import './setup.ts';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { astar, MinHeap } from '../src/routing/astar.ts';
+import { buildGraph, HW_INDEX, snap, type WayRec } from '../src/routing/graph.ts';
+import { planRoutes, RouteError } from '../src/routing/router.ts';
+import { TrafficState } from '../src/routing/traffic.ts';
+import { haversine } from '../src/geo.ts';
+import type { Report } from '../src/types.ts';
+
+const BASE_LAT = 10.77;
+const BASE_LNG = 106.69;
+const STEP = 0.002; // ~220 m
+
+/** n x n street grid; every row and column is a two-way residential street. */
+function gridWays(n: number, opts: { primaryRow?: number; onewayCol?: number } = {}): WayRec[] {
+  const ways: WayRec[] = [];
+  const nodeId = (r: number, c: number) => r * 1000 + c + 1;
+  let id = 1;
+  for (let r = 0; r < n; r++) {
+    const nodes: number[] = [];
+    const coords: number[] = [];
+    for (let c = 0; c < n; c++) {
+      nodes.push(nodeId(r, c));
+      coords.push(BASE_LAT + r * STEP, BASE_LNG + c * STEP);
+    }
+    ways.push({
+      id: id++,
+      nodes,
+      coords,
+      hw: HW_INDEX.get(r === opts.primaryRow ? 'primary' : 'residential')!,
+      oneway: 0,
+      maxspeed: 0,
+      name: `Row ${r}`,
+      access: 0,
+    });
+  }
+  for (let c = 0; c < n; c++) {
+    const nodes: number[] = [];
+    const coords: number[] = [];
+    for (let r = 0; r < n; r++) {
+      nodes.push(nodeId(r, c));
+      coords.push(BASE_LAT + r * STEP, BASE_LNG + c * STEP);
+    }
+    ways.push({
+      id: id++,
+      nodes,
+      coords,
+      hw: HW_INDEX.get('residential')!,
+      oneway: c === opts.onewayCol ? 1 : 0,
+      maxspeed: 0,
+      name: `Col ${c}`,
+      access: 0,
+    });
+  }
+  return ways;
+}
+
+const P = (r: number, c: number) => ({ lat: BASE_LAT + r * STEP, lng: BASE_LNG + c * STEP });
+
+test('MinHeap pops in ascending order', () => {
+  const h = new MinHeap(2);
+  const vals = [5, 1, 9, 3, 7, 2, 8];
+  vals.forEach((v) => h.push(v, v));
+  const out: number[] = [];
+  while (h.size) out.push(h.pop());
+  assert.deepEqual(out, [...vals].sort((a, b) => a - b));
+});
+
+test('graph compresses to junctions', () => {
+  const g = buildGraph(gridWays(5));
+  assert.equal(g.nodeCount, 25);
+  assert.equal(g.segCount, 2 * 5 * 4);
+});
+
+test('A* finds the same optimum as Dijkstra (h = 0)', () => {
+  const g = buildGraph(gridWays(8));
+  const cost = (seg: number) => g.segLen[seg];
+  const src = 0;
+  for (const dst of [7, 27, 63, 44]) {
+    const tgt = { lat: g.lat[dst], lng: g.lng[dst] };
+    const a = astar(g, [{ node: src, cost: 0 }], [{ node: dst, cost: 0 }], cost, tgt, 1)!;
+    const d = astar(g, [{ node: src, cost: 0 }], [{ node: dst, cost: 0 }], cost, tgt, Infinity)!;
+    assert.ok(Math.abs(a.cost - d.cost) < 1e-6, `dst ${dst}`);
+    assert.ok(a.expanded <= d.expanded, 'heuristic should not expand more than Dijkstra');
+    const manhattan = haversine(g.lat[src], g.lng[src], g.lat[src], g.lng[dst]) + haversine(g.lat[src], g.lng[dst], g.lat[dst], g.lng[dst]);
+    assert.ok(Math.abs(a.cost - manhattan) < 2, 'grid shortest path equals manhattan distance');
+  }
+});
+
+test('snap projects onto the nearest segment', () => {
+  const g = buildGraph(gridWays(4));
+  const s = snap(g, BASE_LAT + 0.00005, BASE_LNG + STEP * 0.5, 'car')!;
+  assert.ok(s.dist < 10);
+  assert.ok(Math.abs(s.along - g.segLen[s.seg] / 2) < 5);
+});
+
+test('planRoutes returns alternatives and localized steps', () => {
+  const g = buildGraph(gridWays(8, { primaryRow: 4 }));
+  const t = new TrafficState();
+  t.attach(g);
+  t.recomputePenalties([]);
+  const res = planRoutes(g, t, P(0, 0), P(7, 7), { profile: 'car', alternatives: 3, random: () => 0, lang: 'en' });
+  assert.ok(res.routes.length >= 2, 'expected at least one alternative');
+  assert.ok(res.routes[0].duration <= res.routes[1].duration);
+  assert.equal(res.routes[0].steps.at(-1)!.maneuver, 'arrive');
+  assert.match(res.routes[0].steps[0].instruction, /^Head out on/);
+  const sum = res.shares.reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(sum - 1) < 0.01);
+});
+
+test('oneway streets are respected for vehicles but not pedestrians', () => {
+  const g = buildGraph(gridWays(3, { onewayCol: 1 }));
+  const t = new TrafficState();
+  t.attach(g);
+  t.recomputePenalties([]);
+  // Col 1 is oneway northbound (row 0 -> row 2). Going south along it must detour for cars.
+  const car = planRoutes(g, t, P(2, 1), P(0, 1), { profile: 'car', alternatives: 1 });
+  const foot = planRoutes(g, t, P(2, 1), P(0, 1), { profile: 'foot', alternatives: 1 });
+  assert.ok(car.routes[0].distance > foot.routes[0].distance + 300);
+});
+
+test('active construction report pushes the route away and is listed as a hazard', () => {
+  const g = buildGraph(gridWays(6));
+  const t = new TrafficState();
+  t.attach(g);
+  const now = Date.now();
+  const block: Report = {
+    id: 'r1', deviceId: 'd', type: 'closure', lat: P(0, 2.5).lat, lng: P(0, 2.5).lng, line: null, title: 'closed',
+    description: '', photos: [], photoHashes: [], severity: 'high', status: 'active', verifiedBy: 'mod', ai: null, flags: [],
+    upvotes: 0, downvotes: 0, score: 0, reporterLat: null, reporterLng: null, createdAt: now, updatedAt: now, expiresAt: null,
+    reviewedBy: 'm', reviewNote: null, source: 'user',
+  };
+  const before = planRoutes(g, t, P(0, 0), P(0, 5), { profile: 'motorbike', alternatives: 1 });
+  t.recomputePenalties([block]);
+  const after = planRoutes(g, t, P(0, 0), P(0, 5), { profile: 'motorbike', alternatives: 1 });
+  assert.ok(after.routes[0].distance > before.routes[0].distance, 'should detour around closure');
+  assert.equal(after.routes[0].passesClosure, false);
+});
+
+test('crowded segments raise ETA (BPR) and shift recommendation', () => {
+  const g = buildGraph(gridWays(6));
+  const t = new TrafficState();
+  t.attach(g);
+  t.recomputePenalties([]);
+  const first = planRoutes(g, t, P(0, 0), P(0, 5), { profile: 'car', alternatives: 1 });
+  const id = first.routes[0].id;
+  // Simulate 40 devices navigating the same route
+  for (let i = 0; i < 40; i++) t.startNav(`dev${i}`, id, routeKeys(g, first.routes[0].geometry));
+  t.refresh();
+  const crowded = planRoutes(g, t, P(0, 0), P(0, 5), { profile: 'car', alternatives: 1 });
+  assert.ok(crowded.routes[0].duration >= first.routes[0].duration);
+});
+
+function routeKeys(g: ReturnType<typeof buildGraph>, geometry: [number, number][]) {
+  const keys = new Set<string>();
+  for (const [lat, lng] of geometry) {
+    const s = snap(g, lat, lng, null, 5);
+    if (s) keys.add(g.segKey[s.seg]);
+  }
+  return [...keys];
+}
+
+test('routing far outside the graph reports a clear error', () => {
+  const g = buildGraph(gridWays(3));
+  const t = new TrafficState();
+  t.attach(g);
+  assert.throws(
+    () => planRoutes(g, t, { lat: 21.0, lng: 105.8 }, P(1, 1), { profile: 'car' }),
+    (e: unknown) => e instanceof RouteError && e.code === 'NO_ROAD_NEAR_START',
+  );
+});

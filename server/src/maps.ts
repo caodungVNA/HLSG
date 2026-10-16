@@ -1,0 +1,265 @@
+import { config } from './config.js';
+
+export interface TileProvider {
+  id: string;
+  name: string;
+  url: string;
+  attribution: string;
+  maxZoom: number;
+  subdomains?: string[];
+  tileSize?: number;
+  zoomOffset?: number;
+  /** Render with a dark-mode filter on the client (for providers without a native dark style). */
+  dark?: boolean;
+}
+
+let googleSession: { token: string; expiry: number } | null = null;
+
+async function googleTileSession(): Promise<string | null> {
+  if (!config.googleMapsKey) return null;
+  if (googleSession && googleSession.expiry > Date.now() + 3_600_000) return googleSession.token;
+  try {
+    const res = await fetch(`https://tile.googleapis.com/v1/createSession?key=${encodeURIComponent(config.googleMapsKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mapType: 'roadmap', language: 'vi-VN', region: 'VN' }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const j = (await res.json()) as { session: string; expiry: string };
+    googleSession = { token: j.session, expiry: Number(j.expiry) * 1000 };
+    return googleSession.token;
+  } catch (err) {
+    console.warn('[maps] Google Map Tiles session failed:', (err as Error).message);
+    return null;
+  }
+}
+
+/** Tile providers available to clients. API keys are only exposed for providers whose tiles require them client-side. */
+export async function tileProviders(): Promise<TileProvider[]> {
+  // Key-free defaults. For heavy production traffic, point OSM_TILE_URL at your own tile server or a paid CDN
+  // (the public OSM tile servers have a fair-use policy).
+  const osmUrl = process.env.OSM_TILE_URL?.trim() || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  const list: TileProvider[] = [
+    {
+      id: 'osm',
+      name: 'OpenStreetMap',
+      url: osmUrl,
+      attribution: '© OpenStreetMap contributors',
+      maxZoom: 19,
+    },
+    {
+      id: 'osm-dark',
+      name: 'OpenStreetMap (dark)',
+      url: osmUrl,
+      attribution: '© OpenStreetMap contributors',
+      maxZoom: 19,
+      dark: true,
+    },
+    {
+      id: 'osm-hot',
+      name: 'OpenStreetMap Humanitarian',
+      url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+      subdomains: ['a', 'b', 'c'],
+      attribution: '© OpenStreetMap contributors, Tiles © HOT / OSM France',
+      maxZoom: 19,
+    },
+    {
+      id: 'esri',
+      name: 'Esri World Street Map',
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+      attribution: 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors',
+      maxZoom: 19,
+    },
+  ];
+  if (process.env.CARTO_TILE_URL) {
+    list.push({ id: 'carto', name: 'CARTO', url: process.env.CARTO_TILE_URL, attribution: '© OpenStreetMap © CARTO', maxZoom: 20 });
+  }
+  if (config.mapboxToken) {
+    list.push({
+      id: 'mapbox',
+      name: 'Mapbox Streets',
+      url: `https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/512/{z}/{x}/{y}@2x?access_token=${config.mapboxToken}`,
+      attribution: '© Mapbox © OpenStreetMap',
+      maxZoom: 22,
+      tileSize: 512,
+      zoomOffset: -1,
+    });
+    list.push({
+      id: 'mapbox-traffic',
+      name: 'Mapbox Navigation (ngày)',
+      url: `https://api.mapbox.com/styles/v1/mapbox/navigation-day-v1/tiles/512/{z}/{x}/{y}@2x?access_token=${config.mapboxToken}`,
+      attribution: '© Mapbox © OpenStreetMap',
+      maxZoom: 22,
+      tileSize: 512,
+      zoomOffset: -1,
+    });
+  }
+  const gs = await googleTileSession();
+  if (gs) {
+    list.push({
+      id: 'google',
+      name: 'Google Maps',
+      url: `https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${gs}&key=${config.googleMapsKey}`,
+      attribution: '© Google',
+      maxZoom: 22,
+    });
+  }
+  if (config.goongTileUrl) {
+    list.push({
+      id: 'goong',
+      name: 'Goong Maps',
+      url: config.goongTileUrl.replace('{key}', config.goongApiKey),
+      attribution: '© Goong © OpenStreetMap',
+      maxZoom: 20,
+    });
+  }
+  if (config.map4dTileUrl) {
+    list.push({
+      id: 'map4d',
+      name: 'Map4D',
+      url: config.map4dTileUrl.replace('{key}', config.map4dKey),
+      attribution: '© Map4D (IOTLink)',
+      maxZoom: 20,
+    });
+  }
+  return list;
+}
+
+export interface Place {
+  name: string;
+  address: string;
+  lat: number;
+  lng: number;
+  source: string;
+}
+
+const geoCache = new Map<string, { at: number; data: Place[] }>();
+const GEO_TTL = 10 * 60_000;
+let lastNominatim = 0;
+
+async function cached(key: string, fn: () => Promise<Place[]>): Promise<Place[]> {
+  const hit = geoCache.get(key);
+  if (hit && Date.now() - hit.at < GEO_TTL) return hit.data;
+  const data = await fn();
+  geoCache.set(key, { at: Date.now(), data });
+  if (geoCache.size > 2000) geoCache.delete(geoCache.keys().next().value!);
+  return data;
+}
+
+async function getJson<T>(url: string, headers: Record<string, string> = {}): Promise<T> {
+  const res = await fetch(url, { headers: { 'User-Agent': config.userAgent, ...headers }, signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as T;
+}
+
+async function goongSearch(q: string, lat?: number, lng?: number): Promise<Place[]> {
+  const loc = lat !== undefined && lng !== undefined ? `&location=${lat},${lng}` : '';
+  const auto = await getJson<{ predictions?: { description: string; place_id: string; structured_formatting?: { main_text: string } }[] }>(
+    `https://rsapi.goong.io/Place/AutoComplete?api_key=${config.goongApiKey}&input=${encodeURIComponent(q)}&limit=6${loc}`,
+  );
+  const preds = (auto.predictions ?? []).slice(0, 6);
+  const details = await Promise.all(
+    preds.map((p) =>
+      getJson<{ result?: { geometry?: { location?: { lat: number; lng: number } } } }>(
+        `https://rsapi.goong.io/Place/Detail?api_key=${config.goongApiKey}&place_id=${encodeURIComponent(p.place_id)}`,
+      ).catch(() => null),
+    ),
+  );
+  const out: Place[] = [];
+  preds.forEach((p, i) => {
+    const l = details[i]?.result?.geometry?.location;
+    if (l) out.push({ name: p.structured_formatting?.main_text ?? p.description, address: p.description, lat: l.lat, lng: l.lng, source: 'goong' });
+  });
+  return out;
+}
+
+async function mapboxSearch(q: string, lat?: number, lng?: number): Promise<Place[]> {
+  const prox = lat !== undefined && lng !== undefined ? `&proximity=${lng},${lat}` : '';
+  const j = await getJson<{ features?: { text: string; place_name: string; center: [number, number] }[] }>(
+    `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json?access_token=${config.mapboxToken}&country=vn&language=vi&limit=6${prox}`,
+  );
+  return (j.features ?? []).map((f) => ({ name: f.text, address: f.place_name, lat: f.center[1], lng: f.center[0], source: 'mapbox' }));
+}
+
+async function googleSearch(q: string, lat?: number, lng?: number): Promise<Place[]> {
+  const bias = lat !== undefined && lng !== undefined ? `&location=${lat},${lng}&radius=30000` : '';
+  const j = await getJson<{ results?: { name: string; formatted_address: string; geometry: { location: { lat: number; lng: number } } }[] }>(
+    `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(q)}&language=vi&region=vn&key=${config.googleMapsKey}${bias}`,
+  );
+  return (j.results ?? []).slice(0, 6).map((r) => ({
+    name: r.name,
+    address: r.formatted_address,
+    lat: r.geometry.location.lat,
+    lng: r.geometry.location.lng,
+    source: 'google',
+  }));
+}
+
+async function nominatimSearch(q: string, lat?: number, lng?: number): Promise<Place[]> {
+  // Respect the public Nominatim policy (max 1 req/s); self-hosters can point NOMINATIM_URL elsewhere.
+  const wait = lastNominatim + 1100 - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  lastNominatim = Date.now();
+  const vb = lat !== undefined && lng !== undefined ? `&viewbox=${lng - 0.3},${lat + 0.3},${lng + 0.3},${lat - 0.3}` : '';
+  const j = await getJson<{ display_name: string; name?: string; lat: string; lon: string }[]>(
+    `${config.nominatimUrl}/search?format=jsonv2&q=${encodeURIComponent(q)}&countrycodes=vn&accept-language=vi&limit=6${vb}`,
+  );
+  return j.map((r) => ({
+    name: r.name || r.display_name.split(',')[0],
+    address: r.display_name,
+    lat: Number(r.lat),
+    lng: Number(r.lon),
+    source: 'osm',
+  }));
+}
+
+export async function geocode(q: string, lat?: number, lng?: number): Promise<Place[]> {
+  const key = `${q.toLowerCase()}|${lat?.toFixed(2)}|${lng?.toFixed(2)}`;
+  return cached(key, async () => {
+    const chain: (() => Promise<Place[]>)[] = [];
+    if (config.goongApiKey) chain.push(() => goongSearch(q, lat, lng));
+    if (config.mapboxToken) chain.push(() => mapboxSearch(q, lat, lng));
+    if (config.googleMapsKey) chain.push(() => googleSearch(q, lat, lng));
+    chain.push(() => nominatimSearch(q, lat, lng));
+    for (const fn of chain) {
+      try {
+        const r = await fn();
+        if (r.length) return r;
+      } catch (err) {
+        console.warn('[geocode]', (err as Error).message);
+      }
+    }
+    return [];
+  });
+}
+
+export async function reverseGeocode(lat: number, lng: number): Promise<Place | null> {
+  const key = `rev|${lat.toFixed(4)}|${lng.toFixed(4)}`;
+  const r = await cached(key, async () => {
+    if (config.goongApiKey) {
+      try {
+        const j = await getJson<{ results?: { formatted_address: string; name?: string }[] }>(
+          `https://rsapi.goong.io/Geocode?latlng=${lat},${lng}&api_key=${config.goongApiKey}`,
+        );
+        const f = j.results?.[0];
+        if (f) return [{ name: f.name ?? f.formatted_address.split(',')[0], address: f.formatted_address, lat, lng, source: 'goong' }];
+      } catch {
+        /* fall through */
+      }
+    }
+    try {
+      const wait = lastNominatim + 1100 - Date.now();
+      if (wait > 0) await new Promise((res) => setTimeout(res, wait));
+      lastNominatim = Date.now();
+      const j = await getJson<{ display_name?: string; name?: string }>(
+        `${config.nominatimUrl}/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=vi&zoom=17`,
+      );
+      if (j.display_name) return [{ name: j.name || j.display_name.split(',')[0], address: j.display_name, lat, lng, source: 'osm' }];
+    } catch {
+      /* ignore */
+    }
+    return [];
+  });
+  return r[0] ?? null;
+}

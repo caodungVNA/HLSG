@@ -1,0 +1,250 @@
+# Builds and tests every target on each push/PR. On a tag `v*` it also publishes the Docker image
+# and attaches all installable artifacts (APK/AAB, Wear OS, Windows MSIX, Linux, macOS, iOS, web) to a GitHub Release.
+#
+# Repository settings → Variables:  API_URL = https://your-domain  (baked into the mobile/desktop builds)
+# Repository settings → Secrets (optional, for signed store builds):
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+name: ci
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  API_URL: ${{ vars.API_URL || 'https://map.example.com' }}
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: server } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: server/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  # AI moderation evaluation (calls the Claude API, so it only runs when started manually:
+  # Actions → ci → Run workflow). Requires repository secret ANTHROPIC_API_KEY.
+  ai-eval:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: server } }
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: server/package-lock.json }
+      - run: npm ci
+      - name: Evaluate AI moderation pipeline
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "::warning::Add the ANTHROPIC_API_KEY repository secret to run the AI eval"; exit 0; fi
+          npm run eval:ai -- --repeat 2
+      - if: always()
+        run: cat eval/results/latest.md >> "$GITHUB_STEP_SUMMARY" || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: ai-eval-results, path: server/eval/results, if-no-files-found: ignore }
+
+  web:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with: { name: web-dist, path: web/dist }
+
+  flutter-checks:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build web --release --base-href /app/ --pwa-strategy=none
+      - uses: actions/upload-artifact@v4
+        with: { name: flutter-web, path: app/build/web }
+
+  android:
+    needs: flutter-checks
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - name: Release keystore (optional)
+        if: env.HAS_KEYSTORE == 'true'
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storeFile=../upload-keystore.jks
+          storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
+          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
+          EOF
+      - run: flutter pub get
+      - run: flutter build apk --release --dart-define=API_URL=$API_URL
+      - run: flutter build appbundle --release --dart-define=API_URL=$API_URL
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: |
+            app/build/app/outputs/flutter-apk/app-release.apk
+            app/build/app/outputs/bundle/release/app-release.aab
+
+  wear-os:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    defaults: { run: { working-directory: wear } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Release keystore (optional)
+        if: env.HAS_KEYSTORE == 'true'
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > upload-keystore.jks
+          cat > key.properties <<EOF
+          storeFile=../upload-keystore.jks
+          storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
+          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
+          EOF
+      - run: chmod +x gradlew
+      - run: ./gradlew --no-daemon :app:assembleRelease :app:bundleRelease -PapiUrl=$API_URL
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wear-os
+          path: |
+            wear/app/build/outputs/apk/release/*.apk
+            wear/app/build/outputs/bundle/release/*.aab
+
+  windows:
+    needs: flutter-checks
+    runs-on: windows-latest
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter build windows --release --dart-define=API_URL=${{ env.API_URL }}
+      - run: dart run msix:create --build-windows false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            app/build/windows/x64/runner/Release/
+            app/build/windows/x64/runner/Release/*.msix
+
+  linux:
+    needs: flutter-checks
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build libgtk-3-dev clang cmake pkg-config liblzma-dev
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter build linux --release --dart-define=API_URL=$API_URL
+      - run: tar -czf trackerrt-linux-x64.tar.gz -C build/linux/x64/release/bundle .
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: app/trackerrt-linux-x64.tar.gz }
+
+  apple:
+    needs: flutter-checks
+    runs-on: macos-latest
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter build macos --release --dart-define=API_URL=$API_URL
+      - run: ditto -c -k --keepParent build/macos/Build/Products/Release/trackerrt.app trackerrt-macos.zip
+      # Unsigned iOS/iPadOS build proves the project compiles; signing + upload happens in Xcode/Transporter (docs/PUBLISHING.md).
+      - run: flutter build ios --release --no-codesign --dart-define=API_URL=$API_URL
+      - run: ditto -c -k --keepParent build/ios/iphoneos/Runner.app trackerrt-ios-unsigned.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apple
+          path: |
+            app/trackerrt-macos.zip
+            app/trackerrt-ios-unsigned.zip
+
+  docker:
+    needs: [server, web, flutter-checks]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: '${{ github.actor }}', password: '${{ secrets.GITHUB_TOKEN }}' }
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=raw,value=latest,enable={{is_default_branch}}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, wear-os, windows, linux, apple, web, flutter-checks, docker]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist }
+      - run: |
+          cd dist
+          (cd web-dist && zip -qr ../trackerrt-web.zip .)
+          (cd flutter-web && zip -qr ../trackerrt-flutter-web.zip .)
+          (cd windows && zip -qr ../trackerrt-windows-x64.zip .)
+          ls -R | head -50
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/android/**/*.apk
+            dist/android/**/*.aab
+            dist/wear-os/**/*.apk
+            dist/wear-os/**/*.aab
+            dist/windows/**/*.msix
+            dist/trackerrt-windows-x64.zip
+            dist/linux/*.tar.gz
+            dist/apple/*.zip
+            dist/trackerrt-web.zip
+            dist/trackerrt-flutter-web.zip

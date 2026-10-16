@@ -1,0 +1,66 @@
+name: trackerrt
+description: "TrackerRT – live traffic map, metro-works alerts, A* routing with crowd balancing, community reports and moderation."
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
+  http: ^1.2.2
+  socket_io_client: ^3.0.2
+  geolocator: ^13.0.2
+  image_picker: ^1.1.2
+  shared_preferences: ^2.3.3
+  flutter_tts: ^4.2.0
+  wakelock_plus: ^1.2.8
+  uuid: ^4.5.1
+  package_info_plus: ^8.1.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.1
+  msix: ^3.18.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon.png"
+  adaptive_icon_background: "#0B1220"
+  adaptive_icon_foreground: "assets/icon.png"
+  remove_alpha_ios: true
+  web:
+    generate: true
+    image_path: "assets/icon.png"
+    background_color: "#0B1220"
+    theme_color: "#0B1220"
+  windows:
+    generate: true
+    image_path: "assets/icon.png"
+  macos:
+    generate: true
+    image_path: "assets/icon.png"
+
+# Windows installer / Microsoft Store package: `dart run msix:create`
+# For Store submission replace publisher/identity_name with values from Partner Center and add `store: true`.
+msix_config:
+  display_name: TrackerRT
+  publisher_display_name: TrackerRT
+  identity_name: vn.trackerrt.app
+  msix_version: 1.0.0.0
+  logo_path: assets/icon.png
+  capabilities: internetClient, location, webcam
+  languages: vi-vn, en-us

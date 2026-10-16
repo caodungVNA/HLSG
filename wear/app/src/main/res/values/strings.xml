@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TrackerRT</string>
+    <string name="nearby">Nearby alerts</string>
+    <string name="none">No alerts nearby</string>
+    <string name="report">Report</string>
+    <string name="still_there">Still there</string>
+    <string name="not_there">Not there</string>
+    <string name="sent">Sent – verifying</string>
+    <string name="thanks">Thanks!</string>
+    <string name="need_location">Allow location to see alerts around you</string>
+    <string name="grant">Allow</string>
+    <string name="offline">Offline – retrying</string>
+    <string name="live">Live</string>
+    <string name="type_jam">Traffic jam</string>
+    <string name="type_accident">Accident</string>
+    <string name="type_hazard">Road hazard</string>
+    <string name="type_police">Police</string>
+    <string name="type_flood">Flooding</string>
+    <string name="type_construction">Construction</string>
+    <string name="type_metro_works">Metro works</string>
+    <string name="type_closure">Road closed</string>
+    <string name="type_map_edit">Map edit</string>
+    <string name="away">%1$s away</string>
+</resources>

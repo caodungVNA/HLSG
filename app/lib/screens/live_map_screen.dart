@@ -1,0 +1,873 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:latlong2/latlong.dart' hide Path;
+import 'package:wakelock_plus/wakelock_plus.dart';
+
+import '../core/api.dart';
+import '../core/i18n.dart';
+import '../core/location.dart';
+import '../core/models.dart';
+import '../core/navigation.dart';
+import '../core/services.dart';
+import '../ui/glass.dart';
+import '../ui/theme.dart';
+import '../widgets/forms.dart';
+import '../widgets/trt_map.dart';
+
+enum MapMode { explore, directions, navigate }
+
+class LiveMapScreen extends StatefulWidget {
+  const LiveMapScreen({super.key, required this.navigating});
+  final ValueNotifier<bool> navigating;
+  @override
+  State<LiveMapScreen> createState() => LiveMapScreenState();
+}
+
+class LiveMapScreenState extends State<LiveMapScreen> {
+  final _map = MapController();
+  final Map<String, Report> _reports = {};
+  List<HeatCell> _heat = [];
+  String? _bbox;
+  MapMode _mode = MapMode.explore;
+  bool _panelOpen = false;
+  bool _follow = false;
+
+  LatLng? _from; // null = my location
+  String _fromText = '';
+  LatLng? _to;
+  String _toText = '';
+  String _profile = 'motorbike';
+  PlanResult? _plan;
+  int _selected = 0;
+  bool _routing = false;
+
+  RouteTracker? _tracker;
+  NavProgress? _progress;
+  Report? _focus;
+  DateTime _lastReroute = DateTime.fromMillisecondsSinceEpoch(0);
+
+  final _subs = <StreamSubscription<dynamic>>[];
+  Timer? _resync;
+  FlutterTts? _tts;
+  late Services _services;
+  bool _ready = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_ready) return;
+    _ready = true;
+    _services = ServicesScope.of(context);
+    final rt = _services.realtime;
+    _subs.addAll([
+      rt.upserts.listen((r) => setState(() => r.status == 'active' ? _reports[r.id] = r : _reports.remove(r.id))),
+      rt.removals.listen((r) => setState(() => _reports.remove(r.id))),
+      rt.traffic.listen((cells) => setState(() => _heat = cells)),
+      rt.reroute.listen((_) {
+        if (_mode == MapMode.navigate) _reroute(hazard: true);
+      }),
+    ]);
+    _services.location.fix.addListener(_onFix);
+    _services.location.start();
+    // Safety net against missed realtime events: full resync every 60 s.
+    _resync = Timer.periodic(const Duration(seconds: 60), (_) => _loadReports());
+    try {
+      _tts = FlutterTts();
+    } catch (_) {
+      _tts = null; // platform without TTS backend
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    _resync?.cancel();
+    _services.location.fix.removeListener(_onFix);
+    WakelockPlus.disable();
+    super.dispose();
+  }
+
+  Fix? get _fix => _services.location.fix.value;
+  LatLng? get _me => _fix?.point;
+
+  void _onFix() {
+    final f = _fix;
+    if (f == null) return;
+    _services.realtime.sendLocation(f.point.latitude, f.point.longitude, f.speed, f.heading);
+    if (_mode == MapMode.navigate && _tracker != null) {
+      final p = _tracker!.update(f.point, f.accuracy);
+      setState(() => _progress = p);
+      if (_services.settings.voice) {
+        final phrase = _tracker!.prompt(p, _services.settings.lang);
+        if (phrase != null) _speak(phrase);
+      }
+      if (p.offRoute) _reroute();
+      if (p.arrived) {
+        toast(context, _services.settings.s.t('arrived'));
+        stopNav();
+      }
+    } else {
+      setState(() {});
+    }
+    if (_follow) {
+      _map.move(_progress?.snapped ?? f.point, _mode == MapMode.navigate ? 17.5 : _map.camera.zoom);
+    }
+  }
+
+  Future<void> _speak(String text) async {
+    try {
+      await _tts?.setLanguage(_services.settings.lang == 'vi' ? 'vi-VN' : 'en-US');
+      await _tts?.speak(text);
+    } catch (_) {
+      // TTS unavailable on this platform
+    }
+  }
+
+  Future<void> _loadReports() async {
+    final b = _bbox;
+    if (b == null) return;
+    try {
+      final list = await _services.api.reports(b);
+      if (!mounted) return;
+      setState(() {
+        _reports
+          ..clear()
+          ..addEntries(list.map((r) => MapEntry(r.id, r)));
+      });
+    } catch (_) {
+      // offline: keep last known data
+    }
+  }
+
+  void _onMoved(String bbox) {
+    _bbox = bbox;
+    _services.realtime.setViewport(bbox);
+    _loadReports();
+  }
+
+  // ---------------- routing ----------------
+  Future<void> _computeRoute({bool fit = true}) async {
+    final origin = _from ?? _me;
+    final dest = _to;
+    if (origin == null || dest == null) return;
+    setState(() => _routing = true);
+    try {
+      final res = await _services.api.route(origin, dest, _profile);
+      if (!mounted) return;
+      setState(() {
+        _plan = res;
+        _selected = res.recommendedIndex;
+      });
+      if (fit && res.routes.isNotEmpty) _fitRoute(res.routes[_selected]);
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _routing = false);
+    }
+  }
+
+  void _fitRoute(PlannedRoute r) {
+    final wide = MediaQuery.of(context).size.width >= 900;
+    _map.fitCamera(CameraFit.bounds(
+      bounds: LatLngBounds.fromPoints(r.geometry),
+      padding: wide ? const EdgeInsets.fromLTRB(440, 100, 60, 120) : const EdgeInsets.fromLTRB(30, 110, 30, 380),
+      maxZoom: 17,
+    ));
+  }
+
+  Future<void> _reroute({bool hazard = false}) async {
+    final me = _me;
+    if (me == null || _to == null || DateTime.now().difference(_lastReroute).inSeconds < 8) return;
+    _lastReroute = DateTime.now();
+    final s = _services.settings.s;
+    toast(context, hazard ? s.t('rerouteHazard') : s.t('offRoute'));
+    try {
+      final res = await _services.api.route(me, _to!, _profile);
+      if (!mounted || res.routes.isEmpty) return;
+      final r = res.routes[res.recommendedIndex];
+      setState(() {
+        _plan = res;
+        _selected = res.recommendedIndex;
+        _tracker = RouteTracker(r);
+      });
+      _services.realtime.startNav(r.id);
+    } catch (_) {
+      // keep the current route if rerouting fails
+    }
+  }
+
+  void startNav() {
+    final r = _plan?.routes[_selected];
+    if (r == null) return;
+    if (_me == null) {
+      toast(context, _services.settings.s.t('geoDenied'), error: true);
+      return;
+    }
+    _services.realtime.startNav(r.id);
+    WakelockPlus.enable();
+    setState(() {
+      _tracker = RouteTracker(r);
+      _mode = MapMode.navigate;
+      _follow = true;
+      _panelOpen = false;
+    });
+    widget.navigating.value = true;
+    _onFix();
+  }
+
+  void stopNav() {
+    _services.realtime.stopNav();
+    WakelockPlus.disable();
+    try {
+      _tts?.stop();
+    } catch (_) {}
+    setState(() {
+      _mode = MapMode.directions;
+      _tracker = null;
+      _progress = null;
+      _follow = false;
+    });
+    widget.navigating.value = false;
+  }
+
+  void openDirections({LatLng? to, String? toText}) {
+    setState(() {
+      _mode = MapMode.directions;
+      _panelOpen = true;
+      if (to != null) {
+        _to = to;
+        _toText = toText ?? '';
+      }
+    });
+    _computeRoute();
+  }
+
+  /// Called by the shell's round report button.
+  void openReport([LatLng? at]) {
+    final s = _services.settings.s;
+    final loc = at ?? _me ?? _map.camera.center;
+    showGlassSheet<void>(
+      context,
+      title: s.t('reportTitle'),
+      builder: (ctx) => ReportForm(location: loc, reporterPos: _me, onDone: (_) => Navigator.of(ctx).pop()),
+    );
+  }
+
+  void _locate() {
+    final me = _me;
+    if (me == null) {
+      _services.location.start();
+      toast(context, _services.settings.s.t('geoDenied'), error: true);
+      return;
+    }
+    _map.move(me, 16.5);
+    setState(() => _follow = _mode == MapMode.navigate);
+  }
+
+  // ---------------- UI ----------------
+  @override
+  Widget build(BuildContext context) {
+    final services = ServicesScope.of(context);
+    final s = services.settings.s;
+    final cfg = services.config.value;
+    final wide = MediaQuery.of(context).size.width >= 900;
+    final pad = MediaQuery.of(context).padding;
+    final reports = _reports.values.toList();
+
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: TrtMap(
+            controller: _map,
+            center: cfg?.center ?? const LatLng(10.7769, 106.7009),
+            reports: reports,
+            heat: services.settings.showTraffic ? _heat : const [],
+            routes: _mode == MapMode.explore ? const [] : (_plan?.routes ?? const []),
+            selectedRoute: _selected,
+            navigating: _mode == MapMode.navigate,
+            user: _fix,
+            userOverride: _progress?.snapped,
+            from: _mode == MapMode.directions ? (_from ?? _me) : null,
+            to: _mode == MapMode.explore ? null : _to,
+            onMoved: _onMoved,
+            onUserGesture: () => _follow ? setState(() => _follow = false) : null,
+            onReportTap: (r) => setState(() => _focus = r),
+            onLongPress: (p) => _showPointMenu(p),
+          ),
+        ),
+        if (_mode != MapMode.navigate) _topBar(s, pad),
+        if (_mode == MapMode.navigate && _tracker != null) ..._navOverlay(s, pad),
+        if (_mode != MapMode.navigate)
+          Positioned(
+            left: 8,
+            right: wide ? null : 8,
+            top: wide ? pad.top + 84 : null,
+            bottom: wide ? null : pad.bottom + 100,
+            width: wide ? 400 : null,
+            child: _panel(s, wide),
+          ),
+        Positioned(
+          right: 12,
+          bottom: (_mode == MapMode.navigate ? 120 : (wide ? 110 : 330)) + pad.bottom,
+          child: Glass(
+            radius: 999,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GlassIconButton(icon: Icons.layers_rounded, tooltip: s.t('mapSource'), onPressed: _showLayers),
+                GlassIconButton(icon: Icons.my_location_rounded, tooltip: s.t('myLocation'), onPressed: _locate, active: _follow),
+                if (_mode != MapMode.navigate)
+                  GlassIconButton(
+                    icon: Icons.forum_rounded,
+                    tooltip: s.t('feedback'),
+                    onPressed: () => showGlassSheet<void>(context,
+                        title: s.t('feedback'), builder: (ctx) => FeedbackForm(at: _me, onDone: () => Navigator.of(ctx).pop())),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (_focus != null)
+          Positioned(
+            left: wide ? 420 : 8,
+            right: wide ? null : 8,
+            width: wide ? 380 : null,
+            bottom: pad.bottom + (wide ? 24 : 100),
+            child: Glass(
+              radius: 26,
+              child: ReportCard(
+                report: _reports[_focus!.id] ?? _focus!,
+                myPos: _me,
+                onClose: () => setState(() => _focus = null),
+                onUpdated: (r) => setState(() {
+                  r.status == 'active' ? _reports[r.id] = r : _reports.remove(r.id);
+                  _focus = r.status == 'active' ? r : null;
+                }),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _topBar(S s, EdgeInsets pad) {
+    final rt = _services.realtime;
+    return Positioned(
+      top: pad.top + 10,
+      left: 10,
+      right: 10,
+      child: Glass(
+        radius: 999,
+        padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
+        child: Row(
+          children: [
+            const _Logo(),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('TrackerRT', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, letterSpacing: -0.3)),
+                  Text(s.t('appTagline'), style: TextStyle(fontSize: 11.5, color: Theme.of(context).hintColor)),
+                ],
+              ),
+            ),
+            ValueListenableBuilder<bool>(
+              valueListenable: rt.connected,
+              builder: (_, ok, __) => Tooltip(
+                message: ok ? s.t('live') : s.t('reconnecting'),
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 8),
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: ok ? Brand.mint : Brand.warn,
+                    shape: BoxShape.circle,
+                    boxShadow: [BoxShadow(color: (ok ? Brand.mint : Brand.warn).withValues(alpha: 0.5), blurRadius: 8)],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _panel(S s, bool wide) {
+    final maxH = MediaQuery.of(context).size.height * (wide ? 0.78 : (_panelOpen ? 0.62 : 0.2));
+    return Glass(
+      radius: 28,
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxH),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!wide)
+                  Center(
+                    child: GestureDetector(
+                      onTap: () => setState(() => _panelOpen = !_panelOpen),
+                      onVerticalDragEnd: (d) => setState(() => _panelOpen = (d.primaryVelocity ?? 0) < 0),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 40),
+                        child: Container(
+                            width: 44,
+                            height: 5,
+                            decoration: BoxDecoration(color: Colors.grey.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(9))),
+                      ),
+                    ),
+                  ),
+                if (_mode == MapMode.explore) ..._explorePanel(s) else ..._directionsPanel(s),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _explorePanel(S s) {
+    final me = _me;
+    final list = _reports.values.toList();
+    if (me != null) {
+      const d = Distance();
+      list.sort((a, b) => d.as(LengthUnit.Meter, me, a.point).compareTo(d.as(LengthUnit.Meter, me, b.point)));
+    }
+    return [
+      Row(
+        children: [
+          Expanded(
+            child: PlaceSearchField(
+              hint: s.t('search'),
+              near: me,
+              onPick: (p) {
+                _map.move(p.point, 16);
+                openDirections(to: p.point, toText: p.name);
+              },
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton.filled(
+            onPressed: () => openDirections(),
+            icon: const Icon(Icons.directions_rounded),
+            tooltip: s.t('directions'),
+            style: IconButton.styleFrom(backgroundColor: Brand.amber, foregroundColor: Brand.amberInk, minimumSize: const Size(50, 50)),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      Text('${s.t('nearby').toUpperCase()}  ${list.length}',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: Theme.of(context).hintColor)),
+      const SizedBox(height: 6),
+      if (list.isEmpty)
+        Padding(padding: const EdgeInsets.all(18), child: Text(s.t('noAlerts'), textAlign: TextAlign.center))
+      else
+        for (final r in list.take(30))
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            leading: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: Brand.typeColor(r.type).withValues(alpha: 0.16), borderRadius: BorderRadius.circular(13)),
+              child: Icon(Brand.typeIcon(r.type), color: Brand.typeColor(r.type), size: 20),
+            ),
+            title: Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: Text(
+              '${_services.config.value?.reportTypes[r.type]?.localized(s.lang) ?? r.type} · ${fmtAgo(r.createdAt, s.lang)}'
+              '${me != null ? ' · ${fmtDistance(const Distance().as(LengthUnit.Meter, me, r.point), s.lang)}' : ''}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: r.severity == 'high' ? const Icon(Icons.circle, size: 9, color: Brand.danger) : null,
+            onTap: () {
+              _map.move(r.point, 16.5);
+              setState(() => _focus = r);
+            },
+          ),
+    ];
+  }
+
+  List<Widget> _directionsPanel(S s) {
+    final plan = _plan;
+    return [
+      Row(
+        children: [
+          Text(s.t('directions'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          const Spacer(),
+          TextButton(
+            onPressed: () => setState(() {
+              _mode = MapMode.explore;
+              _plan = null;
+            }),
+            child: Text(s.t('close')),
+          ),
+        ],
+      ),
+      PlaceSearchField(
+        hint: s.t('from'),
+        initial: _from == null ? s.t('myLocation') : _fromText,
+        near: _me,
+        leading: const Icon(Icons.radio_button_checked_rounded, color: Brand.blue),
+        trailing: IconButton(
+          icon: const Icon(Icons.my_location_rounded),
+          onPressed: () {
+            setState(() => _from = null);
+            _computeRoute();
+          },
+        ),
+        onPick: (p) {
+          setState(() {
+            _from = p.point;
+            _fromText = p.name;
+          });
+          _computeRoute();
+        },
+      ),
+      const SizedBox(height: 8),
+      PlaceSearchField(
+        hint: s.t('to'),
+        initial: _toText,
+        near: _me,
+        leading: const Icon(Icons.location_on_rounded, color: Brand.danger),
+        onPick: (p) {
+          setState(() {
+            _to = p.point;
+            _toText = p.name;
+          });
+          _computeRoute();
+        },
+      ),
+      const SizedBox(height: 10),
+      SegmentedButton<String>(
+        showSelectedIcon: false,
+        segments: [
+          ButtonSegment(value: 'motorbike', icon: const Icon(Icons.two_wheeler_rounded), tooltip: s.t('motorbike')),
+          ButtonSegment(value: 'car', icon: const Icon(Icons.directions_car_rounded), tooltip: s.t('car')),
+          ButtonSegment(value: 'bicycle', icon: const Icon(Icons.pedal_bike_rounded), tooltip: s.t('bicycle')),
+          ButtonSegment(value: 'foot', icon: const Icon(Icons.directions_walk_rounded), tooltip: s.t('foot')),
+        ],
+        selected: {_profile},
+        onSelectionChanged: (v) {
+          setState(() => _profile = v.first);
+          _computeRoute();
+        },
+      ),
+      if (_routing)
+        Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(children: [
+              const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+              const SizedBox(width: 10),
+              Text(s.t('computing'))
+            ])),
+      if (plan != null) ...[
+        const SizedBox(height: 10),
+        for (var i = 0; i < plan.routes.length; i++) _routeCard(s, plan, i),
+        if (plan.recommendedIndex != 0)
+          Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(s.t('suggestedWhy'), style: const TextStyle(color: Brand.blue, fontSize: 13))),
+        const SizedBox(height: 10),
+        FilledButton.icon(
+          style:
+              FilledButton.styleFrom(backgroundColor: Brand.amber, foregroundColor: Brand.amberInk, minimumSize: const Size.fromHeight(52)),
+          onPressed: startNav,
+          icon: const Icon(Icons.navigation_rounded),
+          label: Text(s.t('start')),
+        ),
+        const SizedBox(height: 8),
+        for (final st in plan.routes[_selected].steps)
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Brand.maneuverIcon(st.maneuver), color: Brand.blue),
+            title: Text(st.instruction),
+            trailing: st.distance > 0 ? Text(fmtDistance(st.distance, s.lang)) : null,
+          ),
+        Text('A* · ${plan.computeMs.toStringAsFixed(1)} ms', style: TextStyle(fontSize: 11.5, color: Theme.of(context).hintColor)),
+      ],
+    ];
+  }
+
+  Widget _routeCard(S s, PlanResult plan, int i) {
+    final r = plan.routes[i];
+    final on = i == _selected;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () {
+          setState(() => _selected = i);
+          _fitRoute(r);
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.55),
+            border: Border.all(color: on ? Brand.blue : Colors.grey.withValues(alpha: 0.25), width: on ? 2 : 1),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(fmtDuration(r.duration, s.lang),
+                      style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                          color: on ? Brand.blue : null,
+                          fontFeatures: const [FontFeature.tabularFigures()])),
+                  const SizedBox(width: 10),
+                  Text(fmtDistance(r.distance, s.lang), style: TextStyle(color: Theme.of(context).hintColor, fontWeight: FontWeight.w600)),
+                  const Spacer(),
+                  if (i == plan.recommendedIndex)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                      decoration: BoxDecoration(color: Brand.mint.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(99)),
+                      child: Text(s.t('suggested'),
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF0A7A55))),
+                    ),
+                ],
+              ),
+              Text(r.label, style: const TextStyle(fontSize: 13.5)),
+              Wrap(
+                spacing: 10,
+                children: [
+                  if (r.othersOnRoute > 0) Text('${r.othersOnRoute} ${s.t('othersOnRoute')}', style: const TextStyle(fontSize: 12.5)),
+                  if (r.hazardIds.isNotEmpty)
+                    Text('${r.hazardIds.length} ${s.t('alertsOnRoute')}',
+                        style: const TextStyle(fontSize: 12.5, color: Brand.warn, fontWeight: FontWeight.w700)),
+                  if (r.passesClosure)
+                    Text(s.t('passesClosure'), style: const TextStyle(fontSize: 12.5, color: Brand.danger, fontWeight: FontWeight.w700)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _navOverlay(S s, EdgeInsets pad) {
+    final p = _progress;
+    final route = _tracker!.route;
+    final step = p?.nextStep ?? (route.steps.isNotEmpty ? route.steps.first : null);
+    final remaining = p?.remainingDuration ?? route.duration;
+    return [
+      Positioned(
+        top: pad.top + 10,
+        left: 10,
+        right: 10,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Glass(
+              radius: 28,
+              tint: const Color(0xFF0B1220),
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 62,
+                    height: 62,
+                    decoration: BoxDecoration(color: Brand.blue, borderRadius: BorderRadius.circular(18)),
+                    child: Icon(Brand.maneuverIcon(step?.maneuver ?? 'straight'), color: Colors.white, size: 40),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(p == null ? '—' : fmtDistance(p.distToManeuver, s.lang),
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 28,
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: [FontFeature.tabularFigures()])),
+                        Text(step?.instruction ?? '',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      Positioned(
+        left: 10,
+        right: 10,
+        bottom: pad.bottom + 14,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Glass(
+              radius: 999,
+              padding: const EdgeInsets.fromLTRB(22, 10, 10, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(fmtDuration(remaining, s.lang),
+                            style: const TextStyle(
+                                fontSize: 23, fontWeight: FontWeight.w800, color: Brand.ok, fontFeatures: [FontFeature.tabularFigures()])),
+                        Text(
+                          '${fmtDistance(p?.remainingDistance ?? route.distance, s.lang)} · ${s.t('arrive')} ${fmtClock(DateTime.now().add(Duration(seconds: remaining.round())))}',
+                          style: TextStyle(color: Theme.of(context).hintColor),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton.filledTonal(
+                    onPressed: () => _services.settings.voice = !_services.settings.voice,
+                    icon: Icon(_services.settings.voice ? Icons.volume_up_rounded : Icons.volume_off_rounded),
+                    tooltip: s.t('voice'),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: Brand.danger, foregroundColor: Colors.white),
+                    onPressed: stopNav,
+                    child: Text(s.t('end')),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ];
+  }
+
+  void _showLayers() {
+    final services = _services;
+    final s = services.settings.s;
+    showGlassSheet<void>(
+      context,
+      title: s.t('mapSource'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => Column(
+          children: [
+            for (final p in services.config.value?.providers ?? <TileProviderInfo>[])
+              ListTile(
+                leading: Icon(
+                  services.provider(Theme.of(context).brightness)?.id == p.id
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_off_rounded,
+                  color: services.provider(Theme.of(context).brightness)?.id == p.id ? Brand.blue : null,
+                ),
+                title: Text(p.name),
+                onTap: () {
+                  services.settings.providerId = p.id;
+                  setLocal(() {});
+                  setState(() {});
+                },
+              ),
+            SwitchListTile(
+              value: services.settings.showTraffic,
+              title: Text(s.t('trafficLayer')),
+              onChanged: (v) {
+                services.settings.showTraffic = v;
+                setLocal(() {});
+                setState(() {});
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showPointMenu(LatLng p) {
+    final s = _services.settings.s;
+    showGlassSheet<void>(
+      context,
+      title: '${p.latitude.toStringAsFixed(5)}, ${p.longitude.toStringAsFixed(5)}',
+      builder: (ctx) => Column(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.trip_origin_rounded, color: Brand.blue),
+            title: Text(s.vi ? 'Đi từ đây' : 'Directions from here'),
+            onTap: () {
+              Navigator.of(ctx).pop();
+              setState(() {
+                _from = p;
+                _fromText = '${p.latitude.toStringAsFixed(5)}, ${p.longitude.toStringAsFixed(5)}';
+              });
+              openDirections();
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.location_on_rounded, color: Brand.danger),
+            title: Text(s.vi ? 'Đi đến đây' : 'Directions to here'),
+            onTap: () {
+              Navigator.of(ctx).pop();
+              openDirections(to: p, toText: '${p.latitude.toStringAsFixed(5)}, ${p.longitude.toStringAsFixed(5)}');
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.add_alert_rounded, color: Brand.amber),
+            title: Text(s.vi ? 'Báo cáo tại đây' : 'Report here'),
+            onTap: () {
+              Navigator.of(ctx).pop();
+              openReport(p);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Logo extends StatelessWidget {
+  const _Logo();
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(color: Brand.ink, borderRadius: BorderRadius.circular(11)),
+      child: CustomPaint(painter: _LogoPainter()),
+    );
+  }
+}
+
+class _LogoPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 64;
+    final path = Path()
+      ..moveTo(18 * s, 46 * s)
+      ..cubicTo(24 * s, 30 * s, 40 * s, 34 * s, 46 * s, 18 * s);
+    canvas.drawPath(
+        path,
+        Paint()
+          ..color = Brand.amber
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 6 * s
+          ..strokeCap = StrokeCap.round);
+    canvas.drawCircle(Offset(46 * s, 18 * s), 6 * s, Paint()..color = Brand.mint);
+    canvas.drawCircle(Offset(18 * s, 46 * s), 4 * s, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}

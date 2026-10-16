@@ -1,0 +1,167 @@
+/// Lightweight bilingual strings (Vietnamese / English). Keys mirror the web app.
+class S {
+  S(this.lang);
+  final String lang;
+  bool get vi => lang == 'vi';
+
+  String t(String key) => (_dict[key]?[lang]) ?? (_dict[key]?['en']) ?? key;
+
+  static const Map<String, Map<String, String>> _dict = {
+    'appTagline': {'vi': 'Giao thông thời gian thực', 'en': 'Live traffic'},
+    'liveMap': {'vi': 'Bản đồ', 'en': 'Map'},
+    'editor': {'vi': 'Đóng góp', 'en': 'Contribute'},
+    'moderator': {'vi': 'Kiểm duyệt', 'en': 'Moderation'},
+    'settings': {'vi': 'Cài đặt', 'en': 'Settings'},
+    'search': {'vi': 'Tìm địa điểm, đường…', 'en': 'Search places, streets…'},
+    'from': {'vi': 'Điểm đi', 'en': 'From'},
+    'to': {'vi': 'Điểm đến', 'en': 'To'},
+    'myLocation': {'vi': 'Vị trí của tôi', 'en': 'My location'},
+    'directions': {'vi': 'Chỉ đường', 'en': 'Directions'},
+    'start': {'vi': 'Bắt đầu', 'en': 'Start'},
+    'end': {'vi': 'Kết thúc', 'en': 'End'},
+    'close': {'vi': 'Đóng', 'en': 'Close'},
+    'cancel': {'vi': 'Huỷ', 'en': 'Cancel'},
+    'submit': {'vi': 'Gửi', 'en': 'Submit'},
+    'motorbike': {'vi': 'Xe máy', 'en': 'Motorbike'},
+    'car': {'vi': 'Ô tô', 'en': 'Car'},
+    'bicycle': {'vi': 'Xe đạp', 'en': 'Bicycle'},
+    'foot': {'vi': 'Đi bộ', 'en': 'Walk'},
+    'suggested': {'vi': 'Đề xuất', 'en': 'Suggested'},
+    'suggestedWhy': {
+      'vi': 'Đề xuất để chia tải: nhiều người đang đi tuyến nhanh nhất.',
+      'en': 'Suggested to spread traffic: many drivers are on the fastest route.'
+    },
+    'alertsOnRoute': {'vi': 'cảnh báo trên tuyến', 'en': 'alerts on route'},
+    'othersOnRoute': {'vi': 'người đang đi tuyến này', 'en': 'drivers on this route'},
+    'passesClosure': {'vi': 'Đi qua đoạn bị chặn', 'en': 'Passes a closed road'},
+    'computing': {'vi': 'Đang tính đường…', 'en': 'Calculating…'},
+    'then': {'vi': 'Sau đó', 'en': 'Then'},
+    'arrive': {'vi': 'Đến lúc', 'en': 'Arrive'},
+    'arrived': {'vi': 'Bạn đã đến nơi', 'en': 'You have arrived'},
+    'offRoute': {'vi': 'Bạn đã đi lệch tuyến – đang tính lại…', 'en': 'Off route – recalculating…'},
+    'rerouteHazard': {'vi': 'Có cảnh báo mới trên tuyến, đang tìm đường khác…', 'en': 'New alert ahead, finding a better route…'},
+    'report': {'vi': 'Báo cáo', 'en': 'Report'},
+    'reportTitle': {'vi': 'Báo cáo trên đường', 'en': 'Report on the road'},
+    'type': {'vi': 'Loại sự việc', 'en': 'What is happening'},
+    'title': {'vi': 'Tiêu đề', 'en': 'Title'},
+    'description': {'vi': 'Mô tả', 'en': 'Description'},
+    'descHint': {'vi': 'VD: rào chắn chiếm 2 làn, chỉ còn 1 làn xe máy', 'en': 'e.g. barriers take two lanes, one bike lane left'},
+    'severity': {'vi': 'Mức độ', 'en': 'Severity'},
+    'low': {'vi': 'Nhẹ', 'en': 'Low'},
+    'medium': {'vi': 'Vừa', 'en': 'Medium'},
+    'high': {'vi': 'Nặng', 'en': 'High'},
+    'photos': {'vi': 'Ảnh hiện trường', 'en': 'Photos'},
+    'photoRequired': {'vi': 'Bắt buộc có ảnh để AI xác minh', 'en': 'A photo is required for AI verification'},
+    'camera': {'vi': 'Chụp ảnh', 'en': 'Camera'},
+    'gallery': {'vi': 'Thư viện', 'en': 'Gallery'},
+    'location': {'vi': 'Vị trí', 'en': 'Location'},
+    'tapMap': {'vi': 'Chạm vào bản đồ để chọn vị trí', 'en': 'Tap the map to set the location'},
+    'drawMap': {'vi': 'Chạm liên tiếp để vẽ đoạn đường', 'en': 'Tap repeatedly to draw the stretch'},
+    'point': {'vi': 'Điểm', 'en': 'Point'},
+    'line': {'vi': 'Đoạn đường', 'en': 'Road stretch'},
+    'undo': {'vi': 'Hoàn tác', 'en': 'Undo'},
+    'clear': {'vi': 'Xoá', 'en': 'Clear'},
+    'sent': {'vi': 'Đã gửi! AI đang xác minh.', 'en': 'Sent! AI is verifying it.'},
+    'merged': {'vi': 'Đã có báo cáo tương tự – tính là xác nhận của bạn.', 'en': 'Similar report exists – counted as your confirmation.'},
+    'stillThere': {'vi': 'Vẫn còn', 'en': 'Still there'},
+    'notThere': {'vi': 'Không còn', 'en': 'Not there'},
+    'thanks': {'vi': 'Cảm ơn bạn đã xác nhận!', 'en': 'Thanks for confirming!'},
+    'nearby': {'vi': 'Cảnh báo quanh đây', 'en': 'Nearby alerts'},
+    'noAlerts': {'vi': 'Không có cảnh báo nào.', 'en': 'No alerts here.'},
+    'live': {'vi': 'Trực tiếp', 'en': 'Live'},
+    'reconnecting': {'vi': 'Đang kết nối lại…', 'en': 'Reconnecting…'},
+    'theme': {'vi': 'Giao diện', 'en': 'Theme'},
+    'system': {'vi': 'Theo hệ thống', 'en': 'System'},
+    'light': {'vi': 'Sáng', 'en': 'Light'},
+    'dark': {'vi': 'Tối', 'en': 'Dark'},
+    'language': {'vi': 'Ngôn ngữ', 'en': 'Language'},
+    'glass': {'vi': 'Độ trong của kính', 'en': 'Glass transparency'},
+    'glassClear': {'vi': 'Trong suốt', 'en': 'Clear'},
+    'glassFrosted': {'vi': 'Mờ đục', 'en': 'Frosted'},
+    'mapSource': {'vi': 'Nguồn bản đồ', 'en': 'Map source'},
+    'server': {'vi': 'Máy chủ', 'en': 'Server'},
+    'voice': {'vi': 'Hướng dẫn giọng nói', 'en': 'Voice guidance'},
+    'trafficLayer': {'vi': 'Mật độ giao thông', 'en': 'Traffic density'},
+    'feedback': {'vi': 'Góp ý / phản ánh', 'en': 'Feedback'},
+    'message': {'vi': 'Nội dung', 'en': 'Message'},
+    'contact': {'vi': 'Liên hệ (không bắt buộc)', 'en': 'Contact (optional)'},
+    'feedbackSent': {'vi': 'Đã nhận góp ý, cảm ơn!', 'en': 'Feedback received, thanks!'},
+    'geoDenied': {'vi': 'Không lấy được vị trí. Hãy cấp quyền vị trí.', 'en': 'Location unavailable. Please allow location access.'},
+    'error': {'vi': 'Có lỗi xảy ra, thử lại nhé.', 'en': 'Something went wrong, please try again.'},
+    'pending': {'vi': 'Đang xác minh', 'en': 'Verifying'},
+    'needs_review': {'vi': 'Chờ duyệt', 'en': 'Awaiting review'},
+    'active': {'vi': 'Đang hiệu lực', 'en': 'Active'},
+    'rejected': {'vi': 'Bị từ chối', 'en': 'Rejected'},
+    'expired': {'vi': 'Hết hiệu lực', 'en': 'Expired'},
+    'communityQueue': {'vi': 'Chờ cộng đồng xác nhận', 'en': 'Awaiting community'},
+    'editorIntro': {
+      'vi': 'Đề xuất sửa bản đồ hoặc báo cáo công trình. Không cần đăng nhập – AI và moderator xác minh trước khi hiển thị.',
+      'en': 'Suggest map fixes or report works. No sign-in – AI and moderators verify before anything goes live.'
+    },
+    'modLogin': {'vi': 'Đăng nhập kiểm duyệt', 'en': 'Moderator sign-in'},
+    'modToken': {'vi': 'Mod token', 'en': 'Moderator token'},
+    'signIn': {'vi': 'Vào bảng điều khiển', 'en': 'Open dashboard'},
+    'signOut': {'vi': 'Thoát', 'en': 'Sign out'},
+    'queue': {'vi': 'Hàng chờ', 'en': 'Queue'},
+    'liveOps': {'vi': 'Giám sát', 'en': 'Live ops'},
+    'devices': {'vi': 'Thiết bị', 'en': 'Devices'},
+    'approve': {'vi': 'Duyệt', 'en': 'Approve'},
+    'reject': {'vi': 'Từ chối', 'en': 'Reject'},
+    'reanalyze': {'vi': 'AI phân tích lại', 'en': 'Re-run AI'},
+    'aiVerdict': {'vi': 'Đánh giá của AI', 'en': 'AI verdict'},
+    'flags': {'vi': 'Cờ cảnh báo', 'en': 'Flags'},
+    'reporter': {'vi': 'Người gửi', 'en': 'Reporter'},
+    'trust': {'vi': 'Độ tin cậy', 'en': 'Trust'},
+    'ban': {'vi': 'Khoá', 'en': 'Ban'},
+    'unban': {'vi': 'Mở khoá', 'en': 'Unban'},
+    'note': {'vi': 'Ghi chú', 'en': 'Note'},
+    'emptyQueue': {'vi': 'Hàng chờ trống!', 'en': 'Queue is empty!'},
+    'resolve': {'vi': 'Đã xử lý', 'en': 'Resolve'},
+    'dismiss': {'vi': 'Bỏ qua', 'en': 'Dismiss'},
+    'reply': {'vi': 'Phản hồi', 'en': 'Reply'},
+    'statActive': {'vi': 'Đang hiệu lực', 'en': 'Active'},
+    'statReview': {'vi': 'Chờ duyệt', 'en': 'To review'},
+    'statOnline': {'vi': 'Trực tuyến', 'en': 'Online'},
+    'statNav': {'vi': 'Đang dẫn đường', 'en': 'Navigating'},
+    'updateRequired': {'vi': 'Có phiên bản mới, vui lòng cập nhật ứng dụng.', 'en': 'A new version is available, please update the app.'},
+    'aiQuality': {'vi': 'Chất lượng AI', 'en': 'AI quality'},
+    'aiQualityIntro': {
+      'vi': 'AI học từ quyết định của moderator. Loại báo cáo nào AI hay sai sẽ tự nâng ngưỡng hoặc tắt tự duyệt.',
+      'en': 'The AI learns from moderator decisions. Types where it errs get stricter thresholds or lose auto-decisions.'
+    },
+    'samples': {'vi': 'Mẫu', 'en': 'Samples'},
+    'approvePrecision': {'vi': 'Đúng khi duyệt', 'en': 'Approval precision'},
+    'rejectPrecision': {'vi': 'Đúng khi từ chối', 'en': 'Rejection precision'},
+    'autoOff': {'vi': 'Tắt – cần người', 'en': 'Off – human only'},
+    'aiVerifier': {'vi': 'AI kiểm tra lần 2', 'en': 'Second AI check'},
+    'agrees': {'vi': 'đồng ý', 'en': 'agrees'},
+    'disagrees': {'vi': 'phản đối', 'en': 'disagrees'},
+    'myContrib': {'vi': 'Đóng góp của tôi', 'en': 'My contributions'},
+    'aiOff': {'vi': 'AI duyệt đang tắt – báo cáo chờ moderator.', 'en': 'AI review is off – reports wait for moderators.'},
+  };
+}
+
+String fmtDistance(double m, String lang) {
+  if (m < 950) return '${(m / 10).round() * 10 < 10 ? 10 : (m / 10).round() * 10} m';
+  final km = m / 1000;
+  final s = km < 10 ? km.toStringAsFixed(1) : km.round().toString();
+  return '${lang == 'vi' ? s.replaceAll('.', ',') : s} km';
+}
+
+String fmtDuration(double sec, String lang) {
+  final min = (sec / 60).round().clamp(1, 100000);
+  if (min < 60) return '$min ${lang == 'vi' ? 'phút' : 'min'}';
+  final h = min ~/ 60;
+  final mm = min % 60;
+  return lang == 'vi' ? '$h giờ${mm > 0 ? ' $mm phút' : ''}' : '$h h${mm > 0 ? ' $mm min' : ''}';
+}
+
+String fmtAgo(int ts, String lang) {
+  final s = (DateTime.now().millisecondsSinceEpoch - ts) / 1000;
+  if (s < 45) return lang == 'vi' ? 'vừa xong' : 'just now';
+  if (s < 3600) return lang == 'vi' ? '${(s / 60).round()} phút trước' : '${(s / 60).round()} min ago';
+  if (s < 86400) return lang == 'vi' ? '${(s / 3600).round()} giờ trước' : '${(s / 3600).round()} h ago';
+  return lang == 'vi' ? '${(s / 86400).round()} ngày trước' : '${(s / 86400).round()} d ago';
+}
+
+String fmtClock(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';

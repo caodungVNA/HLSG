@@ -1,0 +1,276 @@
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import type { LatLng, PlannedRoute, Report, ReportType, TileProvider } from '../lib/api';
+import { ReportGlyph, TYPE_COLOR } from './Icons';
+
+export interface HeatCell {
+  lat: number;
+  lng: number;
+  count: number;
+  avgSpeed: number;
+  jam: boolean;
+}
+
+export interface MapViewHandle {
+  flyTo: (p: LatLng, zoom?: number) => void;
+  fitRoute: (r: PlannedRoute) => void;
+  bboxString: () => string;
+  getCenter: () => LatLng;
+}
+
+interface Props {
+  provider: TileProvider | null;
+  initial: { lat: number; lng: number; zoom: number };
+  reports?: Report[];
+  pendingReports?: Report[];
+  heat?: HeatCell[];
+  showHeat?: boolean;
+  routes?: PlannedRoute[];
+  selectedRoute?: number;
+  navigating?: boolean;
+  user?: { lat: number; lng: number; heading: number | null; accuracy: number } | null;
+  follow?: boolean;
+  from?: LatLng | null;
+  to?: LatLng | null;
+  draft?: { point: LatLng | null; line: [number, number][] } | null;
+  focusReportId?: string | null;
+  onMapClick?: (p: LatLng) => void;
+  onContextMenu?: (p: LatLng, screen: { x: number; y: number }) => void;
+  onMoveEnd?: (bbox: string, zoom: number) => void;
+  onReportClick?: (r: Report) => void;
+  onRouteClick?: (index: number) => void;
+  onUserPan?: () => void;
+}
+
+const glyphCache = new Map<string, string>();
+const glyph = (type: ReportType, size = 16) => {
+  const key = `${type}:${size}`;
+  let s = glyphCache.get(key);
+  if (!s) glyphCache.set(key, (s = renderToStaticMarkup(<ReportGlyph type={type} size={size} />)));
+  return s;
+};
+
+function reportIcon(r: Report, pending = false, focused = false) {
+  const color = TYPE_COLOR[r.type] ?? '#64748b';
+  return L.divIcon({
+    className: '',
+    html: `<div class="pin ${pending ? 'pin--pending' : ''} ${focused ? 'pin--focus' : ''} pin--${r.severity}" style="--pin:${color}">
+      <span class="pin__body">${glyph(r.type)}</span><span class="pin__tip"></span></div>`,
+    iconSize: [34, 42],
+    iconAnchor: [17, 40],
+  });
+}
+
+const endpointIcon = (kind: 'from' | 'to') =>
+  L.divIcon({ className: '', html: `<div class="endpoint endpoint--${kind}"></div>`, iconSize: [22, 22], iconAnchor: [11, 11] });
+
+const userIcon = (heading: number | null) =>
+  L.divIcon({
+    className: '',
+    html: `<div class="me">${heading !== null && !Number.isNaN(heading) ? `<div class="me__cone" style="transform:rotate(${heading}deg)"></div>` : ''}<div class="me__dot"></div></div>`,
+    iconSize: [44, 44],
+    iconAnchor: [22, 22],
+  });
+
+const heatColor = (c: HeatCell) => (c.jam ? '#ef4444' : c.avgSpeed < 12 ? '#f97316' : c.avgSpeed < 25 ? '#eab308' : '#22c55e');
+
+export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, ref) {
+  const el = useRef<HTMLDivElement>(null);
+  const map = useRef<L.Map | null>(null);
+  const base = useRef<L.TileLayer | null>(null);
+  const layers = useRef({
+    reports: L.layerGroup(),
+    pending: L.layerGroup(),
+    heat: L.layerGroup(),
+    routes: L.layerGroup(),
+    user: L.layerGroup(),
+    endpoints: L.layerGroup(),
+    draft: L.layerGroup(),
+  });
+  const cb = useRef(props);
+  cb.current = props;
+
+  useImperativeHandle(ref, () => ({
+    flyTo: (p, zoom) => map.current?.flyTo([p.lat, p.lng], zoom ?? Math.max(map.current.getZoom(), 16), { duration: 0.6 }),
+    fitRoute: (r) => {
+      if (!map.current || r.geometry.length < 2) return;
+      const isNarrow = window.innerWidth < 900;
+      map.current.fitBounds(L.latLngBounds(r.geometry), {
+        paddingTopLeft: isNarrow ? [24, 90] : [440, 60],
+        paddingBottomRight: isNarrow ? [24, window.innerHeight * 0.45] : [60, 60],
+        maxZoom: 17,
+      });
+    },
+    bboxString: () => {
+      const b = map.current!.getBounds();
+      return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((v) => v.toFixed(5)).join(',');
+    },
+    getCenter: () => {
+      const c = map.current!.getCenter();
+      return { lat: c.lat, lng: c.lng };
+    },
+  }));
+
+  // Create the map once.
+  useEffect(() => {
+    if (!el.current || map.current) return;
+    const m = L.map(el.current, {
+      zoomControl: false,
+      attributionControl: true,
+      preferCanvas: true,
+      zoomSnap: 0.5,
+      worldCopyJump: true,
+    }).setView([props.initial.lat, props.initial.lng], props.initial.zoom);
+    L.control.zoom({ position: 'bottomright' }).addTo(m);
+    Object.values(layers.current).forEach((l) => l.addTo(m));
+    const emitMove = () => {
+      const b = m.getBounds();
+      cb.current.onMoveEnd?.([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((v) => v.toFixed(5)).join(','), m.getZoom());
+    };
+    m.on('moveend', emitMove);
+    m.on('click', (e: L.LeafletMouseEvent) => cb.current.onMapClick?.({ lat: e.latlng.lat, lng: e.latlng.lng }));
+    m.on('contextmenu', (e: L.LeafletMouseEvent) =>
+      cb.current.onContextMenu?.({ lat: e.latlng.lat, lng: e.latlng.lng }, { x: e.containerPoint.x, y: e.containerPoint.y }),
+    );
+    m.on('dragstart', () => cb.current.onUserPan?.());
+    map.current = m;
+    // Keep tiles sharp when the container resizes (side panels, rotation, split view on iPad).
+    const ro = new ResizeObserver(() => m.invalidateSize({ debounceMoveend: true }));
+    ro.observe(el.current);
+    setTimeout(emitMove, 0);
+    return () => {
+      ro.disconnect();
+      m.remove();
+      map.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Base tiles
+  useEffect(() => {
+    const m = map.current;
+    const p = props.provider;
+    if (!m || !p) return;
+    base.current?.remove();
+    base.current = L.tileLayer(p.url, {
+      attribution: p.attribution,
+      maxZoom: p.maxZoom,
+      subdomains: p.subdomains ?? 'abc',
+      tileSize: p.tileSize ?? 256,
+      zoomOffset: p.zoomOffset ?? 0,
+      detectRetina: !p.tileSize,
+      updateWhenIdle: false,
+      keepBuffer: 4,
+      crossOrigin: true,
+      className: p.dark ? 'tiles-dark' : '',
+    }).addTo(m);
+    base.current.bringToBack();
+  }, [props.provider]);
+
+  // Active reports
+  useEffect(() => {
+    const g = layers.current.reports;
+    g.clearLayers();
+    for (const r of props.reports ?? []) {
+      const color = TYPE_COLOR[r.type];
+      if (r.line && r.line.length >= 2) {
+        L.polyline(r.line, { color, weight: 7, opacity: 0.35, lineCap: 'round', interactive: false }).addTo(g);
+        L.polyline(r.line, { color, weight: 3, opacity: 0.95, dashArray: '6 7', interactive: false }).addTo(g);
+      }
+      L.marker([r.lat, r.lng], { icon: reportIcon(r, false, r.id === props.focusReportId), riseOnHover: true, keyboard: true, title: r.title })
+        .on('click', () => cb.current.onReportClick?.(r))
+        .addTo(g);
+    }
+  }, [props.reports, props.focusReportId]);
+
+  useEffect(() => {
+    const g = layers.current.pending;
+    g.clearLayers();
+    for (const r of props.pendingReports ?? []) {
+      if (r.line && r.line.length >= 2) L.polyline(r.line, { color: '#94a3b8', weight: 3, dashArray: '2 6', interactive: false }).addTo(g);
+      L.marker([r.lat, r.lng], { icon: reportIcon(r, true, r.id === props.focusReportId), title: r.title })
+        .on('click', () => cb.current.onReportClick?.(r))
+        .addTo(g);
+    }
+  }, [props.pendingReports, props.focusReportId]);
+
+  // Live traffic density
+  useEffect(() => {
+    const g = layers.current.heat;
+    g.clearLayers();
+    if (props.showHeat === false) return;
+    for (const c of props.heat ?? []) {
+      L.circle([c.lat, c.lng], {
+        radius: 90 + Math.min(c.count, 20) * 6,
+        stroke: false,
+        fillColor: heatColor(c),
+        fillOpacity: 0.28,
+        interactive: false,
+      }).addTo(g);
+    }
+  }, [props.heat, props.showHeat]);
+
+  // Routes: unselected alternatives first, selected on top with a casing for contrast on any basemap.
+  useEffect(() => {
+    const g = layers.current.routes;
+    g.clearLayers();
+    const routes = props.routes ?? [];
+    const sel = props.selectedRoute ?? 0;
+    routes.forEach((r, i) => {
+      if (i === sel) return;
+      L.polyline(r.geometry, { color: '#64748b', weight: 9, opacity: 0.25, lineCap: 'round', lineJoin: 'round' })
+        .on('click', () => cb.current.onRouteClick?.(i))
+        .addTo(g);
+      L.polyline(r.geometry, { color: '#94a3b8', weight: 5, opacity: 0.9, lineCap: 'round', lineJoin: 'round' })
+        .on('click', () => cb.current.onRouteClick?.(i))
+        .addTo(g);
+    });
+    const r = routes[sel];
+    if (r) {
+      L.polyline(r.geometry, { color: '#0b1220', weight: props.navigating ? 13 : 11, opacity: 0.55, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(g);
+      L.polyline(r.geometry, { color: '#2563eb', weight: props.navigating ? 8 : 7, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(g);
+      L.polyline(r.geometry, { color: '#93c5fd', weight: 2, opacity: 0.8, dashArray: '1 10', lineCap: 'round', interactive: false }).addTo(g);
+    }
+  }, [props.routes, props.selectedRoute, props.navigating]);
+
+  // Endpoints
+  useEffect(() => {
+    const g = layers.current.endpoints;
+    g.clearLayers();
+    if (props.from) L.marker([props.from.lat, props.from.lng], { icon: endpointIcon('from'), interactive: false }).addTo(g);
+    if (props.to) L.marker([props.to.lat, props.to.lng], { icon: endpointIcon('to'), interactive: false }).addTo(g);
+  }, [props.from, props.to]);
+
+  // User position
+  useEffect(() => {
+    const g = layers.current.user;
+    g.clearLayers();
+    const u = props.user;
+    if (!u) return;
+    if (u.accuracy > 15 && u.accuracy < 500)
+      L.circle([u.lat, u.lng], { radius: u.accuracy, color: '#2563eb', weight: 1, opacity: 0.4, fillOpacity: 0.08, interactive: false }).addTo(g);
+    L.marker([u.lat, u.lng], { icon: userIcon(u.heading), interactive: false, zIndexOffset: 1000 }).addTo(g);
+    if (props.follow && map.current) {
+      map.current.panTo([u.lat, u.lng], { animate: true, duration: 0.5, noMoveStart: true });
+      if (props.navigating && map.current.getZoom() < 17) map.current.setZoom(17.5);
+    }
+  }, [props.user, props.follow, props.navigating]);
+
+  // Draft geometry (report location / drawn line in the editor)
+  useEffect(() => {
+    const g = layers.current.draft;
+    g.clearLayers();
+    const d = props.draft;
+    if (!d) return;
+    if (d.line.length >= 2) {
+      L.polyline(d.line, { color: '#f59e0b', weight: 8, opacity: 0.3, lineCap: 'round', interactive: false }).addTo(g);
+      L.polyline(d.line, { color: '#f59e0b', weight: 3, dashArray: '8 6', interactive: false }).addTo(g);
+    }
+    d.line.forEach((p) => L.circleMarker(p, { radius: 5, color: '#fff', weight: 2, fillColor: '#f59e0b', fillOpacity: 1, interactive: false }).addTo(g));
+    if (d.point) L.marker([d.point.lat, d.point.lng], { icon: L.divIcon({ className: '', html: '<div class="draft-pin"></div>', iconSize: [28, 28], iconAnchor: [14, 26] }) }).addTo(g);
+  }, [props.draft]);
+
+  return <div ref={el} className="map" role="application" aria-label="Map" />;
+});
