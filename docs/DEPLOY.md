@@ -8,7 +8,8 @@ Yêu cầu: VPS Linux (2 vCPU / 4 GB RAM trở lên cho TP.HCM; thêm 8 GB nếu
 git clone <repo> trackerrt && cd trackerrt
 cp .env.example .env
 #   DOMAIN=map.example.com
-#   MOD_TOKENS=admin:<openssl rand -hex 24>
+#   MONGODB_URI=...                    (bỏ trống = SQLite trong volume)
+#   SECRET_KEY=<openssl rand -hex 32>
 #   ANTHROPIC_API_KEY=sk-ant-...         (bật AI duyệt; bỏ trống => mọi báo cáo chờ moderator)
 #   USER_AGENT=TrackerRT/1.0 (contact: you@example.com)
 docker compose --profile https up -d --build
@@ -38,6 +39,74 @@ docker compose --profile https --profile overpass up -d
 - Có khoá thì tự hiện thêm trong menu *Lớp bản đồ*: `MAPBOX_TOKEN`, `GOOGLE_MAPS_KEY` (Map Tiles API – server tự tạo
   session và làm mới), `GOONG_TILE_URL`/`GOONG_API_KEY`, `MAP4D_TILE_URL`/`MAP4D_KEY`.
 - Tìm kiếm địa điểm thử lần lượt Goong → Mapbox → Google → Nominatim.
+
+### Nhóm kiểm duyệt: 1 owner + tối đa 4 moderator (ngoài AI)
+
+| Vai trò | Quyền |
+|---|---|
+| **Owner** (duy nhất) | Mọi quyền + quản lý nhóm: tạo moderator, bật/tắt từng quyền, khoá/mở, đặt lại 2FA, đặt mật khẩu tạm, xem dung lượng ảnh |
+| **Moderator** | Chỉ những quyền owner cấp: duyệt báo cáo, đăng thông báo, xoá báo cáo, xử lý phản ánh, khoá thiết bị, giám sát trực tiếp, chất lượng AI, nhật ký |
+
+Server kiểm tra quyền ở **mọi API** (giao diện chỉ ẩn bớt nút). Thay đổi quyền có hiệu lực ngay ở yêu cầu kế tiếp; khoá tài
+khoản / đặt lại 2FA / đặt mật khẩu tạm sẽ đăng xuất người đó ngay. `MAX_MODERATORS` (mặc định 4) giới hạn số moderator.
+
+**Tạo owner** – chọn một trong hai cách:
+
+1. *Từ biến môi trường (khuyên dùng khi deploy)*: trên máy của bạn chạy `cd server && npm run admin -- hash`, gõ mật khẩu (ẩn,
+   không lưu vào lịch sử shell) → nhận dòng `OWNER_PASSWORD_HASH=scrypt$...`. Đặt `OWNER_USERNAME` và `OWNER_PASSWORD_HASH`
+   trong biến môi trường của hosting. Lần khởi động đầu (database chưa có tài khoản), server tạo owner từ **bản băm** – mật khẩu
+   gốc không bao giờ nằm trong file, repo hay log. Sau khi owner đã tồn tại, hai biến này bị bỏ qua (có thể xoá).
+2. *Mã thiết lập*: để trống hai biến trên, log server in một **mã dùng 1 lần** (hết hạn sau 60 phút):
+
+   ```
+   [auth] No moderator account exists yet.
+          Open /mod and create the owner with this one-time setup code (valid 60 min): XXXXXXXXXXXX
+   ```
+
+Lần đăng nhập đầu tại `https://<domain>/mod`: mật khẩu → quét QR bằng Google/Microsoft Authenticator → nhập mã 6 số (2FA bắt buộc).
+Owner thêm moderator ở mục **Nhóm kiểm duyệt** (mật khẩu tạm; moderator phải đổi mật khẩu + bật 2FA khi đăng nhập lần đầu).
+Có shell trên server: `npm run admin:create`, `npm run admin -- unlock|reset-2fa|disable|list <user>`.
+
+**Ảnh đại diện** được cắt/chỉnh ngay trên trình duyệt (kéo, phóng to, xoay) thành 256×256 rồi lưu vào MongoDB (GridFS):
+tối đa `AVATAR_MAX_KB` (300 KB) mỗi ảnh, giữ `AVATAR_KEEP` (3) ảnh gần nhất mỗi người để dùng lại, cả nhóm tối đa
+`AVATAR_QUOTA_MB` (20 MB). Chưa có ảnh thì hiện chữ cái đầu của tên, căn giữa khung tròn.
+
+## 1b. MatBao Cloud (website + MongoDB) – tinhgon.xyz
+
+Bảng điều khiển MatBao (*Quản lý dự án → Website / Cơ sở dữ liệu*) có sẵn **MongoDB 7.0** với *Host nội bộ* dạng
+`vays-db-dbeaf7fa-mongodb-27017:27017`. Host nội bộ chỉ truy cập được từ các dịch vụ cùng dự án, nên website TrackerRT phải
+chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet).
+
+1. **Cơ sở dữ liệu**: mở `mongodb-instance` → lấy *user/password* (hoặc tạo user riêng cho TrackerRT với quyền `readWrite`
+   trên database `trackerrt`, không dùng tài khoản root).
+2. **Website → Tạo mới** trong cùng dự án:
+   - Nếu nền tảng cho deploy **Docker image**: dùng `ghcr.io/caodunggdsc/trackerrt:latest` (CI tự build; repo private → thêm
+     *registry credentials* là GitHub username + Personal Access Token quyền `read:packages`), cổng **8080**.
+   - Nếu deploy **từ Git (Node.js)**: kết nối repo, *Build command*
+     `cd web && npm ci && npm run build && cd ../server && npm ci && npm run build`, *Start command* `cd server && npm start`,
+     Node **24**, cổng **8080**.
+3. **Biến môi trường** của website:
+
+   | Biến | Giá trị |
+   |---|---|
+   | `MONGODB_URI` | `mongodb://<user>:<password>@vays-db-dbeaf7fa-mongodb-27017:27017/trackerrt?authSource=admin` |
+   | `MONGODB_DB` | `trackerrt` |
+   | `SECRET_KEY` | kết quả `openssl rand -hex 32` (lưu lại, mất key = mọi moderator phải đặt lại 2FA) |
+   | `ANTHROPIC_API_KEY` | khoá Claude (tuỳ chọn – bật AI duyệt) |
+   | `DATA_DIR` | thư mục có **ổ lưu trữ bền** (persistent volume) cho ảnh báo cáo + cache đồ thị đường, ví dụ `/data` |
+   | `USER_AGENT` | `TrackerRT/1.0 (contact: <email của bạn>)` |
+   | `OWNER_USERNAME` | tên đăng nhập của owner |
+   | `OWNER_PASSWORD_HASH` | dòng `scrypt$...` từ `npm run admin -- hash` (**chỉ bản băm**, không bao giờ dán mật khẩu) |
+   | `MAX_MODERATORS` | `4` |
+
+   Mật khẩu có ký tự đặc biệt phải URL-encode (`@` → `%40`, `:` → `%3A`, `/` → `%2F`).
+4. **Tên miền**: gắn `tinhgon.xyz` vào website và bật **SSL/HTTPS** của MatBao (Let's Encrypt). Nếu proxy của MatBao không gửi
+   `X-Forwarded-Proto`, đặt `FORCE_HTTPS=true` để cookie luôn `Secure` và có HSTS.
+5. Khởi động lại website → log có dòng `[auth] Owner "<tên>" created from environment` → đăng nhập `https://tinhgon.xyz/mod`
+   và bật 2FA. (Nếu không đặt `OWNER_*`: lấy **mã thiết lập** trong log.)
+6. Kiểm tra: `https://tinhgon.xyz/api/health` phải trả `"store":"mongodb"`.
+
+Các bản app trong GitHub Release đã được build với `API_URL=https://tinhgon.xyz` (biến `API_URL` trong CI).
 
 ## 2. Không dùng Docker
 

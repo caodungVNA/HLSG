@@ -92,6 +92,12 @@ class SettingsScreen extends StatelessWidget {
                       value: st.showTraffic,
                       onChanged: (v) => st.showTraffic = v,
                       title: Text(s.t('trafficLayer'))),
+                  SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: st.performanceMode,
+                      onChanged: (v) => st.performanceMode = v,
+                      title: Text(s.t('performanceMode')),
+                      subtitle: Text(s.t('performanceModeHint'))),
                 ]),
                 _section(context, s.t('server'), [
                   TextField(

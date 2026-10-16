@@ -1,5 +1,4 @@
 import { config } from '../config.js';
-import { reportsRepo } from '../db.js';
 import { haversine } from '../geo.js';
 import { REPORT_TYPES, type Report } from '../types.js';
 import { CLASS_CAPACITY, segmentsNear, snap, type Graph } from './graph.js';
@@ -170,12 +169,27 @@ export class TrafficState {
   }
 
   /** Rebuild hazard penalties from active reports. Cheap enough to run on every approval/expiry. */
+  /** Active hazard reports, kept in memory so penalties never wait on the database. */
+  private active = new Map<string, Report>();
+
+  setActiveReports(list: Report[]) {
+    this.active = new Map(list.map((r) => [r.id, r]));
+    this.recomputePenalties();
+  }
+
+  /** Incremental update from realtime events. */
+  applyReport(r: Report) {
+    if (r.status === 'active') this.active.set(r.id, r);
+    else this.active.delete(r.id);
+    this.recomputePenalties();
+  }
+
   recomputePenalties(reports?: Report[]) {
     const g = this.graph;
     if (!g) return;
     this.penalty.fill(1);
     this.hazards.clear();
-    const active = reports ?? reportsRepo.list({ statuses: ['active'], limit: 2000 });
+    const active = reports ?? [...this.active.values()];
     for (const r of active) {
       const meta = REPORT_TYPES[r.type];
       if (!meta || meta.radiusM <= 0) continue;

@@ -61,6 +61,7 @@ class TrackerApi(context: Context) {
         .header("X-Device-Id", deviceId)
         .header("X-Platform", "wearos")
         .header("X-Lang", lang)
+        .header("X-TRT-CSRF", "1")
 
     private fun execute(req: Request): JSONObject {
         http.newCall(req).execute().use { res ->
@@ -89,10 +90,9 @@ class TrackerApi(context: Context) {
         execute(request("/api/reports").post(body).build()).optBoolean("merged")
     }
 
-    suspend fun vote(id: String, value: Int, lat: Double?, lng: Double?): Unit = withContext(Dispatchers.IO) {
+    suspend fun vote(id: String, value: Int, lat: Double?, lng: Double?) = withContext<Unit>(Dispatchers.IO) {
         val json = JSONObject().put("value", value)
         if (lat != null && lng != null) json.put("lat", lat).put("lng", lng)
         execute(request("/api/reports/$id/vote").post(json.toString().toRequestBody("application/json".toMediaType())).build())
-        Unit
     }
 }

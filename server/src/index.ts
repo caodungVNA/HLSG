@@ -5,32 +5,34 @@ import compression from 'compression';
 import cors from 'cors';
 import express from 'express';
 import { apiRouter } from './api.js';
+import { prepareFirstRunSetup } from './auth/routes.js';
 import { aiConfigured, config } from './config.js';
 import { parseBbox } from './geo.js';
 import { expireDue, reconsiderPending } from './moderation/pipeline.js';
 import { setupRealtime } from './realtime.js';
 import { graphStore } from './routing/store.js';
 import { traffic } from './routing/traffic.js';
+import { securityHeaders } from './security.js';
+import { initStore, store } from './store/index.js';
 
 const app = express();
+// One reverse proxy in front (Caddy / Nginx / the hosting platform): trust its X-Forwarded-* headers only.
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
+app.use(securityHeaders);
 app.use(compression());
-app.use(cors({ origin: config.corsOrigins === '*' ? true : config.corsOrigins.split(',') }));
-app.use((_req, res, next) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  next();
-});
+// CORS is off unless extra origins are configured; same-origin web + native apps need none.
+if (config.corsOrigins.length) app.use(cors({ origin: config.corsOrigins, credentials: true }));
 
 app.use('/api', apiRouter());
-app.use('/uploads', express.static(config.uploadDir, { maxAge: '30d', immutable: true, fallthrough: false }));
+app.use('/uploads', express.static(config.uploadDir, { maxAge: '30d', immutable: true, fallthrough: false, dotfiles: 'deny', index: false }));
 
 // Flutter web build of the cross-platform app (same features as the mobile/desktop apps) under /app/.
 if (fs.existsSync(path.join(config.flutterWebDist, 'index.html'))) {
   app.use(
     '/app',
     express.static(config.flutterWebDist, {
+      dotfiles: 'deny',
       setHeaders: (res, filePath) => {
         // Flutter's bootstrap files must revalidate so new deploys are picked up immediately.
         if (/(index\.html|flutter_bootstrap\.js|flutter_service_worker\.js|version\.json|manifest\.json)$/.test(filePath)) {
@@ -52,6 +54,7 @@ if (fs.existsSync(path.join(config.webDist, 'index.html'))) {
   app.use(
     express.static(config.webDist, {
       index: false,
+      dotfiles: 'deny',
       // Hashed assets are immutable; version.json/manifest must always be revalidated so clients see new deploys.
       setHeaders: (res, filePath) => {
         if (/[\\/]assets[\\/]/.test(filePath)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
@@ -69,47 +72,68 @@ if (fs.existsSync(path.join(config.webDist, 'index.html'))) {
 
 const server = http.createServer(app);
 server.keepAliveTimeout = 65_000;
-setupRealtime(server);
+server.headersTimeout = 70_000;
+server.requestTimeout = 120_000;
 
-graphStore.onRebuild((g) => traffic.attach(g));
+async function main() {
+  await initStore();
+  console.log(`[store] ${store.kind}${store.kind === 'mongodb' ? ` (db "${config.mongoDb}")` : ` (${config.dbPath})`}`);
+  await prepareFirstRunSetup();
 
-setInterval(() => {
-  try {
-    expireDue();
-    // Live GPS speeds can confirm waiting jam/accident/closure/flood reports: publish them as soon as the data agrees.
-    const promoted = reconsiderPending();
-    if (promoted) console.log(`[review] ${promoted} report(s) confirmed by live traffic data`);
-  } catch (err) {
-    console.error('[expire]', err);
-  }
-}, 10_000).unref();
+  setupRealtime(server);
+  graphStore.onRebuild((g) => traffic.attach(g));
+  traffic.setActiveReports(await store.reports.list({ statuses: ['active'], limit: 2000 }));
 
-// Road network freshness: hourly check, re-downloads tiles older than GRAPH_REFRESH_HOURS.
-let refreshing = false;
-setInterval(() => {
-  if (refreshing) return;
-  refreshing = true;
-  graphStore
-    .refreshStale()
-    .then((n) => n && console.log(`[graph] refreshed ${n} tile(s) from OpenStreetMap`))
-    .finally(() => (refreshing = false));
-}, 3_600_000).unref();
+  let sweeping = false;
+  setInterval(async () => {
+    if (sweeping) return;
+    sweeping = true;
+    try {
+      await expireDue();
+      // Live GPS speeds can confirm waiting jam/accident/closure/flood reports: publish them as soon as the data agrees.
+      const promoted = await reconsiderPending();
+      if (promoted) console.log(`[review] ${promoted} report(s) confirmed by live traffic data`);
+      await store.sessions.purgeExpired(Date.now());
+    } catch (err) {
+      console.error('[sweep]', err);
+    } finally {
+      sweeping = false;
+    }
+  }, 10_000).unref();
 
-server.listen(config.port, config.host, () => {
-  console.log(`TrackerRT server on http://${config.host}:${config.port}  (AI review: ${aiConfigured() ? 'on' : 'off - reports go to moderators'})`);
-  if (config.modTokens.size === 0) console.warn('[warn] MOD_TOKENS is empty: moderator dashboard is disabled.');
-  const pre = parseBbox(config.preloadBbox);
-  if (pre && process.env.NODE_ENV !== 'test') {
+  // Road network freshness: hourly check, re-downloads tiles older than GRAPH_REFRESH_HOURS.
+  let refreshing = false;
+  setInterval(() => {
+    if (refreshing) return;
+    refreshing = true;
     graphStore
-      .ensure(pre)
-      .then(() => console.log('[graph] preload complete'))
-      .catch((err) => console.warn('[graph] preload failed (will retry on demand):', err.message));
-  }
+      .refreshStale()
+      .then((n) => n && console.log(`[graph] refreshed ${n} tile(s) from OpenStreetMap`))
+      .finally(() => (refreshing = false));
+  }, 3_600_000).unref();
+
+  server.listen(config.port, config.host, () => {
+    console.log(`TrackerRT server on http://${config.host}:${config.port}  (AI review: ${aiConfigured() ? 'on' : 'off - reports go to moderators'})`);
+    const pre = parseBbox(config.preloadBbox);
+    if (pre && process.env.NODE_ENV !== 'test') {
+      graphStore
+        .ensure(pre)
+        .then(() => console.log('[graph] preload complete'))
+        .catch((err) => console.warn('[graph] preload failed (will retry on demand):', err.message));
+    }
+  });
+}
+
+main().catch((err) => {
+  console.error('[fatal]', err);
+  process.exit(1);
 });
 
 const shutdown = () => {
   console.log('Shutting down...');
-  server.close(() => process.exit(0));
+  server.close(() => {
+    void store.close().finally(() => process.exit(0));
+  });
   setTimeout(() => process.exit(0), 5000).unref();
 };
 process.on('SIGTERM', shutdown);

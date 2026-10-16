@@ -104,8 +104,85 @@ const dict = {
   geoDenied: { vi: 'Không lấy được vị trí. Hãy cho phép quyền vị trí.', en: 'Could not get your location. Please allow location access.' },
   errorGeneric: { vi: 'Có lỗi xảy ra, thử lại nhé.', en: 'Something went wrong, please try again.' },
   modLogin: { vi: 'Đăng nhập kiểm duyệt', en: 'Moderator sign-in' },
-  modToken: { vi: 'Mod token', en: 'Moderator token' },
-  modTokenHint: { vi: 'Token do quản trị cấp (biến MOD_TOKENS trên server).', en: 'Issued by the admin (MOD_TOKENS on the server).' },
+  setupCode: { vi: 'Mã thiết lập', en: 'Setup code' },
+  setupCodeHint: { vi: 'Mã dùng 1 lần, in trong log server khi khởi động lần đầu (hết hạn sau 60 phút).', en: 'One-time code printed in the server log on first start (expires in 60 minutes).' },
+  username: { vi: 'Tên đăng nhập', en: 'Username' },
+  password: { vi: 'Mật khẩu', en: 'Password' },
+  passwordRules: { vi: 'Tối thiểu 12 ký tự, gồm ít nhất 3 loại: chữ thường, chữ hoa, số, ký tự đặc biệt.', en: 'At least 12 characters with 3 of: lowercase, uppercase, digits, symbols.' },
+  continue: { vi: 'Tiếp tục', en: 'Continue' },
+  enrollIntro: { vi: 'Bật xác thực 2 bước: quét mã QR bằng Google Authenticator, Microsoft Authenticator hoặc ứng dụng tương tự, rồi nhập mã 6 số.', en: 'Turn on 2-step verification: scan the QR code with Google Authenticator, Microsoft Authenticator or similar, then enter the 6-digit code.' },
+  enrollManual: { vi: 'Không quét được? Nhập khoá thủ công', en: "Can't scan? Enter the key manually" },
+  otpCode: { vi: 'Mã xác thực 6 số', en: '6-digit verification code' },
+  passwordMismatch: { vi: 'Mật khẩu nhập lại không khớp.', en: 'Passwords do not match.' },
+  passwordChanged: { vi: 'Đã đổi mật khẩu. Các phiên khác đã bị đăng xuất.', en: 'Password changed. Other sessions were signed out.' },
+  currentPassword: { vi: 'Mật khẩu hiện tại', en: 'Current password' },
+  newPassword: { vi: 'Mật khẩu mới', en: 'New password' },
+  repeatPassword: { vi: 'Nhập lại mật khẩu mới', en: 'Repeat new password' },
+  changePassword: { vi: 'Đổi mật khẩu', en: 'Change password' },
+  mustChangePassword: { vi: 'Tài khoản mới hoặc vừa được đặt lại: hãy đổi mật khẩu tạm trước khi tiếp tục.', en: 'New or reset account: change the temporary password before continuing.' },
+  sessions: { vi: 'Phiên đăng nhập', en: 'Sessions' },
+  logoutAllHint: { vi: 'Đăng xuất khỏi mọi thiết bị đang đăng nhập tài khoản này.', en: 'Sign this account out on every device.' },
+  logoutAll: { vi: 'Đăng xuất mọi nơi', en: 'Sign out everywhere' },
+  security: { vi: 'Bảo mật tài khoản', en: 'Account security' },
+  accounts: { vi: 'Tài khoản moderator', en: 'Moderator accounts' },
+  newAccount: { vi: 'Tạo tài khoản', en: 'New account' },
+  displayName: { vi: 'Tên hiển thị', en: 'Display name' },
+  tempPassword: { vi: 'Mật khẩu tạm', en: 'Temporary password' },
+  tempPasswordHint: { vi: 'Gửi mật khẩu tạm qua kênh riêng. Lần đầu đăng nhập, người dùng phải đổi mật khẩu và bật 2FA.', en: 'Share the temporary password privately. On first sign-in the user must change it and enrol 2FA.' },
+  role: { vi: 'Vai trò', en: 'Role' },
+  createAccount: { vi: 'Tạo tài khoản', en: 'Create account' },
+  lastLogin: { vi: 'Đăng nhập gần nhất', en: 'Last sign-in' },
+  locked: { vi: 'Đang khoá', en: 'Locked' },
+  unlock: { vi: 'Mở khoá', en: 'Unlock' },
+  reset2fa: { vi: 'Đặt lại 2FA', en: 'Reset 2FA' },
+  enable: { vi: 'Kích hoạt', en: 'Enable' },
+  disable: { vi: 'Vô hiệu hoá', en: 'Disable' },
+  firstOwner: { vi: 'Tạo tài khoản owner', en: 'Create the owner account' },
+  team: { vi: 'Nhóm kiểm duyệt', en: 'Team' },
+  owner: { vi: 'Owner', en: 'Owner' },
+  roleModerator: { vi: 'Moderator', en: 'Moderator' },
+  aiModerator: { vi: 'AI kiểm duyệt', en: 'AI moderator' },
+  aiModeratorHint: { vi: 'Tự duyệt khi bằng chứng đủ mạnh, còn lại chuyển cho người.', en: 'Approves on strong evidence only, hands the rest to people.' },
+  teamSlots: { vi: '{n}/{max} moderator', en: '{n}/{max} moderators' },
+  teamFull: { vi: 'Nhóm đã đủ moderator. Vô hiệu hoá bớt không giải phóng chỗ – hãy liên hệ quản trị máy chủ để tăng MAX_MODERATORS.', en: 'The team is full. Disabling a member does not free a slot – raise MAX_MODERATORS on the server.' },
+  addModerator: { vi: 'Thêm moderator', en: 'Add moderator' },
+  permissions: { vi: 'Quyền', en: 'Permissions' },
+  permissionsHint: { vi: 'Owner luôn có mọi quyền. Thay đổi có hiệu lực ngay ở yêu cầu tiếp theo của moderator.', en: 'The owner always has every permission. Changes apply on the moderator’s next request.' },
+  perm_reports_review: { vi: 'Duyệt báo cáo', en: 'Review reports' },
+  perm_reports_publish: { vi: 'Đăng thông báo chính thức', en: 'Publish notices' },
+  perm_reports_delete: { vi: 'Xoá báo cáo', en: 'Delete reports' },
+  perm_feedback_manage: { vi: 'Xử lý phản ánh', en: 'Handle feedback' },
+  perm_devices_manage: { vi: 'Khoá thiết bị', en: 'Ban devices' },
+  perm_live_view: { vi: 'Giám sát trực tiếp', en: 'Live ops' },
+  perm_ai_view: { vi: 'Chất lượng AI', en: 'AI quality' },
+  perm_audit_view: { vi: 'Xem nhật ký', en: 'Audit log' },
+  savePermissions: { vi: 'Lưu quyền', en: 'Save permissions' },
+  saved: { vi: 'Đã lưu', en: 'Saved' },
+  you: { vi: 'Bạn', en: 'You' },
+  disabledAccount: { vi: 'Đã vô hiệu hoá', en: 'Disabled' },
+  no2fa: { vi: 'Chưa bật 2FA', en: '2FA not set up' },
+  resetPassword: { vi: 'Đặt mật khẩu tạm', en: 'Set temporary password' },
+  newTempPassword: { vi: 'Mật khẩu tạm mới', en: 'New temporary password' },
+  confirmDisable: { vi: 'Vô hiệu hoá {name}? Mọi phiên đăng nhập của người này sẽ bị đăng xuất.', en: 'Disable {name}? All of their sessions will be signed out.' },
+  confirmReset2fa: { vi: 'Đặt lại 2FA cho {name}? Họ phải quét mã QR mới ở lần đăng nhập tới.', en: 'Reset 2FA for {name}? They will scan a new QR code at next sign-in.' },
+  confirmClearAvatars: { vi: 'Xoá mọi ảnh đại diện của {name}?', en: 'Remove all avatars of {name}?' },
+  clearAvatars: { vi: 'Xoá ảnh', en: 'Remove photos' },
+  profile: { vi: 'Hồ sơ', en: 'Profile' },
+  avatar: { vi: 'Ảnh đại diện', en: 'Avatar' },
+  uploadAvatar: { vi: 'Chọn ảnh…', en: 'Choose photo…' },
+  removeAvatar: { vi: 'Bỏ ảnh', en: 'Remove photo' },
+  avatarHistory: { vi: 'Ảnh đã lưu', en: 'Saved photos' },
+  avatarHistoryHint: { vi: 'Lưu tối đa {n} ảnh gần nhất để dùng lại.', en: 'The latest {n} photos are kept for reuse.' },
+  useThis: { vi: 'Dùng ảnh này', en: 'Use this' },
+  cropTitle: { vi: 'Căn chỉnh ảnh đại diện', en: 'Adjust your avatar' },
+  cropHint: { vi: 'Kéo để di chuyển, cuộn chuột / chụm 2 ngón hoặc thanh trượt để phóng to.', en: 'Drag to move; scroll, pinch or use the slider to zoom.' },
+  zoom: { vi: 'Thu phóng', en: 'Zoom' },
+  rotate: { vi: 'Xoay', en: 'Rotate' },
+  reset: { vi: 'Đặt lại', en: 'Reset' },
+  save: { vi: 'Lưu', en: 'Save' },
+  imageUnreadable: { vi: 'Không đọc được ảnh này. Dùng JPEG, PNG hoặc WebP.', en: 'Could not read this image. Use JPEG, PNG or WebP.' },
+  storage: { vi: 'Dung lượng ảnh đại diện', en: 'Avatar storage' },
+  storageUsed: { vi: 'Đã dùng {used} / {total}', en: '{used} of {total} used' },
   signIn: { vi: 'Vào bảng điều khiển', en: 'Open dashboard' },
   signOut: { vi: 'Thoát', en: 'Sign out' },
   queue: { vi: 'Hàng chờ duyệt', en: 'Review queue' },
@@ -184,7 +261,7 @@ export type DictKey = keyof typeof dict;
 interface I18nCtx {
   lang: Lang;
   setLang: (l: Lang) => void;
-  t: (k: DictKey) => string;
+  t: (k: DictKey, vars?: Record<string, string | number>) => string;
 }
 
 const Ctx = createContext<I18nCtx | null>(null);
@@ -210,7 +287,17 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       /* ignore */
     }
   }, []);
-  const value = useMemo<I18nCtx>(() => ({ lang, setLang, t: (k) => dict[k][lang] }), [lang, setLang]);
+  const value = useMemo<I18nCtx>(
+    () => ({
+      lang,
+      setLang,
+      t: (k, vars) => {
+        const s: string = dict[k][lang];
+        return vars ? s.replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(vars[name]) : m)) : s;
+      },
+    }),
+    [lang, setLang],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

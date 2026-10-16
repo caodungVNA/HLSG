@@ -197,33 +197,42 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
     base.current.bringToBack();
   }, [props.provider]);
 
-  // Active reports
+  // Reports: keyed diff instead of clear-and-redraw, so realtime updates only touch what changed
+  // (no flicker, no layout thrash with hundreds of markers).
+  const drawn = useRef(new Map<string, { sig: string; layers: L.Layer[] }>());
   useEffect(() => {
-    const g = layers.current.reports;
-    g.clearLayers();
-    for (const r of props.reports ?? []) {
-      const color = TYPE_COLOR[r.type];
+    const items: [Report, boolean][] = [
+      ...(props.reports ?? []).map((r): [Report, boolean] => [r, false]),
+      ...(props.pendingReports ?? []).map((r): [Report, boolean] => [r, true]),
+    ];
+    const seen = new Set<string>();
+    for (const [r, pending] of items) {
+      const focused = r.id === props.focusReportId;
+      const sig = `${r.updatedAt}|${r.status}|${pending}|${focused}|${r.lat},${r.lng}`;
+      seen.add(r.id);
+      const prev = drawn.current.get(r.id);
+      if (prev?.sig === sig) continue;
+      prev?.layers.forEach((l) => l.remove());
+      const group = pending ? layers.current.pending : layers.current.reports;
+      const out: L.Layer[] = [];
       if (r.line && r.line.length >= 2) {
-        L.polyline(r.line, { color, weight: 7, opacity: 0.35, lineCap: 'round', interactive: false }).addTo(g);
-        L.polyline(r.line, { color, weight: 3, opacity: 0.95, dashArray: '6 7', interactive: false }).addTo(g);
+        const color = pending ? '#94a3b8' : TYPE_COLOR[r.type];
+        if (!pending) out.push(L.polyline(r.line, { color, weight: 7, opacity: 0.35, lineCap: 'round', interactive: false }).addTo(group));
+        out.push(L.polyline(r.line, { color, weight: 3, opacity: 0.95, dashArray: pending ? '2 6' : '6 7', interactive: false }).addTo(group));
       }
-      L.marker([r.lat, r.lng], { icon: reportIcon(r, false, r.id === props.focusReportId), riseOnHover: true, keyboard: true, title: r.title })
-        .on('click', () => cb.current.onReportClick?.(r))
-        .addTo(g);
+      out.push(
+        L.marker([r.lat, r.lng], { icon: reportIcon(r, pending, focused), riseOnHover: true, keyboard: true, title: r.title })
+          .on('click', () => cb.current.onReportClick?.(r))
+          .addTo(group),
+      );
+      drawn.current.set(r.id, { sig, layers: out });
     }
-  }, [props.reports, props.focusReportId]);
-
-  useEffect(() => {
-    const g = layers.current.pending;
-    g.clearLayers();
-    for (const r of props.pendingReports ?? []) {
-      if (r.line && r.line.length >= 2) L.polyline(r.line, { color: '#94a3b8', weight: 3, dashArray: '2 6', interactive: false }).addTo(g);
-      L.marker([r.lat, r.lng], { icon: reportIcon(r, true, r.id === props.focusReportId), title: r.title })
-        .on('click', () => cb.current.onReportClick?.(r))
-        .addTo(g);
+    for (const [id, v] of drawn.current) {
+      if (seen.has(id)) continue;
+      v.layers.forEach((l) => l.remove());
+      drawn.current.delete(id);
     }
-  }, [props.pendingReports, props.focusReportId]);
-
+  }, [props.reports, props.pendingReports, props.focusReportId]);
   // Live traffic density
   useEffect(() => {
     const g = layers.current.heat;

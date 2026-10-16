@@ -99,9 +99,38 @@ class S {
       'en': 'Suggest map fixes or report works. No sign-in – AI and moderators verify before anything goes live.'
     },
     'modLogin': {'vi': 'Đăng nhập kiểm duyệt', 'en': 'Moderator sign-in'},
-    'modToken': {'vi': 'Mod token', 'en': 'Moderator token'},
+    'performanceMode': {'vi': 'Chế độ hiệu năng', 'en': 'Performance mode'},
+    'performanceModeHint': {
+      'vi': 'Tắt hiệu ứng kính mờ cho máy cấu hình yếu, mượt hơn và đỡ hao pin.',
+      'en': 'Turns off glass blur on low-end devices: smoother and easier on the battery.'
+    },
+    'username': {'vi': 'Tên đăng nhập', 'en': 'Username'},
+    'password': {'vi': 'Mật khẩu', 'en': 'Password'},
+    'continue': {'vi': 'Tiếp tục', 'en': 'Continue'},
+    'otpCode': {'vi': 'Mã xác thực 6 số', 'en': '6-digit verification code'},
+    'enrollIntro': {
+      'vi':
+          'Bật xác thực 2 bước: quét mã QR bằng Google Authenticator / Microsoft Authenticator (hoặc nhập khoá bên dưới), rồi nhập mã 6 số.',
+      'en':
+          'Turn on 2-step verification: scan the QR with Google / Microsoft Authenticator (or type the key below), then enter the 6-digit code.'
+    },
+    'changePassword': {'vi': 'Đổi mật khẩu', 'en': 'Change password'},
+    'mustChangePassword': {'vi': 'Hãy đổi mật khẩu tạm trước khi tiếp tục.', 'en': 'Change the temporary password before continuing.'},
+    'currentPassword': {'vi': 'Mật khẩu hiện tại', 'en': 'Current password'},
+    'newPassword': {'vi': 'Mật khẩu mới', 'en': 'New password'},
+    'passwordRules': {
+      'vi': 'Tối thiểu 12 ký tự, gồm ít nhất 3 loại: chữ thường, chữ hoa, số, ký tự đặc biệt.',
+      'en': 'At least 12 characters with 3 of: lowercase, uppercase, digits, symbols.'
+    },
     'signIn': {'vi': 'Vào bảng điều khiển', 'en': 'Open dashboard'},
     'signOut': {'vi': 'Thoát', 'en': 'Sign out'},
+    'roleOwner': {'vi': 'Owner', 'en': 'Owner'},
+    'roleModerator': {'vi': 'Moderator', 'en': 'Moderator'},
+    'noPermissions': {
+      'vi': 'Owner chưa cấp quyền nào cho tài khoản này. Liên hệ owner để được cấp quyền.',
+      'en': 'The owner has not granted this account any permissions yet.'
+    },
+    'avatarOnWeb': {'vi': 'Đổi ảnh đại diện trong trang /mod trên web.', 'en': 'Change your avatar on the /mod web page.'},
     'queue': {'vi': 'Hàng chờ', 'en': 'Queue'},
     'liveOps': {'vi': 'Giám sát', 'en': 'Live ops'},
     'devices': {'vi': 'Thiết bị', 'en': 'Devices'},

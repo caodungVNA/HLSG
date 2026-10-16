@@ -29,7 +29,7 @@ class ReportForm extends StatefulWidget {
     this.reporterPos,
     this.types = kQuickTypes,
     this.initialType = 'construction',
-    this.modToken,
+    this.asModerator = false,
     this.onDone,
   });
 
@@ -38,7 +38,7 @@ class ReportForm extends StatefulWidget {
   final LatLng? reporterPos;
   final List<String> types;
   final String initialType;
-  final String? modToken;
+  final bool asModerator;
   final void Function(Report?)? onDone;
 
   @override
@@ -86,7 +86,7 @@ class _ReportFormState extends State<ReportForm> {
         'severity': _severity,
         'reporterLat': widget.reporterPos?.latitude,
         'reporterLng': widget.reporterPos?.longitude,
-      }, _photos, modToken: widget.modToken);
+      }, _photos, asModerator: widget.asModerator);
       if (!mounted) return;
       toast(context, res.merged ? s.t('merged') : s.t('sent'));
       widget.onDone?.call(res.report);

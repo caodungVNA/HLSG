@@ -48,6 +48,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
   NavProgress? _progress;
   Report? _focus;
   DateTime _lastReroute = DateTime.fromMillisecondsSinceEpoch(0);
+  LatLng? _lastPanelPos;
 
   final _subs = <StreamSubscription<dynamic>>[];
   Timer? _resync;
@@ -112,7 +113,13 @@ class LiveMapScreenState extends State<LiveMapScreen> {
         stopNav();
       }
     } else {
-      setState(() {});
+      // Outside navigation the position dot updates on its own (TrtMap.userListenable);
+      // the panel (distances to alerts) only needs a rebuild after moving ~30 m.
+      final last = _lastPanelPos;
+      if (last == null || const Distance().as(LengthUnit.Meter, last, f.point) > 30) {
+        _lastPanelPos = f.point;
+        setState(() {});
+      }
     }
     if (_follow) {
       _map.move(_progress?.snapped ?? f.point, _mode == MapMode.navigate ? 17.5 : _map.camera.zoom);
@@ -290,7 +297,8 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             routes: _mode == MapMode.explore ? const [] : (_plan?.routes ?? const []),
             selectedRoute: _selected,
             navigating: _mode == MapMode.navigate,
-            user: _fix,
+            user: _mode == MapMode.navigate ? _fix : null,
+            userListenable: _mode == MapMode.navigate ? null : _services.location.fix,
             userOverride: _progress?.snapped,
             from: _mode == MapMode.directions ? (_from ?? _me) : null,
             to: _mode == MapMode.explore ? null : _to,

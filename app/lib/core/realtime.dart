@@ -8,11 +8,14 @@ import 'models.dart';
 /// Single realtime connection (websocket first, auto-reconnect with backoff).
 /// Exposes typed broadcast streams so any screen can listen without owning the socket.
 class Realtime {
-  Realtime({required this.url, required this.deviceId, this.modToken});
+  Realtime({required this.url, required this.deviceId, this.moderator = false, this.cookie});
 
   final String url;
   final String deviceId;
-  final String? modToken;
+
+  /// Moderator feed: authenticated by the session cookie (sent as a header on native platforms).
+  final bool moderator;
+  final String? cookie;
   io.Socket? _socket;
   String? _viewport;
 
@@ -38,15 +41,12 @@ class Realtime {
       url,
       io.OptionBuilder()
           .setTransports(['websocket'])
-          .setAuth({
-            'deviceId': deviceId,
-            'platform': kIsWeb ? 'flutter-web' : defaultTargetPlatform.name,
-            if (modToken != null) 'modToken': modToken
-          })
+          .setAuth({'deviceId': deviceId, 'platform': kIsWeb ? 'flutter-web' : defaultTargetPlatform.name, if (moderator) 'mod': true})
           .enableReconnection()
           .setReconnectionDelay(500)
           .setReconnectionDelayMax(5000)
           .enableForceNew()
+          .setExtraHeaders({if (cookie != null) 'cookie': cookie!})
           .build(),
     );
     s.onConnect((_) {

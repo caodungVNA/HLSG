@@ -2117,7 +2117,7 @@ textarea {
   }
   /* moderator dashboard collapses to a single column */
   .mod {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
   }
   .mod__side {
@@ -2147,6 +2147,13 @@ textarea {
   }
   .mod__main {
     padding: 12px;
+  }
+  .mod__side,
+  .mod__nav {
+    min-width: 0;
+  }
+  .mod__who > span:last-child {
+    display: none;
   }
   .review {
     grid-template-columns: 1fr;
@@ -2545,4 +2552,323 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+/* Moderator sign-in / accounts */
+.enroll {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.enroll img {
+  border-radius: 16px;
+  background: #fff;
+  padding: 8px;
+  box-shadow: var(--shadow);
+}
+.enroll details {
+  font-size: 13px;
+  color: var(--muted);
+}
+.secret {
+  display: block;
+  margin-top: 6px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  letter-spacing: 0.08em;
+  user-select: all;
+  word-break: break-all;
+}
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.card h3 {
+  font-size: 16px;
+  font-weight: 750;
+}
+
+/* ---------- avatars ---------- */
+.avatar {
+  --av-h: 210;
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  overflow: hidden;
+  background: hsl(var(--av-h) 55% 46%);
+  color: #fff;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  user-select: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+:root[data-theme='dark'] .avatar {
+  background: hsl(var(--av-h) 45% 38%);
+}
+.avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+}
+.avatar__txt {
+  /* initials sit dead-centre whatever the font's ascender/descender metrics */
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  text-align: center;
+  text-box: trim-both cap alphabetic;
+}
+:root .avatar--ai {
+  background: linear-gradient(135deg, var(--amber), var(--mint));
+  color: var(--amber-ink);
+  font-size: 15px;
+}
+
+.mod__who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px 4px 4px;
+  border-radius: 99px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  max-width: 100%;
+}
+.mod__who:hover {
+  background: var(--surface-3);
+}
+.mod__who > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mod__who b,
+.member__head b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- profile ---------- */
+.profile__head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.profile__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.profile__actions .tiny {
+  flex-basis: 100%;
+}
+.profile__name {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+}
+.profile__name .field {
+  flex: 1;
+  min-width: 0;
+}
+.profile__history {
+  margin-top: 16px;
+}
+.profile__history ul {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 10px 0 12px;
+  padding: 0;
+}
+.profile__history li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.profile__thumb {
+  padding: 3px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: none;
+  cursor: pointer;
+}
+.profile__history li.is-on .profile__thumb {
+  border-color: var(--blue);
+  cursor: default;
+}
+.storage {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.storage .meter {
+  max-width: 220px;
+}
+.storage .meter i.is-full {
+  background: var(--danger);
+}
+
+/* ---------- crop editor ---------- */
+.cropper {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+.cropper__frame {
+  position: relative;
+  width: min(280px, 78vw);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: repeating-conic-gradient(var(--surface-3) 0 25%, var(--surface) 0 50%) 0 0 / 20px 20px;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+}
+.cropper__frame:active {
+  cursor: grabbing;
+}
+.cropper__frame:focus-visible {
+  box-shadow: 0 0 0 3px var(--blue);
+}
+.cropper__frame img {
+  position: absolute;
+  max-width: none;
+  transform-origin: center;
+  pointer-events: none;
+  user-select: none;
+}
+.cropper__mask {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  /* dim everything outside the circle that will become the avatar */
+  background: radial-gradient(circle closest-side, transparent calc(100% - 0.5px), rgba(6, 10, 20, 0.6) 100%);
+  pointer-events: none;
+}
+.cropper__mask::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.9);
+}
+.cropper__controls,
+.cropper__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+.cropper__zoom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 200px;
+  max-width: 280px;
+}
+.cropper__zoom input {
+  flex: 1;
+}
+.cropper__actions {
+  justify-content: flex-end;
+}
+
+/* ---------- team ---------- */
+.team {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.team__grid {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
+}
+.member {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.member.is-disabled {
+  opacity: 0.6;
+}
+.card .member__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.member__head > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.member__meta,
+.member__perms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.member__more {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.member__more input {
+  flex: 1;
+  min-width: 140px;
+}
+.perms {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px 10px;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px 12px;
+}
+.perms legend {
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.perms__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.perms:disabled .perms__item {
+  cursor: default;
 }

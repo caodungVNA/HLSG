@@ -7,15 +7,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from '../src/config.js';
-import { reportsRepo } from '../src/db.js';
+import { initStore, store } from '../src/store/index.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const imgDir = path.join(here, 'images', 'real');
 fs.mkdirSync(imgDir, { recursive: true });
 
-const decided = reportsRepo
-  .list({ statuses: ['active', 'rejected', 'expired'], limit: 2000 })
-  .filter((r) => r.reviewedBy && r.reviewedBy !== 'seed' && r.source === 'user');
+await initStore();
+const decided = (await store.reports.list({ statuses: ['active', 'rejected', 'expired'], limit: 2000 })).filter((r) => r.reviewedBy && r.reviewedBy !== 'seed' && r.source === 'user');
 
 const cases = decided.map((r) => {
   const files: string[] = [];
@@ -39,3 +38,4 @@ const cases = decided.map((r) => {
 
 fs.writeFileSync(path.join(here, 'dataset-real.json'), JSON.stringify({ description: 'Exported moderator decisions', cases }, null, 2));
 console.log(`Exported ${cases.length} moderator-labelled cases to eval/dataset-real.json`);
+await store.close();

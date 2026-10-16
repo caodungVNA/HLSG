@@ -4,13 +4,15 @@
  * Usage: npm run seed:demo   (remove with: npm run seed:demo -- --clear)
  */
 import crypto from 'node:crypto';
-import { db, reportsRepo } from './db.js';
+import { initStore, store } from './store/index.js';
 import { REPORT_TYPES, type Report, type ReportType } from './types.js';
 
 const clear = process.argv.includes('--clear');
-db.prepare(`DELETE FROM reports WHERE source = 'seed'`).run();
+await initStore();
+for (const r of await store.reports.list({ limit: 2000 })) if (r.source === 'seed') await store.reports.delete(r.id);
 if (clear) {
   console.log('Demo data removed.');
+  await store.close();
   process.exit(0);
 }
 
@@ -63,6 +65,7 @@ for (const s of samples) {
     reviewNote: null,
     source: 'seed',
   };
-  reportsRepo.insert(r);
+  await store.reports.insert(r);
 }
 console.log(`Inserted ${samples.length} demo alerts (titles start with [DEMO]).`);
+await store.close();

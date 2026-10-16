@@ -28,10 +28,10 @@ class Services {
     return _realtime!;
   }
 
-  Realtime modRealtime(String token) {
-    if (_modRealtime == null || _modRealtime!.modToken != token || _modRealtime!.url != settings.apiUrl) {
+  Realtime modRealtime() {
+    if (_modRealtime == null || _modRealtime!.url != settings.apiUrl) {
       _modRealtime?.dispose();
-      _modRealtime = Realtime(url: settings.apiUrl, deviceId: settings.deviceId, modToken: token)..connect();
+      _modRealtime = Realtime(url: settings.apiUrl, deviceId: settings.deviceId, moderator: true, cookie: api.sessionCookie)..connect();
     }
     return _modRealtime!;
   }

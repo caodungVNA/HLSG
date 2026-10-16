@@ -48,6 +48,8 @@ class TrackerApp extends StatelessWidget {
               GlobalWidgetsLocalizations.delegate,
               GlobalCupertinoLocalizations.delegate,
             ],
+            // One shared blur pass for all liquid-glass surfaces (see Glass / BackdropFilter.grouped).
+            builder: (context, child) => BackdropGroup(child: child ?? const SizedBox.shrink()),
             home: const HomeShell(),
           );
         }),

@@ -3,44 +3,50 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import rateLimit from 'express-rate-limit';
 import multer from 'multer';
 import { z } from 'zod';
+import { authRouter, teamRouter } from './auth/routes.js';
+import { effectivePermissions, normalizeRole } from './auth/permissions.js';
+import { requireMod, requirePerm } from './auth/session.js';
 import { aiConfigured, config } from './config.js';
-import { auditRepo, devicesRepo, feedbackRepo, reportsRepo, stats, type Device } from './db.js';
 import { bus } from './events.js';
 import { parseBbox } from './geo.js';
+import { langOf, MSG, pick } from './i18n.js';
 import { geocode, reverseGeocode, tileProviders } from './maps.js';
 import { calibration, MIN_SAMPLES } from './moderation/learning.js';
 import { HttpError, modDecision, review, submitReport, vote } from './moderation/pipeline.js';
+import { inRegion, regionForClients } from './region.js';
 import { bboxForTrip, planRoutes, RouteError } from './routing/router.js';
 import { graphStore } from './routing/store.js';
 import { traffic } from './routing/traffic.js';
-import { langOf, MSG, pick } from './i18n.js';
-import { inRegion, regionForClients } from './region.js';
+import { store, type Device } from './store/index.js';
 import { REPORT_TYPE_KEYS, REPORT_TYPES, toPublic, type ReportStatus } from './types.js';
 
 const DEVICE_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+const ID_RE = /^[A-Za-z0-9-]{8,64}$/;
 
 declare module 'express-serve-static-core' {
   interface Request {
     device?: Device;
-    modName?: string;
   }
 }
 
-/** Anonymous identity: clients generate a random id once and send it as X-Device-Id. No login required. */
-function requireDevice(req: Request, _res: Response, next: NextFunction) {
-  const id = String(req.header('x-device-id') ?? '');
-  if (!DEVICE_ID_RE.test(id)) return next(new HttpError(400, MSG.badDevice));
-  req.device = devicesRepo.touch(id, req.header('x-platform') ?? undefined);
-  next();
+/** Anonymous identity: clients generate a random id once and send it as X-Device-Id. No account needed. */
+async function requireDevice(req: Request, _res: Response, next: NextFunction) {
+  try {
+    const id = String(req.header('x-device-id') ?? '');
+    if (!DEVICE_ID_RE.test(id)) return next(new HttpError(400, MSG.badDevice));
+    const platform = String(req.header('x-platform') ?? '').slice(0, 40) || undefined;
+    req.device = await store.devices.touch(id, platform);
+    next();
+  } catch (err) {
+    next(err);
+  }
 }
 
-function requireMod(req: Request, _res: Response, next: NextFunction) {
-  const auth = req.header('authorization') ?? '';
-  const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-  const name = token ? config.modTokens.get(token) : undefined;
-  if (!name) return next(new HttpError(401, MSG.needMod));
-  req.modName = name;
-  next();
+/** Path ids are always plain strings of a fixed alphabet (never objects or operators). */
+function idParam(req: Request) {
+  const id = String(req.params.id ?? '');
+  if (!ID_RE.test(id)) throw new HttpError(404, MSG.notFound);
+  return id;
 }
 
 const wrap =
@@ -49,10 +55,10 @@ const wrap =
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: config.maxPhotoBytes, files: config.maxPhotos, fields: 20, fieldSize: 64 * 1024 },
+  limits: { fileSize: config.maxPhotoBytes, files: config.maxPhotos, fields: 20, fieldSize: 64 * 1024, parts: 30 },
 });
 
-const deviceKey = (req: Request) => String(req.header('x-device-id') ?? req.ip);
+const deviceKey = (req: Request) => `${req.ip}|${String(req.header('x-device-id') ?? '').slice(0, 64)}`;
 const limiter = (windowMs: number, limit: number) =>
   rateLimit({
     windowMs,
@@ -66,25 +72,42 @@ const limiter = (windowMs: number, limit: number) =>
 const latLng = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
 const lineSchema = z.array(z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)])).max(500);
 
-const ReportInput = z.object({
-  type: z.enum(REPORT_TYPE_KEYS as [string, ...string[]]),
-  lat: z.number().min(-90).max(90),
-  lng: z.number().min(-180).max(180),
-  line: lineSchema.nullish(),
-  title: z.string().max(120).optional(),
-  description: z.string().max(2000).optional(),
-  severity: z.enum(['low', 'medium', 'high']).optional(),
-  reporterLat: z.number().min(-90).max(90).nullish(),
-  reporterLng: z.number().min(-180).max(180).nullish(),
-});
+const ReportInput = z
+  .object({
+    type: z.enum(REPORT_TYPE_KEYS as [string, ...string[]]),
+    lat: z.number().min(-90).max(90),
+    lng: z.number().min(-180).max(180),
+    line: lineSchema.nullish(),
+    title: z.string().max(120).optional(),
+    description: z.string().max(2000).optional(),
+    severity: z.enum(['low', 'medium', 'high']).optional(),
+    reporterLat: z.number().min(-90).max(90).nullish(),
+    reporterLng: z.number().min(-180).max(180).nullish(),
+  })
+  .strict();
+
+function parseReportBody(req: Request) {
+  let raw: unknown = req.body;
+  if (typeof req.body?.data === 'string') {
+    try {
+      raw = JSON.parse(req.body.data);
+    } catch {
+      throw new HttpError(400, MSG.badJson);
+    }
+  }
+  return ReportInput.parse(raw);
+}
 
 export function apiRouter() {
   const r = express.Router();
-  r.use(express.json({ limit: '256kb' }));
+  r.use(express.json({ limit: '256kb', strict: true }));
+  // Global ceiling per client (protects every endpoint, incl. ones without their own limiter).
+  r.use(limiter(60_000, 600));
 
   r.get('/health', (_req, res) => {
     res.json({
       ok: true,
+      store: store.kind,
       graph: graphStore.graph ? { version: graphStore.graph.version, segments: graphStore.graph.segCount, tiles: graphStore.loadedTiles } : null,
       ai: aiConfigured(),
       online: traffic.onlineCount,
@@ -160,8 +183,8 @@ export function apiRouter() {
         const g = await graphStore.ensure(bbox);
         if (traffic.graph !== g) traffic.attach(g);
         const result = planRoutes(g, traffic, body.from, body.to, { ...body, lang: langOf(req) });
-        const hazardIds = new Set(result.routes.flatMap((x) => x.hazardReportIds));
-        const hazards = [...hazardIds].map((id) => reportsRepo.get(id)).filter((x) => x !== null).map((x) => toPublic(x!));
+        const hazardIds = [...new Set(result.routes.flatMap((x) => x.hazardReportIds))];
+        const hazards = (await Promise.all(hazardIds.map((id) => store.reports.get(id)))).filter((x) => x !== null).map((x) => toPublic(x!));
         res.json({ ...result, hazards });
       } catch (err) {
         if (err instanceof RouteError) {
@@ -176,21 +199,27 @@ export function apiRouter() {
     }),
   );
 
-  r.get('/reports', (req, res) => {
-    const bbox = parseBbox(req.query.bbox);
-    const statusParam = String(req.query.status ?? 'active');
-    const statuses: ReportStatus[] =
-      statusParam === 'community' ? ['active', 'needs_review', 'pending'] : statusParam === 'review' ? ['needs_review', 'pending'] : ['active'];
-    const list = reportsRepo.list({ statuses, bbox, limit: Number(req.query.limit) || 500 });
-    res.set('Cache-Control', 'no-store');
-    res.json({ reports: list.map(toPublic) });
-  });
+  r.get(
+    '/reports',
+    wrap(async (req, res) => {
+      const bbox = parseBbox(req.query.bbox);
+      const statusParam = String(req.query.status ?? 'active');
+      const statuses: ReportStatus[] =
+        statusParam === 'community' ? ['active', 'needs_review', 'pending'] : statusParam === 'review' ? ['needs_review', 'pending'] : ['active'];
+      const list = await store.reports.list({ statuses, bbox, limit: Math.min(Number(req.query.limit) || 500, 1000) });
+      res.set('Cache-Control', 'no-store');
+      res.json({ reports: list.map(toPublic) });
+    }),
+  );
 
-  r.get('/reports/:id', (req, res, next) => {
-    const rep = reportsRepo.get(req.params.id);
-    if (!rep) return next(new HttpError(404, MSG.notFound));
-    res.json({ report: toPublic(rep) });
-  });
+  r.get(
+    '/reports/:id',
+    wrap(async (req, res) => {
+      const rep = await store.reports.get(idParam(req));
+      if (!rep) throw new HttpError(404, MSG.notFound);
+      res.json({ report: toPublic(rep) });
+    }),
+  );
 
   r.post(
     '/reports',
@@ -198,8 +227,7 @@ export function apiRouter() {
     limiter(60_000, 6),
     upload.array('photos', config.maxPhotos),
     wrap(async (req, res) => {
-      const raw = typeof req.body.data === 'string' ? JSON.parse(req.body.data) : req.body;
-      const input = ReportInput.parse(raw);
+      const input = parseReportBody(req);
       const files = ((req.files as Express.Multer.File[]) ?? []).map((f) => ({ buffer: f.buffer, size: f.size }));
       const out = await submitReport(req.device!, input as Parameters<typeof submitReport>[1], files);
       res.status(out.merged ? 200 : 201).json({ merged: out.merged, report: toPublic(out.report) });
@@ -213,20 +241,25 @@ export function apiRouter() {
     wrap(async (req, res) => {
       const b = z
         .object({ value: z.union([z.literal(1), z.literal(-1)]), lat: z.number().nullish(), lng: z.number().nullish() })
+        .strict()
         .parse(req.body);
-      const rep = await vote(req.params.id, req.device!, b.value, b.lat ?? null, b.lng ?? null);
+      const rep = await vote(idParam(req), req.device!, b.value, b.lat ?? null, b.lng ?? null);
       res.json({ report: toPublic(rep) });
     }),
   );
 
-  r.get('/me', requireDevice, (req, res) => {
-    const d = req.device!;
-    res.json({
-      device: { trust: d.trust, reportsOk: d.reportsOk, reportsBad: d.reportsBad, banned: d.banned, since: d.createdAt },
-      reports: reportsRepo.list({ deviceId: d.id, limit: 50 }).map(toPublic),
-      feedback: feedbackRepo.listForDevice(d.id),
-    });
-  });
+  r.get(
+    '/me',
+    requireDevice,
+    wrap(async (req, res) => {
+      const d = req.device!;
+      res.json({
+        device: { trust: d.trust, reportsOk: d.reportsOk, reportsBad: d.reportsBad, banned: d.banned, since: d.createdAt },
+        reports: (await store.reports.list({ deviceId: d.id, limit: 50 })).map(toPublic),
+        feedback: await store.feedback.listForDevice(d.id),
+      });
+    }),
+  );
 
   r.post(
     '/feedback',
@@ -241,6 +274,7 @@ export function apiRouter() {
           lat: z.number().nullish(),
           lng: z.number().nullish(),
         })
+        .strict()
         .parse(req.body);
       const now = Date.now();
       const f = {
@@ -257,44 +291,60 @@ export function apiRouter() {
         createdAt: now,
         updatedAt: now,
       };
-      feedbackRepo.insert(f);
+      await store.feedback.insert(f);
       bus.emit('feedback:new');
-      res.status(201).json({ feedback: f });
+      res.status(201).json({ feedback: { ...f, deviceId: undefined } });
     }),
   );
 
-  // ---------------- Moderator API ----------------
+  // ---------------- Accounts / sessions ----------------
+  r.use('/auth', authRouter());
+  r.use('/team', teamRouter());
+
+  // ---------------- Moderator API (password + 2FA session) ----------------
   const mod = express.Router();
-  mod.use(requireMod);
+  mod.use(requireMod());
+  const actor = (req: Request) => req.user!.username;
 
-  mod.get('/whoami', (req, res) => res.json({ name: req.modName }));
-  mod.get('/stats', (_req, res) => res.json({ ...stats(), online: traffic.onlineCount, navigating: traffic.sessions.size }));
+  mod.get('/whoami', (req, res) => res.json({ name: req.user!.displayName, username: req.user!.username, role: normalizeRole(req.user!.role), permissions: effectivePermissions(req.user!) }));
+  mod.get(
+    '/stats',
+    requirePerm('live.view'),
+    wrap(async (_req, res) => res.json({ ...(await store.stats()), online: traffic.onlineCount, navigating: traffic.sessions.size })),
+  );
 
-  mod.get('/reports', (req, res) => {
-    const status = String(req.query.status ?? 'needs_review');
-    const statuses = (status === 'all' ? ['pending', 'needs_review', 'active', 'rejected', 'expired'] : status.split(',')) as ReportStatus[];
-    let list = reportsRepo.list({ statuses, bbox: parseBbox(req.query.bbox), limit: Number(req.query.limit) || 300 });
-    if (statuses.includes('needs_review') && !statuses.includes('active')) {
-      // Active reports disputed by the community also belong in the review queue.
-      const disputed = reportsRepo.list({ statuses: ['active'], limit: 300 }).filter((r) => r.flags.includes('community_disputed'));
-      list = [...disputed, ...list];
-    }
-    res.json({
-      reports: list.map((rep) => {
-        const d = devicesRepo.get(rep.deviceId);
-        return {
-          ...toPublic(rep),
-          reporter: d ? { id: d.id.slice(0, 8), trust: d.trust, ok: d.reportsOk, bad: d.reportsBad, banned: d.banned } : null,
-          reporterLat: rep.reporterLat,
-          reporterLng: rep.reporterLng,
-          deviceId: rep.deviceId,
-        };
-      }),
-    });
-  });
+  mod.get(
+    '/reports',
+    requirePerm('reports.review'),
+    wrap(async (req, res) => {
+      const allowed: ReportStatus[] = ['pending', 'needs_review', 'active', 'rejected', 'expired'];
+      const status = String(req.query.status ?? 'needs_review');
+      const statuses = (status === 'all' ? allowed : status.split(',').filter((s): s is ReportStatus => allowed.includes(s as ReportStatus))) as ReportStatus[];
+      let list = await store.reports.list({ statuses, bbox: parseBbox(req.query.bbox), limit: Math.min(Number(req.query.limit) || 300, 1000) });
+      if (statuses.includes('needs_review') && !statuses.includes('active')) {
+        // Active reports disputed by the community also belong in the review queue.
+        const disputed = (await store.reports.list({ statuses: ['active'], limit: 300 })).filter((x) => x.flags.includes('community_disputed'));
+        list = [...disputed, ...list];
+      }
+      const reports = await Promise.all(
+        list.map(async (rep) => {
+          const d = await store.devices.get(rep.deviceId);
+          return {
+            ...toPublic(rep),
+            reporter: d ? { id: d.id.slice(0, 8), trust: d.trust, ok: d.reportsOk, bad: d.reportsBad, banned: d.banned } : null,
+            reporterLat: rep.reporterLat,
+            reporterLng: rep.reporterLng,
+            deviceId: rep.deviceId,
+          };
+        }),
+      );
+      res.json({ reports });
+    }),
+  );
 
   mod.post(
     '/reports/:id/decision',
+    requirePerm('reports.review'),
     wrap(async (req, res) => {
       const b = z
         .object({
@@ -311,95 +361,120 @@ export function apiRouter() {
               line: lineSchema.nullable().optional(),
               expiresInHours: z.number().positive().max(24 * 365).nullable().optional(),
             })
+            .strict()
             .optional(),
         })
+        .strict()
         .parse(req.body);
-      const rep = modDecision(req.params.id, req.modName!, b.decision, b.note, b.patch as Parameters<typeof modDecision>[4]);
+      const rep = await modDecision(idParam(req), actor(req), b.decision, b.note, b.patch as Parameters<typeof modDecision>[4], req.ip);
       res.json({ report: toPublic(rep) });
     }),
   );
 
   mod.post(
     '/reports/:id/reanalyze',
+    requirePerm('reports.review'),
     wrap(async (req, res) => {
-      const existing = reportsRepo.get(req.params.id);
+      const existing = await store.reports.get(idParam(req));
       if (!existing) throw new HttpError(404, MSG.notFound);
       existing.reviewedBy = null;
       existing.status = 'pending';
-      reportsRepo.save(existing);
-      auditRepo.log(req.modName!, 'report.reanalyze', existing.id);
+      await store.reports.save(existing);
+      await store.audit.log(actor(req), 'report.reanalyze', existing.id, undefined, req.ip);
       const rep = await review(existing.id);
       res.json({ report: rep ? toPublic(rep) : null });
     }),
   );
 
-  mod.delete('/reports/:id', (req, res) => {
-    const rep = reportsRepo.get(req.params.id);
-    if (rep) {
-      reportsRepo.delete(rep.id);
-      auditRepo.log(req.modName!, 'report.delete', rep.id, { title: rep.title });
-      bus.emit('report:remove', rep);
-      bus.emit('queue:changed');
-    }
-    res.json({ ok: true });
-  });
+  mod.delete(
+    '/reports/:id',
+    requirePerm('reports.delete'),
+    wrap(async (req, res) => {
+      const rep = await store.reports.get(idParam(req));
+      if (rep) {
+        await store.reports.delete(rep.id);
+        await store.audit.log(actor(req), 'report.delete', rep.id, { title: rep.title }, req.ip);
+        bus.emit('report:remove', rep);
+        bus.emit('queue:changed');
+      }
+      res.json({ ok: true });
+    }),
+  );
 
   /** Moderators can publish official notices (e.g. a metro construction closure) directly. */
   mod.post(
     '/reports',
+    requirePerm('reports.publish'),
     upload.array('photos', config.maxPhotos),
     wrap(async (req, res) => {
-      const raw = typeof req.body.data === 'string' ? JSON.parse(req.body.data) : req.body;
-      const input = ReportInput.parse(raw);
-      const modDevice = devicesRepo.touch(`mod_${crypto.createHash('sha1').update(req.modName!).digest('hex').slice(0, 16)}`, 'mod');
-      devicesRepo.adjustTrust(modDevice.id, 1);
+      const input = parseReportBody(req);
+      const modDevice = await store.devices.touch(`mod_${crypto.createHash('sha256').update(req.user!.id).digest('hex').slice(0, 24)}`, 'mod');
       const files = ((req.files as Express.Multer.File[]) ?? []).map((f) => ({ buffer: f.buffer, size: f.size }));
       const out = await submitReport({ ...modDevice, trust: 1 }, input as Parameters<typeof submitReport>[1], files);
-      const rep = modDecision(out.report.id, req.modName!, 'approve', 'Đăng trực tiếp bởi moderator');
+      const rep = await modDecision(out.report.id, actor(req), 'approve', 'Đăng trực tiếp bởi moderator', undefined, req.ip);
       res.status(201).json({ report: toPublic(rep) });
     }),
   );
 
-  mod.get('/feedback', (req, res) => res.json({ feedback: feedbackRepo.list(req.query.status ? String(req.query.status) : undefined) }));
+  mod.get(
+    '/feedback',
+    requirePerm('feedback.manage'),
+    wrap(async (req, res) => res.json({ feedback: await store.feedback.list(req.query.status ? String(req.query.status).slice(0, 20) : undefined) })),
+  );
   mod.patch(
     '/feedback/:id',
+    requirePerm('feedback.manage'),
     wrap(async (req, res) => {
       const b = z
         .object({ status: z.enum(['open', 'in_progress', 'resolved', 'dismissed']).optional(), response: z.string().max(4000).optional() })
+        .strict()
         .parse(req.body);
-      feedbackRepo.update(req.params.id, { ...b, handledBy: req.modName });
-      auditRepo.log(req.modName!, 'feedback.update', req.params.id, b);
+      await store.feedback.update(idParam(req), { ...b, handledBy: actor(req) });
+      await store.audit.log(actor(req), 'feedback.update', idParam(req), b, req.ip);
       res.json({ ok: true });
     }),
   );
 
-  mod.get('/devices', (req, res) =>
-    res.json({ devices: devicesRepo.list(300, req.query.sort === 'trust' ? 'trust' : 'last_seen') }),
+  mod.get(
+    '/devices',
+    requirePerm('devices.manage'),
+    wrap(async (req, res) => res.json({ devices: await store.devices.list(300, req.query.sort === 'trust' ? 'trust' : 'lastSeen') })),
   );
   mod.post(
     '/devices/:id/ban',
+    requirePerm('devices.manage'),
     wrap(async (req, res) => {
-      const banned = z.object({ banned: z.boolean() }).parse(req.body).banned;
-      devicesRepo.setBanned(req.params.id, banned);
-      auditRepo.log(req.modName!, banned ? 'device.ban' : 'device.unban', req.params.id);
+      const id = String(req.params.id ?? '');
+      if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) throw new HttpError(404, MSG.notFound);
+      const banned = z.object({ banned: z.boolean() }).strict().parse(req.body).banned;
+      await store.devices.setBanned(id, banned);
+      await store.audit.log(actor(req), banned ? 'device.ban' : 'device.unban', id, undefined, req.ip);
       res.json({ ok: true });
     }),
   );
-  mod.get('/audit', (_req, res) => res.json({ entries: auditRepo.list(300) }));
+  mod.get(
+    '/audit',
+    requirePerm('audit.view'),
+    wrap(async (_req, res) => res.json({ entries: await store.audit.list(300) })),
+  );
 
   /** How well the AI matches moderators, per report type, and the thresholds learned from that. */
-  mod.get('/ai-quality', (_req, res) => {
-    res.json({ minSamples: MIN_SAMPLES, aiEnabled: aiConfigured(), types: [...calibration().values()] });
-  });
+  mod.get(
+    '/ai-quality',
+    requirePerm('ai.view'),
+    wrap(async (_req, res) => res.json({ minSamples: MIN_SAMPLES, aiEnabled: aiConfigured(), types: [...(await calibration()).values()] })),
+  );
 
   r.use('/mod', mod);
 
-  // Error handler: consistent JSON errors
+  r.use((req, res) => res.status(404).json({ error: pick(langOf(req), MSG.notFound) }));
+
+  // Error handler: consistent JSON errors, no stack traces or internals leaked to clients.
   r.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
     const lang = langOf(req);
     if (err instanceof HttpError) return res.status(err.status).json({ error: pick(lang, err.msg) });
-    if (err instanceof z.ZodError) return res.status(400).json({ error: pick(lang, MSG.badData), details: err.issues });
-    if (err instanceof multer.MulterError) return res.status(400).json({ error: `${lang === 'en' ? 'Upload error' : 'Lỗi tải ảnh'}: ${err.message}` });
+    if (err instanceof z.ZodError) return res.status(400).json({ error: pick(lang, MSG.badData), details: err.issues.slice(0, 5) });
+    if (err instanceof multer.MulterError) return res.status(400).json({ error: `${lang === 'en' ? 'Upload error' : 'Lỗi tải ảnh'}: ${err.code}` });
     if (err instanceof SyntaxError) return res.status(400).json({ error: pick(lang, MSG.badJson) });
     console.error('[api]', err);
     res.status(500).json({ error: pick(lang, MSG.server) });

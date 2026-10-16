@@ -19,15 +19,13 @@ export function getSocket(): Socket {
   return socket;
 }
 
-export function getModSocket(token: string): Socket {
-  if (modSocket && (modSocket.auth as { modToken?: string }).modToken !== token) {
-    modSocket.disconnect();
-    modSocket = null;
-  }
+/** Moderator feed: authenticated by the HttpOnly session cookie the browser sends with the handshake. */
+export function getModSocket(): Socket {
   if (!modSocket) {
     modSocket = io(API_BASE || undefined, {
       transports: ['websocket', 'polling'],
-      auth: { deviceId: deviceId(), platform: 'web-mod', modToken: token },
+      withCredentials: true,
+      auth: { deviceId: deviceId(), platform: 'web-mod', mod: true },
       reconnectionDelay: 500,
       reconnectionDelayMax: 5000,
     });

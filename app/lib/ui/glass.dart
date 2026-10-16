@@ -34,13 +34,15 @@ class Glass extends StatelessWidget {
     final settings = SettingsScope.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final level = settings.glass; // 0 clear … 1 frosted
-    final alpha = (0.12 + level * 0.8).clamp(minOpacity, 1.0);
+    // Performance mode (or OS 'reduce motion'): skip the blur entirely, use a near-opaque surface instead.
+    final lowPower = settings.performanceMode || MediaQuery.of(context).disableAnimations;
+    final alpha = lowPower ? 0.94 : (0.12 + level * 0.8).clamp(minOpacity, 1.0);
     final sigma = 30 - level * 14;
     final base = tint ?? (dark ? const Color(0xFF121826) : const Color(0xFFFAFBFF));
     final borderRadius = shape == BoxShape.circle ? null : BorderRadius.circular(radius);
     final clipper = shape == BoxShape.circle
-        ? ClipOval(child: _body(base, alpha, sigma, dark, null))
-        : ClipRRect(borderRadius: borderRadius!, child: _body(base, alpha, sigma, dark, borderRadius));
+        ? ClipOval(child: _body(base, alpha, sigma, dark, null, lowPower))
+        : ClipRRect(borderRadius: borderRadius!, child: _body(base, alpha, sigma, dark, borderRadius, lowPower));
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -61,8 +63,9 @@ class Glass extends StatelessWidget {
     );
   }
 
-  Widget _body(Color base, double alpha, double sigma, bool dark, BorderRadius? br) {
-    return BackdropFilter(
+  Widget _body(Color base, double alpha, double sigma, bool dark, BorderRadius? br, bool lowPower) {
+    return _Blur(
+      lowPower: lowPower,
       filter: ImageFilter.compose(
         outer: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
         inner: const ColorFilter.matrix(_saturate180),
@@ -271,4 +274,17 @@ Future<T?> showGlassSheet<T>(BuildContext context, {required String title, requi
       ),
     ),
   );
+}
+
+/// Backdrop blur that shares one blur pass with every other glass surface on screen
+/// (BackdropFilter.grouped inside the app-wide BackdropGroup) instead of one expensive pass per panel.
+/// In performance mode the blur is skipped entirely.
+class _Blur extends StatelessWidget {
+  const _Blur({required this.lowPower, required this.filter, required this.child});
+  final bool lowPower;
+  final ImageFilter filter;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => lowPower ? child : BackdropFilter.grouped(filter: filter, child: child);
 }

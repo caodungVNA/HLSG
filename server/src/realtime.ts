@@ -1,43 +1,70 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
+import { sessionFromCookie } from './auth/session.js';
 import { config } from './config.js';
-import { devicesRepo, stats } from './db.js';
 import { bus } from './events.js';
 import { parseBbox, regionKey, regionsForBbox } from './geo.js';
+import { inRegion } from './region.js';
 import { segmentsNear } from './routing/graph.js';
 import { lookupRoute } from './routing/router.js';
 import { graphStore } from './routing/store.js';
 import { traffic } from './routing/traffic.js';
-import { inRegion } from './region.js';
+import { store } from './store/index.js';
 import { REPORT_TYPES, toPublic, type Report } from './types.js';
 
 const DEVICE_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
 export function setupRealtime(http: HttpServer) {
   const io = new Server(http, {
-    cors: { origin: config.corsOrigins === '*' ? true : config.corsOrigins.split(',') },
+    // Same-origin by default; extra browser origins must be listed explicitly (CORS_ORIGINS).
+    cors: config.corsOrigins.length ? { origin: config.corsOrigins, credentials: true } : undefined,
+    allowRequest: (req, cb) => {
+      // Browsers always send Origin on websocket upgrades: reject foreign pages (cross-site websocket hijacking).
+      const origin = req.headers.origin;
+      if (!origin) return cb(null, true); // native apps
+      try {
+        const o = new URL(origin);
+        const host = req.headers['x-forwarded-host'] ?? req.headers.host;
+        return cb(null, o.host === host || config.corsOrigins.includes(o.origin));
+      } catch {
+        return cb(null, false);
+      }
+    },
     // Websocket first for low latency; polling remains as an automatic fallback behind strict proxies.
     transports: ['websocket', 'polling'],
     pingInterval: 10_000,
     pingTimeout: 8_000,
-    connectionStateRecovery: { maxDisconnectionDuration: 2 * 60_000, skipMiddlewares: true },
-    maxHttpBufferSize: 64 * 1024,
+    connectionStateRecovery: { maxDisconnectionDuration: 2 * 60_000, skipMiddlewares: false },
+    maxHttpBufferSize: 32 * 1024,
+  });
+
+  // Authenticate moderators from their HttpOnly session cookie (no tokens in the handshake).
+  io.use(async (socket, next) => {
+    try {
+      const wantsMod = socket.handshake.auth?.mod === true;
+      if (wantsMod) {
+        const found = await sessionFromCookie(socket.handshake.headers.cookie);
+        if (!found || found.session.stage !== 'full' || found.user.mustChangePassword) return next(new Error('unauthorized'));
+        socket.data.mod = { userId: found.user.id, sessionHash: found.session.idHash };
+      }
+      next();
+    } catch {
+      next(new Error('unauthorized'));
+    }
   });
 
   const socketsByDevice = new Map<string, Set<string>>();
 
   io.on('connection', (socket: Socket) => {
     const deviceId = String(socket.handshake.auth?.deviceId ?? '');
-    const modToken = String(socket.handshake.auth?.modToken ?? '');
-    const isMod = modToken !== '' && config.modTokens.has(modToken);
+    const isMod = Boolean(socket.data.mod);
     if (!DEVICE_ID_RE.test(deviceId) && !isMod) {
-      socket.emit('error_msg', 'deviceId không hợp lệ');
       socket.disconnect(true);
       return;
     }
     if (isMod) socket.join('mods');
-    if (deviceId) {
-      devicesRepo.touch(deviceId, String(socket.handshake.auth?.platform ?? '') || undefined);
+    if (DEVICE_ID_RE.test(deviceId)) {
+      void store.devices.touch(deviceId, String(socket.handshake.auth?.platform ?? '').slice(0, 40) || undefined).catch(() => {});
       let set = socketsByDevice.get(deviceId);
       if (!set) socketsByDevice.set(deviceId, (set = new Set()));
       set.add(socket.id);
@@ -45,9 +72,13 @@ export function setupRealtime(http: HttpServer) {
     }
 
     let lastLoc = 0;
+    let lastViewport = 0;
     let regions: string[] = [];
 
     socket.on('viewport', (bboxStr: unknown) => {
+      const now = Date.now();
+      if (now - lastViewport < 250) return; // pan spam guard
+      lastViewport = now;
       const b = parseBbox(bboxStr);
       if (!b) return;
       const next = regionsForBbox(b, 36);
@@ -58,25 +89,25 @@ export function setupRealtime(http: HttpServer) {
 
     socket.on('loc', (msg: { lat?: number; lng?: number; speed?: number; heading?: number }) => {
       const now = Date.now();
-      if (now - lastLoc < 1500 || !deviceId) return; // server-side throttle
+      if (now - lastLoc < 1500 || !DEVICE_ID_RE.test(deviceId)) return; // server-side throttle
       lastLoc = now;
       const { lat, lng } = msg ?? {};
       if (typeof lat !== 'number' || typeof lng !== 'number' || !inRegion(lat, lng)) return; // outside service area
-      const speedKmh = typeof msg.speed === 'number' && msg.speed >= 0 ? msg.speed * 3.6 : 0;
-      traffic.updatePosition(deviceId, lat, lng, speedKmh, typeof msg.heading === 'number' ? msg.heading : 0);
+      const speed = typeof msg.speed === 'number' && msg.speed >= 0 && msg.speed < 70 ? msg.speed * 3.6 : 0;
+      traffic.updatePosition(deviceId, lat, lng, speed, typeof msg.heading === 'number' ? msg.heading : 0);
       traffic.keepAliveNav(deviceId);
     });
 
     socket.on('nav:start', (routeId: unknown, ack?: (r: { ok: boolean }) => void) => {
-      const r = typeof routeId === 'string' ? lookupRoute(routeId) : null;
-      if (r && deviceId) traffic.startNav(deviceId, routeId as string, r.segKeys);
-      ack?.({ ok: Boolean(r) });
+      const r = typeof routeId === 'string' && routeId.length < 64 ? lookupRoute(routeId) : null;
+      if (r && DEVICE_ID_RE.test(deviceId)) traffic.startNav(deviceId, routeId as string, r.segKeys);
+      if (typeof ack === 'function') ack({ ok: Boolean(r) });
     });
 
-    socket.on('nav:stop', () => deviceId && traffic.endNav(deviceId));
+    socket.on('nav:stop', () => DEVICE_ID_RE.test(deviceId) && traffic.endNav(deviceId));
 
     socket.on('disconnect', () => {
-      if (!deviceId) return;
+      if (!DEVICE_ID_RE.test(deviceId)) return;
       const set = socketsByDevice.get(deviceId);
       set?.delete(socket.id);
       if (set && set.size === 0) {
@@ -86,6 +117,15 @@ export function setupRealtime(http: HttpServer) {
     });
   });
 
+  // Revoked / expired moderator sessions lose their live feed within a minute.
+  setInterval(async () => {
+    for (const s of await io.in('mods').fetchSockets()) {
+      const mod = s.data.mod as { sessionHash: string } | undefined;
+      const sess = mod ? await store.sessions.get(mod.sessionHash) : null;
+      if (!sess || sess.expiresAt < Date.now()) s.disconnect(true);
+    }
+  }, 60_000).unref();
+
   const emitReport = (event: 'report:upsert' | 'report:remove', r: Report) => {
     const payload = toPublic(r);
     io.to(regionKey(r.lat, r.lng)).to('mods').emit(event, payload);
@@ -93,12 +133,12 @@ export function setupRealtime(http: HttpServer) {
 
   bus.on('report:upsert', (r) => {
     emitReport('report:upsert', r);
-    traffic.recomputePenalties();
+    traffic.applyReport(r);
     if (r.status === 'active') suggestReroutes(r);
   });
   bus.on('report:remove', (r) => {
     emitReport('report:remove', r);
-    traffic.recomputePenalties();
+    traffic.applyReport({ ...r, status: r.status === 'active' ? 'expired' : r.status });
   });
   bus.on('queue:changed', () => io.to('mods').emit('queue:changed'));
   bus.on('feedback:new', () => io.to('mods').emit('feedback:new'));
@@ -126,12 +166,15 @@ export function setupRealtime(http: HttpServer) {
       if (!arr) byRegion.set(k, (arr = []));
       arr.push(c);
     }
-    for (const [room, list] of byRegion) io.to(room).emit('traffic', { cells: list, at: Date.now() });
-    io.to('mods').emit('traffic:all', { cells, online: traffic.onlineCount, navigating: traffic.sessions.size, at: Date.now() });
+    // volatile: if a client is behind, drop stale frames instead of queueing them (keeps the UI snappy).
+    for (const [room, list] of byRegion) io.to(room).volatile.emit('traffic', { cells: list, at: Date.now() });
+    io.to('mods').volatile.emit('traffic:all', { cells, online: traffic.onlineCount, navigating: traffic.sessions.size, at: Date.now() });
   }, 3000).unref();
 
-  setInterval(() => {
-    io.to('mods').emit('stats', { ...stats(), online: traffic.onlineCount, navigating: traffic.sessions.size, sockets: io.engine.clientsCount });
+  setInterval(async () => {
+    if ((await io.in('mods').fetchSockets()).length === 0) return;
+    const stats = await store.stats().catch(() => ({}));
+    io.to('mods').emit('stats', { ...stats, online: traffic.onlineCount, navigating: traffic.sessions.size, sockets: io.engine.clientsCount });
   }, 5000).unref();
 
   return io;

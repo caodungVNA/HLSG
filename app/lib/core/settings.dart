@@ -81,6 +81,13 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Turns off backdrop blur and heavy effects for older / low-end devices.
+  bool get performanceMode => _prefs.getBool('performanceMode') ?? false;
+  set performanceMode(bool v) {
+    _prefs.setBool('performanceMode', v);
+    notifyListeners();
+  }
+
   bool get voice => _prefs.getBool('voice') ?? true;
   set voice(bool v) {
     _prefs.setBool('voice', v);
@@ -90,16 +97,6 @@ class AppSettings extends ChangeNotifier {
   bool get showTraffic => _prefs.getBool('traffic') ?? true;
   set showTraffic(bool v) {
     _prefs.setBool('traffic', v);
-    notifyListeners();
-  }
-
-  String? get modToken => _prefs.getString('modToken');
-  set modToken(String? v) {
-    if (v == null) {
-      _prefs.remove('modToken');
-    } else {
-      _prefs.setString('modToken', v);
-    }
     notifyListeners();
   }
 }

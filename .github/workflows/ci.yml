@@ -1,9 +1,10 @@
 # Builds and tests every target on each push/PR. On a tag `v*` it also publishes the Docker image
-# and attaches all installable artifacts (APK/AAB, Wear OS, Windows MSIX, Linux, macOS, iOS, web) to a GitHub Release.
+# and attaches all installable artifacts to a GitHub Release (see docs/COMPATIBILITY.md for which file fits which OS).
 #
 # Repository settings → Variables:  API_URL = https://your-domain  (baked into the mobile/desktop builds)
-# Repository settings → Secrets (optional, for signed store builds):
-#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+# Repository settings → Secrets (optional):
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD   signed Android / Wear OS
+#   ANTHROPIC_API_KEY                                                                           manual AI eval job
 name: ci
 
 on:
@@ -18,12 +19,22 @@ permissions:
   packages: write
 
 env:
-  API_URL: ${{ vars.API_URL || 'https://map.example.com' }}
+  API_URL: ${{ vars.API_URL || 'https://tinhgon.xyz' }}
 
 jobs:
   server:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: server } }
+    # Real MongoDB 7 (same major version as the production database) for the storage contract tests.
+    services:
+      mongo:
+        image: mongo:7
+        ports: ['27017:27017']
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_MONGODB_URI: mongodb://localhost:27017
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,6 +43,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
 
   # AI moderation evaluation (calls the Claude API, so it only runs when started manually:
   # Actions → ci → Run workflow). Requires repository secret ANTHROPIC_API_KEY.
@@ -64,9 +76,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
       - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run build
+      - run: cd dist && zip -qr ../trackerrt-web.zip .
       - uses: actions/upload-artifact@v4
-        with: { name: web-dist, path: web/dist }
+        with: { name: web-dist, path: web/trackerrt-web.zip }
 
   flutter-checks:
     runs-on: ubuntu-latest
@@ -79,19 +93,20 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build web --release --base-href /app/ --pwa-strategy=none
+      - run: cd build/web && zip -qr ../../trackerrt-flutter-web.zip .
       - uses: actions/upload-artifact@v4
-        with: { name: flutter-web, path: app/build/web }
+        with: { name: flutter-web, path: app/trackerrt-flutter-web.zip }
 
   android:
     needs: flutter-checks
     runs-on: ubuntu-latest
+    defaults: { run: { working-directory: app } }
     env:
       HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
-    defaults: { run: { working-directory: app } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
+        with: { distribution: temurin, java-version: 21 }
       - uses: subosito/flutter-action@v2
         with: { channel: stable, cache: true }
       - name: Release keystore (optional)
@@ -105,24 +120,29 @@ jobs:
           keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
           EOF
       - run: flutter pub get
+      - run: flutter build apk --release --split-per-abi --dart-define=API_URL=$API_URL
       - run: flutter build apk --release --dart-define=API_URL=$API_URL
       - run: flutter build appbundle --release --dart-define=API_URL=$API_URL
+      - name: Name artifacts by CPU
+        run: |
+          mkdir -p out && o=build/app/outputs
+          cp $o/flutter-apk/app-arm64-v8a-release.apk   out/TrackerRT-android-arm64-v8a.apk
+          cp $o/flutter-apk/app-armeabi-v7a-release.apk out/TrackerRT-android-armeabi-v7a.apk
+          cp $o/flutter-apk/app-x86_64-release.apk      out/TrackerRT-android-x86_64.apk
+          cp $o/flutter-apk/app-release.apk             out/TrackerRT-android-universal.apk
+          cp $o/bundle/release/app-release.aab          out/TrackerRT-android-playstore.aab
       - uses: actions/upload-artifact@v4
-        with:
-          name: android
-          path: |
-            app/build/app/outputs/flutter-apk/app-release.apk
-            app/build/app/outputs/bundle/release/app-release.aab
+        with: { name: android, path: app/out/* }
 
   wear-os:
     runs-on: ubuntu-latest
+    defaults: { run: { working-directory: wear } }
     env:
       HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
-    defaults: { run: { working-directory: wear } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
+        with: { distribution: temurin, java-version: 21 }
       - name: Release keystore (optional)
         if: env.HAS_KEYSTORE == 'true'
         run: |
@@ -135,12 +155,12 @@ jobs:
           EOF
       - run: chmod +x gradlew
       - run: ./gradlew --no-daemon :app:assembleRelease :app:bundleRelease -PapiUrl=$API_URL
+      - run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk   out/TrackerRT-wearos.apk
+          cp app/build/outputs/bundle/release/app-release.aab out/TrackerRT-wearos-playstore.aab
       - uses: actions/upload-artifact@v4
-        with:
-          name: wear-os
-          path: |
-            wear/app/build/outputs/apk/release/*.apk
-            wear/app/build/outputs/bundle/release/*.aab
+        with: { name: wear-os, path: wear/out/* }
 
   windows:
     needs: flutter-checks
@@ -153,16 +173,19 @@ jobs:
       - run: flutter pub get
       - run: flutter build windows --release --dart-define=API_URL=${{ env.API_URL }}
       - run: dart run msix:create --build-windows false
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath out/TrackerRT-windows-x64-portable.zip
+          Copy-Item (Get-ChildItem build/windows/x64/runner/Release/*.msix | Select-Object -First 1).FullName out/TrackerRT-windows-x64.msix
       - uses: actions/upload-artifact@v4
-        with:
-          name: windows
-          path: |
-            app/build/windows/x64/runner/Release/
-            app/build/windows/x64/runner/Release/*.msix
+        with: { name: windows, path: app/out/* }
 
   linux:
     needs: flutter-checks
-    runs-on: ubuntu-latest
+    # Built on 22.04 so the binary's glibc requirement (2.35) also runs on Ubuntu 22.04, 24.04 and newer.
+    runs-on: ubuntu-22.04
     defaults: { run: { working-directory: app } }
     steps:
       - uses: actions/checkout@v4
@@ -171,9 +194,19 @@ jobs:
         with: { channel: stable, cache: true }
       - run: flutter pub get
       - run: flutter build linux --release --dart-define=API_URL=$API_URL
-      - run: tar -czf trackerrt-linux-x64.tar.gz -C build/linux/x64/release/bundle .
+      - name: tar.gz + .deb
+        run: |
+          VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: //; s/+.*//')
+          mkdir -p out pkg/DEBIAN pkg/opt/trackerrt pkg/usr/bin pkg/usr/share/applications pkg/usr/share/icons/hicolor/512x512/apps
+          tar -czf out/TrackerRT-linux-x64.tar.gz -C build/linux/x64/release/bundle .
+          cp -r build/linux/x64/release/bundle/* pkg/opt/trackerrt/
+          ln -s /opt/trackerrt/trackerrt pkg/usr/bin/trackerrt
+          cp assets/icon.png pkg/usr/share/icons/hicolor/512x512/apps/trackerrt.png
+          printf '[Desktop Entry]\nName=TrackerRT\nComment=Live traffic map / Bản đồ giao thông\nExec=/opt/trackerrt/trackerrt\nIcon=trackerrt\nTerminal=false\nType=Application\nCategories=Maps;Utility;\n' > pkg/usr/share/applications/trackerrt.desktop
+          printf "Package: trackerrt\nVersion: $VERSION\nArchitecture: amd64\nMaintainer: TrackerRT\nDepends: libgtk-3-0, libc6 (>= 2.35)\nRecommends: geoclue-2.0\nDescription: TrackerRT live traffic map (Ho Chi Minh City)\n" > pkg/DEBIAN/control
+          dpkg-deb --build --root-owner-group pkg out/TrackerRT-linux-amd64.deb
       - uses: actions/upload-artifact@v4
-        with: { name: linux, path: app/trackerrt-linux-x64.tar.gz }
+        with: { name: linux, path: app/out/* }
 
   apple:
     needs: flutter-checks
@@ -185,21 +218,27 @@ jobs:
         with: { channel: stable, cache: true }
       - run: flutter pub get
       - run: flutter build macos --release --dart-define=API_URL=$API_URL
-      - run: ditto -c -k --keepParent build/macos/Build/Products/Release/trackerrt.app trackerrt-macos.zip
-      # Unsigned iOS/iPadOS build proves the project compiles; signing + upload happens in Xcode/Transporter (docs/PUBLISHING.md).
+      - name: macOS .dmg
+        run: |
+          mkdir -p out dmg && cp -R build/macos/Build/Products/Release/trackerrt.app dmg/TrackerRT.app && ln -s /Applications dmg/Applications
+          hdiutil create -volname TrackerRT -srcfolder dmg -ov -format UDZO out/TrackerRT-macos-universal.dmg
+      # Unsigned iOS/iPadOS build: proves the project compiles. Sign + upload with Xcode / Transporter (docs/PUBLISHING.md).
       - run: flutter build ios --release --no-codesign --dart-define=API_URL=$API_URL
-      - run: ditto -c -k --keepParent build/ios/iphoneos/Runner.app trackerrt-ios-unsigned.zip
+      - name: iOS unsigned .ipa
+        run: |
+          mkdir -p Payload && cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qr out/TrackerRT-ios-ipados-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
-        with:
-          name: apple
-          path: |
-            app/trackerrt-macos.zip
-            app/trackerrt-ios-unsigned.zip
+        with: { name: apple, path: app/out/* }
 
   docker:
     needs: [server, web, flutter-checks]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    env:
+      # Don't upload the BuildKit "*.dockerbuild" record artifact (it broke artifact downloads in the release job).
+      DOCKER_BUILD_RECORD_UPLOAD: false
+      DOCKER_BUILD_SUMMARY: false
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -226,25 +265,24 @@ jobs:
     needs: [android, wear-os, windows, linux, apple, web, flutter-checks, docker]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      # Download only our own artifacts, by name (never the BuildKit record).
       - uses: actions/download-artifact@v4
-        with: { path: dist }
-      - run: |
-          cd dist
-          (cd web-dist && zip -qr ../trackerrt-web.zip .)
-          (cd flutter-web && zip -qr ../trackerrt-flutter-web.zip .)
-          (cd windows && zip -qr ../trackerrt-windows-x64.zip .)
-          ls -R | head -50
+        with: { name: android, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: wear-os, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: windows, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: linux, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: apple, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: web-dist, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: flutter-web, path: dist }
+      - run: cd dist && sha256sum * > SHA256SUMS.txt && ls -la
       - uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
-          files: |
-            dist/android/**/*.apk
-            dist/android/**/*.aab
-            dist/wear-os/**/*.apk
-            dist/wear-os/**/*.aab
-            dist/windows/**/*.msix
-            dist/trackerrt-windows-x64.zip
-            dist/linux/*.tar.gz
-            dist/apple/*.zip
-            dist/trackerrt-web.zip
-            dist/trackerrt-flutter-web.zip
+          body_path: docs/COMPATIBILITY.md
+          files: dist/*

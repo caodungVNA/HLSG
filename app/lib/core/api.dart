@@ -31,13 +31,34 @@ class Api {
 
   String get base => settings.apiUrl;
 
-  Map<String, String> _headers({String? modToken, bool json = false}) => {
+  /// Moderator session cookie (native platforms only; browsers keep it themselves as HttpOnly).
+  /// Held in memory only: it is never written to disk, so closing the app signs the moderator out.
+  String? _sessionCookie;
+  String? get sessionCookie => _sessionCookie;
+  void clearSession() => _sessionCookie = null;
+
+  /// Team avatars are private: native clients send the session cookie with the image request.
+  String avatarUrl(String id) => '$base/api/team/avatar/${Uri.encodeComponent(id)}';
+  Map<String, String> get imageHeaders => {if (!kIsWeb && _sessionCookie != null) 'Cookie': _sessionCookie!};
+
+  Map<String, String> _headers({bool json = false}) => {
         'X-Device-Id': settings.deviceId,
         'X-Platform': kIsWeb ? 'flutter-web' : defaultTargetPlatform.name,
         'X-Lang': settings.lang,
-        if (modToken != null) 'Authorization': 'Bearer $modToken',
+        // CSRF guard required by the server for every state-changing call.
+        'X-TRT-CSRF': '1',
+        if (!kIsWeb && _sessionCookie != null) 'Cookie': _sessionCookie!,
         if (json) 'Content-Type': 'application/json',
       };
+
+  void _captureCookie(http.BaseResponse res) {
+    if (kIsWeb) return;
+    final raw = res.headers['set-cookie'];
+    if (raw == null) return;
+    final m = RegExp(r'((?:__Host-)?trt_sid)=([^;]*)').firstMatch(raw);
+    if (m == null) return;
+    _sessionCookie = m.group(2)!.isEmpty ? null : '${m.group(1)}=${m.group(2)}';
+  }
 
   Future<dynamic> _send(Future<http.Response> Function() fn) async {
     http.Response res;
@@ -48,6 +69,7 @@ class Api {
     } catch (_) {
       throw ApiException(0, settings.lang == 'vi' ? 'Mất kết nối tới máy chủ' : 'Cannot reach the server');
     }
+    _captureCookie(res);
     final body = res.body.isEmpty ? <String, dynamic>{} : jsonDecode(utf8.decode(res.bodyBytes));
     if (res.statusCode >= 400) {
       throw ApiException(res.statusCode, (body is Map ? body['error'] as String? : null) ?? 'HTTP ${res.statusCode}',
@@ -56,17 +78,15 @@ class Api {
     return body;
   }
 
-  Future<dynamic> get(String path, {String? modToken}) =>
-      _send(() => _client.get(Uri.parse('$base$path'), headers: _headers(modToken: modToken)));
+  Future<dynamic> get(String path) => _send(() => _client.get(Uri.parse('$base$path'), headers: _headers()));
 
-  Future<dynamic> post(String path, Object? body, {String? modToken}) =>
-      _send(() => _client.post(Uri.parse('$base$path'), headers: _headers(modToken: modToken, json: true), body: jsonEncode(body)));
+  Future<dynamic> post(String path, Object? body) =>
+      _send(() => _client.post(Uri.parse('$base$path'), headers: _headers(json: true), body: jsonEncode(body)));
 
-  Future<dynamic> patch(String path, Object? body, {String? modToken}) =>
-      _send(() => _client.patch(Uri.parse('$base$path'), headers: _headers(modToken: modToken, json: true), body: jsonEncode(body)));
+  Future<dynamic> patch(String path, Object? body) =>
+      _send(() => _client.patch(Uri.parse('$base$path'), headers: _headers(json: true), body: jsonEncode(body)));
 
-  Future<dynamic> delete(String path, {String? modToken}) =>
-      _send(() => _client.delete(Uri.parse('$base$path'), headers: _headers(modToken: modToken)));
+  Future<dynamic> delete(String path) => _send(() => _client.delete(Uri.parse('$base$path'), headers: _headers()));
 
   // ---- public ----
   Future<AppConfig> config() async => AppConfig.fromJson(await get('/api/config') as Map<String, dynamic>);
@@ -92,9 +112,10 @@ class Api {
     return (j['results'] as List).map((p) => Place.fromJson(p as Map<String, dynamic>)).toList();
   }
 
-  Future<({bool merged, Report report})> submitReport(Map<String, dynamic> data, List<PhotoUpload> photos, {String? modToken}) async {
-    final req = http.MultipartRequest('POST', Uri.parse('$base${modToken != null ? '/api/mod/reports' : '/api/reports'}'));
-    req.headers.addAll(_headers(modToken: modToken));
+  Future<({bool merged, Report report})> submitReport(Map<String, dynamic> data, List<PhotoUpload> photos,
+      {bool asModerator = false}) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$base${asModerator ? '/api/mod/reports' : '/api/reports'}'));
+    req.headers.addAll(_headers());
     req.fields['data'] = jsonEncode(data);
     for (final p in photos) {
       req.files.add(http.MultipartFile.fromBytes('photos', p.bytes, filename: p.filename));
@@ -113,39 +134,49 @@ class Api {
 
   Future<Map<String, dynamic>> me() async => await get('/api/me') as Map<String, dynamic>;
 
+  // ---- moderator sign-in: password + 2FA (TOTP), server-side session cookie ----
+  Future<Map<String, dynamic>> authState() async => (await get('/api/auth/state') as Map).cast<String, dynamic>();
+  Future<Map<String, dynamic>> login(String username, String password) async =>
+      (await post('/api/auth/login', {'username': username, 'password': password}) as Map).cast<String, dynamic>();
+  Future<Map<String, dynamic>> twoFactor(String code) async =>
+      ((await post('/api/auth/2fa', {'code': code}) as Map)['user'] as Map).cast<String, dynamic>();
+  Future<void> changePassword(String current, String next) => post('/api/auth/password', {'current': current, 'next': next});
+  Future<void> logout() async {
+    try {
+      await post('/api/auth/logout', {});
+    } finally {
+      clearSession();
+    }
+  }
+
   // ---- moderator ----
-  Future<String> modWhoami(String token) async => (await get('/api/mod/whoami', modToken: token) as Map)['name'] as String;
+  Future<String> modWhoami() async => (await get('/api/mod/whoami') as Map)['name'] as String;
 
-  Future<Map<String, dynamic>> modStats(String token) async =>
-      (await get('/api/mod/stats', modToken: token) as Map).cast<String, dynamic>();
+  Future<Map<String, dynamic>> modStats() async => (await get('/api/mod/stats') as Map).cast<String, dynamic>();
 
-  Future<List<Report>> modReports(String token, String status) async {
-    final j = await get('/api/mod/reports?status=$status', modToken: token) as Map<String, dynamic>;
+  Future<List<Report>> modReports(String status) async {
+    final j = await get('/api/mod/reports?status=$status') as Map<String, dynamic>;
     return (j['reports'] as List).map((r) => Report.fromJson(r as Map<String, dynamic>)).toList();
   }
 
-  Future<Report> modDecide(String token, String id, String decision, {String? note, Map<String, dynamic>? patch}) async {
-    final j = await post('/api/mod/reports/$id/decision', {'decision': decision, 'note': note, 'patch': patch}, modToken: token)
-        as Map<String, dynamic>;
+  Future<Report> modDecide(String id, String decision, {String? note, Map<String, dynamic>? patch}) async {
+    final j = await post('/api/mod/reports/$id/decision', {'decision': decision, 'note': note, 'patch': patch}) as Map<String, dynamic>;
     return Report.fromJson(j['report'] as Map<String, dynamic>);
   }
 
-  Future<void> modReanalyze(String token, String id) => post('/api/mod/reports/$id/reanalyze', {}, modToken: token);
+  Future<void> modReanalyze(String id) => post('/api/mod/reports/$id/reanalyze', {});
 
-  Future<Map<String, dynamic>> modAiQuality(String token) async =>
-      (await get('/api/mod/ai-quality', modToken: token) as Map).cast<String, dynamic>();
+  Future<Map<String, dynamic>> modAiQuality() async => (await get('/api/mod/ai-quality') as Map).cast<String, dynamic>();
 
-  Future<void> modBan(String token, String deviceId, bool banned) =>
-      post('/api/mod/devices/$deviceId/ban', {'banned': banned}, modToken: token);
+  Future<void> modBan(String deviceId, bool banned) => post('/api/mod/devices/$deviceId/ban', {'banned': banned});
 
-  Future<List<FeedbackItem>> modFeedback(String token) async {
-    final j = await get('/api/mod/feedback', modToken: token) as Map<String, dynamic>;
+  Future<List<FeedbackItem>> modFeedback() async {
+    final j = await get('/api/mod/feedback') as Map<String, dynamic>;
     return (j['feedback'] as List).map((f) => FeedbackItem.fromJson(f as Map<String, dynamic>)).toList();
   }
 
-  Future<void> modUpdateFeedback(String token, String id, String status, String? response) =>
-      patch('/api/mod/feedback/$id', {'status': status, if (response != null && response.isNotEmpty) 'response': response},
-          modToken: token);
+  Future<void> modUpdateFeedback(String id, String status, String? response) =>
+      patch('/api/mod/feedback/$id', {'status': status, if (response != null && response.isNotEmpty) 'response': response});
 
   String photoUrl(String path) => path.startsWith('http') ? path : '$base$path';
 }

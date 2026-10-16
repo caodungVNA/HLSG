@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../core/api.dart';
 import '../core/i18n.dart';
@@ -22,53 +23,192 @@ class ModScreen extends StatefulWidget {
 }
 
 class _ModScreenState extends State<ModScreen> {
-  String? _name;
-  bool _checking = false;
-  final _tokenCtrl = TextEditingController();
+  Map<String, dynamic>? _user;
+  bool _busy = false;
+  bool _checked = false;
+  String _step = 'password'; // password | totp | enroll | change
+  String? _otpauth;
+  String? _secret;
+  final _user$ = TextEditingController();
+  final _pass = TextEditingController();
+  final _code = TextEditingController();
+  final _newPass = TextEditingController();
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final token = ServicesScope.of(context).settings.modToken;
-    if (token != null && _name == null && !_checking) _verify(token);
-  }
-
-  Future<void> _verify(String token) async {
-    final services = ServicesScope.of(context);
-    setState(() => _checking = true);
-    try {
-      final name = await services.api.modWhoami(token);
-      services.settings.modToken = token;
-      if (mounted) setState(() => _name = name);
-    } on ApiException catch (e) {
-      if (e.status == 401) services.settings.modToken = null;
-      if (mounted) toast(context, e.message, error: true);
-    } finally {
-      if (mounted) setState(() => _checking = false);
+    if (!_checked) {
+      _checked = true;
+      _restore();
     }
   }
+
+  /// On the web the HttpOnly cookie may still be valid; native sessions live in memory only.
+  Future<void> _restore() async {
+    try {
+      final st = await ServicesScope.of(context).api.authState();
+      final u = st['user'];
+      if (u is Map && mounted) {
+        setState(() {
+          _user = u.cast<String, dynamic>();
+          _step = _user!['mustChangePassword'] == true ? 'change' : 'password';
+        });
+      }
+    } catch (_) {
+      // offline / not signed in
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_user$, _pass, _code, _newPass]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _run(Future<void> Function() fn) async {
+    setState(() => _busy = true);
+    try {
+      await fn();
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+      if (e.code == 'AUTH_REQUIRED' && mounted) setState(() => _step = 'password');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _login() => _run(() async {
+        final r = await ServicesScope.of(context).api.login(_user$.text.trim(), _pass.text);
+        _pass.clear();
+        setState(() {
+          _step = r['next'] == 'enroll' ? 'enroll' : 'totp';
+          _otpauth = r['otpauth'] as String?;
+          _secret = r['secret'] as String?;
+        });
+      });
+
+  Future<void> _verify() => _run(() async {
+        final u = await ServicesScope.of(context).api.twoFactor(_code.text.replaceAll(' ', ''));
+        _code.clear();
+        setState(() {
+          _user = u;
+          _secret = null;
+          _otpauth = null;
+          _step = u['mustChangePassword'] == true ? 'change' : 'password';
+        });
+      });
+
+  Future<void> _changePassword() => _run(() async {
+        final api = ServicesScope.of(context).api;
+        await api.changePassword(_pass.text, _newPass.text);
+        _pass.clear();
+        _newPass.clear();
+        final st = await api.authState();
+        setState(() {
+          _user = (st['user'] as Map?)?.cast<String, dynamic>();
+          _step = 'password';
+        });
+      });
 
   @override
   Widget build(BuildContext context) {
     final services = ServicesScope.of(context);
     final s = services.settings.s;
-    final token = services.settings.modToken;
-    if (token == null || _name == null) {
-      return _login(s);
+    if (_user != null && _step != 'change') {
+      return _ModDashboard(
+        key: ValueKey(_user!['id']),
+        user: _user!,
+        onUser: (u) {
+          if (!mounted) return;
+          if (u == null) services.closeMod();
+          setState(() => _user = u);
+        },
+        onSignOut: () async {
+          await services.api.logout().catchError((_) {});
+          services.closeMod();
+          setState(() => _user = null);
+        },
+      );
     }
-    return _ModDashboard(
-      token: token,
-      name: _name!,
-      onSignOut: () {
-        services.closeMod();
-        services.settings.modToken = null;
-        setState(() => _name = null);
-      },
-    );
+    return _loginView(s);
   }
 
-  Widget _login(S s) {
+  Widget _loginView(S s) {
     final pad = MediaQuery.of(context).padding;
+    final children = <Widget>[
+      const Icon(Icons.shield_rounded, size: 40, color: Brand.amber),
+      const SizedBox(height: 10),
+      Text(_step == 'change' ? s.t('changePassword') : s.t('modLogin'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 16),
+    ];
+    switch (_step) {
+      case 'password':
+        children.addAll([
+          TextField(
+              controller: _user$, autofillHints: const [AutofillHints.username], decoration: InputDecoration(labelText: s.t('username'))),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _pass,
+            obscureText: true,
+            autofillHints: const [AutofillHints.password],
+            decoration: InputDecoration(labelText: s.t('password')),
+            onSubmitted: (_) => _login(),
+          ),
+          const SizedBox(height: 14),
+          FilledButton(onPressed: _busy ? null : _login, child: _busyOr(Text(s.t('continue')))),
+        ]);
+      case 'enroll':
+      case 'totp':
+        if (_step == 'enroll' && _otpauth != null) {
+          children.addAll([
+            Text(s.t('enrollIntro'), textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            Center(
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+                child: QrImageView(data: _otpauth!, size: 200, backgroundColor: Colors.white),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SelectableText(
+              _secret!.replaceAllMapped(RegExp(r'(.{4})'), (m) => '${m[1]} ').trim(),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontFamily: 'monospace', letterSpacing: 1.2),
+            ),
+            const SizedBox(height: 12),
+          ]);
+        }
+        children.addAll([
+          TextField(
+            controller: _code,
+            keyboardType: TextInputType.number,
+            autofillHints: const [AutofillHints.oneTimeCode],
+            maxLength: 7,
+            autofocus: true,
+            decoration: InputDecoration(labelText: s.t('otpCode'), counterText: ''),
+            onSubmitted: (_) => _verify(),
+          ),
+          const SizedBox(height: 14),
+          FilledButton(onPressed: _busy ? null : _verify, child: _busyOr(Text(s.t('signIn')))),
+        ]);
+      case 'change':
+        children.addAll([
+          Text(s.t('mustChangePassword')),
+          const SizedBox(height: 10),
+          TextField(controller: _pass, obscureText: true, decoration: InputDecoration(labelText: s.t('currentPassword'))),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _newPass,
+            obscureText: true,
+            decoration: InputDecoration(labelText: s.t('newPassword'), helperText: s.t('passwordRules'), helperMaxLines: 3),
+          ),
+          const SizedBox(height: 14),
+          FilledButton(onPressed: _busy ? null : _changePassword, child: _busyOr(Text(s.t('changePassword')))),
+        ]);
+    }
     return Container(
       decoration: BoxDecoration(
         gradient: RadialGradient(
@@ -79,35 +219,17 @@ class _ModScreenState extends State<ModScreen> {
       ),
       padding: EdgeInsets.only(top: pad.top, bottom: pad.bottom + 90),
       child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Glass(
-              radius: 30,
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Icon(Icons.shield_rounded, size: 40, color: Brand.amber),
-                  const SizedBox(height: 10),
-                  Text(s.t('modLogin'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _tokenCtrl,
-                    obscureText: true,
-                    decoration: InputDecoration(labelText: s.t('modToken')),
-                    onSubmitted: (v) => v.trim().isEmpty ? null : _verify(v.trim()),
-                  ),
-                  const SizedBox(height: 14),
-                  FilledButton(
-                    onPressed: _checking ? null : () => _tokenCtrl.text.trim().isEmpty ? null : _verify(_tokenCtrl.text.trim()),
-                    child: _checking
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : Text(s.t('signIn')),
-                  ),
-                ],
+        child: SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Glass(
+                radius: 30,
+                padding: const EdgeInsets.all(24),
+                child: AutofillGroup(
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+                ),
               ),
             ),
           ),
@@ -115,16 +237,84 @@ class _ModScreenState extends State<ModScreen> {
       ),
     );
   }
+
+  Widget _busyOr(Widget w) => _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : w;
+}
+
+/// Round avatar: the stored photo, or the initials centred in the circle when there is none (or it fails to load).
+class TeamAvatar extends StatelessWidget {
+  const TeamAvatar({super.key, required this.name, this.seed, this.avatarId, this.size = 32});
+  final String name;
+  final String? seed;
+  final String? avatarId;
+  final double size;
+
+  static String initials(String name) {
+    final words = name.trim().split(RegExp(r'[\s._-]+')).where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) return '?';
+    String first(String w) => String.fromCharCodes(w.runes.take(1));
+    return (words.length > 1 ? first(words.first) + first(words.last) : first(words.first)).toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    var h = 0;
+    for (final c in (seed ?? name).codeUnits) {
+      h = (h * 31 + c) & 0x7fffffff;
+    }
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final bg = HSLColor.fromAHSL(1, (h % 360).toDouble(), dark ? 0.45 : 0.55, dark ? 0.38 : 0.46).toColor();
+    final fallback = Center(
+      child: Text(
+        initials(name),
+        textAlign: TextAlign.center,
+        textHeightBehavior: const TextHeightBehavior(applyHeightToFirstAscent: false, applyHeightToLastDescent: false),
+        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: size * 0.4, height: 1),
+      ),
+    );
+    final api = ServicesScope.of(context).api;
+    return SizedBox.square(
+      dimension: size,
+      child: ClipOval(
+        child: ColoredBox(
+          color: bg,
+          child: avatarId == null
+              ? fallback
+              : Image.network(
+                  api.avatarUrl(avatarId!),
+                  headers: api.imageHeaders,
+                  width: size,
+                  height: size,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, __, ___) => fallback,
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Permissions of the signed-in member, available to every moderator widget below the dashboard.
+class _Perms extends InheritedWidget {
+  const _Perms({required this.perms, required super.child});
+  final Set<String> perms;
+  static bool can(BuildContext context, String p) => context.dependOnInheritedWidgetOfExactType<_Perms>()?.perms.contains(p) ?? false;
+  @override
+  bool updateShouldNotify(_Perms old) => old.perms.length != perms.length || !old.perms.containsAll(perms);
 }
 
 class _ModDashboard extends StatefulWidget {
-  const _ModDashboard({required this.token, required this.name, required this.onSignOut});
-  final String token;
-  final String name;
+  const _ModDashboard({super.key, required this.user, required this.onUser, required this.onSignOut});
+  final Map<String, dynamic> user;
+  final void Function(Map<String, dynamic>? user) onUser;
   final VoidCallback onSignOut;
   @override
   State<_ModDashboard> createState() => _ModDashboardState();
 }
+
+/// Tabs and the permission each needs (the server enforces the same on every route).
+const _tabPerm = {0: 'reports.review', 1: 'live.view', 2: 'feedback.manage', 3: 'reports.publish', 4: 'ai.view'};
 
 class _ModDashboardState extends State<_ModDashboard> {
   int _view = 0;
@@ -134,7 +324,10 @@ class _ModDashboardState extends State<_ModDashboard> {
   late Realtime _rt;
   final _subs = <StreamSubscription<dynamic>>[];
   Timer? _debounce;
+  Timer? _refresh;
   bool _ready = false;
+
+  Set<String> get _perms => {for (final p in (widget.user['permissions'] as List? ?? const [])) '$p'};
 
   @override
   void didChangeDependencies() {
@@ -142,7 +335,7 @@ class _ModDashboardState extends State<_ModDashboard> {
     if (_ready) return;
     _ready = true;
     final services = ServicesScope.of(context);
-    _rt = services.modRealtime(widget.token);
+    _rt = services.modRealtime();
     _subs.addAll([
       _rt.stats.listen((s) => setState(() => _stats = s)),
       _rt.queueChanged.listen((_) {
@@ -150,8 +343,19 @@ class _ModDashboardState extends State<_ModDashboard> {
         _debounce = Timer(const Duration(milliseconds: 400), _loadQueue);
       }),
     ]);
-    services.api.modStats(widget.token).then((s) => mounted ? setState(() => _stats = s) : null).catchError((_) => null);
+    if (_perms.contains('live.view')) {
+      services.api.modStats().then((s) => mounted ? setState(() => _stats = s) : null).catchError((_) => null);
+    }
     _loadQueue();
+    // The owner may change permissions or disable the account at any time: follow it.
+    _refresh = Timer.periodic(const Duration(seconds: 60), (_) async {
+      try {
+        final st = await services.api.authState();
+        widget.onUser((st['user'] as Map?)?.cast<String, dynamic>());
+      } catch (_) {
+        // offline: keep the current view
+      }
+    });
   }
 
   @override
@@ -160,12 +364,14 @@ class _ModDashboardState extends State<_ModDashboard> {
       s.cancel();
     }
     _debounce?.cancel();
+    _refresh?.cancel();
     super.dispose();
   }
 
   Future<void> _loadQueue() async {
+    if (!_perms.contains('reports.review')) return;
     try {
-      final q = await ServicesScope.of(context).api.modReports(widget.token, 'needs_review,pending');
+      final q = await ServicesScope.of(context).api.modReports('needs_review,pending');
       if (!mounted) return;
       setState(() {
         _queue = q;
@@ -185,6 +391,21 @@ class _ModDashboardState extends State<_ModDashboard> {
     final pad = MediaQuery.of(context).padding;
     final wide = MediaQuery.of(context).size.width >= 900;
     int stat(String k) => (_stats[k] as num?)?.toInt() ?? 0;
+    final perms = _perms;
+    final u = widget.user;
+    final name = '${u['displayName'] ?? u['username']}';
+    final allowed = [
+      for (final e in _tabPerm.entries)
+        if (perms.contains(e.value)) e.key
+    ];
+    final view = allowed.contains(_view) ? _view : (allowed.isEmpty ? -1 : allowed.first);
+    final segments = <int, (IconData, String)>{
+      0: (Icons.inbox_rounded, s.t('queue')),
+      1: (Icons.radar_rounded, s.t('liveOps')),
+      2: (Icons.forum_rounded, s.t('feedback')),
+      3: (Icons.campaign_rounded, s.t('report')),
+      4: (Icons.insights_rounded, s.t('aiQuality')),
+    };
     final statsRow = Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -196,71 +417,70 @@ class _ModDashboardState extends State<_ModDashboard> {
       ],
     );
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(10, pad.top + 10, 10, pad.bottom + 96),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Glass(
-            radius: 999,
-            padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
-            child: Row(
-              children: [
-                const Icon(Icons.shield_rounded, color: Brand.amber),
-                const SizedBox(width: 8),
-                Text(widget.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(width: 8),
-                ValueListenableBuilder<bool>(
-                  valueListenable: _rt.connected,
-                  builder: (_, ok, __) => Icon(Icons.circle, size: 10, color: ok ? Brand.mint : Brand.warn),
-                ),
-                const Spacer(),
-                SegmentedButton<int>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(
-                        value: 0, icon: const Icon(Icons.inbox_rounded), tooltip: s.t('queue'), label: wide ? Text(s.t('queue')) : null),
-                    ButtonSegment(
-                        value: 1,
-                        icon: const Icon(Icons.radar_rounded),
-                        tooltip: s.t('liveOps'),
-                        label: wide ? Text(s.t('liveOps')) : null),
-                    ButtonSegment(
-                        value: 2,
-                        icon: const Icon(Icons.forum_rounded),
-                        tooltip: s.t('feedback'),
-                        label: wide ? Text(s.t('feedback')) : null),
-                    ButtonSegment(
-                        value: 3,
-                        icon: const Icon(Icons.campaign_rounded),
-                        tooltip: s.t('report'),
-                        label: wide ? Text(s.t('report')) : null),
-                    ButtonSegment(
-                        value: 4,
-                        icon: const Icon(Icons.insights_rounded),
-                        tooltip: s.t('aiQuality'),
-                        label: wide ? Text(s.t('aiQuality')) : null),
-                  ],
-                  selected: {_view},
-                  onSelectionChanged: (v) => setState(() => _view = v.first),
-                ),
-                IconButton(tooltip: s.t('signOut'), onPressed: widget.onSignOut, icon: const Icon(Icons.logout_rounded)),
-              ],
+    return _Perms(
+      perms: perms,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(10, pad.top + 10, 10, pad.bottom + 96),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Glass(
+              radius: 999,
+              padding: const EdgeInsets.fromLTRB(6, 4, 4, 4),
+              child: Row(
+                children: [
+                  Tooltip(
+                    message: s.t('avatarOnWeb'),
+                    child: TeamAvatar(name: name, seed: '${u['username']}', avatarId: u['avatarId'] as String?, size: 36),
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        Text(u['role'] == 'owner' ? s.t('roleOwner') : s.t('roleModerator'),
+                            style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ValueListenableBuilder<bool>(
+                    valueListenable: _rt.connected,
+                    builder: (_, ok, __) => Icon(Icons.circle, size: 10, color: ok ? Brand.mint : Brand.warn),
+                  ),
+                  const Spacer(),
+                  if (allowed.length > 1)
+                    SegmentedButton<int>(
+                      showSelectedIcon: false,
+                      segments: [
+                        for (final i in allowed)
+                          ButtonSegment(
+                              value: i, icon: Icon(segments[i]!.$1), tooltip: segments[i]!.$2, label: wide ? Text(segments[i]!.$2) : null),
+                      ],
+                      selected: {view},
+                      onSelectionChanged: (v) => setState(() => _view = v.first),
+                    ),
+                  IconButton(tooltip: s.t('signOut'), onPressed: widget.onSignOut, icon: const Icon(Icons.logout_rounded)),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 10),
-          statsRow,
-          const SizedBox(height: 10),
-          Expanded(
-            child: switch (_view) {
-              0 => _queueView(s, wide),
-              1 => _LiveOps(rt: _rt, token: widget.token),
-              2 => _FeedbackInbox(token: widget.token),
-              4 => _AiQuality(token: widget.token),
-              _ => _Publish(token: widget.token),
-            },
-          ),
-        ],
+            const SizedBox(height: 10),
+            if (perms.contains('live.view')) ...[statsRow, const SizedBox(height: 10)],
+            Expanded(
+              child: switch (view) {
+                0 => _queueView(s, wide),
+                1 => _LiveOps(rt: _rt),
+                2 => const _FeedbackInbox(),
+                3 => const _Publish(),
+                4 => const _AiQuality(),
+                _ =>
+                  Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(s.t('noPermissions'), textAlign: TextAlign.center))),
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -290,11 +510,14 @@ class _ModDashboardState extends State<_ModDashboard> {
                 setState(() => _selected = r);
               } else {
                 Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => Scaffold(
-                    appBar: AppBar(title: Text(r.title)),
-                    body: SingleChildScrollView(
-                        padding: const EdgeInsets.all(12),
-                        child: _ReviewDetail(report: r, token: widget.token, onDone: () => Navigator.of(context).pop())),
+                  // A pushed route sits outside the dashboard subtree, so hand the permissions over explicitly.
+                  builder: (_) => _Perms(
+                    perms: _perms,
+                    child: Scaffold(
+                      appBar: AppBar(title: Text(r.title)),
+                      body: SingleChildScrollView(
+                          padding: const EdgeInsets.all(12), child: _ReviewDetail(report: r, onDone: () => Navigator.of(context).pop())),
+                    ),
                   ),
                 ));
               }
@@ -315,7 +538,7 @@ class _ModDashboardState extends State<_ModDashboard> {
             radius: 24,
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(14),
-              child: _ReviewDetail(key: ValueKey(sel.id), report: sel, token: widget.token, onDone: _loadQueue),
+              child: _ReviewDetail(key: ValueKey(sel.id), report: sel, onDone: _loadQueue),
             ),
           ),
         ),
@@ -347,9 +570,8 @@ class _Stat extends StatelessWidget {
 }
 
 class _ReviewDetail extends StatefulWidget {
-  const _ReviewDetail({super.key, required this.report, required this.token, required this.onDone});
+  const _ReviewDetail({super.key, required this.report, required this.onDone});
   final Report report;
-  final String token;
   final VoidCallback onDone;
   @override
   State<_ReviewDetail> createState() => _ReviewDetailState();
@@ -372,8 +594,8 @@ class _ReviewDetailState extends State<_ReviewDetail> {
         if (_title.text != widget.report.title) 'title': _title.text,
         if (_severity != widget.report.severity) 'severity': _severity,
       };
-      await services.api.modDecide(widget.token, widget.report.id, decision,
-          note: _note.text.isEmpty ? null : _note.text, patch: patch.isEmpty ? null : patch);
+      await services.api
+          .modDecide(widget.report.id, decision, note: _note.text.isEmpty ? null : _note.text, patch: patch.isEmpty ? null : patch);
       if (mounted) toast(context, '${services.settings.s.t(decision)} ✓');
       widget.onDone();
     } on ApiException catch (e) {
@@ -471,11 +693,15 @@ class _ReviewDetailState extends State<_ReviewDetail> {
           children: [
             Text('${s.t('reporter')}: ${s.t('trust')} ${(r.reporterTrust * 100).round()}%'),
             const Spacer(),
-            if (r.deviceId != null)
+            if (r.deviceId != null && _Perms.can(context, 'devices.manage'))
               TextButton(
                 onPressed: () async {
-                  await services.api.modBan(widget.token, r.deviceId!, !r.reporterBanned);
-                  if (context.mounted) toast(context, r.reporterBanned ? s.t('unban') : s.t('ban'));
+                  try {
+                    await services.api.modBan(r.deviceId!, !r.reporterBanned);
+                    if (context.mounted) toast(context, r.reporterBanned ? s.t('unban') : s.t('ban'));
+                  } on ApiException catch (e) {
+                    if (context.mounted) toast(context, e.message, error: true);
+                  }
                 },
                 child: Text(r.reporterBanned ? s.t('unban') : s.t('ban')),
               ),
@@ -526,7 +752,7 @@ class _ReviewDetailState extends State<_ReviewDetail> {
               onPressed: _busy
                   ? null
                   : () async {
-                      await services.api.modReanalyze(widget.token, r.id);
+                      await services.api.modReanalyze(r.id);
                       widget.onDone();
                     },
               icon: const Icon(Icons.refresh_rounded),
@@ -540,9 +766,8 @@ class _ReviewDetailState extends State<_ReviewDetail> {
 }
 
 class _LiveOps extends StatefulWidget {
-  const _LiveOps({required this.rt, required this.token});
+  const _LiveOps({required this.rt});
   final Realtime rt;
-  final String token;
   @override
   State<_LiveOps> createState() => _LiveOpsState();
 }
@@ -566,7 +791,7 @@ class _LiveOpsState extends State<_LiveOps> {
 
   Future<void> _reload() async {
     try {
-      final r = await ServicesScope.of(context).api.modReports(widget.token, 'active');
+      final r = await ServicesScope.of(context).api.modReports('active');
       if (mounted) setState(() => _active = r);
     } catch (_) {}
   }
@@ -592,8 +817,7 @@ class _LiveOpsState extends State<_LiveOps> {
 }
 
 class _FeedbackInbox extends StatefulWidget {
-  const _FeedbackInbox({required this.token});
-  final String token;
+  const _FeedbackInbox();
   @override
   State<_FeedbackInbox> createState() => _FeedbackInboxState();
 }
@@ -610,7 +834,7 @@ class _FeedbackInboxState extends State<_FeedbackInbox> {
 
   Future<void> _load() async {
     try {
-      final f = await ServicesScope.of(context).api.modFeedback(widget.token);
+      final f = await ServicesScope.of(context).api.modFeedback();
       if (mounted) setState(() => _items = f);
     } catch (_) {}
   }
@@ -629,7 +853,7 @@ class _FeedbackInboxState extends State<_FeedbackInbox> {
         final f = items[i];
         final ctrl = _replies.putIfAbsent(f.id, TextEditingController.new);
         Future<void> update(String status) async {
-          await services.api.modUpdateFeedback(widget.token, f.id, status, ctrl.text);
+          await services.api.modUpdateFeedback(f.id, status, ctrl.text);
           await _load();
         }
 
@@ -671,8 +895,7 @@ class _FeedbackInboxState extends State<_FeedbackInbox> {
 }
 
 class _Publish extends StatefulWidget {
-  const _Publish({required this.token});
-  final String token;
+  const _Publish();
   @override
   State<_Publish> createState() => _PublishState();
 }
@@ -711,7 +934,7 @@ class _PublishState extends State<_Publish> {
               key: ValueKey(_k),
               location: _line.isEmpty ? null : _line[_line.length ~/ 2],
               line: List.of(_line),
-              modToken: widget.token,
+              asModerator: true,
               initialType: 'metro_works',
               types: const [...kQuickTypes, 'map_edit'],
               onDone: (_) => setState(() {
@@ -734,8 +957,7 @@ class _PublishState extends State<_Publish> {
 }
 
 class _AiQuality extends StatefulWidget {
-  const _AiQuality({required this.token});
-  final String token;
+  const _AiQuality();
   @override
   State<_AiQuality> createState() => _AiQualityState();
 }
@@ -747,7 +969,7 @@ class _AiQualityState extends State<_AiQuality> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_data == null) {
-      ServicesScope.of(context).api.modAiQuality(widget.token).then((d) => mounted ? setState(() => _data = d) : null).catchError((_) => null);
+      ServicesScope.of(context).api.modAiQuality().then((d) => mounted ? setState(() => _data = d) : null).catchError((_) => null);
     }
   }
 

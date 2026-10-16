@@ -122,6 +122,51 @@ export interface Place {
   source: string;
 }
 
+export const PERMISSIONS = [
+  'reports.review',
+  'reports.publish',
+  'reports.delete',
+  'feedback.manage',
+  'devices.manage',
+  'live.view',
+  'ai.view',
+  'audit.view',
+] as const;
+export type Permission = (typeof PERMISSIONS)[number] | 'team.manage';
+
+export interface ModUser {
+  id: string;
+  username: string;
+  displayName: string;
+  role: 'owner' | 'mod';
+  permissions: Permission[];
+  avatarId: string | null;
+  totpEnabled: boolean;
+  mustChangePassword: boolean;
+  disabled: boolean;
+  lockedUntil: number;
+  createdAt: number;
+  lastLoginAt: number | null;
+}
+
+export interface AvatarMeta {
+  id: string;
+  mime: string;
+  size: number;
+  createdAt: number;
+}
+
+export interface AvatarQuota {
+  quotaUsed: number;
+  quotaTotal: number;
+  maxBytes: number;
+  keepPerUser: number;
+}
+
+export const avatarUrl = (id: string) => `${API_BASE}/api/team/avatar/${encodeURIComponent(id)}`;
+
+export type AuthStep ={ next: 'totp' } | { next: 'enroll'; otpauth: string; secret: string };
+
 export interface TypeQuality {
   type: ReportType;
   samples: number;
@@ -177,16 +222,17 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit & { modToken?: string } = {}): Promise<T> {
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set('X-Device-Id', deviceId());
   headers.set('X-Platform', 'web');
   headers.set('X-Lang', currentLang());
-  if (init.modToken) headers.set('Authorization', `Bearer ${init.modToken}`);
+  // CSRF guard: a custom header cannot be sent cross-site without a CORS preflight the server rejects.
+  headers.set("X-TRT-CSRF", "1");
   if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   let res: Response;
   try {
-    res = await fetch(API_BASE + path, { ...init, headers });
+    res = await fetch(API_BASE + path, { ...init, headers, credentials: "same-origin" });
   } catch {
     throw new ApiError(0, currentLang() === 'en' ? 'Network error – check your connection.' : 'Mất kết nối mạng – kiểm tra lại đường truyền.');
   }
@@ -222,36 +268,69 @@ export const api = {
       '/api/me',
     ),
 
+  auth: {
+    state: () => request<{ setupRequired: boolean; stage: string | null; user: ModUser | null }>('/api/auth/state'),
+    setup: (code: string, username: string, password: string) =>
+      request<AuthStep>('/api/auth/setup', { method: 'POST', body: json({ code, username, password }) }),
+    login: (username: string, password: string) => request<AuthStep>('/api/auth/login', { method: 'POST', body: json({ username, password }) }),
+    twoFactor: (code: string) => request<{ user: ModUser }>('/api/auth/2fa', { method: 'POST', body: json({ code }) }),
+    logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+    logoutAll: () => request<{ ok: boolean }>('/api/auth/logout-all', { method: 'POST' }),
+    changePassword: (current: string, next: string) =>
+      request<{ ok: boolean }>('/api/auth/password', { method: 'POST', body: json({ current, next }) }),
+    updateProfile: (displayName: string) => request<{ user: ModUser }>('/api/auth/profile', { method: 'PATCH', body: json({ displayName }) }),
+    avatars: () => request<{ avatars: AvatarMeta[]; current: string | null } & AvatarQuota>('/api/auth/avatars'),
+    uploadAvatar: (image: Blob) => {
+      const fd = new FormData();
+      fd.append('avatar', image, image.type === 'image/webp' ? 'avatar.webp' : image.type === 'image/png' ? 'avatar.png' : 'avatar.jpg');
+      return request<{ avatarId: string } & AvatarQuota>('/api/auth/avatar', { method: 'POST', body: fd });
+    },
+    useAvatar: (id: string | null) => request<{ avatarId: string | null }>('/api/auth/avatar', { method: 'PUT', body: json({ id }) }),
+    deleteAvatar: (id: string) => request<{ ok: boolean } & AvatarQuota>(`/api/auth/avatars/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  },
+
+  team: {
+    members: () => request<{ members: ModUser[]; maxModerators: number; permissions: Permission[] }>('/api/team/members'),
+    storage: () =>
+      request<{ total: number; byUser: Record<string, number>; quota: number; maxBytes: number; keepPerUser: number }>('/api/team/storage'),
+    create: (body: { username: string; displayName?: string; password: string; permissions: Permission[] }) =>
+      request<{ member: ModUser }>('/api/team/members', { method: 'POST', body: json(body) }),
+    update: (
+      id: string,
+      body: { disabled?: boolean; permissions?: Permission[]; resetTotp?: boolean; unlock?: boolean; password?: string; displayName?: string },
+    ) => request<{ member: ModUser }>(`/api/team/members/${encodeURIComponent(id)}`, { method: 'PATCH', body: json(body) }),
+    revokeSessions: (id: string) => request<{ ok: boolean }>(`/api/team/members/${encodeURIComponent(id)}/revoke-sessions`, { method: 'POST' }),
+    clearAvatars: (id: string) => request<{ ok: boolean }>(`/api/team/members/${encodeURIComponent(id)}/avatars`, { method: 'DELETE' }),
+  },
+
   mod: {
-    whoami: (token: string) => request<{ name: string }>('/api/mod/whoami', { modToken: token }),
-    stats: (token: string) => request<Record<string, number>>('/api/mod/stats', { modToken: token }),
-    reports: (token: string, status: string) => request<{ reports: ModReport[] }>(`/api/mod/reports?status=${status}`, { modToken: token }),
-    decide: (token: string, id: string, decision: 'approve' | 'reject', note?: string, patch?: Record<string, unknown>) =>
-      request<{ report: Report }>(`/api/mod/reports/${id}/decision`, { method: 'POST', body: json({ decision, note, patch }), modToken: token }),
-    reanalyze: (token: string, id: string) => request<{ report: Report }>(`/api/mod/reports/${id}/reanalyze`, { method: 'POST', modToken: token }),
-    remove: (token: string, id: string) => request<{ ok: boolean }>(`/api/mod/reports/${id}`, { method: 'DELETE', modToken: token }),
-    publish: (token: string, data: Record<string, unknown>, photos: File[]) => {
+    whoami: () => request<{ name: string; username: string; role: 'owner' | 'mod'; permissions: Permission[] }>('/api/mod/whoami'),
+    stats: () => request<Record<string, number>>('/api/mod/stats'),
+    reports: (status: string) => request<{ reports: ModReport[] }>(`/api/mod/reports?status=${status}`),
+    decide: (id: string, decision: 'approve' | 'reject', note?: string, patch?: Record<string, unknown>) =>
+      request<{ report: Report }>(`/api/mod/reports/${id}/decision`, { method: 'POST', body: json({ decision, note, patch }) }),
+    reanalyze: (id: string) => request<{ report: Report }>(`/api/mod/reports/${id}/reanalyze`, { method: 'POST' }),
+    remove: (id: string) => request<{ ok: boolean }>(`/api/mod/reports/${id}`, { method: 'DELETE' }),
+    publish: (data: Record<string, unknown>, photos: File[]) => {
       const fd = new FormData();
       fd.append('data', JSON.stringify(data));
       photos.forEach((p) => fd.append('photos', p));
-      return request<{ report: Report }>('/api/mod/reports', { method: 'POST', body: fd, modToken: token });
+      return request<{ report: Report }>('/api/mod/reports', { method: 'POST', body: fd });
     },
-    feedback: (token: string) => request<{ feedback: (Feedback & { deviceId: string })[] }>('/api/mod/feedback', { modToken: token }),
-    updateFeedback: (token: string, id: string, body: { status?: string; response?: string }) =>
-      request<{ ok: boolean }>(`/api/mod/feedback/${id}`, { method: 'PATCH', body: json(body), modToken: token }),
-    devices: (token: string) =>
+    feedback: () => request<{ feedback: (Feedback & { deviceId: string })[] }>('/api/mod/feedback'),
+    updateFeedback: (id: string, body: { status?: string; response?: string }) =>
+      request<{ ok: boolean }>(`/api/mod/feedback/${id}`, { method: 'PATCH', body: json(body) }),
+    devices: () =>
       request<{ devices: { id: string; platform: string | null; trust: number; reportsOk: number; reportsBad: number; banned: boolean; lastSeen: number }[] }>(
         '/api/mod/devices',
-        { modToken: token },
       ),
-    ban: (token: string, id: string, banned: boolean) =>
-      request<{ ok: boolean }>(`/api/mod/devices/${id}/ban`, { method: 'POST', body: json({ banned }), modToken: token }),
-    aiQuality: (token: string) =>
-      request<{ minSamples: number; aiEnabled: boolean; types: TypeQuality[] }>('/api/mod/ai-quality', { modToken: token }),
-    audit: (token: string) =>
-      request<{ entries: { id: number; actor: string; action: string; target: string | null; data: unknown; createdAt: number }[] }>(
+    ban: (id: string, banned: boolean) =>
+      request<{ ok: boolean }>(`/api/mod/devices/${id}/ban`, { method: 'POST', body: json({ banned }) }),
+    aiQuality: () =>
+      request<{ minSamples: number; aiEnabled: boolean; types: TypeQuality[] }>('/api/mod/ai-quality'),
+    audit: () =>
+      request<{ entries: { id: string; actor: string; action: string; target: string | null; data: unknown; createdAt: number }[] }>(
         '/api/mod/audit',
-        { modToken: token },
       ),
   },
 };

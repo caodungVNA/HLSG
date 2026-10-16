@@ -1,12 +1,12 @@
 import crypto from 'node:crypto';
-import { auditRepo, devicesRepo, photoHashRepo, reportsRepo, votesRepo, type Device } from '../db.js';
 import { bus } from '../events.js';
 import { haversine } from '../geo.js';
-import { REPORT_TYPES, type Report, type ReportType } from '../types.js';
-import { aiReview, aiVerify } from './ai.js';
+import { hourlyLimitMsg, MSG, type Msg } from '../i18n.js';
 import { inRegion } from '../region.js';
 import { traffic } from '../routing/traffic.js';
-import { hourlyLimitMsg, MSG, type Msg } from '../i18n.js';
+import { store, type Device } from '../store/index.js';
+import { REPORT_TYPES, type Report, type ReportType } from '../types.js';
+import { aiReview, aiVerify } from './ai.js';
 import { COMMUNITY_EXPIRE_SCORE, decide, TRAFFIC_CHECKABLE, voteWeight, type Corroboration, type Decision, type DecisionInput } from './decide.js';
 import { calibration, formatPrecedents, precedentsFor, recordFeedback } from './learning.js';
 import { loadStoredPhoto, validateAndStore } from './photos.js';
@@ -43,6 +43,9 @@ const expiryFor = (type: ReportType, from = Date.now()) => {
 const reporterDistanceKm = (r: Pick<Report, 'lat' | 'lng' | 'reporterLat' | 'reporterLng'>) =>
   r.reporterLat === null || r.reporterLng === null ? null : haversine(r.lat, r.lng, r.reporterLat, r.reporterLng) / 1000;
 
+const near = (lat: number, lng: number, deg: number, statuses: Report['status'][]) =>
+  store.reports.list({ statuses, bbox: { s: lat - deg, n: lat + deg, w: lng - deg, e: lng + deg }, limit: 200 });
+
 export async function submitReport(device: Device, input: SubmitInput, files: { buffer: Buffer; size: number }[]) {
   if (device.banned) throw new HttpError(403, MSG.deviceBanned);
   const meta = REPORT_TYPES[input.type];
@@ -50,7 +53,7 @@ export async function submitReport(device: Device, input: SubmitInput, files: { 
   if (!inRegion(input.lat, input.lng)) throw new HttpError(422, MSG.outsideRegion);
 
   const limit = Math.round(HOURLY_LIMIT_BASE * (0.5 + device.trust * 1.5));
-  if (reportsRepo.countByDeviceSince(device.id, Date.now() - 3_600_000) >= limit) {
+  if ((await store.reports.countByDeviceSince(device.id, Date.now() - 3_600_000)) >= limit) {
     throw new HttpError(429, hourlyLimitMsg(limit));
   }
 
@@ -63,9 +66,9 @@ export async function submitReport(device: Device, input: SubmitInput, files: { 
 
   // Merge duplicates into an upvote instead of cluttering the map.
   if (!meta.modOnly && !input.line) {
-    const dup = reportsRepo
-      .near(input.lat, input.lng, 0.003, ['active', 'needs_review', 'pending'])
-      .find((r) => r.type === input.type && haversine(r.lat, r.lng, input.lat, input.lng) <= DUPLICATE_RADIUS_M);
+    const dup = (await near(input.lat, input.lng, 0.003, ['active', 'needs_review', 'pending'])).find(
+      (r) => r.type === input.type && haversine(r.lat, r.lng, input.lat, input.lng) <= DUPLICATE_RADIUS_M,
+    );
     if (dup && dup.deviceId !== device.id) {
       const voted = await vote(dup.id, device, 1, input.reporterLat ?? null, input.reporterLng ?? null);
       return { merged: true, report: voted };
@@ -101,8 +104,8 @@ export async function submitReport(device: Device, input: SubmitInput, files: { 
     reviewNote: null,
     source: 'user',
   };
-  reportsRepo.insert(report);
-  for (const p of photos) photoHashRepo.add(p.hash, report.id);
+  await store.reports.insert(report);
+  for (const p of photos) await store.photoHashes.add(p.hash, report.id);
   bus.emit('queue:changed');
 
   // Review asynchronously; the client gets an immediate "pending" response and a realtime update later.
@@ -111,45 +114,46 @@ export async function submitReport(device: Device, input: SubmitInput, files: { 
 }
 
 /** Independent evidence for a report: confirmations from other nearby devices + live GPS speeds. */
-function corroborationFor(r: Report): Corroboration {
+async function corroborationFor(r: Report): Promise<Corroboration> {
   return {
-    independentReports: votesRepo.confirmations(r.id, r.deviceId),
+    independentReports: await store.votes.confirmations(r.id, r.deviceId),
     slowTraffic: TRAFFIC_CHECKABLE.has(r.type) ? traffic.slowTrafficAt(r.lat, r.lng) : null,
   };
 }
 
-function isReusedRejectedPhoto(r: Report) {
-  return r.photoHashes.some((h) => {
-    const hit = photoHashRepo.find(h);
-    return hit !== null && hit.reportId !== r.id && hit.verdict === 'rejected';
-  });
+async function isReusedRejectedPhoto(r: Report) {
+  for (const h of r.photoHashes) {
+    const hit = await store.photoHashes.find(h);
+    if (hit !== null && hit.reportId !== r.id && hit.verdict === 'rejected') return true;
+  }
+  return false;
 }
 
-function baseInput(r: Report): DecisionInput {
+async function baseInput(r: Report): Promise<DecisionInput> {
   return {
     type: r.type,
     ai: r.ai,
-    trust: devicesRepo.get(r.deviceId)?.trust ?? 0.4,
+    trust: (await store.devices.get(r.deviceId))?.trust ?? 0.4,
     photoCount: r.photos.length,
     reporterDistanceKm: reporterDistanceKm(r),
-    photoReusedFromRejected: isReusedRejectedPhoto(r),
+    photoReusedFromRejected: await isReusedRejectedPhoto(r),
     communityScore: r.score,
-    calibration: calibration().get(r.type),
-    corroboration: corroborationFor(r),
+    calibration: (await calibration()).get(r.type),
+    corroboration: await corroborationFor(r),
   };
 }
 
-function applyOutcome(r: Report, d: Decision) {
+async function applyOutcome(r: Report, d: Decision) {
   const wasActive = r.status === 'active';
   r.status = d.status;
   r.verifiedBy = d.verifiedBy;
   r.flags = d.flags;
   if (d.status === 'active' && !wasActive) r.expiresAt = expiryFor(r.type);
   if (d.status === 'rejected') {
-    devicesRepo.adjustTrust(r.deviceId, -0.05, 'bad');
-    photoHashRepo.setVerdict(r.photoHashes, 'rejected');
+    await store.devices.adjustTrust(r.deviceId, -0.05, 'bad');
+    await store.photoHashes.setVerdict(r.photoHashes, 'rejected');
   }
-  reportsRepo.save(r);
+  await store.reports.save(r);
   bus.emit(d.status === 'active' ? 'report:upsert' : 'report:remove', r);
   bus.emit('queue:changed');
 }
@@ -160,11 +164,10 @@ function applyOutcome(r: Report, d: Decision) {
  * an independent adversarial check. Photo-less reports are published only with independent corroboration.
  */
 export async function review(reportId: string): Promise<Report | null> {
-  const report = reportsRepo.get(reportId);
+  const report = await store.reports.get(reportId);
   if (!report) return null;
-  const input = baseInput(report);
-  const nearby = reportsRepo
-    .near(report.lat, report.lng, 0.005, ['active'])
+  const input = await baseInput(report);
+  const nearby = (await near(report.lat, report.lng, 0.005, ['active']))
     .filter((r) => r.id !== report.id)
     .map((r) => ({ type: r.type, title: r.title, distanceM: haversine(r.lat, r.lng, report.lat, report.lng) }))
     .filter((r) => r.distanceM <= 500)
@@ -176,22 +179,22 @@ export async function review(reportId: string): Promise<Report | null> {
     reporterDistanceKm: input.reporterDistanceKm,
     nearbyActive: nearby,
     photoReusedFromRejected: input.photoReusedFromRejected,
-    precedents: formatPrecedents(precedentsFor(report.type)),
+    precedents: formatPrecedents(await precedentsFor(report.type)),
   });
 
-  let fresh = reportsRepo.get(reportId);
+  let fresh = await store.reports.get(reportId);
   if (!fresh || fresh.reviewedBy) return fresh; // a moderator acted while AI was running: theirs wins
   fresh.ai = ai;
-  let d = decide({ ...baseInput(fresh), ai });
+  let d = decide({ ...(await baseInput(fresh)), ai });
   if (d.reason === 'run_verifier') {
     const verifier = await aiVerify(fresh, photos);
-    fresh = reportsRepo.get(reportId);
+    fresh = await store.reports.get(reportId);
     if (!fresh || fresh.reviewedBy) return fresh;
     fresh.ai = ai ? { ...ai, verifier } : null;
-    d = decide({ ...baseInput(fresh), ai: fresh.ai, verifier });
+    d = decide({ ...(await baseInput(fresh)), ai: fresh.ai, verifier });
   }
   if (ai?.suggested_title && fresh.title === REPORT_TYPES[fresh.type].label) fresh.title = ai.suggested_title.slice(0, 120);
-  applyOutcome(fresh, d);
+  await applyOutcome(fresh, d);
   return fresh;
 }
 
@@ -199,41 +202,42 @@ export async function review(reportId: string): Promise<Report | null> {
  * Re-evaluate a report waiting for review when new evidence arrives (a confirmation, live traffic data)
  * without calling the AI again. Only ever promotes to active; never rejects on its own.
  */
-export function reconsider(reportId: string): Report | null {
-  const r = reportsRepo.get(reportId);
+export async function reconsider(reportId: string): Promise<Report | null> {
+  const r = await store.reports.get(reportId);
   if (!r || r.status !== 'needs_review' || r.reviewedBy) return r;
-  const d = decide({ ...baseInput(r), verifier: r.ai?.verifier ?? null });
+  const d = decide({ ...(await baseInput(r)), verifier: r.ai?.verifier ?? null });
   if (d.status === 'active') {
-    applyOutcome(r, d);
+    await applyOutcome(r, d);
     return r;
   }
   if (d.flags.join() !== r.flags.join()) {
     r.flags = d.flags;
-    reportsRepo.save(r);
+    await store.reports.save(r);
   }
   return r;
 }
 
 /** Periodic sweep: recent reports whose truth can be checked against live GPS speeds. */
-export function reconsiderPending() {
+export async function reconsiderPending() {
   const since = Date.now() - 3 * 3_600_000;
   let promoted = 0;
-  for (const r of reportsRepo.list({ statuses: ['needs_review'], since, limit: 500 })) {
+  for (const r of await store.reports.list({ statuses: ['needs_review'], since, limit: 500 })) {
     if (!TRAFFIC_CHECKABLE.has(r.type)) continue;
-    if (reconsider(r.id)?.status === 'active') promoted++;
+    if ((await reconsider(r.id))?.status === 'active') promoted++;
   }
   return promoted;
 }
+
 export async function vote(reportId: string, device: Device, value: 1 | -1, lat: number | null, lng: number | null) {
   if (device.banned) throw new HttpError(403, MSG.deviceBanned);
-  const r = reportsRepo.get(reportId);
+  const r = await store.reports.get(reportId);
   if (!r) throw new HttpError(404, MSG.reportNotFound);
   if (r.deviceId === device.id) throw new HttpError(400, MSG.selfVote);
   if (r.status === 'rejected' || r.status === 'expired') throw new HttpError(409, MSG.reportInactive);
 
   const distKm = lat === null || lng === null ? null : haversine(lat, lng, r.lat, r.lng) / 1000;
-  votesRepo.upsert(r.id, device.id, value, voteWeight(device.trust, distKm));
-  const t = votesRepo.tally(r.id);
+  await store.votes.upsert(r.id, device.id, value, voteWeight(device.trust, distKm));
+  const t = await store.votes.tally(r.id);
   r.upvotes = t.up;
   r.downvotes = t.down;
   r.score = Math.round(t.score * 100) / 100;
@@ -242,8 +246,8 @@ export async function vote(reportId: string, device: Device, value: 1 | -1, lat:
   if (r.status === 'active') {
     if (r.score <= COMMUNITY_EXPIRE_SCORE && r.verifiedBy !== 'mod') {
       r.status = 'expired';
-      if (Date.now() - r.createdAt < 30 * 60_000) devicesRepo.adjustTrust(r.deviceId, -0.05, 'bad');
-      reportsRepo.save(r);
+      if (Date.now() - r.createdAt < 30 * 60_000) await store.devices.adjustTrust(r.deviceId, -0.05, 'bad');
+      await store.reports.save(r);
       bus.emit('report:remove', r);
       return r;
     }
@@ -256,14 +260,14 @@ export async function vote(reportId: string, device: Device, value: 1 | -1, lat:
       // "Still there" confirmations extend short-lived alerts.
       r.expiresAt = Math.max(r.expiresAt, Date.now() + (meta.ttlHours * 3_600_000) / 2);
     }
-    reportsRepo.save(r);
+    await store.reports.save(r);
     bus.emit('report:upsert', r);
     return r;
   }
 
-  reportsRepo.save(r);
+  await store.reports.save(r);
   // New confirmation = new evidence: re-check immediately so a now-corroborated alert goes live in real time.
-  const after = r.status === 'needs_review' ? reconsider(r.id) : r;
+  const after = r.status === 'needs_review' ? await reconsider(r.id) : r;
   if (after?.status !== 'active') bus.emit('queue:changed');
   return after ?? r;
 }
@@ -279,8 +283,8 @@ export interface ModPatch {
   expiresInHours?: number | null;
 }
 
-export function modDecision(reportId: string, modName: string, decision: 'approve' | 'reject', note?: string, patch?: ModPatch) {
-  const r = reportsRepo.get(reportId);
+export async function modDecision(reportId: string, modName: string, decision: 'approve' | 'reject', note?: string, patch?: ModPatch, ip?: string) {
+  const r = await store.reports.get(reportId);
   if (!r) throw new HttpError(404, MSG.reportNotFound);
   const wasActive = r.status === 'active';
   if (patch) {
@@ -288,7 +292,7 @@ export function modDecision(reportId: string, modName: string, decision: 'approv
     if (patch.title !== undefined) r.title = patch.title.slice(0, 120);
     if (patch.description !== undefined) r.description = patch.description.slice(0, 2000);
     if (patch.severity) r.severity = patch.severity;
-    if (patch.lat !== undefined && patch.lng !== undefined) {
+    if (patch.lat !== undefined && patch.lng !== undefined && inRegion(patch.lat, patch.lng)) {
       r.lat = patch.lat;
       r.lng = patch.lng;
     }
@@ -307,28 +311,28 @@ export function modDecision(reportId: string, modName: string, decision: 'approv
         : patch?.expiresInHours
           ? Date.now() + patch.expiresInHours * 3_600_000
           : expiryFor(r.type);
-    if (!wasActive) devicesRepo.adjustTrust(r.deviceId, 0.05, 'ok');
-    photoHashRepo.setVerdict(r.photoHashes, 'ok');
+    if (!wasActive) await store.devices.adjustTrust(r.deviceId, 0.05, 'ok');
+    await store.photoHashes.setVerdict(r.photoHashes, 'ok');
   } else {
     r.status = 'rejected';
-    if (!wasActive || r.verifiedBy !== 'mod') devicesRepo.adjustTrust(r.deviceId, -0.1, 'bad');
-    photoHashRepo.setVerdict(r.photoHashes, 'rejected');
+    if (!wasActive || r.verifiedBy !== 'mod') await store.devices.adjustTrust(r.deviceId, -0.1, 'bad');
+    await store.photoHashes.setVerdict(r.photoHashes, 'rejected');
   }
   // Voters who agreed with the final outcome earn a little trust; those who disagreed lose a little.
-  for (const v of votesRepo.forReport(r.id)) {
-    const agreed = (v.value > 0) === (decision === 'approve');
-    devicesRepo.adjustTrust(v.deviceId, agreed ? 0.01 : -0.01);
+  for (const v of await store.votes.forReport(r.id)) {
+    const agreed = v.value > 0 === (decision === 'approve');
+    await store.devices.adjustTrust(v.deviceId, agreed ? 0.01 : -0.01);
   }
-  reportsRepo.save(r);
-  recordFeedback(r, decision, note ?? null);
-  auditRepo.log(modName, `report.${decision}`, r.id, { note, patch, aiDecision: r.ai?.decision ?? null });
+  await store.reports.save(r);
+  await recordFeedback(r, decision, note ?? null);
+  await store.audit.log(modName, `report.${decision}`, r.id, { note, patch, aiDecision: r.ai?.decision ?? null }, ip);
   bus.emit(r.status === 'active' ? 'report:upsert' : 'report:remove', r);
   bus.emit('queue:changed');
   return r;
 }
 
-export function expireDue() {
-  const due = reportsRepo.expireDue(Date.now());
+export async function expireDue() {
+  const due = await store.reports.expireDue(Date.now());
   for (const r of due) bus.emit('report:remove', r);
   return due.length;
 }

@@ -27,24 +27,17 @@ const num = (k: string, d: number) => {
   return raw && Number.isFinite(v) ? v : d;
 };
 
-function parseModTokens(raw: string): Map<string, string> {
-  // MOD_TOKENS="alice:longtoken1,bob:longtoken2" -> token => name
-  const map = new Map<string, string>();
-  for (const part of raw.split(',').map((s) => s.trim()).filter(Boolean)) {
-    const idx = part.indexOf(':');
-    if (idx > 0) map.set(part.slice(idx + 1), part.slice(0, idx));
-    else map.set(part, 'mod');
-  }
-  return map;
-}
-
 const dataDir = path.resolve(SERVER_ROOT, env('DATA_DIR', 'data'));
 
 export const config = {
   port: num('PORT', 8080),
   host: env('HOST', '0.0.0.0'),
   publicUrl: env('PUBLIC_URL', ''),
-  corsOrigins: env('CORS_ORIGINS', '*'),
+  /** Extra browser origins allowed to call the API (comma-separated). Empty = same-origin only (most secure). */
+  corsOrigins: env('CORS_ORIGINS', '')
+    .split(',')
+    .map((s) => s.trim().replace(/\/+$/, ''))
+    .filter(Boolean),
   dataDir,
   dbPath: path.join(dataDir, 'trackerrt.db'),
   uploadDir: path.join(dataDir, 'uploads'),
@@ -53,7 +46,24 @@ export const config = {
   /** Flutter web build of the cross-platform app, served under /app/ (build with --base-href /app/). */
   flutterWebDist: path.resolve(SERVER_ROOT, env('FLUTTER_WEB_DIST', '../app/build/web')),
 
-  modTokens: parseModTokens(env('MOD_TOKENS', '')),
+  /** MongoDB connection string (e.g. the MatBao hosted MongoDB). Empty = SQLite in DATA_DIR. */
+  mongoUri: env('MONGODB_URI'),
+  mongoDb: env('MONGODB_DB', 'trackerrt'),
+  /** 32-byte key (hex/base64) encrypting 2FA secrets at rest. Auto-generated into DATA_DIR if unset. */
+  secretKey: env('SECRET_KEY'),
+  /** Force Secure cookies / HSTS even if TLS is terminated by a proxy that does not send X-Forwarded-Proto. */
+  forceHttps: env('FORCE_HTTPS', '') === 'true',
+  sessionIdleMinutes: num('SESSION_IDLE_MINUTES', 30),
+  /** Optional owner bootstrap from the hosting environment: username + scrypt hash (never a plain password). */
+  ownerUsername: env('OWNER_USERNAME'),
+  ownerPasswordHash: env('OWNER_PASSWORD_HASH'),
+  /** Team size: one owner plus this many moderators. */
+  maxModerators: num('MAX_MODERATORS', 4),
+  /** Avatar storage limits (MongoDB GridFS / SQLite). */
+  avatarMaxBytes: num('AVATAR_MAX_KB', 300) * 1024,
+  avatarKeepPerUser: num('AVATAR_KEEP', 3),
+  avatarQuotaBytes: num('AVATAR_QUOTA_MB', 20) * 1024 * 1024,
+  sessionMaxHours: num('SESSION_MAX_HOURS', 12),
 
   anthropicModel: env('ANTHROPIC_MODEL', 'claude-opus-5-5'),
   aiEnabled: env('AI_REVIEW', 'on') !== 'off',

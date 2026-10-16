@@ -1,6 +1,7 @@
 import './setup.ts';
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { before, test } from 'node:test';
+import { initStore } from '../src/store/index.ts';
 import { decide } from '../src/moderation/decide.ts';
 import { calibrate, calibration, formatPrecedents, precedentsFor, recordFeedback, resetCalibrationCache } from '../src/moderation/learning.ts';
 import type { AiVerdict, Report } from '../src/types.ts';
@@ -16,6 +17,8 @@ const verdict = (decision: AiVerdict['decision'], confidence = 0.9): AiVerdict =
   suggested_title: 't',
   suggested_severity: 'medium',
 });
+
+before(() => initStore());
 
 let seq = 0;
 const report = (type: Report['type'], ai: AiVerdict): Report => ({
@@ -65,11 +68,11 @@ test('calibrate keeps defaults with few samples and tightens / disables on low p
   assert.equal(great.rejectThreshold, 0.9);
 });
 
-test('moderator decisions become precedents, AI mistakes first', () => {
-  recordFeedback(report('flood', verdict('approve')), 'approve', null);
-  recordFeedback(report('flood', verdict('approve')), 'reject', 'photo is from 2019 news site');
-  recordFeedback(report('flood', verdict('uncertain', 0.4)), 'approve', null);
-  const p = precedentsFor('flood', 6);
+test('moderator decisions become precedents, AI mistakes first', async () => {
+  await recordFeedback(report('flood', verdict('approve')), 'approve', null);
+  await recordFeedback(report('flood', verdict('approve')), 'reject', 'photo is from 2019 news site');
+  await recordFeedback(report('flood', verdict('uncertain', 0.4)), 'approve', null);
+  const p = await precedentsFor('flood', 6);
   assert.equal(p[0].aiWasWrong, true);
   assert.equal(p[0].modNote, 'photo is from 2019 news site');
   const text = formatPrecedents(p);
@@ -77,10 +80,10 @@ test('moderator decisions become precedents, AI mistakes first', () => {
   assert.match(text, /moderator_precedents/);
 });
 
-test('learned calibration disables auto-approve for an unreliable type end-to-end', () => {
-  for (let i = 0; i < 20; i++) recordFeedback(report('accident', verdict('approve', 0.95)), i < 12 ? 'approve' : 'reject', null); // 60%
+test('learned calibration disables auto-approve for an unreliable type end-to-end', async () => {
+  for (let i = 0; i < 20; i++) await recordFeedback(report('accident', verdict('approve', 0.95)), i < 12 ? 'approve' : 'reject', null); // 60%
   resetCalibrationCache();
-  const cal = calibration().get('accident')!;
+  const cal = (await calibration()).get('accident')!;
   assert.equal(cal.samples, 20);
   assert.equal(cal.autoApprove, false);
   const d = decide({
@@ -96,10 +99,10 @@ test('learned calibration disables auto-approve for an unreliable type end-to-en
   assert.equal(d.status, 'needs_review');
 });
 
-test('"uncertain" AI verdicts are never counted as mistakes', () => {
-  for (let i = 0; i < 20; i++) recordFeedback(report('police', verdict('uncertain', 0.3)), 'reject', null);
+test('"uncertain" AI verdicts are never counted as mistakes', async () => {
+  for (let i = 0; i < 20; i++) await recordFeedback(report('police', verdict('uncertain', 0.3)), 'reject', null);
   resetCalibrationCache();
-  const cal = calibration().get('police')!;
+  const cal = (await calibration()).get('police')!;
   assert.equal(cal.deferred, 20);
-  assert.equal(precedentsFor('police').some((p) => p.aiWasWrong), false);
+  assert.equal((await precedentsFor('police')).some((p) => p.aiWasWrong), false);
 });

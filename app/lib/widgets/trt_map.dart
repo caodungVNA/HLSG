@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
@@ -21,6 +22,7 @@ class TrtMap extends StatelessWidget {
     this.selectedRoute = 0,
     this.navigating = false,
     this.user,
+    this.userListenable,
     this.userOverride,
     this.from,
     this.to,
@@ -44,6 +46,9 @@ class TrtMap extends StatelessWidget {
   final int selectedRoute;
   final bool navigating;
   final Fix? user;
+
+  /// Preferred over [user]: only the position marker rebuilds on each GPS fix, not the whole map.
+  final ValueListenable<Fix?>? userListenable;
   final LatLng? userOverride;
   final LatLng? from;
   final LatLng? to;
@@ -185,7 +190,7 @@ class TrtMap extends StatelessWidget {
                   child: const _Pin(color: Brand.amber, icon: Icons.add_location_alt_rounded)),
             if (from != null) Marker(point: from!, width: 24, height: 24, child: const _Endpoint(color: Brand.blue)),
             if (to != null) Marker(point: to!, width: 24, height: 24, child: const _Endpoint(color: Brand.danger)),
-            if (user != null)
+            if (user != null && userListenable == null)
               Marker(
                 point: userOverride ?? user!.point,
                 width: 48,
@@ -194,6 +199,15 @@ class TrtMap extends StatelessWidget {
               ),
           ],
         ),
+        if (userListenable != null)
+          ValueListenableBuilder<Fix?>(
+            valueListenable: userListenable!,
+            builder: (_, fix, __) => fix == null
+                ? const SizedBox.shrink()
+                : MarkerLayer(markers: [
+                    Marker(point: userOverride ?? fix.point, width: 48, height: 48, child: _UserDot(heading: fix.heading)),
+                  ]),
+          ),
         RichAttributionWidget(
           alignment: AttributionAlignment.bottomLeft,
           attributions: [TextSourceAttribution(provider?.attribution ?? '© OpenStreetMap contributors')],

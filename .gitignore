@@ -32,3 +32,11 @@ wear/local.properties
 .idea/
 *.iml
 .DS_Store
+
+# machine-specific editor settings
+.vscode/
+
+# local tooling
+.vexp/
+wear/.kotlin/
+**/.kotlin/

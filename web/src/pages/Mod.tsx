@@ -1,106 +1,181 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Avatar, AvatarEditor } from '../components/Avatar';
 import { IconRefresh, IconTrash, ReportGlyph, TYPE_COLOR } from '../components/Icons';
 import { MapView, type HeatCell, type MapViewHandle } from '../components/MapView';
 import { ReportForm } from '../components/ReportForm';
 import { Brand, Prefs } from '../components/TopBar';
 import { Segmented, Spinner, useToast } from '../components/ui';
-import { api, ApiError, API_BASE, type Feedback, type TypeQuality, type LatLng, type ModReport, type Report, type ReportType } from '../lib/api';
+import QRCode from 'qrcode';
+import {
+  api,
+  ApiError,
+  API_BASE,
+  avatarUrl,
+  PERMISSIONS,
+  type AuthStep,
+  type AvatarMeta,
+  type AvatarQuota,
+  type Feedback,
+  type ModUser,
+  type Permission,
+  type TypeQuality,
+  type LatLng,
+  type ModReport,
+  type Report,
+  type ReportType,
+} from '../lib/api';
 import { useApp } from '../lib/app';
 import { fmtAgo } from '../lib/format';
 import { useI18n, type DictKey } from '../lib/i18n';
 import { closeModSocket, getModSocket, useConnectionState } from '../lib/socket';
 import { BootScreen } from './LiveMap';
 
-type View = 'queue' | 'live' | 'all' | 'feedback' | 'ai' | 'devices' | 'audit' | 'publish';
-const TOKEN_KEY = 'trt.modToken';
+type View = 'queue' | 'live' | 'all' | 'feedback' | 'ai' | 'devices' | 'audit' | 'publish' | 'account' | 'team';
+
+/** Which permission each screen needs (the server enforces the same on every API route). */
+const VIEW_PERM: Partial<Record<View, Permission>> = {
+  queue: 'reports.review',
+  all: 'reports.review',
+  live: 'live.view',
+  feedback: 'feedback.manage',
+  devices: 'devices.manage',
+  ai: 'ai.view',
+  audit: 'audit.view',
+  publish: 'reports.publish',
+};
+
+const CanCtx = createContext<(p: Permission) => boolean>(() => false);
+const useCan = () => useContext(CanCtx);
+const permKey = (p: Permission) => `perm_${p.replace('.', '_')}` as DictKey;
+const fmtBytes = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 export default function Mod() {
   const { t } = useI18n();
   const { config } = useApp();
-  const [token, setToken] = useState<string | null>(() => sessionStorage.getItem(TOKEN_KEY));
-  const [name, setName] = useState<string | null>(null);
+  const [user, setUser] = useState<ModUser | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [setupRequired, setSetupRequired] = useState(false);
   const [view, setView] = useState<View>('queue');
   const [stats, setStats] = useState<Record<string, number>>({});
+  const can = useCallback((p: Permission) => !!user?.permissions.includes(p), [user]);
 
+  const refreshState = useCallback(() => {
+    api.auth
+      .state()
+      .then((s) => {
+        setUser(s.user);
+        setSetupRequired(s.setupRequired);
+      })
+      .catch(() => setUser(null))
+      .finally(() => setChecked(true));
+  }, []);
+  useEffect(refreshState, [refreshState]);
+
+  const ready = !!user && !user.mustChangePassword;
+  const canLive = can('live.view');
   useEffect(() => {
-    if (!token) return;
-    api.mod
-      .whoami(token)
-      .then((r) => setName(r.name))
-      .catch(() => {
-        sessionStorage.removeItem(TOKEN_KEY);
-        setToken(null);
-      });
-    api.mod.stats(token).then(setStats).catch(() => {});
-    const s = getModSocket(token);
+    if (!ready) return;
+    if (canLive) api.mod.stats().then(setStats).catch(() => {});
+    const s = getModSocket();
     const onStats = (st: Record<string, number>) => setStats(st);
     s.on('stats', onStats);
+    // A revoked/expired session is refused by the server: drop back to the sign-in screen.
+    const onError = () => refreshState();
+    s.on('connect_error', onError);
     return () => {
       s.off('stats', onStats);
+      s.off('connect_error', onError);
     };
-  }, [token]);
+  }, [ready, canLive, refreshState]);
 
-  if (!config) return <BootScreen />;
-  if (!token || !name) return <ModLogin onToken={(tk) => setToken(tk)} pending={!!token && !name} />;
+  // Permissions can change while signed in: re-read them now and then so the menu follows the owner's edits.
+  useEffect(() => {
+    if (!ready) return;
+    const id = setInterval(refreshState, 60_000);
+    const onFocus = () => document.visibilityState === 'visible' && refreshState();
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
+  }, [ready, refreshState]);
 
-  const nav: { id: View; label: DictKey; badge?: number }[] = [
-    { id: 'queue', label: 'queue', badge: (stats.reportsNeedsReview ?? 0) + (stats.reportsPending ?? 0) },
-    { id: 'live', label: 'liveOps' },
-    { id: 'all', label: 'allReports' },
-    { id: 'feedback', label: 'feedback', badge: stats.feedbackOpen },
-    { id: 'devices', label: 'devices' },
-    { id: 'ai', label: 'aiQuality' },
-    { id: 'audit', label: 'audit' },
-    { id: 'publish', label: 'publish' },
-  ];
+  if (!config || !checked) return <BootScreen />;
+  if (!user) return <ModLogin setupRequired={setupRequired} onSignedIn={(u) => setUser(u)} />;
+  if (user.mustChangePassword) return <ForcedPasswordChange onDone={refreshState} />;
+
+  const signOut = async () => {
+    await api.auth.logout().catch(() => {});
+    closeModSocket();
+    setUser(null);
+  };
+
+  const nav = (
+    [
+      { id: 'queue', label: 'queue', badge: (stats.reportsNeedsReview ?? 0) + (stats.reportsPending ?? 0) },
+      { id: 'live', label: 'liveOps' },
+      { id: 'all', label: 'allReports' },
+      { id: 'feedback', label: 'feedback', badge: stats.feedbackOpen },
+      { id: 'devices', label: 'devices' },
+      { id: 'ai', label: 'aiQuality' },
+      { id: 'audit', label: 'audit' },
+      { id: 'publish', label: 'publish' },
+      { id: 'team', label: 'team' },
+      { id: 'account', label: 'profile' },
+    ] as { id: View; label: DictKey; badge?: number }[]
+  ).filter((n) => !VIEW_PERM[n.id] || can(VIEW_PERM[n.id]!));
+  // Fall back to the first screen this member may open (e.g. after the owner revoked a permission).
+  const active: View = nav.some((n) => n.id === view) ? view : nav[0].id;
 
   return (
-    <div className="mod">
-      <aside className="mod__side">
-        <Brand />
-        <nav className="mod__nav">
-          {nav.map((n) => (
-            <button key={n.id} className={`mod__link ${view === n.id ? 'is-on' : ''}`} onClick={() => setView(n.id)}>
-              <span>{t(n.label)}</span>
-              {!!n.badge && <span className="badge">{n.badge}</span>}
+    <CanCtx.Provider value={can}>
+      <div className="mod">
+        <aside className="mod__side">
+          <Brand />
+          <nav className="mod__nav">
+            {nav.map((n) => (
+              <button key={n.id} className={`mod__link ${active === n.id ? 'is-on' : ''}`} onClick={() => setView(n.id)}>
+                <span>{t(n.label)}</span>
+                {!!n.badge && <span className="badge">{n.badge}</span>}
+              </button>
+            ))}
+          </nav>
+          <div className="mod__me">
+            <ModConn />
+            <button className="mod__who" onClick={() => setView('account')} title={t('profile')}>
+              <Avatar name={user.displayName} seed={user.username} id={user.avatarId} size={32} />
+              <span>
+                <b>{user.displayName}</b>
+                <small className="muted">{user.role === 'owner' ? t('owner') : t('roleModerator')}</small>
+              </span>
             </button>
-          ))}
-        </nav>
-        <div className="mod__me">
-          <ModConn token={token} />
-          <span className="muted">{name}</span>
-          <button
-            className="btn btn--ghost btn--sm"
-            onClick={() => {
-              sessionStorage.removeItem(TOKEN_KEY);
-              closeModSocket();
-              setToken(null);
-              setName(null);
-            }}
-          >
-            {t('signOut')}
-          </button>
-          <Prefs />
-        </div>
-      </aside>
-      <main className="mod__main">
-        <StatsRow stats={stats} />
-        {view === 'queue' && <ReviewList token={token} statuses="needs_review,pending" />}
-        {view === 'all' && <ReviewList token={token} statuses="all" />}
-        {view === 'live' && <LiveOps token={token} />}
-        {view === 'feedback' && <FeedbackView token={token} />}
-        {view === 'devices' && <DevicesView token={token} />}
-        {view === 'audit' && <AuditView token={token} />}
-        {view === 'ai' && <AiQualityView token={token} />}
-        {view === 'publish' && <PublishView token={token} />}
-      </main>
-    </div>
+            <button className="btn btn--ghost btn--sm" onClick={signOut}>
+              {t('signOut')}
+            </button>
+            <Prefs />
+          </div>
+        </aside>
+        <main className="mod__main">
+          {canLive && <StatsRow stats={stats} />}
+          {active === 'queue' && <ReviewList statuses="needs_review,pending" />}
+          {active === 'all' && <ReviewList statuses="all" />}
+          {active === 'live' && <LiveOps />}
+          {active === 'feedback' && <FeedbackView />}
+          {active === 'devices' && <DevicesView />}
+          {active === 'audit' && <AuditView />}
+          {active === 'ai' && <AiQualityView />}
+          {active === 'publish' && <PublishView />}
+          {active === 'team' && <TeamView me={user} />}
+          {active === 'account' && <AccountView me={user} onChanged={refreshState} onSignedOut={() => setUser(null)} />}
+        </main>
+      </div>
+    </CanCtx.Provider>
   );
 }
 
-function ModConn({ token }: { token: string }) {
+function ModConn() {
   const { t } = useI18n();
-  const ok = useConnectionState(getModSocket(token));
+  const ok = useConnectionState(getModSocket());
   return (
     <span className={`live ${ok ? 'live--on' : 'live--off'}`}>
       <i />
@@ -109,44 +184,110 @@ function ModConn({ token }: { token: string }) {
   );
 }
 
-function ModLogin({ onToken, pending }: { onToken: (t: string) => void; pending: boolean }) {
+/** Password → (first time) 2FA enrollment with a locally generated QR → 6-digit code. */
+function ModLogin({ setupRequired, onSignedIn }: { setupRequired: boolean; onSignedIn: (u: ModUser) => void }) {
   const { t } = useI18n();
   const toast = useToast();
-  const [value, setValue] = useState('');
+  const [step, setStep] = useState<'password' | 'totp' | 'enroll'>('password');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [setupCode, setSetupCode] = useState('');
+  const [code, setCode] = useState('');
+  const [enroll, setEnroll] = useState<{ secret: string; qr: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const submit = async () => {
+
+  const handleStep = async (s: AuthStep) => {
+    if (s.next === 'enroll') {
+      const qr = await QRCode.toDataURL(s.otpauth, { margin: 1, width: 220, errorCorrectionLevel: 'M' });
+      setEnroll({ secret: s.secret, qr });
+      setStep('enroll');
+    } else setStep('totp');
+    setPassword('');
+  };
+
+  const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     try {
-      await api.mod.whoami(value.trim());
-      sessionStorage.setItem(TOKEN_KEY, value.trim());
-      onToken(value.trim());
+      await fn();
     } catch (e) {
       toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error');
+      if (e instanceof ApiError && e.code === 'AUTH_REQUIRED') setStep('password');
     } finally {
       setBusy(false);
     }
   };
+
+  const digits = code.replace(/\s/g, '');
+
   return (
     <div className="login">
       <div className="login__card">
         <Brand />
-        <h1>{t('modLogin')}</h1>
-        {pending ? (
-          <Spinner size={22} />
-        ) : (
+        <h1>{setupRequired ? t('firstOwner') : t('modLogin')}</h1>
+        {step === 'password' && (
           <form
+            className="form"
             onSubmit={(e) => {
               e.preventDefault();
-              void submit();
+              void run(async () =>
+                handleStep(
+                  setupRequired
+                    ? await api.auth.setup(setupCode.trim(), username.trim(), password)
+                    : await api.auth.login(username.trim(), password),
+                ),
+              );
             }}
-            className="form"
           >
+            {setupRequired && (
+              <div className="field">
+                <label htmlFor="sc">{t('setupCode')}</label>
+                <input id="sc" autoComplete="off" value={setupCode} onChange={(e) => setSetupCode(e.target.value)} />
+                <p className="hint">{t('setupCodeHint')}</p>
+              </div>
+            )}
             <div className="field">
-              <label htmlFor="tk">{t('modToken')}</label>
-              <input id="tk" type="password" autoComplete="current-password" value={value} onChange={(e) => setValue(e.target.value)} />
-              <p className="hint">{t('modTokenHint')}</p>
+              <label htmlFor="un">{t('username')}</label>
+              <input id="un" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
             </div>
-            <button className="btn btn--primary btn--block" disabled={!value.trim() || busy}>
+            <div className="field">
+              <label htmlFor="pw">{t('password')}</label>
+              <input
+                id="pw"
+                type="password"
+                autoComplete={setupRequired ? 'new-password' : 'current-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              {setupRequired && <p className="hint">{t('passwordRules')}</p>}
+            </div>
+            <button className="btn btn--primary btn--block" disabled={!username.trim() || !password || busy}>
+              {busy && <Spinner />} {t('continue')}
+            </button>
+          </form>
+        )}
+        {step !== 'password' && (
+          <form
+            className="form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run(async () => onSignedIn((await api.auth.twoFactor(digits)).user));
+            }}
+          >
+            {step === 'enroll' && enroll && (
+              <div className="enroll">
+                <p>{t('enrollIntro')}</p>
+                <img src={enroll.qr} alt="QR" width={220} height={220} />
+                <details>
+                  <summary>{t('enrollManual')}</summary>
+                  <code className="secret">{enroll.secret.replace(/(.{4})/g, '$1 ').trim()}</code>
+                </details>
+              </div>
+            )}
+            <div className="field">
+              <label htmlFor="otp">{t('otpCode')}</label>
+              <input id="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code} onChange={(e) => setCode(e.target.value)} autoFocus />
+            </div>
+            <button className="btn btn--primary btn--block" disabled={digits.length !== 6 || busy}>
               {busy && <Spinner />} {t('signIn')}
             </button>
           </form>
@@ -158,6 +299,489 @@ function ModLogin({ onToken, pending }: { onToken: (t: string) => void; pending:
     </div>
   );
 }
+
+function PasswordForm({ onDone }: { onDone: () => void }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [repeat, setRepeat] = useState('');
+  const [busy, setBusy] = useState(false);
+  return (
+    <form
+      className="form"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (next !== repeat) return toast(t('passwordMismatch'), 'error');
+        setBusy(true);
+        try {
+          await api.auth.changePassword(current, next);
+          toast(t('passwordChanged'), 'ok');
+          setCurrent('');
+          setNext('');
+          setRepeat('');
+          onDone();
+        } catch (err) {
+          toast(err instanceof ApiError ? err.message : t('errorGeneric'), 'error');
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <div className="field">
+        <label htmlFor="cur">{t('currentPassword')}</label>
+        <input id="cur" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor="new">{t('newPassword')}</label>
+        <input id="new" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+        <p className="hint">{t('passwordRules')}</p>
+      </div>
+      <div className="field">
+        <label htmlFor="rep">{t('repeatPassword')}</label>
+        <input id="rep" type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} />
+      </div>
+      <button className="btn btn--primary" disabled={!current || !next || busy}>
+        {busy && <Spinner />} {t('changePassword')}
+      </button>
+    </form>
+  );
+}
+
+function ForcedPasswordChange({ onDone }: { onDone: () => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="login">
+      <div className="login__card">
+        <Brand />
+        <h1>{t('changePassword')}</h1>
+        <p className="hint">{t('mustChangePassword')}</p>
+        <PasswordForm onDone={onDone} />
+      </div>
+    </div>
+  );
+}
+
+function AccountView({ me, onChanged, onSignedOut }: { me: ModUser; onChanged: () => void; onSignedOut: () => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="cards">
+      <ProfileCard me={me} onChanged={onChanged} />
+      <article className="card">
+        <h3>{t('changePassword')}</h3>
+        <PasswordForm onDone={() => {}} />
+      </article>
+      <article className="card">
+        <h3>{t('sessions')}</h3>
+        <p className="muted">{t('logoutAllHint')}</p>
+        <button
+          className="btn btn--danger"
+          onClick={async () => {
+            await api.auth.logoutAll().catch(() => {});
+            closeModSocket();
+            onSignedOut();
+          }}
+        >
+          {t('logoutAll')}
+        </button>
+      </article>
+    </div>
+  );
+}
+
+/** Display name + avatar: pick a photo → crop editor → upload; older photos stay available to switch back to. */
+function ProfileCard({ me, onChanged }: { me: ModUser; onChanged: () => void }) {
+  const { t, lang } = useI18n();
+  const toast = useToast();
+  const [name, setName] = useState(me.displayName);
+  const [list, setList] = useState<{ avatars: AvatarMeta[]; current: string | null } & AvatarQuota>();
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  const load = useCallback(() => api.auth.avatars().then(setList).catch(() => {}), []);
+  useEffect(() => void load(), [load]);
+  useEffect(() => setName(me.displayName), [me.displayName]);
+
+  const run = async (fn: () => Promise<unknown>, okText?: string) => {
+    setBusy(true);
+    try {
+      await fn();
+      if (okText) toast(okText, 'ok');
+      onChanged();
+      void load();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const current = list?.current ?? me.avatarId;
+  return (
+    <article className="card profile">
+      <h3>{t('profile')}</h3>
+      <div className="profile__head">
+        <Avatar name={name || me.username} seed={me.username} id={current} size={88} />
+        <div className="profile__actions">
+          <input
+            ref={input}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = ''; // picking the same file again must re-open the editor
+              if (f) setFile(f);
+            }}
+          />
+          <button className="btn btn--primary btn--sm" disabled={busy} onClick={() => input.current?.click()}>
+            {t('uploadAvatar')}
+          </button>
+          {current && (
+            <button className="btn btn--ghost btn--sm" disabled={busy} onClick={() => run(() => api.auth.useAvatar(null))}>
+              {t('removeAvatar')}
+            </button>
+          )}
+          <span className="muted tiny">
+            {me.username} · {me.role === 'owner' ? t('owner') : t('roleModerator')}
+          </span>
+        </div>
+      </div>
+
+      <form
+        className="form profile__name"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run(() => api.auth.updateProfile(name.trim()), t('saved'));
+        }}
+      >
+        <div className="field">
+          <label htmlFor="dn">{t('displayName')}</label>
+          <input id="dn" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <button className="btn btn--ghost btn--sm" disabled={busy || !name.trim() || name.trim() === me.displayName}>
+          {t('save')}
+        </button>
+      </form>
+
+      {list && list.avatars.length > 0 && (
+        <section className="profile__history">
+          <h4>{t('avatarHistory')}</h4>
+          <p className="hint">{t('avatarHistoryHint', { n: list.keepPerUser })}</p>
+          <ul>
+            {list.avatars.map((a) => (
+              <li key={a.id} className={a.id === current ? 'is-on' : ''}>
+                <button className="profile__thumb" disabled={busy || a.id === current} onClick={() => run(() => api.auth.useAvatar(a.id))} title={t('useThis')}>
+                  <Avatar name={me.displayName} seed={me.username} src={avatarUrl(a.id)} size={56} />
+                </button>
+                <small className="muted">{fmtAgo(a.createdAt, lang)}</small>
+                <button className="icon-btn icon-btn--sm" disabled={busy} aria-label={t('delete')} onClick={() => run(() => api.auth.deleteAvatar(a.id))}>
+                  <IconTrash size={14} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <StorageBar used={list.quotaUsed} total={list.quotaTotal} />
+        </section>
+      )}
+
+      {file && (
+        <AvatarEditor
+          file={file}
+          maxBytes={list?.maxBytes ?? 300 * 1024}
+          onCancel={() => setFile(null)}
+          onSave={async (blob) => {
+            try {
+              await api.auth.uploadAvatar(blob);
+              setFile(null);
+              toast(t('saved'), 'ok');
+              onChanged();
+              void load();
+            } catch (e) {
+              toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error');
+            }
+          }}
+        />
+      )}
+    </article>
+  );
+}
+
+function StorageBar({ used, total }: { used: number; total: number }) {
+  const { t } = useI18n();
+  const pct = total ? Math.min(100, (used / total) * 100) : 0;
+  return (
+    <div className="storage">
+      <div className="meter meter--sm">
+        <i style={{ width: `${pct}%` }} className={pct > 90 ? 'is-full' : ''} />
+      </div>
+      <small className="muted">{t('storageUsed', { used: fmtBytes(used), total: fmtBytes(total) })}</small>
+    </div>
+  );
+}
+
+/** Team: everyone sees who is on it; only the owner (team.manage) creates moderators and edits their permissions. */
+function TeamView({ me }: { me: ModUser }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const can = useCan();
+  const isOwner = can('team.manage');
+  const [data, setData] = useState<{ members: ModUser[]; maxModerators: number } | null>(null);
+  const [storage, setStorage] = useState<Awaited<ReturnType<typeof api.team.storage>> | null>(null);
+  const [form, setForm] = useState({ username: '', displayName: '', password: '' });
+  const [newPerms, setNewPerms] = useState<Permission[]>(['reports.review', 'feedback.manage', 'live.view', 'ai.view']);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => {
+    api.team.members().then(setData).catch((e) => toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error'));
+    if (isOwner) api.team.storage().then(setStorage).catch(() => {});
+  }, [isOwner, toast, t]);
+  useEffect(load, [load]);
+
+  const act = async (fn: () => Promise<unknown>, okText = t('saved')) => {
+    setBusy(true);
+    try {
+      await fn();
+      toast(okText, 'ok');
+      load();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!data) return <Spinner size={22} />;
+  const mods = data.members.filter((m) => m.role === 'mod');
+  const full = mods.length >= data.maxModerators;
+
+  return (
+    <div className="team">
+      <div className="team__grid">
+        {data.members.map((m) => (
+          <MemberCard
+            key={m.id}
+            m={m}
+            me={me}
+            isOwner={isOwner}
+            busy={busy}
+            usage={storage?.byUser[m.id]}
+            act={act}
+          />
+        ))}
+        <article className="card member member--ai">
+          <header className="member__head">
+            <span className="avatar avatar--ai" style={{ width: 44, height: 44 }} aria-hidden="true">
+              <span className="avatar__txt">AI</span>
+            </span>
+            <div>
+              <b>{t('aiModerator')}</b>
+              <small className="muted">Claude</small>
+            </div>
+          </header>
+          <p className="muted tiny">{t('aiModeratorHint')}</p>
+        </article>
+      </div>
+
+      {isOwner && (
+        <div className="cards">
+          <article className="card">
+            <h3>
+              {t('addModerator')} <span className="chip">{t('teamSlots', { n: mods.length, max: data.maxModerators })}</span>
+            </h3>
+            {full ? (
+              <p className="hint">{t('teamFull')}</p>
+            ) : (
+              <form
+                className="form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void act(async () => {
+                    await api.team.create({ ...form, displayName: form.displayName.trim() || undefined, permissions: newPerms });
+                    setForm({ username: '', displayName: '', password: '' });
+                  });
+                }}
+              >
+                <div className="grid2">
+                  <div className="field">
+                    <label htmlFor="nu">{t('username')}</label>
+                    <input id="nu" autoComplete="off" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="nd">{t('displayName')}</label>
+                    <input id="nd" value={form.displayName} maxLength={60} onChange={(e) => setForm({ ...form, displayName: e.target.value })} />
+                  </div>
+                </div>
+                <div className="field">
+                  <label htmlFor="np">{t('tempPassword')}</label>
+                  <input id="np" type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+                  <p className="hint">
+                    {t('passwordRules')} {t('tempPasswordHint')}
+                  </p>
+                </div>
+                <PermissionPicker value={newPerms} onChange={setNewPerms} />
+                <button className="btn btn--primary" disabled={busy || !form.username.trim() || !form.password}>
+                  {busy && <Spinner />} {t('createAccount')}
+                </button>
+              </form>
+            )}
+          </article>
+          {storage && (
+            <article className="card">
+              <h3>{t('storage')}</h3>
+              <StorageBar used={storage.total} total={storage.quota} />
+              <p className="hint">
+                {t('avatarHistoryHint', { n: storage.keepPerUser })} · ≤ {fmtBytes(storage.maxBytes)}
+              </p>
+            </article>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PermissionPicker({ value, onChange, disabled }: { value: Permission[]; onChange: (p: Permission[]) => void; disabled?: boolean }) {
+  const { t } = useI18n();
+  return (
+    <fieldset className="perms" disabled={disabled}>
+      <legend>{t('permissions')}</legend>
+      {PERMISSIONS.map((p) => (
+        <label key={p} className="perms__item">
+          <input
+            type="checkbox"
+            checked={value.includes(p)}
+            onChange={(e) => onChange(e.target.checked ? [...value, p] : value.filter((x) => x !== p))}
+          />
+          <span>{t(permKey(p))}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function MemberCard({
+  m,
+  me,
+  isOwner,
+  busy,
+  usage,
+  act,
+}: {
+  m: ModUser;
+  me: ModUser;
+  isOwner: boolean;
+  busy: boolean;
+  usage?: number;
+  act: (fn: () => Promise<unknown>, okText?: string) => Promise<void>;
+}) {
+  const { t, lang } = useI18n();
+  const [perms, setPerms] = useState<Permission[]>(m.permissions);
+  const [tempPw, setTempPw] = useState('');
+  const [open, setOpen] = useState(false);
+  useEffect(() => setPerms(m.permissions), [m.permissions]);
+  const dirty = perms.length !== m.permissions.length || perms.some((p) => !m.permissions.includes(p));
+  const manageable = isOwner && m.role === 'mod';
+  const ask = (k: DictKey) => window.confirm(t(k, { name: m.displayName }));
+
+  return (
+    <article className={`card member ${m.disabled ? 'is-disabled' : ''}`}>
+      <header className="member__head">
+        <Avatar name={m.displayName} seed={m.username} id={m.avatarId} size={44} />
+        <div>
+          <b>
+            {m.displayName} {m.id === me.id && <span className="muted">({t('you')})</span>}
+          </b>
+          <small className="muted">@{m.username}</small>
+        </div>
+        <span className={`chip ${m.role === 'owner' ? 'chip--active' : ''}`}>{m.role === 'owner' ? t('owner') : t('roleModerator')}</span>
+      </header>
+      <div className="member__meta">
+        {m.disabled && <span className="chip chip--rejected">{t('disabledAccount')}</span>}
+        {m.lockedUntil > 0 && <span className="chip chip--warn">{t('locked')}</span>}
+        {!m.totpEnabled && <span className="chip chip--warn">{t('no2fa')}</span>}
+        <small className="muted">
+          {t('lastLogin')}: {m.lastLoginAt ? fmtAgo(m.lastLoginAt, lang) : '—'}
+          {usage ? ` · ${fmtBytes(usage)}` : ''}
+        </small>
+      </div>
+      {m.role === 'mod' && !manageable && (
+        <div className="member__perms">
+          {m.permissions.map((p) => (
+            <span key={p} className="chip">
+              {t(permKey(p))}
+            </span>
+          ))}
+        </div>
+      )}
+      {manageable && (
+        <>
+          <PermissionPicker value={perms} onChange={setPerms} disabled={busy} />
+          <div className="row-actions">
+            <button className="btn btn--primary btn--sm" disabled={busy || !dirty} onClick={() => act(() => api.team.update(m.id, { permissions: perms }))}>
+              {t('savePermissions')}
+            </button>
+            {m.lockedUntil > 0 && (
+              <button className="btn btn--ghost btn--sm" disabled={busy} onClick={() => act(() => api.team.update(m.id, { unlock: true }))}>
+                {t('unlock')}
+              </button>
+            )}
+            <button className="btn btn--ghost btn--sm" disabled={busy} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+              ⋯
+            </button>
+          </div>
+          {open && (
+            <div className="member__more">
+              <form
+                className="row-actions"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void act(async () => {
+                    await api.team.update(m.id, { password: tempPw });
+                    setTempPw('');
+                  });
+                }}
+              >
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder={t('newTempPassword')}
+                  value={tempPw}
+                  onChange={(e) => setTempPw(e.target.value)}
+                />
+                <button className="btn btn--ghost btn--sm" disabled={busy || !tempPw}>
+                  {t('resetPassword')}
+                </button>
+              </form>
+              <div className="row-actions">
+                <button className="btn btn--ghost btn--sm" disabled={busy} onClick={() => ask('confirmReset2fa') && act(() => api.team.update(m.id, { resetTotp: true }))}>
+                  {t('reset2fa')}
+                </button>
+                <button className="btn btn--ghost btn--sm" disabled={busy} onClick={() => act(() => api.team.revokeSessions(m.id))}>
+                  {t('logoutAll')}
+                </button>
+                {m.avatarId && (
+                  <button className="btn btn--ghost btn--sm" disabled={busy} onClick={() => ask('confirmClearAvatars') && act(() => api.team.clearAvatars(m.id))}>
+                    {t('clearAvatars')}
+                  </button>
+                )}
+                <button
+                  className={`btn btn--sm ${m.disabled ? 'btn--ok' : 'btn--danger'}`}
+                  disabled={busy}
+                  onClick={() => (m.disabled || ask('confirmDisable')) && act(() => api.team.update(m.id, { disabled: !m.disabled }))}
+                >
+                  {m.disabled ? t('enable') : t('disable')}
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </article>
+  );
+}
+
 
 function StatsRow({ stats }: { stats: Record<string, number> }) {
   const { t } = useI18n();
@@ -182,7 +806,7 @@ function StatsRow({ stats }: { stats: Record<string, number> }) {
   );
 }
 
-function ReviewList({ token, statuses }: { token: string; statuses: string }) {
+function ReviewList({ statuses }: { statuses: string }) {
   const { t, lang } = useI18n();
   const { config, provider } = useApp();
   const toast = useToast();
@@ -193,14 +817,14 @@ function ReviewList({ token, statuses }: { token: string; statuses: string }) {
 
   const load = useCallback(() => {
     api.mod
-      .reports(token, statusFilter)
+      .reports(statusFilter)
       .then((r) => setItems(r.reports))
       .catch((e) => toast(e.message, 'error'));
-  }, [token, statusFilter, toast]);
+  }, [statusFilter, toast]);
 
   useEffect(load, [load]);
   useEffect(() => {
-    const s = getModSocket(token);
+    const s = getModSocket();
     let timer: ReturnType<typeof setTimeout> | null = null;
     const onChange = () => {
       if (timer) clearTimeout(timer);
@@ -212,7 +836,7 @@ function ReviewList({ token, statuses }: { token: string; statuses: string }) {
       s.off('queue:changed', onChange);
       s.off('report:upsert', onChange);
     };
-  }, [token, load]);
+  }, [load]);
 
   const list = useMemo(() => (items ?? []).filter((r) => filter === 'all' || r.type === filter), [items, filter]);
   const current = list.find((r) => r.id === sel) ?? list[0] ?? null;
@@ -290,7 +914,7 @@ function ReviewList({ token, statuses }: { token: string; statuses: string }) {
           <ReviewDetail
             key={current.id}
             report={current}
-            token={token}
+           
             provider={provider}
             onDone={(next) => {
               setItems((prev) => (prev ?? []).map((x) => (x.id === next.id ? { ...x, ...next } : x)).filter((x) => statusFilter === 'all' || statusFilter.includes(x.status)));
@@ -309,18 +933,17 @@ function ReviewList({ token, statuses }: { token: string; statuses: string }) {
 
 function ReviewDetail({
   report,
-  token,
   provider,
   onDone,
   registerAct,
 }: {
   report: ModReport;
-  token: string;
   provider: ReturnType<typeof useApp>['provider'];
   onDone: (r: Report) => void;
   registerAct: (fn: (d: 'approve' | 'reject') => void) => void;
 }) {
   const { t, lang } = useI18n();
+  const can = useCan();
   const { config } = useApp();
   const toast = useToast();
   const [type, setType] = useState<ReportType>(report.type);
@@ -342,7 +965,7 @@ function ReviewDetail({
         if (severity !== report.severity) patch.severity = severity;
         if (noExpiry) patch.expiresInHours = null;
         else if (hours) patch.expiresInHours = Number(hours);
-        const res = await api.mod.decide(token, report.id, decision, note || undefined, Object.keys(patch).length ? patch : undefined);
+        const res = await api.mod.decide(report.id, decision, note || undefined, Object.keys(patch).length ? patch : undefined);
         toast(`${decision === 'approve' ? t('approve') : t('reject')} ✓`, 'ok');
         onDone(res.report);
       } catch (e) {
@@ -351,7 +974,7 @@ function ReviewDetail({
         setBusy(false);
       }
     },
-    [type, title, severity, note, hours, noExpiry, token, report, onDone, toast, t],
+    [type, title, severity, note, hours, noExpiry, report, onDone, toast, t],
   );
   useEffect(() => registerAct((d) => void decide(d)), [decide, registerAct]);
 
@@ -445,15 +1068,21 @@ function ReviewDetail({
               <span className="muted">
                 ✓{report.reporter.ok} ✗{report.reporter.bad}
               </span>
-              <button
-                className="btn btn--ghost btn--sm"
-                onClick={async () => {
-                  await api.mod.ban(token, report.deviceId, !report.reporter!.banned);
-                  toast(report.reporter!.banned ? t('unban') : t('ban'), 'ok');
-                }}
-              >
-                {report.reporter.banned ? t('unban') : t('ban')}
-              </button>
+              {can('devices.manage') && (
+                <button
+                  className="btn btn--ghost btn--sm"
+                  onClick={async () => {
+                    try {
+                      await api.mod.ban(report.deviceId, !report.reporter!.banned);
+                      toast(report.reporter!.banned ? t('unban') : t('ban'), 'ok');
+                    } catch (e) {
+                      toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error');
+                    }
+                  }}
+                >
+                  {report.reporter.banned ? t('unban') : t('ban')}
+                </button>
+              )}
             </div>
           ) : (
             <span className="muted">—</span>
@@ -523,7 +1152,7 @@ function ReviewDetail({
             onClick={async () => {
               setBusy(true);
               try {
-                const r = await api.mod.reanalyze(token, report.id);
+                const r = await api.mod.reanalyze(report.id);
                 if (r.report) onDone(r.report);
               } catch (e) {
                 toast((e as Error).message, 'error');
@@ -534,30 +1163,36 @@ function ReviewDetail({
           >
             <IconRefresh size={16} /> {t('reanalyze')}
           </button>
-          <button
-            className="btn btn--ghost"
-            disabled={busy}
-            onClick={async () => {
-              await api.mod.remove(token, report.id);
-              onDone({ ...report, status: 'rejected' });
-            }}
-          >
-            <IconTrash size={16} /> {t('delete')}
-          </button>
+          {can('reports.delete') && (
+            <button
+              className="btn btn--ghost"
+              disabled={busy}
+              onClick={async () => {
+                try {
+                  await api.mod.remove(report.id);
+                  onDone({ ...report, status: 'rejected' });
+                } catch (e) {
+                  toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error');
+                }
+              }}
+            >
+              <IconTrash size={16} /> {t('delete')}
+            </button>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-function LiveOps({ token }: { token: string }) {
+function LiveOps() {
   const { config, provider } = useApp();
   const [cells, setCells] = useState<HeatCell[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   useEffect(() => {
-    const s = getModSocket(token);
+    const s = getModSocket();
     const onTraffic = (m: { cells: HeatCell[] }) => setCells(m.cells);
-    const reload = () => api.mod.reports(token, 'active').then((r) => setReports(r.reports)).catch(() => {});
+    const reload = () => api.mod.reports('active').then((r) => setReports(r.reports)).catch(() => {});
     reload();
     s.on('traffic:all', onTraffic);
     s.on('report:upsert', reload);
@@ -567,7 +1202,7 @@ function LiveOps({ token }: { token: string }) {
       s.off('report:upsert', reload);
       s.off('report:remove', reload);
     };
-  }, [token]);
+  }, []);
   if (!config) return null;
   return (
     <div className="liveops">
@@ -576,22 +1211,22 @@ function LiveOps({ token }: { token: string }) {
   );
 }
 
-function FeedbackView({ token }: { token: string }) {
+function FeedbackView() {
   const { t, lang } = useI18n();
   const toast = useToast();
   const [items, setItems] = useState<(Feedback & { deviceId: string })[] | null>(null);
   const [replies, setReplies] = useState<Record<string, string>>({});
-  const load = useCallback(() => api.mod.feedback(token).then((r) => setItems(r.feedback)).catch(() => {}), [token]);
+  const load = useCallback(() => api.mod.feedback().then((r) => setItems(r.feedback)).catch(() => {}), []);
   useEffect(() => {
     void load();
-    const s = getModSocket(token);
+    const s = getModSocket();
     s.on('feedback:new', load);
     return () => {
       s.off('feedback:new', load);
     };
-  }, [token, load]);
+  }, [load]);
   const update = async (id: string, status: string) => {
-    await api.mod.updateFeedback(token, id, { status, response: replies[id] || undefined });
+    await api.mod.updateFeedback(id, { status, response: replies[id] || undefined });
     toast('✓', 'ok');
     void load();
   };
@@ -627,10 +1262,10 @@ function FeedbackView({ token }: { token: string }) {
   );
 }
 
-function DevicesView({ token }: { token: string }) {
+function DevicesView() {
   const { t, lang } = useI18n();
   const [items, setItems] = useState<Awaited<ReturnType<typeof api.mod.devices>>['devices'] | null>(null);
-  const load = useCallback(() => api.mod.devices(token).then((r) => setItems(r.devices)).catch(() => {}), [token]);
+  const load = useCallback(() => api.mod.devices().then((r) => setItems(r.devices)).catch(() => {}), []);
   useEffect(() => void load(), [load]);
   if (!items) return <Spinner size={22} />;
   return (
@@ -666,7 +1301,7 @@ function DevicesView({ token }: { token: string }) {
                 <button
                   className="btn btn--ghost btn--sm"
                   onClick={async () => {
-                    await api.mod.ban(token, d.id, !d.banned);
+                    await api.mod.ban(d.id, !d.banned);
                     void load();
                   }}
                 >
@@ -683,13 +1318,13 @@ function DevicesView({ token }: { token: string }) {
 
 
 /** How closely the AI matches moderator decisions per report type, and the thresholds learned from that. */
-function AiQualityView({ token }: { token: string }) {
+function AiQualityView() {
   const { t, lang } = useI18n();
   const { config } = useApp();
   const [data, setData] = useState<{ minSamples: number; aiEnabled: boolean; types: TypeQuality[] } | null>(null);
   useEffect(() => {
-    api.mod.aiQuality(token).then(setData).catch(() => {});
-  }, [token]);
+    api.mod.aiQuality().then(setData).catch(() => {});
+  }, []);
   if (!data || !config) return <Spinner size={22} />;
   const pct = (v: number | null) => (v === null ? '—' : `${Math.round(v * 100)}%`);
   return (
@@ -740,10 +1375,10 @@ function AiQualityView({ token }: { token: string }) {
   );
 }
 
-function AuditView({ token }: { token: string }) {
+function AuditView() {
   const { lang } = useI18n();
   const [items, setItems] = useState<Awaited<ReturnType<typeof api.mod.audit>>['entries'] | null>(null);
-  useEffect(() => void api.mod.audit(token).then((r) => setItems(r.entries)), [token]);
+  useEffect(() => void api.mod.audit().then((r) => setItems(r.entries)), []);
   if (!items) return <Spinner size={22} />;
   return (
     <div className="table-wrap">
@@ -770,7 +1405,7 @@ function AuditView({ token }: { token: string }) {
   );
 }
 
-function PublishView({ token }: { token: string }) {
+function PublishView() {
   const { t } = useI18n();
   const { config, provider } = useApp();
   const [point, setPoint] = useState<LatLng | null>(null);
@@ -810,7 +1445,7 @@ function PublishView({ token }: { token: string }) {
           reporterPos={null}
           pickHint
           initialType="metro_works"
-          submitOverride={async (data, photos) => ({ merged: false, report: (await api.mod.publish(token, data, photos)).report })}
+          submitOverride={async (data, photos) => ({ merged: false, report: (await api.mod.publish(data, photos)).report })}
           onDone={() => {
             setPoint(null);
             setLine([]);
