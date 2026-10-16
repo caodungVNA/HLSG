@@ -8,6 +8,7 @@ import { segmentsNear } from './routing/graph.js';
 import { lookupRoute } from './routing/router.js';
 import { graphStore } from './routing/store.js';
 import { traffic } from './routing/traffic.js';
+import { inRegion } from './region.js';
 import { REPORT_TYPES, toPublic, type Report } from './types.js';
 
 const DEVICE_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
@@ -60,7 +61,7 @@ export function setupRealtime(http: HttpServer) {
       if (now - lastLoc < 1500 || !deviceId) return; // server-side throttle
       lastLoc = now;
       const { lat, lng } = msg ?? {};
-      if (typeof lat !== 'number' || typeof lng !== 'number' || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
+      if (typeof lat !== 'number' || typeof lng !== 'number' || !inRegion(lat, lng)) return; // outside service area
       const speedKmh = typeof msg.speed === 'number' && msg.speed >= 0 ? msg.speed * 3.6 : 0;
       traffic.updatePosition(deviceId, lat, lng, speedKmh, typeof msg.heading === 'number' ? msg.heading : 0);
       traffic.keepAliveNav(deviceId);

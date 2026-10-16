@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart' show LatLngBounds;
 import 'package:latlong2/latlong.dart';
 
 double _d(dynamic v) => (v as num?)?.toDouble() ?? 0;
@@ -181,7 +182,20 @@ class AppConfig {
         aiReview = j['aiReview'] == true,
         maxPhotos = (j['maxPhotos'] as num?)?.toInt() ?? 4,
         center = LatLng(_d((j['defaultCenter'] as Map)['lat']), _d((j['defaultCenter'] as Map)['lng'])),
-        minClient = ((j['version'] as Map?)?['minClient'] as String?) ?? '0.0.0';
+        minClient = ((j['version'] as Map?)?['minClient'] as String?) ?? '0.0.0',
+        regionOutline = (((j['region'] as Map?)?['outline'] as List?) ?? const [])
+            .map((ring) => (ring as List).map((p) => LatLng(_d((p as List)[0]), _d(p[1]))).toList())
+            .toList(),
+        regionBounds = j['region'] == null
+            ? null
+            : LatLngBounds(
+                LatLng(_d(j['region']['bbox']['s']), _d(j['region']['bbox']['w'])),
+                LatLng(_d(j['region']['bbox']['n']), _d(j['region']['bbox']['e'])),
+              );
+
+  /// Service area (Ho Chi Minh City after the 2025 merger): outer rings and bounding box.
+  final List<List<LatLng>> regionOutline;
+  final LatLngBounds? regionBounds;
   final List<TileProviderInfo> providers;
   final Map<String, ReportTypeMeta> reportTypes;
   final bool aiReview;

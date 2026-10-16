@@ -14,6 +14,7 @@ import { bboxForTrip, planRoutes, RouteError } from './routing/router.js';
 import { graphStore } from './routing/store.js';
 import { traffic } from './routing/traffic.js';
 import { langOf, MSG, pick } from './i18n.js';
+import { inRegion, regionForClients } from './region.js';
 import { REPORT_TYPE_KEYS, REPORT_TYPES, toPublic, type ReportStatus } from './types.js';
 
 const DEVICE_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
@@ -106,6 +107,7 @@ export function apiRouter() {
         aiReview: aiConfigured(),
         maxPhotos: config.maxPhotos,
         version: { server: config.appVersion, minClient: config.minClientVersion },
+        region: regionForClients(),
         graphVersion: graphStore.graph?.version ?? null,
         defaultCenter: { lat: 10.7769, lng: 106.7009, zoom: 13 },
       });
@@ -120,7 +122,8 @@ export function apiRouter() {
       if (q.length < 2) return res.json({ results: [] });
       const lat = req.query.lat ? Number(req.query.lat) : undefined;
       const lng = req.query.lng ? Number(req.query.lng) : undefined;
-      res.json({ results: await geocode(q.slice(0, 200), lat, lng) });
+      // Only places inside the service area are offered.
+      res.json({ results: (await geocode(q.slice(0, 200), lat, lng)).filter((p) => inRegion(p.lat, p.lng)) });
     }),
   );
 
@@ -149,6 +152,9 @@ export function apiRouter() {
           balanceCrowd: z.boolean().optional(),
         })
         .parse(req.body);
+      if (!inRegion(body.from.lat, body.from.lng) || !inRegion(body.to.lat, body.to.lng)) {
+        return res.status(422).json({ error: pick(langOf(req), MSG.outsideRegion), code: 'OUTSIDE_REGION' });
+      }
       try {
         const bbox = bboxForTrip(body.from, body.to, config.maxRouteKm);
         const g = await graphStore.ensure(bbox);

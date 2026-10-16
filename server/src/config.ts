@@ -80,7 +80,8 @@ export const config = {
   preloadBbox: env('PRELOAD_BBOX', '106.60,10.72,106.78,10.86'),
   graphTileDeg: num('GRAPH_TILE_DEG', 0.05),
   maxLoadedTiles: num('MAX_LOADED_TILES', 120),
-  maxRouteKm: num('MAX_ROUTE_KM', 60),
+  // HCMC after the 2025 merger spans ~150 km (Dau Tieng – Ho Tram); Con Dao is an island (no road link).
+  maxRouteKm: num('MAX_ROUTE_KM', 120),
 
   /** Each live app user represents ~N real vehicles when estimating road load (BPR function). */
   crowdScale: num('CROWD_SCALE', 15),

@@ -39,6 +39,10 @@ export const MSG = {
   noRoadEnd: { vi: 'Không tìm thấy đường phù hợp gần điểm đến', en: 'No suitable road near the destination' },
   noRoute: { vi: 'Không tìm được tuyến đường giữa hai điểm', en: 'No route found between these points' },
   tooFar: { vi: 'Khoảng cách quá xa để tính đường', en: 'The trip is too long to route' },
+  outsideRegion: {
+    vi: 'TrackerRT hiện chỉ phục vụ khu vực TP. Hồ Chí Minh (gồm Bình Dương và Bà Rịa – Vũng Tàu cũ).',
+    en: 'TrackerRT currently serves Ho Chi Minh City only (incl. former Binh Duong and Ba Ria – Vung Tau).',
+  },
   rateLimited: { vi: 'Bạn thao tác quá nhanh, thử lại sau.', en: 'Too many requests, please try again later.' },
 } satisfies Record<string, Msg>;
 

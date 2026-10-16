@@ -1,4 +1,5 @@
 import { config } from './config.js';
+import { REGION } from './region.js';
 
 export interface TileProvider {
   id: string;
@@ -201,7 +202,11 @@ async function nominatimSearch(q: string, lat?: number, lng?: number): Promise<P
   const wait = lastNominatim + 1100 - Date.now();
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
   lastNominatim = Date.now();
-  const vb = lat !== undefined && lng !== undefined ? `&viewbox=${lng - 0.3},${lat + 0.3},${lng + 0.3},${lat - 0.3}` : '';
+  // Restrict search to the service area (bounded viewbox = whole of Ho Chi Minh City).
+  const b = REGION.bbox;
+  void lat;
+  void lng;
+  const vb = `&viewbox=${b.w},${b.n},${b.e},${b.s}&bounded=1`;
   const j = await getJson<{ display_name: string; name?: string; lat: string; lon: string }[]>(
     `${config.nominatimUrl}/search?format=jsonv2&q=${encodeURIComponent(q)}&countrycodes=vn&accept-language=vi&limit=6${vb}`,
   );

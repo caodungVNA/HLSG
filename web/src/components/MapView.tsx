@@ -3,6 +3,7 @@ import 'leaflet/dist/leaflet.css';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { LatLng, PlannedRoute, Report, ReportType, TileProvider } from '../lib/api';
+import { useApp } from '../lib/app';
 import { ReportGlyph, TYPE_COLOR } from './Icons';
 
 export interface HeatCell {
@@ -91,6 +92,7 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
   });
   const cb = useRef(props);
   cb.current = props;
+  const region = useApp().config?.region;
 
   useImperativeHandle(ref, () => ({
     flyTo: (p, zoom) => map.current?.flyTo([p.lat, p.lng], zoom ?? Math.max(map.current.getZoom(), 16), { duration: 0.6 }),
@@ -147,6 +149,32 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Service area: keep the camera on Ho Chi Minh City, dim everything outside and draw the city boundary.
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !region) return;
+    const b = region.bbox;
+    m.setMaxBounds(L.latLngBounds([b.s - 0.35, b.w - 0.35], [b.n + 0.35, b.e + 0.35]));
+    m.setMinZoom(8);
+    const world: [number, number][] = [
+      [-85, -180],
+      [-85, 180],
+      [85, 180],
+      [85, -180],
+    ];
+    const mask = L.polygon([world, ...region.outline], {
+      stroke: false,
+      fillColor: '#0b1220',
+      fillOpacity: 0.28,
+      interactive: false,
+    }).addTo(m);
+    const edge = L.polyline(region.outline, { color: '#ffb020', weight: 2, opacity: 0.8, dashArray: '6 6', interactive: false }).addTo(m);
+    return () => {
+      mask.remove();
+      edge.remove();
+    };
+  }, [region]);
 
   // Base tiles
   useEffect(() => {

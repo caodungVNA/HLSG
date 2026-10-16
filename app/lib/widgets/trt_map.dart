@@ -67,13 +67,25 @@ class TrtMap extends StatelessWidget {
     final brightness = Theme.of(context).brightness;
     final provider = services.provider(brightness);
     final sel = routes.isEmpty ? null : routes[selectedRoute.clamp(0, routes.length - 1)];
+    final cfg = services.config.value;
+    final regionBounds = cfg?.regionBounds;
+    final outline = cfg?.regionOutline ?? const <List<LatLng>>[];
 
     return FlutterMap(
       mapController: controller,
       options: MapOptions(
         initialCenter: center,
         initialZoom: zoom,
-        minZoom: 3,
+        minZoom: regionBounds == null ? 3 : 8,
+        // Service area: keep the camera over Ho Chi Minh City.
+        cameraConstraint: regionBounds == null
+            ? const CameraConstraint.unconstrained()
+            : CameraConstraint.containCenter(
+                bounds: LatLngBounds(
+                  LatLng(regionBounds.south - 0.35, regionBounds.west - 0.35),
+                  LatLng(regionBounds.north + 0.35, regionBounds.east + 0.35),
+                ),
+              ),
         maxZoom: provider?.maxZoom ?? 19,
         backgroundColor: brightness == Brightness.dark ? const Color(0xFF0E1525) : const Color(0xFFE8ECF4),
         interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
@@ -102,6 +114,18 @@ class TrtMap extends StatelessWidget {
             tileBuilder: provider.dark ? _darkTiles : null,
             keepBuffer: 4,
           ),
+        if (outline.isNotEmpty)
+          PolygonLayer(
+            polygons: [
+              Polygon(
+                points: const [LatLng(-85, -180), LatLng(-85, 180), LatLng(85, 180), LatLng(85, -180)],
+                holePointsList: outline,
+                color: const Color(0x470B1220),
+              ),
+            ],
+          ),
+        if (outline.isNotEmpty)
+          PolylineLayer(polylines: [for (final ring in outline) Polyline(points: ring, strokeWidth: 2, color: const Color(0xCCFFB020))]),
         if (heat.isNotEmpty)
           CircleLayer(
             circles: [

@@ -9,6 +9,12 @@ nền **sáng/tối**, giao diện **Liquid Glass** có thanh chỉnh độ tron
 *Waze-style live traffic map for Vietnamese cities: metro-construction alerts, A\* routing with crowd balancing,
 AI-moderated community reports, bilingual (VI/EN), no sign-in.*
 
+## Khu vực phục vụ
+
+Chỉ **TP. Hồ Chí Minh sau sáp nhập (1/7/2025)**: TP.HCM cũ + Bình Dương + Bà Rịa – Vũng Tàu (kể cả Côn Đảo).
+Ranh giới lấy từ OpenStreetMap (relation 1973756) tại `server/src/region/hcmc.json`. Server từ chối tính đường,
+nhận báo cáo, tìm kiếm và GPS ngoài ranh giới; bản đồ web/app bị khoá trong thành phố và tô mờ phần bên ngoài.
+
 ## Thành phần
 
 | Thư mục | Nội dung | Nền tảng |

@@ -79,6 +79,8 @@ export interface AppConfig {
   aiReview: boolean;
   maxPhotos: number;
   defaultCenter: { lat: number; lng: number; zoom: number };
+  /** Service area (Ho Chi Minh City after the 2025 merger). */
+  region?: { name: string; nameEn: string; bbox: { s: number; n: number; w: number; e: number }; outline: [number, number][][] };
 }
 
 export interface RouteStep {

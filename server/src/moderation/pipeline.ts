@@ -4,6 +4,7 @@ import { bus } from '../events.js';
 import { haversine } from '../geo.js';
 import { REPORT_TYPES, type Report, type ReportType } from '../types.js';
 import { aiReview, aiVerify } from './ai.js';
+import { inRegion } from '../region.js';
 import { traffic } from '../routing/traffic.js';
 import { hourlyLimitMsg, MSG, type Msg } from '../i18n.js';
 import { COMMUNITY_EXPIRE_SCORE, decide, TRAFFIC_CHECKABLE, voteWeight, type Corroboration, type Decision, type DecisionInput } from './decide.js';
@@ -46,6 +47,7 @@ export async function submitReport(device: Device, input: SubmitInput, files: { 
   if (device.banned) throw new HttpError(403, MSG.deviceBanned);
   const meta = REPORT_TYPES[input.type];
   if (!meta) throw new HttpError(400, MSG.badType);
+  if (!inRegion(input.lat, input.lng)) throw new HttpError(422, MSG.outsideRegion);
 
   const limit = Math.round(HOURLY_LIMIT_BASE * (0.5 + device.trust * 1.5));
   if (reportsRepo.countByDeviceSince(device.id, Date.now() - 3_600_000) >= limit) {
