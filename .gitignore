@@ -40,3 +40,6 @@ wear/local.properties
 .vexp/
 wear/.kotlin/
 **/.kotlin/
+
+# local demo builds
+/dist/
