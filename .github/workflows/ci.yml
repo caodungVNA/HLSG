@@ -19,7 +19,7 @@ permissions:
   packages: write
 
 env:
-  API_URL: ${{ vars.API_URL || 'https://tinhgon.xyz' }}
+  API_URL: ${{ vars.API_URL || 'https://trackerrt.n2.tinhgon.xyz' }}
 
 jobs:
   server:
