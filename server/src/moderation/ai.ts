@@ -69,6 +69,14 @@ let client: Anthropic | null = null;
 
 /** Running token usage (for the eval report and cost monitoring). */
 export const aiUsage = { calls: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 };
+/**
+ * Server-side refusal fallback ("default" routing) exists for the Opus / Sonnet / Fable tiers on the Claude API only.
+ * Cheaper models (e.g. Claude Haiku 5.5) are called without it: a refusal there already fails closed to a moderator.
+ */
+function refusalFallback(model: string): { betas?: string[]; fallbacks?: 'default' } {
+  return /^claude-(opus|sonnet|fable)-/.test(model) ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {};
+}
+
 function trackUsage(u: { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number | null }) {
   aiUsage.calls++;
   aiUsage.inputTokens += u.input_tokens;
@@ -123,8 +131,7 @@ Return your verdict.`,
     const response = await getClient().beta.messages.create({
       model: config.anthropicModel,
       max_tokens: 16000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
+      ...refusalFallback(config.anthropicModel),
       system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
       thinking: { type: 'adaptive' },
       output_config: { effort: config.aiEffort, format: { type: 'json_schema', schema: VERDICT_JSON_SCHEMA } },
@@ -221,10 +228,9 @@ Should this be published automatically? Return your check.`,
   });
   try {
     const response = await getClient().beta.messages.create({
-      model: config.anthropicModel,
+      model: config.anthropicVerifierModel,
       max_tokens: 16000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
+      ...refusalFallback(config.anthropicVerifierModel),
       system: [{ type: 'text', text: VERIFIER_PROMPT, cache_control: { type: 'ephemeral' } }],
       thinking: { type: 'adaptive' },
       output_config: { effort: config.aiEffort, format: { type: 'json_schema', schema: VERIFIER_SCHEMA } },

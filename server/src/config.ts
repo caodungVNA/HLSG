@@ -66,6 +66,8 @@ export const config = {
   sessionMaxHours: num('SESSION_MAX_HOURS', 12),
 
   anthropicModel: env('ANTHROPIC_MODEL', 'claude-opus-5-5'),
+  /** Model for the second, adversarial check (runs only on auto-approve candidates). Defaults to ANTHROPIC_MODEL. */
+  anthropicVerifierModel: env('ANTHROPIC_VERIFIER_MODEL', env('ANTHROPIC_MODEL', 'claude-opus-5-5')),
   aiEnabled: env('AI_REVIEW', 'on') !== 'off',
   aiEffort: env('AI_EFFORT', 'high') as 'low' | 'medium' | 'high' | 'xhigh' | 'max',
 
