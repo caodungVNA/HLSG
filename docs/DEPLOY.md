@@ -79,12 +79,19 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
 
 1. **Cơ sở dữ liệu**: mở `mongodb-instance` → lấy *user/password* (hoặc tạo user riêng cho TrackerRT với quyền `readWrite`
    trên database `trackerrt`, không dùng tài khoản root).
-2. **Website → Tạo mới** trong cùng dự án:
-   - Nếu nền tảng cho deploy **Docker image**: dùng `ghcr.io/caodunggdsc/trackerrt:latest` (CI tự build; repo private → thêm
-     *registry credentials* là GitHub username + Personal Access Token quyền `read:packages`), cổng **8080**.
-   - Nếu deploy **từ Git (Node.js)**: kết nối repo, *Build command*
-     `cd web && npm ci && npm run build && cd ../server && npm ci && npm run build`, *Start command* `cd server && npm start`,
-     Node **24**, cổng **8080**.
+2. **Website → Tạo mới** trong cùng dự án. Gói **Vibe Host Basic** chỉ có **2 core / 4 GB cho mọi dịch vụ** và việc
+   build trên hosting (npm + Vite + Flutter + TypeScript) vượt quota CPU. Vì vậy **không build trên MatBao**: CI build sẵn và
+   đẩy lên nhánh **`deploy`** (server đã biên dịch + node_modules production + web + Flutter web).
+   - **Nguồn**: repo `caodungGDSC/TrackerRT`, **nhánh `deploy`** (không phải `main`).
+   - Nếu MatBao build bằng **Dockerfile**: Dockerfile của nhánh `deploy` chỉ copy file (vài giây CPU).
+   - Nếu chọn kiểu **Node.js**: *Build command* để trống (hoặc `npm run build` – không làm gì), *Start command* `npm start`,
+     Node **24**.
+   - Cổng **8080**.
+   - **Tài nguyên**: CPU **0.5 core**, RAM **1 GB** (đo thực tế: rảnh ~0% CPU / ~70 MB; đang chỉ đường ~170 MB, mỗi lộ trình
+     ~8 ms). Gói còn trống thì có thể chọn 1 core cho lúc đông người. Tối thiểu chạy được: 0.25 core / 512 MB kèm
+     `NODE_OPTIONS=--max-old-space-size=320` và `MAX_LOADED_TILES=30`.
+   - Mỗi lần push lên `main`, CI cập nhật nhánh `deploy`. Bấm *Deploy lại* (hoặc bật auto-deploy) trên MatBao để lấy bản mới.
+   - Không cần build gì: file `trackerrt-server-bundle.tar.gz` trong GitHub Release cũng chính là bản này.
 3. **Biến môi trường** của website:
 
    | Biến | Giá trị |
@@ -98,6 +105,7 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
    | `OWNER_USERNAME` | tên đăng nhập của owner |
    | `OWNER_PASSWORD_HASH` | dòng `scrypt$...` từ `npm run admin -- hash` (**chỉ bản băm**, không bao giờ dán mật khẩu) |
    | `MAX_MODERATORS` | `4` |
+   | `PRELOAD_BBOX` | `off` (đã mặc định trong nhánh `deploy`: tải đồ thị đường theo nhu cầu, khởi động nhẹ) |
 
    Mật khẩu có ký tự đặc biệt phải URL-encode (`@` → `%40`, `:` → `%3A`, `/` → `%2F`).
 4. **Tên miền**: gắn `tinhgon.xyz` vào website và bật **SSL/HTTPS** của MatBao (Let's Encrypt). Nếu proxy của MatBao không gửi

@@ -158,6 +158,7 @@ export function setupRealtime(http: HttpServer) {
   // Live traffic heat cells, broadcast per region every 3 s (only regions with listeners receive data).
   setInterval(() => {
     traffic.refresh();
+    if (io.engine.clientsCount === 0) return; // idle server: no heatmap work (keeps CPU near zero on small plans)
     const cells = traffic.heatmap();
     const byRegion = new Map<string, typeof cells>();
     for (const c of cells) {
