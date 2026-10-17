@@ -277,13 +277,34 @@ jobs:
         with: { name: web-dist, path: artifacts }
       - uses: actions/download-artifact@v4
         with: { name: flutter-web, path: artifacts }
+      # Road graph for the whole service area, built from the official OSM extract (Geofabrik refreshes it daily).
+      # Shipping it means a fresh server routes immediately instead of waiting minutes on public Overpass servers.
+      - id: day
+        run: echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with: { path: osm, key: 'osm-vietnam-${{ steps.day.outputs.date }}', restore-keys: osm-vietnam- }
+      - name: Build road graph seed
+        run: |
+          set -e
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          mkdir -p osm
+          if [ ! -s osm/vietnam.osm.pbf ] || [ -n "$(find osm/vietnam.osm.pbf -mmin +1380)" ]; then
+            curl -sSfL -o osm/vietnam.osm.pbf https://download.geofabrik.de/asia/vietnam-latest.osm.pbf
+          fi
+          (cd server && npm ci --no-audit --no-fund)
+          BBOX=$(cd server && npm run -s graph:seed -- --bbox)
+          osmium extract -b "$BBOX" -s complete_ways --overwrite osm/vietnam.osm.pbf -o osm/hcm.osm.pbf
+          osmium tags-filter --overwrite osm/hcm.osm.pbf w/highway -o osm/hw.osm.pbf
+          osmium add-locations-to-ways --overwrite osm/hw.osm.pbf -f opl,add_metadata=false -o osm/hw.opl
+          (cd server && npm run -s graph:seed -- ../osm/hw.opl graph-seed)
+          du -sh server/graph-seed
       - name: Assemble bundle
         run: |
           set -e
           B=$RUNNER_TEMP/bundle
-          (cd server && npm ci --no-audit --no-fund && npm run build && npm prune --omit=dev)
+          (cd server && npm run build && npm prune --omit=dev)
           mkdir -p $B/server $B/web/dist $B/app/build/web
-          cp -r server/dist server/node_modules server/package.json $B/server/
+          cp -r server/dist server/node_modules server/package.json server/graph-seed $B/server/
           unzip -q artifacts/trackerrt-web.zip -d $B/web/dist
           unzip -q artifacts/trackerrt-flutter-web.zip -d $B/app/build/web
           cp deploy/bundle/Dockerfile deploy/bundle/package.json deploy/bundle/README.md deploy/bundle/.dockerignore $B/

@@ -180,7 +180,12 @@ export function apiRouter() {
       }
       try {
         const bbox = bboxForTrip(body.from, body.to, config.maxRouteKm);
-        const g = await graphStore.ensure(bbox);
+        // Never leave the client hanging: if road data for this area is still downloading, answer 503 within 20 s
+        // (the download keeps going in the background, so the next attempt is fast).
+        const g = await Promise.race([
+          graphStore.ensure(bbox),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Overpass timeout: road data still loading')), 20_000).unref()),
+        ]);
         if (traffic.graph !== g) traffic.attach(g);
         const result = planRoutes(g, traffic, body.from, body.to, { ...body, lang: langOf(req) });
         const hazardIds = [...new Set(result.routes.flatMap((x) => x.hazardReportIds))];

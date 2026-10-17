@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { config } from '../config.js';
 import type { Bbox } from '../geo.js';
 import { accessFromTags, buildGraph, HW_CLASSES, HW_INDEX, onewayFromTags, parseMaxspeed, type Graph, type WayRec } from './graph.js';
@@ -144,6 +145,26 @@ export class GraphStore {
     return path.join(config.graphCacheDir, `tile_${key}_${TILE}.json`);
   }
 
+  private seedFile(key: string) {
+    return path.join(config.graphSeedDir, `tile_${key}_${TILE}.json.gz`);
+  }
+
+  /** When the bundled seed was built (its tiles count as fetched at that time). */
+  private seedBuiltAt: number | null | undefined;
+  private async seedTime(): Promise<number | null> {
+    if (this.seedBuiltAt !== undefined) return this.seedBuiltAt;
+    try {
+      const meta = JSON.parse(await fs.promises.readFile(path.join(config.graphSeedDir, 'SEED.json'), 'utf8')) as { builtAt: string };
+      this.seedBuiltAt = Date.parse(meta.builtAt) || null;
+    } catch {
+      this.seedBuiltAt = null;
+    }
+    return this.seedBuiltAt;
+  }
+
+  /** Overpass back-off per tile: public servers fail often; don't hammer them (and our CPU) every hour. */
+  private retryAfter = new Map<string, number>();
+
   private async loadTile(key: string): Promise<void> {
     if (this.tiles.has(key)) return;
     let p = this.inflight.get(key);
@@ -151,30 +172,32 @@ export class GraphStore {
     p = (async () => {
       const file = this.cacheFile(key);
       let ways: WayRec[] | null = null;
-      let stale = false;
+      let fetchedAt = 0;
+      // 1) our own cache (fresh downloads), 2) the bundled seed, 3) Overpass.
       try {
         const st = await fs.promises.stat(file);
         ways = JSON.parse(await fs.promises.readFile(file, 'utf8')) as WayRec[];
-        stale = Date.now() - st.mtimeMs > CACHE_TTL_MS;
+        fetchedAt = st.mtimeMs;
       } catch {
         /* not cached */
+      }
+      if (!ways) {
+        try {
+          const gz = await fs.promises.readFile(this.seedFile(key));
+          ways = JSON.parse(zlib.gunzipSync(gz).toString('utf8')) as WayRec[];
+          fetchedAt = (await this.seedTime()) ?? Date.now();
+        } catch {
+          /* tile not in the seed (outside the service area) */
+        }
       }
       if (!ways) {
         const t0 = Date.now();
         ways = await fetchOverpass(tileBbox(key));
         await fs.promises.writeFile(file, JSON.stringify(ways));
+        fetchedAt = Date.now();
         console.log(`[graph] tile ${key}: ${ways.length} ways fetched in ${Date.now() - t0} ms`);
-      } else if (stale) {
-        // Serve stale data now, refresh quietly in the background.
-        fetchOverpass(tileBbox(key))
-          .then(async (fresh) => {
-            await fs.promises.writeFile(file, JSON.stringify(fresh));
-            this.tiles.set(key, { ways: fresh, lastUsed: Date.now() });
-            await this.scheduleRebuild();
-          })
-          .catch(() => {});
       }
-      this.tiles.set(key, { ways, lastUsed: Date.now() });
+      this.tiles.set(key, { ways, lastUsed: Date.now(), fetchedAt });
     })().finally(() => this.inflight.delete(key));
     this.inflight.set(key, p);
     return p;
@@ -252,23 +275,21 @@ export class GraphStore {
    */
   async refreshStale(): Promise<number> {
     let refreshed = 0;
-    for (const key of [...this.tiles.keys()]) {
+    const now = Date.now();
+    for (const [key, entry] of [...this.tiles.entries()]) {
+      if (now - (entry.fetchedAt ?? 0) < CACHE_TTL_MS) continue;
+      if ((this.retryAfter.get(key) ?? 0) > now) continue;
       const file = this.cacheFile(key);
-      let age = Infinity;
-      try {
-        age = Date.now() - (await fs.promises.stat(file)).mtimeMs;
-      } catch {
-        /* missing file: refresh */
-      }
-      if (age < CACHE_TTL_MS) continue;
       try {
         const ways = await fetchOverpass(tileBbox(key));
         await fs.promises.writeFile(file, JSON.stringify(ways));
         const prev = this.tiles.get(key);
         this.tiles.set(key, { ways, lastUsed: prev?.lastUsed ?? Date.now(), fetchedAt: Date.now() });
+        this.retryAfter.delete(key);
         refreshed++;
       } catch (err) {
-        console.warn(`[graph] refresh of ${key} failed, keeping cached data: ${(err as Error).message}`);
+        this.retryAfter.set(key, Date.now() + 6 * 3_600_000);
+        console.warn(`[graph] refresh of ${key} failed, keeping current data (retry in 6 h): ${(err as Error).message}`);
       }
     }
     if (refreshed) await this.scheduleRebuild();

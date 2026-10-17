@@ -18,7 +18,8 @@
     "admin:create": "tsx src/cli/admin.ts create",
     "eval:ai": "tsx eval/run.ts",
     "eval:export": "tsx eval/export.ts",
-    "eval:fetch": "node eval/fetch-commons.mjs"
+    "eval:fetch": "node eval/fetch-commons.mjs",
+    "graph:seed": "tsx src/cli/graph-seed.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.135.0",

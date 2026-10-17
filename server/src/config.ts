@@ -42,6 +42,8 @@ export const config = {
   dbPath: path.join(dataDir, 'trackerrt.db'),
   uploadDir: path.join(dataDir, 'uploads'),
   graphCacheDir: path.join(dataDir, 'graph-cache'),
+  /** Read-only road data bundled with the deploy (built in CI from the Geofabrik extract): instant routing on a fresh server. */
+  graphSeedDir: path.resolve(SERVER_ROOT, env('GRAPH_SEED_DIR', 'graph-seed')),
   webDist: path.resolve(SERVER_ROOT, env('WEB_DIST', '../web/dist')),
   /** Flutter web build of the cross-platform app, served under /app/ (build with --base-href /app/). */
   flutterWebDist: path.resolve(SERVER_ROOT, env('FLUTTER_WEB_DIST', '../app/build/web')),

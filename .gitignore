@@ -44,3 +44,5 @@ wear/.kotlin/
 # local demo builds
 /dist/
 .claude/
+server/graph-seed/
+osm/

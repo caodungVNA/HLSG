@@ -1,0 +1,115 @@
+/**
+ * Builds the bundled road-graph seed (gzip tiles in the same WayRec format as the Overpass cache) from an OSM
+ * extract, so a fresh server can route instantly without waiting on public Overpass servers.
+ *
+ *   npm run graph:seed -- --bbox                 print the service-area bbox as w,s,e,n (for `osmium extract -b`)
+ *   npm run graph:seed -- <ways.opl> <outDir>    convert osmium OPL output into tile_<y>_<x>_<deg>.json.gz files
+ *
+ * CI pipeline (Geofabrik extract, refreshed daily upstream):
+ *   osmium extract -b "$(npm run -s graph:seed -- --bbox)" -s complete_ways vietnam-latest.osm.pbf -o hcm.pbf
+ *   osmium tags-filter hcm.pbf w/highway -o hw.pbf
+ *   osmium add-locations-to-ways hw.pbf -f opl,add_metadata=false -o hw.opl
+ *   npm run graph:seed -- hw.opl graph-seed
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import readline from 'node:readline';
+import zlib from 'node:zlib';
+import { config } from '../config.js';
+import { REGION } from '../region.js';
+import { accessFromTags, HW_INDEX, onewayFromTags, parseMaxspeed, type WayRec } from '../routing/graph.js';
+import { tileKey } from '../routing/store.js';
+
+/** OPL escapes every character outside a small safe set as %<hex codepoint>%. */
+export function unescapeOpl(s: string): string {
+  return s.replace(/%([0-9a-fA-F]+)%/g, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)));
+}
+
+/** Parses one OPL way line ("w<id> T<k=v,...> N<n<id>x<lon>y<lat>,...>") into a WayRec, or null if not routable. */
+export function parseOplWay(line: string): WayRec | null {
+  if (!line.startsWith('w')) return null;
+  let id = 0;
+  let tagsRaw = '';
+  let nodesRaw = '';
+  for (const field of line.split(' ')) {
+    const k = field[0];
+    if (k === 'w') id = Number(field.slice(1));
+    else if (k === 'T') tagsRaw = field.slice(1);
+    else if (k === 'N') nodesRaw = field.slice(1);
+  }
+  if (!id || !tagsRaw || !nodesRaw) return null;
+  const tags: Record<string, string> = {};
+  for (const kv of tagsRaw.split(',')) {
+    const eq = kv.indexOf('=');
+    if (eq > 0) tags[unescapeOpl(kv.slice(0, eq))] = unescapeOpl(kv.slice(eq + 1));
+  }
+  const hw = tags.highway;
+  const hwIdx = HW_INDEX.get(hw);
+  if (hwIdx === undefined || tags.area === 'yes') return null;
+  const nodes: number[] = [];
+  const coords: number[] = [];
+  for (const ref of nodesRaw.split(',')) {
+    const m = /^n(\d+)x(-?[\d.]+)y(-?[\d.]+)$/.exec(ref);
+    if (!m) continue; // node without a location (outside the extract)
+    nodes.push(Number(m[1]));
+    coords.push(Number(m[3]), Number(m[2])); // lat, lng
+  }
+  if (nodes.length < 2) return null;
+  return {
+    id,
+    nodes,
+    coords,
+    hw: hwIdx,
+    oneway: onewayFromTags(tags, hw),
+    maxspeed: parseMaxspeed(tags.maxspeed),
+    name: tags.name ?? tags['name:vi'] ?? tags.ref ?? '',
+    access: accessFromTags(hw, tags),
+  };
+}
+
+/** Every tile a way touches gets the whole way (same as an Overpass bbox query with `out geom`). */
+export function tilesOfWay(w: WayRec, deg = config.graphTileDeg): Set<string> {
+  const keys = new Set<string>();
+  for (let i = 0; i < w.coords.length; i += 2) keys.add(tileKey(Math.floor(w.coords[i] / deg), Math.floor(w.coords[i + 1] / deg)));
+  return keys;
+}
+
+async function build(input: string, outDir: string) {
+  const deg = config.graphTileDeg;
+  const tiles = new Map<string, WayRec[]>();
+  const rl = readline.createInterface({ input: fs.createReadStream(input), crlfDelay: Infinity });
+  let ways = 0;
+  for await (const line of rl) {
+    const w = parseOplWay(line);
+    if (!w) continue;
+    ways++;
+    for (const k of tilesOfWay(w, deg)) {
+      let list = tiles.get(k);
+      if (!list) tiles.set(k, (list = []));
+      list.push(w);
+    }
+  }
+  fs.mkdirSync(outDir, { recursive: true });
+  let bytes = 0;
+  for (const [k, list] of tiles) {
+    const gz = zlib.gzipSync(JSON.stringify(list), { level: 9 });
+    fs.writeFileSync(path.join(outDir, `tile_${k}_${deg}.json.gz`), gz);
+    bytes += gz.length;
+  }
+  fs.writeFileSync(path.join(outDir, 'SEED.json'), JSON.stringify({ builtAt: new Date().toISOString(), ways, tiles: tiles.size, deg }));
+  console.log(`[graph-seed] ${ways} routable ways -> ${tiles.size} tiles, ${(bytes / 1024 / 1024).toFixed(1)} MB gzip in ${outDir}`);
+}
+
+const args = process.argv.slice(2);
+if (args[0] === '--bbox') {
+  const b = REGION.bbox;
+  console.log(`${b.w},${b.s},${b.e},${b.n}`);
+} else if (args.length === 2) {
+  build(args[0], args[1]).catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+} else if (args.length) {
+  console.error('usage: graph-seed --bbox | graph-seed <ways.opl> <outDir>');
+  process.exit(2);
+}
