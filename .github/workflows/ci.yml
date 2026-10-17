@@ -267,6 +267,8 @@ jobs:
     needs: [server, web, flutter-checks]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    # Back-to-back pushes must not race on the deploy branch: run one at a time, newest wins.
+    concurrency: { group: deploy-branch, cancel-in-progress: false }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
