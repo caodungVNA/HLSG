@@ -66,3 +66,16 @@ test('session cookie parser only accepts well-formed ids', () => {
   assert.equal(readSessionId('trt_sid={"$ne":null}'), null);
   assert.equal(readSessionId(undefined), null);
 });
+
+test('owner hash from env: "$" and ":" forms accepted, mangled values rejected', async () => {
+  const { hashPassword, verifyPassword } = await import('../src/auth/crypto.ts');
+  const { normalizeOwnerHash } = await import('../src/auth/routes.ts');
+  const h = await hashPassword('Metro-Line-2-2026!');
+  assert.equal(normalizeOwnerHash(h), h);
+  const colon = normalizeOwnerHash(h.replace(/\$/g, ':'))!;
+  assert.equal(colon, h);
+  assert.ok(await verifyPassword('Metro-Line-2-2026!', colon));
+  // what a panel that expands "$32768" etc. leaves behind
+  assert.equal(normalizeOwnerHash(h.replace(/\$\d+/g, '')), null);
+  assert.equal(normalizeOwnerHash('scrypt'), null);
+});

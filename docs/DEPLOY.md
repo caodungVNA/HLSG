@@ -103,7 +103,7 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
    | `DATA_DIR` | thư mục có **ổ lưu trữ bền** (persistent volume) cho ảnh báo cáo + cache đồ thị đường, ví dụ `/data` |
    | `USER_AGENT` | `TrackerRT/1.0 (contact: <email của bạn>)` |
    | `OWNER_USERNAME` | tên đăng nhập của owner |
-   | `OWNER_PASSWORD_HASH` | dòng `scrypt$...` từ `npm run admin -- hash` (**chỉ bản băm**, không bao giờ dán mật khẩu) |
+   | `OWNER_PASSWORD_HASH` | dòng `scrypt:32768:8:1:...` từ `npm run admin -- hash` (**chỉ bản băm**, không bao giờ dán mật khẩu; dạng dấu `:` để trang quản trị không “ăn” ký tự `$`) |
    | `MAX_MODERATORS` | `4` |
    | `PRELOAD_BBOX` | `off` (đã mặc định trong nhánh `deploy`: tải đồ thị đường theo nhu cầu, khởi động nhẹ) |
 

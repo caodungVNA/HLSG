@@ -61,7 +61,8 @@ async function main() {
       const password = await ask('Password to hash: ', true);
       if (!password) throw new Error('Empty password');
       if ((await ask('Repeat: ', true)) !== password) throw new Error('Passwords do not match');
-      console.log(`\nOWNER_PASSWORD_HASH=${await hashPassword(password)}`);
+      // Colon form: safe in hosting panels / docker-compose that would expand "$..." (both forms are accepted).
+      console.log(`\nOWNER_PASSWORD_HASH=${(await hashPassword(password)).replace(/\$/g, ':')}`);
       break;
     }
     case 'unlock': {

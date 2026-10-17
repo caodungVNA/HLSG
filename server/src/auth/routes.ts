@@ -53,10 +53,14 @@ let setupCode: { code: string; expires: number } | null = null;
 export async function prepareFirstRunSetup() {
   if ((await store.users.count()) > 0) return;
   if (config.ownerUsername && config.ownerPasswordHash) {
-    if (!/^[a-zA-Z0-9._-]{3,40}$/.test(config.ownerUsername) || !config.ownerPasswordHash.startsWith('scrypt$')) {
-      console.error('[auth] OWNER_USERNAME / OWNER_PASSWORD_HASH are invalid (hash must come from: npm run admin -- hash). Ignored.');
+    const hash = normalizeOwnerHash(config.ownerPasswordHash);
+    if (!/^[a-zA-Z0-9._-]{3,40}$/.test(config.ownerUsername) || !hash) {
+      console.error(
+        '[auth] OWNER_USERNAME / OWNER_PASSWORD_HASH are invalid (hash must come from: npm run admin -- hash). ' +
+          'If your hosting panel rewrites "$", use the colon form "scrypt:32768:8:1:<salt>:<hash>". Ignored.',
+      );
     } else {
-      await createUser({ username: config.ownerUsername, role: 'owner', passwordHash: config.ownerPasswordHash, mustChangePassword: false });
+      await createUser({ username: config.ownerUsername, role: 'owner', passwordHash: hash, mustChangePassword: false });
       await store.audit.log('system', 'auth.owner_bootstrapped', config.ownerUsername);
       console.log(`[auth] Owner "${config.ownerUsername}" created from environment. 2FA enrolment happens at first sign-in on /mod.`);
       return;
@@ -67,6 +71,15 @@ export async function prepareFirstRunSetup() {
   console.warn(
     `\n[auth] No moderator account exists yet.\n       Open /mod and create the owner with this one-time setup code (valid 60 min): ${code}\n       Or run: npm run admin:create\n`,
   );
+}
+
+/**
+ * Accepts the scrypt hash with "$" or ":" separators (some hosting panels and docker-compose expand "$NAME" in
+ * environment values, which silently corrupts a "$"-separated hash). Returns null for anything malformed.
+ */
+export function normalizeOwnerHash(raw: string): string | null {
+  const h = raw.trim().replace(/^scrypt:/, 'scrypt$').replace(/:/g, '$');
+  return /^scrypt\$\d+\$\d+\$\d+\$[A-Za-z0-9_-]{16,}\$[A-Za-z0-9_-]{40,}$/.test(h) ? h : null;
 }
 
 export async function createUser(input: {
