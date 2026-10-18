@@ -8,7 +8,7 @@
                                    server (Node 24, Express, Socket.IO)
      ┌───────────────┬──────────────────────┬────────────────────────┬───────────────────────────┐
      │ GraphStore    │ TrafficState (RAM)   │ Moderation pipeline    │ SQLite (node:sqlite, WAL) │
-     │ OSM → đồ thị  │ vị trí, tốc độ thực, │ ảnh → AI (Claude) →    │ reports, votes, devices,  │
+     │ OSM → đồ thị  │ vị trí, tốc độ thực, │ ảnh → AI →    │ reports, votes, devices,  │
      │ nút giao (CSR)│ phiên dẫn đường, BPR │ hợp nhất tín hiệu      │ feedback, audit_log       │
      └──────┬────────┴──────────────────────┴───────────┬────────────┴───────────────────────────┘
             ▼                                           ▼
@@ -63,7 +63,7 @@ Lệch tuyến > 45 m (+ sai số GPS) **3 lần liên tiếp** → tự tính l
 | Đầu vào | Kiểm tra định dạng ảnh bằng magic bytes, ≤ 8 MB, ≤ 4 ảnh, **xoá EXIF/GPS**; giới hạn tần suất theo thiết bị + IP |
 | Trùng lặp | Báo cáo cùng loại trong 150 m → gộp thành phiếu xác nhận; ảnh (SHA-256) từng bị từ chối → loại |
 | Vị trí | So vị trí người gửi với vị trí báo cáo (ngưỡng theo loại); thiếu GPS → không được tự duyệt |
-| AI (Claude, vision) | Đánh giá ảnh + mô tả + ngữ cảnh, trả về JSON có cấu trúc: quyết định, độ tin cậy, loại phát hiện, dấu hiệu đáng ngờ (ảnh chụp màn hình, ảnh mạng/AI, trong nhà…). Mô tả người dùng được coi là **dữ liệu**, không làm theo chỉ dẫn trong đó |
+| AI (tùy loại AI, vision) | Đánh giá ảnh + mô tả + ngữ cảnh, trả về JSON có cấu trúc: quyết định, độ tin cậy, loại phát hiện, dấu hiệu đáng ngờ (ảnh chụp màn hình, ảnh mạng/AI, trong nhà…). Mô tả người dùng được coi là **dữ liệu**, không làm theo chỉ dẫn trong đó |
 | Có ảnh: 2 lượt AI | Lượt 1 approve ≥ 0,9 + đúng loại + cảnh đường thật + không dấu hiệu đáng ngờ + không cờ → chạy **lượt 2 phản biện độc lập** (không thấy kết quả lượt 1, nhiệm vụ là tìm lý do báo cáo sai). Chỉ tự đăng khi lượt 2 đồng ý ≥ 0,8 và không còn nghi ngại. Lỗi gọi AI → không tự đăng (fail closed) |
 | Không ảnh: bằng chứng độc lập | Lời kể một mình **không bao giờ** đủ để tự đăng, dù AI tin đến đâu. Cần ≥ 1 thiết bị khác ở gần xác nhận, hoặc **tốc độ GPS thực** quanh điểm đó < 12 km/h (kẹt xe, tai nạn, đường chặn, ngập). Nếu GPS cho thấy xe chạy bình thường (> 25 km/h) → cờ `live_traffic_contradicts`, chuyển người |
 | Duyệt lại realtime | Khi có xác nhận mới → xét lại ngay; mỗi 10 s quét báo cáo đang chờ để đối chiếu GPS. Chỉ có thể *nâng lên* đăng, không tự từ chối. Kết quả đẩy tới client qua websocket |
