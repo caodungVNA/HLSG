@@ -2,9 +2,8 @@
 
 Bản đồ giao thông **thời gian thực** kiểu Waze cho bối cảnh đô thị Việt Nam: đường xá thay đổi liên tục do thi công
 metro, nên ứng dụng **cảnh báo các tuyến đang thi công**, **tự tính tuyến khác phù hợp hơn** (A\*), và **tính lượng xe
-đang đi cùng tuyến** để đưa ra phương án khác nhằm **chia tách đám đông**. Cộng đồng đóng góp báo cáo kèm ảnh, **AI
-(Claude) duyệt** trước, moderator xác nhận các ca chưa chắc chắn. Không cần đăng nhập. Hỗ trợ **Tiếng Việt & English**,
-nền **sáng/tối**, giao diện **Liquid Glass** có thanh chỉnh độ trong của kính.
+đang đi cùng tuyến** để đưa ra phương án khác nhằm **chia tách đám đông**. Cộng đồng đóng góp báo cáo kèm ảnh, **AI duyệt** trước, moderator xác nhận các ca chưa chắc chắn. Không cần đăng nhập. Hỗ trợ **Tiếng Việt & English**,
+nền **sáng/tối**.
 
 *Waze-style live traffic map for Vietnamese cities: metro-construction alerts, A\* routing with crowd balancing,
 AI-moderated community reports, bilingual (VI/EN), no sign-in.*
