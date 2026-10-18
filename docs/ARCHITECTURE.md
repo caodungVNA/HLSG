@@ -12,7 +12,7 @@
      │ nút giao (CSR)│ phiên dẫn đường, BPR │ hợp nhất tín hiệu      │ feedback, audit_log       │
      └──────┬────────┴──────────────────────┴───────────┬────────────┴───────────────────────────┘
             ▼                                           ▼
-   Overpass API (OSM, tự host được)            Anthropic API (vision)
+   Overpass API (OSM, tự host được)            AI APIs (vision)
 ```
 
 ## 1. Đồ thị đường
