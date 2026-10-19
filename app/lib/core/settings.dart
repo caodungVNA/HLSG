@@ -73,12 +73,13 @@ class AppSettings extends ChangeNotifier {
 
   double get textScale => switch (textSize) { 'md' => 1.0, 'xl' => 1.3, _ => 1.15 };
 
-  /// Third-party live traffic overlays the user switched on (Google / TomTom), by id.
-  List<String> get trafficOverlays => _prefs.getStringList('trafficOverlays') ?? const [];
+  /// Third-party live traffic overlays (Google / TomTom) are on by default; only the ones switched off are stored.
+  List<String> get trafficOverlaysOff => _prefs.getStringList('trafficOverlaysOff') ?? const [];
+  bool trafficOverlayOn(String id) => !trafficOverlaysOff.contains(id);
   void setTrafficOverlay(String id, bool on) {
-    final next = {...trafficOverlays};
-    on ? next.add(id) : next.remove(id);
-    _prefs.setStringList('trafficOverlays', next.toList());
+    final next = {...trafficOverlaysOff};
+    on ? next.remove(id) : next.add(id);
+    _prefs.setStringList('trafficOverlaysOff', next.toList());
     notifyListeners();
   }
 

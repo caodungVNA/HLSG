@@ -9,12 +9,13 @@ import { requireMod, requirePerm } from './auth/session.js';
 import { aiConfigured, config } from './config.js';
 import { bus } from './events.js';
 import { haversine, parseBbox } from './geo.js';
+import { tomtomBudgetLeft, tomtomEnabled, tomtomSpeeds } from './routing/live-sources.js';
 import { langOf, MSG, pick } from './i18n.js';
 import { geocode, reverseGeocode, tileProviders, trafficOverlays } from './maps.js';
 import { calibration, MIN_SAMPLES } from './moderation/learning.js';
 import { HttpError, modDecision, review, submitReport, vote } from './moderation/pipeline.js';
 import { inRegion, regionForClients } from './region.js';
-import { bboxForTrip, planRoutes, RouteError } from './routing/router.js';
+import { bboxForTrip, lookupRoute, planRoutes, RouteError } from './routing/router.js';
 import { graphStore } from './routing/store.js';
 import { traffic } from './routing/traffic.js';
 import { store, type Device } from './store/index.js';
@@ -207,12 +208,38 @@ export function apiRouter() {
         const tripM = haversine(body.from.lat, body.from.lng, body.to.lat, body.to.lng);
         const around = (p: { lat: number; lng: number }, d = 0.04) => ({ s: p.lat - d, n: p.lat + d, w: p.lng - d, e: p.lng + d });
         const detail = tripM > 20_000 ? [around(body.from), around(body.to)] : undefined;
-        const g = await Promise.race([
-          graphStore.ensure(bbox, detail),
-          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Overpass timeout: road data still loading')), 20_000).unref()),
-        ]);
-        if (traffic.graph !== g) traffic.attach(g);
-        const result = planRoutes(g, traffic, body.from, body.to, { ...body, lang: langOf(req) });
+        const load = async (box: typeof bbox) => {
+          const g = await Promise.race([
+            graphStore.ensure(box, detail),
+            new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Overpass timeout: road data still loading')), 20_000).unref()),
+          ]);
+          if (traffic.graph !== g) traffic.attach(g);
+          return g;
+        };
+        let result;
+        let graph: Awaited<ReturnType<typeof load>>;
+        try {
+          graph = await load(bbox);
+          result = planRoutes(graph, traffic, body.from, body.to, { ...body, lang: langOf(req) });
+        } catch (err) {
+          // The only legal road may leave the straight corridor (motorbikes cannot use expressways, so HCMC -> Vung Tau
+          // goes round via Bien Hoa on QL51): retry once with a much wider box – main roads only, so it stays fast.
+          if (!(err instanceof RouteError) || err.code !== 'NO_ROUTE' || tripM < 8_000) throw err;
+          const m = 0.25;
+          graph = await load({ s: bbox.s - m, n: bbox.n + m, w: bbox.w - m, e: bbox.e + m });
+          result = planRoutes(graph, traffic, body.from, body.to, { ...body, lang: langOf(req) });
+        }
+        // Real traffic now (TomTom): sample current speeds along the candidate routes, then plan again so ETAs,
+        // colours and the order of options reflect the road as it is right now.
+        if (tomtomEnabled() && tomtomBudgetLeft() > 0) {
+          const points = result.routes.flatMap((r) => traffic.samplePoints(lookupRoute(r.id)?.segKeys ?? [], 8)).slice(0, 28);
+          const speeds = await Promise.race([tomtomSpeeds(points), new Promise<Map<string, { current: number; free: number }>>((r) => setTimeout(() => r(new Map()), 5000))]);
+          if (speeds.size) {
+            for (const [k, v] of speeds) traffic.injectExternal(k, v.current, v.free);
+            traffic.refresh();
+            result = planRoutes(graph, traffic, body.from, body.to, { ...body, lang: langOf(req) });
+          }
+        }
         const hazardIds = [...new Set(result.routes.flatMap((x) => x.hazardReportIds))];
         const hazards = (await Promise.all(hazardIds.map((id) => store.reports.get(id)))).filter((x) => x !== null).map((x) => toPublic(x!));
         res.json({ ...result, hazards });

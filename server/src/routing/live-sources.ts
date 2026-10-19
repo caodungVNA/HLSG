@@ -1,0 +1,68 @@
+import { config } from '../config.js';
+
+/**
+ * Live speeds from TomTom Traffic Flow (Flow Segment Data API): the current and free-flow speed of the road at a
+ * point, measured from TomTom's connected-device fleet. Used to colour and time our routes with real traffic.
+ * Calls are budgeted per day (free tier: 2,500 non-tile requests/day) and cached for a few minutes per road.
+ */
+
+const CACHE_MS = 3 * 60_000;
+const cache = new Map<string, { at: number; current: number; free: number } | null>();
+let day = '';
+let used = 0;
+
+const today = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10); // Vietnam date
+
+export const tomtomEnabled = () => Boolean(config.tomtomKey);
+
+export function tomtomBudgetLeft() {
+  if (day !== today()) {
+    day = today();
+    used = 0;
+  }
+  return Math.max(0, config.tomtomDailyLimit - used);
+}
+
+/** Current / free-flow speeds (km/h) for the given road points; keys identify our road segments. */
+export async function tomtomSpeeds(points: { key: string; lat: number; lng: number }[]): Promise<Map<string, { current: number; free: number }>> {
+  const out = new Map<string, { current: number; free: number }>();
+  if (!tomtomEnabled()) return out;
+  const now = Date.now();
+  const todo: typeof points = [];
+  for (const p of points) {
+    const c = cache.get(p.key);
+    if (c !== undefined && now - (c?.at ?? 0) < CACHE_MS) {
+      if (c) out.set(p.key, { current: c.current, free: c.free });
+    } else todo.push(p);
+  }
+  const budget = tomtomBudgetLeft();
+  const batch = todo.slice(0, budget);
+  used += batch.length;
+  await Promise.all(
+    batch.map(async (p) => {
+      try {
+        const res = await fetch(
+          `https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?point=${p.lat.toFixed(6)},${p.lng.toFixed(6)}&unit=KMPH&key=${encodeURIComponent(config.tomtomKey)}`,
+          { signal: AbortSignal.timeout(4000) },
+        );
+        if (!res.ok) {
+          cache.set(p.key, null);
+          return;
+        }
+        const j = (await res.json()) as { flowSegmentData?: { currentSpeed?: number; freeFlowSpeed?: number; roadClosure?: boolean } };
+        const d = j.flowSegmentData;
+        if (!d?.currentSpeed || !d.freeFlowSpeed) {
+          cache.set(p.key, null);
+          return;
+        }
+        const v = { at: Date.now(), current: d.roadClosure ? 1 : d.currentSpeed, free: d.freeFlowSpeed };
+        cache.set(p.key, v);
+        out.set(p.key, { current: v.current, free: v.free });
+      } catch {
+        /* timeout / network: just no live sample for this point */
+      }
+    }),
+  );
+  if (cache.size > 20_000) cache.clear();
+  return out;
+}

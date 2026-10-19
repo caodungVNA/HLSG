@@ -22,7 +22,7 @@ import { FLOW_COLORS, MapView, type MapViewHandle } from '../components/MapView'
 import { ReportDetail } from '../components/ReportDetail';
 import { ReportForm } from '../components/ReportForm';
 import { SearchBox } from '../components/SearchBox';
-import { Brand, Credits } from '../components/TopBar';
+import { Brand, SiteFooter } from '../components/TopBar';
 import { SettingsSheet } from '../components/Settings';
 import { Segmented, Sheet, Spinner, useMediaQuery, useToast } from '../components/ui';
 import { api, ApiError, type LatLng, type PlanResult, type Profile, type Report, type TrafficOverlay } from '../lib/api';
@@ -52,18 +52,20 @@ export default function LiveMap() {
   const [layersOpen, setLayersOpen] = useState(false);
   const [panelHidden, setPanelHidden] = useState(false);
   const [wazeOpen, setWazeOpen] = useState(false);
-  const [overlayIds, setOverlayIds] = useState<string[]>(() => {
+  // Live traffic layers (TomTom / Google) are ON by default; we remember only the ones a user switched off.
+  const [overlaysOff, setOverlaysOff] = useState<string[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem('trt.overlays') ?? '[]') as string[];
+      return JSON.parse(localStorage.getItem('trt.overlaysOff') ?? '[]') as string[];
     } catch {
       return [];
     }
   });
+  const overlayIds = (config?.trafficLayers ?? []).map((o) => o.id).filter((id) => !overlaysOff.includes(id));
   const toggleOverlay = (id: string, on: boolean) =>
-    setOverlayIds((prev) => {
-      const next = on ? [...new Set([...prev, id])] : prev.filter((x) => x !== id);
+    setOverlaysOff((prev) => {
+      const next = on ? prev.filter((x) => x !== id) : [...new Set([...prev, id])];
       try {
-        localStorage.setItem('trt.overlays', JSON.stringify(next));
+        localStorage.setItem('trt.overlaysOff', JSON.stringify(next));
       } catch {
         /* ignore */
       }
@@ -89,8 +91,8 @@ export default function LiveMap() {
   const { fix, error: geoError } = useGeolocation(true);
   const { reports, setReports, flow, predicted } = useLiveMap(bbox);
   const overlays = useMemo<TrafficOverlay[]>(
-    () => (config?.trafficLayers ?? []).filter((o) => overlayIds.includes(o.id)),
-    [config?.trafficLayers, overlayIds],
+    () => (config?.trafficLayers ?? []).filter((o) => !overlaysOff.includes(o.id)),
+    [config?.trafficLayers, overlaysOff],
   );
   const reportList = useMemo(() => [...reports.values()], [reports]);
   const me = fix ? { lat: fix.lat, lng: fix.lng } : null;
@@ -345,7 +347,6 @@ export default function LiveMap() {
                   </ul>
                 )}
               </section>
-              <Credits variant="full" />
             </>
           ) : (
             <DirectionsPanel
@@ -449,6 +450,7 @@ export default function LiveMap() {
       </div>
 
       {(showHeat || overlays.length > 0) && <TrafficLegend live={flow.length} predicted={predicted.length} />}
+      {mode !== 'navigate' && <SiteFooter />}
       {wazeOpen && <WazeSheet center={mapRef.current?.getCenter() ?? config.defaultCenter} onClose={() => setWazeOpen(false)} />}
 
       {geoError && mode === 'navigate' && <div className="banner banner--warn">{t('geoDenied')}</div>}

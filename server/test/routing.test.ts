@@ -224,3 +224,39 @@ test('options are labelled by purpose and carry traffic colours along the whole 
     assert.ok(r.traffic.every((run) => run.live === false), 'no GPS in this test: colours are the hourly pattern, flagged as not live');
   }
 });
+
+test('TomTom live speeds: fetched per road point, cached, and shown as live red/yellow on the route', async () => {
+  const { config } = await import('../src/config.ts');
+  Object.assign(config, { tomtomKey: 'tt-test', tomtomDailyLimit: 100 });
+  const { tomtomSpeeds } = await import('../src/routing/live-sources.ts');
+  let calls = 0;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async () => {
+    calls++;
+    return new Response(JSON.stringify({ flowSegmentData: { currentSpeed: 8, freeFlowSpeed: 40 } }));
+  }) as typeof fetch;
+  try {
+    const g = buildGraph(gridWays(8, { primaryRow: 3 }));
+    const t = new TrafficState();
+    t.attach(g);
+    const plan = planRoutes(g, t, P(0, 0), P(7, 7), { profile: 'motorbike', alternatives: 1, random: () => 0 });
+    const { lookupRoute } = await import('../src/routing/router.ts');
+    const pts = t.samplePoints(lookupRoute(plan.routes[0].id)!.segKeys, 4);
+    assert.ok(pts.length >= 1 && pts.length <= 4);
+    const speeds = await tomtomSpeeds(pts);
+    assert.equal(speeds.size, pts.length);
+    await tomtomSpeeds(pts);
+    assert.equal(calls, pts.length, 'second request served from cache');
+    for (const [k, v] of speeds) t.injectExternal(k, v.current, v.free);
+    t.refresh();
+    const seg = g.segKey.indexOf(pts[0].key);
+    assert.deepEqual(t.levelOf(g, seg), { level: 2, live: true }, '8 of 40 km/h is a live jam');
+    const again = planRoutes(g, t, P(0, 0), P(7, 7), { profile: 'motorbike', alternatives: 1, random: () => 0 });
+    const usedKeys = new Set(lookupRoute(again.routes[0].id)!.segKeys);
+    const stillJammed = pts.filter((p) => usedKeys.has(p.key)).length;
+    assert.ok(stillJammed < pts.length || again.routes[0].traffic.some((r) => r.live && r.l === 2), 'the new plan avoids the jam or shows it in red');
+  } finally {
+    globalThis.fetch = realFetch;
+    Object.assign(config, { tomtomKey: '' });
+  }
+});

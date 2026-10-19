@@ -296,7 +296,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             flow: services.settings.showTraffic ? _services.realtime.flow : null,
             overlays: [
               for (final o in cfg?.trafficLayers ?? const <TrafficOverlayInfo>[])
-                if (services.settings.trafficOverlays.contains(o.id)) o,
+                if (services.settings.trafficOverlayOn(o.id)) o,
             ],
             routes: _mode == MapMode.explore ? const [] : (_plan?.routes ?? const []),
             selectedRoute: _selected,
@@ -834,7 +834,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             for (final o in cfg?.trafficLayers ?? const <TrafficOverlayInfo>[])
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                value: services.settings.trafficOverlays.contains(o.id),
+                value: services.settings.trafficOverlayOn(o.id),
                 title: Text(o.name),
                 subtitle: Text(o.attribution),
                 onChanged: (v) {

@@ -1,6 +1,5 @@
 import { useApp, type TextSize, type ThemeMode } from '../lib/app';
 import { useI18n } from '../lib/i18n';
-import { Credits } from './TopBar';
 import { Segmented, Sheet } from './ui';
 
 export function SettingsSheet({ onClose }: { onClose: () => void }) {
@@ -58,10 +57,6 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
             <p className="hint">{t('dataFresh')}</p>
           </div>
         )}
-        <div className="field">
-          <label>{t('about')}</label>
-          <Credits variant="full" />
-        </div>
       </div>
     </Sheet>
   );

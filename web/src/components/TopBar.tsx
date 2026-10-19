@@ -77,6 +77,18 @@ export function NavTabs() {
 
 export const TEAM = ['Cao Trần Tiến Dũng', 'Trần Lê Diễm Quỳnh', 'Lâm Gia Phú', 'Nguyễn Trần Triệu Lộc', 'Nguyễn Công Phúc Thịnh'];
 
+/** Page footer: one quiet line at the very bottom of the screen with the project credit. */
+export function SiteFooter() {
+  const { t } = useI18n();
+  return (
+    <footer className="site-footer" title={`${t('creditMembers')} ${TEAM.join(', ')}`}>
+      <span>
+        © {t('creditLine')} {t('creditMembers')} {TEAM.join(', ')}.
+      </span>
+    </footer>
+  );
+}
+
 /** Project credit: Group 8, Soft Skills course, semester I final project, 2026/2027. */
 export function Credits({ variant = 'chip' }: { variant?: 'chip' | 'full' }) {
   const { t } = useI18n();

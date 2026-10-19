@@ -112,39 +112,16 @@ class SettingsScreen extends StatelessWidget {
                     },
                   ),
                 ]),
-                _section(context, s.t('about'), [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, shape: BoxShape.circle),
-                        child: const Text('N8', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('© ${s.t('creditLine')}', style: const TextStyle(fontWeight: FontWeight.w600, height: 1.4)),
-                            const SizedBox(height: 6),
-                            Text('${s.t('creditMembers')} ${kTeam.join(' · ')}', style: const TextStyle(height: 1.4)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ]),
                 FutureBuilder<PackageInfo>(
                   future: PackageInfo.fromPlatform(),
                   builder: (_, snap) => Padding(
                     padding: const EdgeInsets.all(12),
+                    // Page footer: version, then the project credit (the only place it appears).
                     child: Text(
-                      'TrackerRT ${snap.data?.version ?? ''} · device ${st.deviceId.substring(0, 8)}',
+                      'TrackerRT ${snap.data?.version ?? ''} · device ${st.deviceId.substring(0, 8)}\n'
+                      '© ${s.t('creditLine')} ${s.t('creditMembers')} ${kTeam.join(', ')}.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12),
+                      style: TextStyle(color: Theme.of(context).hintColor, fontSize: 11.5, height: 1.5),
                     ),
                   ),
                 ),

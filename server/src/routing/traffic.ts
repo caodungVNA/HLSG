@@ -146,6 +146,41 @@ export class TrafficState {
     this.obsDirty = true;
   }
 
+  // ---- live speeds from a third party (TomTom): treated like our own GPS measurements ----
+  private externalByKey = new Map<string, { current: number; free: number; ts: number }>();
+
+  /** Store a live measurement from an external provider for a segment (expires like GPS samples). */
+  injectExternal(key: string, current: number, free: number) {
+    this.externalByKey.set(key, { current, free, ts: Date.now() });
+    this.obsDirty = true;
+  }
+
+  /** Up to `max` sample points along a route, evenly spread, preferring main roads and skipping fresh measurements. */
+  samplePoints(segKeys: string[], max: number): { key: string; lat: number; lng: number }[] {
+    const g = this.graph;
+    if (!g || !segKeys.length) return [];
+    const idx = this.keyIndex(g);
+    const now = Date.now();
+    const candidates = segKeys
+      .map((k) => ({ k, seg: idx.get(k) }))
+      .filter((c): c is { k: string; seg: number } => c.seg !== undefined && g.segLen[c.seg] > 60)
+      .filter((c) => {
+        const ext = this.externalByKey.get(c.k);
+        return !(ext && now - ext.ts < 3 * 60_000);
+      });
+    const main = candidates.filter((c) => g.segClass[c.seg] <= 9);
+    const pool = main.length >= max ? main : candidates;
+    const out: { key: string; lat: number; lng: number }[] = [];
+    const step = Math.max(1, pool.length / max);
+    for (let i = 0; i < pool.length && out.length < max; i += step) {
+      const c = pool[Math.floor(i)];
+      const pts = segPoints(g, c.seg);
+      const [lat, lng] = pts[Math.floor(pts.length / 2)];
+      out.push({ key: c.k, lat, lng });
+    }
+    return out;
+  }
+
   // ---- "normal for this hour": per segment, per hour of the week, learned from every GPS sample ----
   /** segKey -> 168 hourly mean speeds + sample counts */
   private baseline = new Map<string, { s: Float32Array; c: Uint16Array }>();
@@ -201,6 +236,11 @@ export class TrafficState {
    */
   levelOf(g: Graph, seg: number, ts = Date.now()): { level: FlowLevel; live: boolean } {
     const free = baseSpeedKmh(g, seg, 'motorbike') || baseSpeedKmh(g, seg, 'car') || 25;
+    const ext = this.externalByKey.get(g.segKey[seg]);
+    if (ext && ts - ext.ts < 5 * 60_000 && !this.observedByKey.has(g.segKey[seg])) {
+      const r = ext.current / Math.max(1, ext.free);
+      return { level: r < 0.4 ? 2 : r < 0.75 ? 1 : 0, live: true };
+    }
     const obs = this.obsSpeed[seg];
     if (obs > 0) {
       const typical = this.typicalSpeed(g.segKey[seg], ts) ?? free * 0.75;
@@ -259,6 +299,15 @@ export class TrafficState {
         n: Math.round(typical),
         p: pts.map(([la, lo]) => [round5(la), round5(lo)] as [number, number]),
       });
+    }
+    for (const [k, e] of this.externalByKey) {
+      if (now - e.ts > 5 * 60_000 || this.observedByKey.has(k)) continue;
+      const seg = keyIndex.get(k);
+      if (seg === undefined) continue;
+      const pts = segPoints(g, seg);
+      if (bbox && !pts.some(([la, lo]) => la >= bbox.s && la <= bbox.n && lo >= bbox.w && lo <= bbox.e)) continue;
+      const r = e.current / Math.max(1, e.free);
+      out.push({ k, l: r < 0.4 ? 2 : r < 0.75 ? 1 : 0, v: Math.round(e.current), n: Math.round(e.free), p: pts.map(([la, lo]) => [round5(la), round5(lo)] as [number, number]) });
     }
     return out;
   }
@@ -328,6 +377,14 @@ export class TrafficState {
           }
           const seg = keyIndex.get(k);
           if (seg !== undefined && o.samples >= 3) this.obsSpeed[seg] = o.speed;
+        }
+        for (const [k, e] of this.externalByKey) {
+          if (now - e.ts > 5 * 60_000) {
+            this.externalByKey.delete(k);
+            continue;
+          }
+          const seg = keyIndex.get(k);
+          if (seg !== undefined && !this.obsSpeed[seg]) this.obsSpeed[seg] = Math.max(1, e.current);
         }
         this.obsDirty = false;
       }
