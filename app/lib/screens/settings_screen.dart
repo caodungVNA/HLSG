@@ -4,6 +4,10 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../core/services.dart';
 import '../ui/glass.dart';
 import '../ui/theme.dart';
+import 'mod_screen.dart';
+
+/// Project credit: Group 8, Soft Skills course, Semester I final project, 2026/2027.
+const kTeam = ['Cao Trần Tiến Dũng', 'Trần Lê Diễm Quỳnh', 'Lâm Gia Phú', 'Nguyễn Trần Triệu Lộc', 'Nguyễn Công Phúc Thịnh'];
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -21,7 +25,7 @@ class SettingsScreen extends StatelessWidget {
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
+            constraints: const BoxConstraints(maxWidth: 680),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -29,6 +33,20 @@ class SettingsScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(8, 8, 8, 14),
                   child: Text(s.t('settings'), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
                 ),
+                _section(context, s.t('textSize'), [
+                  SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(value: 'md', label: Text(s.t('textMd'))),
+                      ButtonSegment(value: 'lg', label: Text(s.t('textLg'))),
+                      ButtonSegment(value: 'xl', label: Text(s.t('textXl'))),
+                    ],
+                    selected: {st.textSize},
+                    onSelectionChanged: (v) => st.textSize = v.first,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(s.t('textSizeHint'), style: TextStyle(color: Theme.of(context).hintColor)),
+                ]),
                 _section(context, s.t('theme'), [
                   SegmentedButton<ThemeMode>(
                     showSelectedIcon: false,
@@ -39,38 +57,6 @@ class SettingsScreen extends StatelessWidget {
                     ],
                     selected: {st.themeMode},
                     onSelectionChanged: (v) => st.themeMode = v.first,
-                  ),
-                ]),
-                _section(context, s.t('glass'), [
-                  // Live preview over a colourful backdrop so the glass effect is visible while dragging.
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(22),
-                    child: SizedBox(
-                      height: 110,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Positioned.fill(
-                            child: DecoratedBox(
-                              decoration: const BoxDecoration(
-                                gradient: LinearGradient(colors: [Brand.blue, Color(0xFFA855F7), Brand.amber]),
-                              ),
-                              child: CustomPaint(painter: _BlobPainter()),
-                            ),
-                          ),
-                          Glass(
-                            radius: 999,
-                            padding: const EdgeInsets.symmetric(horizontal: 34, vertical: 16),
-                            child: Text(s.vi ? 'Xem trước' : 'Preview', style: const TextStyle(fontWeight: FontWeight.w800)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Slider(value: st.glass, onChanged: (v) => st.glass = v),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [Text(s.t('glassClear')), Text(s.t('glassFrosted'))],
                   ),
                 ]),
                 _section(context, s.t('language'), [
@@ -91,7 +77,8 @@ class SettingsScreen extends StatelessWidget {
                       contentPadding: EdgeInsets.zero,
                       value: st.showTraffic,
                       onChanged: (v) => st.showTraffic = v,
-                      title: Text(s.t('trafficLayer'))),
+                      title: Text(s.t('trafficLive')),
+                      subtitle: Text(s.t('trafficLiveHint'))),
                   SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       value: st.performanceMode,
@@ -99,15 +86,55 @@ class SettingsScreen extends StatelessWidget {
                       title: Text(s.t('performanceMode')),
                       subtitle: Text(s.t('performanceModeHint'))),
                 ]),
+                _section(context, s.t('moderatorArea'), [
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.shield_rounded, color: Brand.blue),
+                    title: Text(s.t('openModerator')),
+                    subtitle: Text(s.t('openModeratorHint')),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => Scaffold(
+                        appBar: AppBar(title: Text(s.t('moderatorArea'))),
+                        body: const ModScreen(),
+                      ),
+                    )),
+                  ),
+                ]),
                 _section(context, s.t('server'), [
                   TextField(
                     controller: serverCtrl,
                     keyboardType: TextInputType.url,
-                    decoration: const InputDecoration(hintText: 'https://map.example.com'),
+                    decoration: const InputDecoration(hintText: 'https://trackerrt.n2.tinhgon.xyz'),
                     onSubmitted: (v) async {
                       st.apiUrl = v;
                       await services.loadConfig();
                     },
+                  ),
+                ]),
+                _section(context, s.t('about'), [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, shape: BoxShape.circle),
+                        child: const Text('N8', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('© ${s.t('creditLine')}', style: const TextStyle(fontWeight: FontWeight.w600, height: 1.4)),
+                            const SizedBox(height: 6),
+                            Text('${s.t('creditMembers')} ${kTeam.join(' · ')}', style: const TextStyle(height: 1.4)),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ]),
                 FutureBuilder<PackageInfo>(
@@ -132,32 +159,16 @@ class SettingsScreen extends StatelessWidget {
   Widget _section(BuildContext context, String title, List<Widget> children) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Glass(
-          radius: 26,
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(title.toUpperCase(),
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: Theme.of(context).hintColor)),
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: Theme.of(context).hintColor)),
               const SizedBox(height: 10),
               ...children,
             ],
           ),
         ),
       );
-}
-
-class _BlobPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawCircle(Offset(size.width * 0.2, size.height * 0.3), size.height * 0.35, Paint()..color = const Color(0xFFFF5F6D));
-    canvas.drawCircle(Offset(size.width * 0.78, size.height * 0.75), size.height * 0.4, Paint()..color = Brand.mint);
-    final p = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 4;
-    canvas.drawLine(Offset(size.width * 0.45, size.height), Offset(size.width * 0.62, 0), p);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

@@ -64,10 +64,21 @@ class AppSettings extends ChangeNotifier {
 
   S get s => S(lang);
 
-  /// 0 = crystal clear glass, 1 = fully frosted.
-  double get glass => _prefs.getDouble('glass') ?? 0.45;
-  set glass(double v) {
-    _prefs.setDouble('glass', v.clamp(0, 1));
+  /// UI text size: 'md' (normal), 'lg' (default, larger than platform default), 'xl'. Scales text, not the map.
+  String get textSize => switch (_prefs.getString('textSize')) { 'md' => 'md', 'xl' => 'xl', _ => 'lg' };
+  set textSize(String v) {
+    _prefs.setString('textSize', v);
+    notifyListeners();
+  }
+
+  double get textScale => switch (textSize) { 'md' => 1.0, 'xl' => 1.3, _ => 1.15 };
+
+  /// Third-party live traffic overlays the user switched on (Google / TomTom), by id.
+  List<String> get trafficOverlays => _prefs.getStringList('trafficOverlays') ?? const [];
+  void setTrafficOverlay(String id, bool on) {
+    final next = {...trafficOverlays};
+    on ? next.add(id) : next.remove(id);
+    _prefs.setStringList('trafficOverlays', next.toList());
     notifyListeners();
   }
 

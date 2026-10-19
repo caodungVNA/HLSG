@@ -75,6 +75,8 @@ export const config = {
 
   mapboxToken: env('MAPBOX_TOKEN'),
   googleMapsKey: env('GOOGLE_MAPS_KEY'),
+  /** TomTom Traffic Flow tiles (live congestion colours). Free developer tier available at developer.tomtom.com. */
+  tomtomKey: env('TOMTOM_API_KEY'),
   goongApiKey: env('GOONG_API_KEY'),
   goongTileUrl: env('GOONG_TILE_URL'),
   map4dKey: env('MAP4D_KEY'),

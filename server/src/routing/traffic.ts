@@ -1,7 +1,7 @@
 import { config } from '../config.js';
 import { haversine } from '../geo.js';
 import { REPORT_TYPES, type Report } from '../types.js';
-import { CLASS_CAPACITY, segmentsNear, snap, type Graph } from './graph.js';
+import { baseSpeedKmh, CLASS_CAPACITY, segmentsNear, segPoints, snap, type Graph } from './graph.js';
 
 interface LivePos {
   lat: number;
@@ -35,6 +35,41 @@ export interface HeatCell {
   avgSpeed: number;
   jam: boolean;
 }
+
+/** 0 = flowing (green), 1 = slower than usual for this hour (yellow), 2 = congested (red). */
+export type FlowLevel = 0 | 1 | 2;
+
+export interface FlowSegment {
+  /** stable segment key */
+  k: string;
+  l: FlowLevel;
+  /** measured speed, km/h */
+  v: number;
+  /** what is normal on this road at this hour of the week, km/h */
+  n: number;
+  /** polyline [lat, lng][] (5 decimals) */
+  p: [number, number][];
+}
+
+/** Hour of the week in Vietnam time (UTC+7), 0 = Monday 00:00. */
+export function hourOfWeek(ts = Date.now()): number {
+  const d = new Date(ts + 7 * 3_600_000);
+  return ((d.getUTCDay() + 6) % 7) * 24 + d.getUTCHours();
+}
+
+/**
+ * Colour rule shared with the clients' legend.
+ * Red: crawling (< 8 km/h) or under 40 % of free flow. Yellow: clearly slower than what is normal on this road
+ * at this hour (< 80 %), or under 65 % of free flow. Green otherwise.
+ */
+export function flowLevel(speed: number, freeFlow: number, typical: number): FlowLevel {
+  if (speed < 8 || speed < 0.4 * freeFlow) return 2;
+  if (speed < 0.8 * typical || speed < 0.65 * freeFlow) return 1;
+  return 0;
+}
+
+const BASELINE_MIN_SAMPLES = 5;
+const round5 = (x: number) => Math.round(x * 1e5) / 1e5;
 
 /**
  * Live, in-memory traffic picture. Nothing here is persisted: positions are anonymous and expire quickly.
@@ -84,7 +119,77 @@ export class TrafficState {
     } else {
       this.observedByKey.set(key, { speed: speedKmh, ts: now, samples: 1 });
     }
+    this.learnBaseline(key, speedKmh, now);
     this.obsDirty = true;
+  }
+
+  // ---- "normal for this hour": per segment, per hour of the week, learned from every GPS sample ----
+  /** segKey -> 168 hourly mean speeds + sample counts */
+  private baseline = new Map<string, { s: Float32Array; c: Uint16Array }>();
+  baselineDirty = false;
+
+  private learnBaseline(key: string, speedKmh: number, now: number) {
+    let b = this.baseline.get(key);
+    if (!b) this.baseline.set(key, (b = { s: new Float32Array(168), c: new Uint16Array(168) }));
+    const h = hourOfWeek(now);
+    const n = Math.min(b.c[h] + 1, 500); // capped running mean: adapts slowly as roads change
+    b.s[h] += (speedKmh - b.s[h]) / n;
+    b.c[h] = n;
+    this.baselineDirty = true;
+  }
+
+  /** Normal speed on this segment at this hour (learned), or null when there is not enough history yet. */
+  typicalSpeed(key: string, now = Date.now()): number | null {
+    const b = this.baseline.get(key);
+    const h = hourOfWeek(now);
+    return b && b.c[h] >= BASELINE_MIN_SAMPLES ? b.s[h] : null;
+  }
+
+  exportBaseline(): Record<string, [number, number, number][]> {
+    const out: Record<string, [number, number, number][]> = {};
+    for (const [k, b] of this.baseline) {
+      const rows: [number, number, number][] = [];
+      for (let h = 0; h < 168; h++) if (b.c[h]) rows.push([h, Math.round(b.s[h] * 10) / 10, b.c[h]]);
+      if (rows.length) out[k] = rows;
+    }
+    return out;
+  }
+
+  importBaseline(data: Record<string, [number, number, number][]>) {
+    for (const [k, rows] of Object.entries(data)) {
+      const b = { s: new Float32Array(168), c: new Uint16Array(168) };
+      for (const [h, s, c] of rows) if (h >= 0 && h < 168) ((b.s[h] = s), (b.c[h] = c));
+      this.baseline.set(k, b);
+    }
+  }
+
+  /**
+   * Road segments with live measurements, coloured green / yellow / red. Only segments that real users drove in
+   * the last few minutes are returned – no guessing.
+   */
+  flowSegments(bbox?: { s: number; w: number; n: number; e: number }): FlowSegment[] {
+    const g = this.graph;
+    if (!g) return [];
+    const keyIndex = this.keyIndex(g);
+    const now = Date.now();
+    const out: FlowSegment[] = [];
+    for (const [k, o] of this.observedByKey) {
+      if (now - o.ts > OBS_FRESH_MS || o.samples < 2) continue;
+      const seg = keyIndex.get(k);
+      if (seg === undefined) continue;
+      const pts = segPoints(g, seg);
+      if (bbox && !pts.some(([la, lo]) => la >= bbox.s && la <= bbox.n && lo >= bbox.w && lo <= bbox.e)) continue;
+      const free = baseSpeedKmh(g, seg, 'motorbike') || baseSpeedKmh(g, seg, 'car') || 25;
+      const typical = this.typicalSpeed(k, now) ?? free * 0.75;
+      out.push({
+        k,
+        l: flowLevel(o.speed, free, typical),
+        v: Math.round(o.speed),
+        n: Math.round(typical),
+        p: pts.map(([la, lo]) => [round5(la), round5(lo)] as [number, number]),
+      });
+    }
+    return out;
   }
 
   removeDevice(deviceId: string) {

@@ -105,7 +105,18 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
    | `OWNER_USERNAME` | tên đăng nhập của owner |
    | `OWNER_PASSWORD_HASH` | dòng `scrypt:32768:8:1:...` từ `npm run admin -- hash` (**chỉ bản băm**, không bao giờ dán mật khẩu; dạng dấu `:` để trang quản trị không “ăn” ký tự `$`) |
    | `MAX_MODERATORS` | `4` |
-   | `PRELOAD_BBOX` | `off` (đã mặc định trong nhánh `deploy`: tải đồ thị đường theo nhu cầu, khởi động nhẹ) |
+   | `ANTHROPIC_MODEL` / `ANTHROPIC_VERIFIER_MODEL` | tiết kiệm: `claude-haiku-5-5` cho lượt duyệt, `claude-sonnet-5-5` cho lượt kiểm chứng |
+   | `GOOGLE_MAPS_KEY` | (tuỳ chọn) Google Map Tiles API: bản đồ + ảnh vệ tinh Google + lớp giao thông trực tiếp |
+   | `TOMTOM_API_KEY` | (tuỳ chọn) lớp giao thông trực tiếp TomTom (có gói miễn phí) |
+
+   Dữ liệu đường của toàn thành phố đã được đóng gói sẵn trong nhánh `deploy` (CI build từ bản OSM Geofabrik mỗi lần
+   push), nên chỉ đường chạy ngay, không phụ thuộc máy chủ Overpass công cộng.
+
+   **Màu giao thông** (xanh / vàng / đỏ) được tính từ GPS ẩn danh của người dùng TrackerRT: đỏ = kẹt (< 8 km/h hoặc
+   < 40 % tốc độ thông thoáng), vàng = chậm hơn mức bình thường *của chính đoạn đường đó trong khung giờ này* (máy chủ
+   tự học theo từng giờ trong tuần, lưu ở `traffic-baseline.json`), xanh = thông thoáng. Google / TomTom (khi có key)
+   hiển thị thêm giao thông trực tiếp của họ. Waze không có API công khai (chỉ cấp cho đối tác *Waze for Cities*), nên
+   app mở bản đồ Waze Live Map chính thức.
 
    Mật khẩu có ký tự đặc biệt phải URL-encode (`@` → `%40`, `:` → `%3A`, `/` → `%2F`).
 4. **Tên miền**: Vibe Host cấp sẵn `https://trackerrt.n2.tinhgon.xyz` (HTTPS). Muốn dùng tên miền riêng thì gắn vào website và bật **SSL/HTTPS** của MatBao (Let's Encrypt). Nếu proxy của MatBao không gửi

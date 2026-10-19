@@ -13,13 +13,13 @@ import {
   ReportGlyph,
   TYPE_COLOR,
 } from '../components/Icons';
-import { MapView, type MapViewHandle } from '../components/MapView';
+import { FLOW_COLORS, MapView, type MapViewHandle } from '../components/MapView';
 import { ReportDetail } from '../components/ReportDetail';
 import { ReportForm } from '../components/ReportForm';
 import { SearchBox } from '../components/SearchBox';
-import { Brand, LiveBadge, NavTabs, Prefs } from '../components/TopBar';
+import { Brand, Credits, LiveBadge, NavTabs, Prefs } from '../components/TopBar';
 import { Segmented, Sheet, Spinner, useMediaQuery, useToast } from '../components/ui';
-import { api, ApiError, type LatLng, type PlanResult, type Profile, type Report } from '../lib/api';
+import { api, ApiError, type LatLng, type PlanResult, type Profile, type Report, type TrafficOverlay } from '../lib/api';
 import { useApp } from '../lib/app';
 import { fmtAgo, fmtClock, fmtDistance, fmtDuration, haversine } from '../lib/format';
 import { getOnce, useGeolocation } from '../lib/geo';
@@ -34,7 +34,7 @@ type Endpoint = { text: string; pos: LatLng | null; isMe?: boolean };
 export default function LiveMap() {
   const { t, lang } = useI18n();
   const toast = useToast();
-  const { config, provider, setProviderId } = useApp();
+  const { config, provider } = useApp();
   const narrow = useMediaQuery('(max-width: 899px)');
   const mapRef = useRef<MapViewHandle>(null);
 
@@ -44,6 +44,25 @@ export default function LiveMap() {
   const [follow, setFollow] = useState(false);
   const [showHeat, setShowHeat] = useState(true);
   const [layersOpen, setLayersOpen] = useState(false);
+  const [panelHidden, setPanelHidden] = useState(false);
+  const [wazeOpen, setWazeOpen] = useState(false);
+  const [overlayIds, setOverlayIds] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('trt.overlays') ?? '[]') as string[];
+    } catch {
+      return [];
+    }
+  });
+  const toggleOverlay = (id: string, on: boolean) =>
+    setOverlayIds((prev) => {
+      const next = on ? [...new Set([...prev, id])] : prev.filter((x) => x !== id);
+      try {
+        localStorage.setItem('trt.overlays', JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
   const [voice, setVoice] = useState(true);
 
   const [query, setQuery] = useState('');
@@ -62,7 +81,11 @@ export default function LiveMap() {
   const [ctxMenu, setCtxMenu] = useState<{ p: LatLng; x: number; y: number } | null>(null);
 
   const { fix, error: geoError } = useGeolocation(true);
-  const { reports, setReports, heat } = useLiveMap(bbox);
+  const { reports, setReports, flow } = useLiveMap(bbox);
+  const overlays = useMemo<TrafficOverlay[]>(
+    () => (config?.trafficLayers ?? []).filter((o) => overlayIds.includes(o.id)),
+    [config?.trafficLayers, overlayIds],
+  );
   const reportList = useMemo(() => [...reports.values()], [reports]);
   const me = fix ? { lat: fix.lat, lng: fix.lng } : null;
 
@@ -223,14 +246,14 @@ export default function LiveMap() {
     : null;
 
   return (
-    <div className={`screen mode-${mode} ${sheetOpen ? 'sheet-open' : ''}`}>
+    <div className={`screen mode-${mode} ${sheetOpen ? 'sheet-open' : ''} ${panelHidden && !narrow ? 'panel-hidden' : ''}`}>
       <MapView
         ref={mapRef}
         provider={provider}
         initial={config.defaultCenter}
         reports={reportList}
-        heat={heat}
-        showHeat={showHeat}
+        flow={showHeat ? flow : []}
+        overlays={overlays}
         routes={mode === 'explore' ? [] : plan?.routes ?? []}
         selectedRoute={selected}
         navigating={mode === 'navigate'}
@@ -259,6 +282,17 @@ export default function LiveMap() {
             <Prefs />
           </div>
         </header>
+      )}
+
+      {mode !== 'navigate' && !narrow && (
+        <button
+          className="panel-toggle"
+          onClick={() => setPanelHidden((h) => !h)}
+          aria-label={panelHidden ? t('showPanel') : t('hidePanel')}
+          title={panelHidden ? t('showPanel') : t('hidePanel')}
+        >
+          {panelHidden ? '›' : '‹'}
+        </button>
       )}
 
       {mode !== 'navigate' && (
@@ -317,6 +351,7 @@ export default function LiveMap() {
                   </ul>
                 )}
               </section>
+              {narrow && <Credits variant="full" />}
             </>
           ) : (
             <DirectionsPanel
@@ -391,20 +426,16 @@ export default function LiveMap() {
             <IconLayers />
           </button>
           {layersOpen && (
-            <div className="popover popover--layers">
-              <h4>{t('mapProvider')}</h4>
-              {config.providers.map((p) => (
-                <label key={p.id} className="radio-row">
-                  <input type="radio" name="prov" checked={provider?.id === p.id} onChange={() => setProviderId(p.id)} />
-                  <span>{p.name}</span>
-                </label>
-              ))}
-              <h4>{t('layers')}</h4>
-              <label className="radio-row">
-                <input type="checkbox" checked={showHeat} onChange={(e) => setShowHeat(e.target.checked)} />
-                <span>{t('trafficLayer')}</span>
-              </label>
-            </div>
+            <LayersPopover
+              showFlow={showHeat}
+              onShowFlow={setShowHeat}
+              overlayIds={overlayIds}
+              onOverlay={toggleOverlay}
+              onWaze={() => {
+                setLayersOpen(false);
+                setWazeOpen(true);
+              }}
+            />
           )}
           <button className={`fab ${follow ? 'is-on' : ''}`} onClick={locate} aria-label={t('locate')} title={t('locate')}>
             <IconLocate />
@@ -432,6 +463,10 @@ export default function LiveMap() {
           <span>{t('report')}</span>
         </button>
       </div>
+
+      {mode !== 'navigate' && (showHeat || overlays.length > 0) && <TrafficLegend live={flow.length} />}
+      {mode !== 'navigate' && !narrow && <Credits />}
+      {wazeOpen && <WazeSheet center={mapRef.current?.getCenter() ?? config.defaultCenter} onClose={() => setWazeOpen(false)} />}
 
       {geoError && mode === 'navigate' && <div className="banner banner--warn">{t('geoDenied')}</div>}
 
@@ -630,6 +665,108 @@ function DirectionsPanel(props: {
         </>
       )}
     </div>
+  );
+}
+
+function LayersPopover(props: {
+  showFlow: boolean;
+  onShowFlow: (v: boolean) => void;
+  overlayIds: string[];
+  onOverlay: (id: string, on: boolean) => void;
+  onWaze: () => void;
+}) {
+  const { t } = useI18n();
+  const { config, provider, setProviderId, theme } = useApp();
+  if (!config) return null;
+  const satellites = config.providers.filter((p) => p.kind === 'satellite');
+  const maps = config.providers.filter((p) => p.kind !== 'satellite');
+  const isSat = provider?.kind === 'satellite';
+  const defaultMap = maps.find((p) => p.id === (theme === 'dark' ? 'osm-dark' : 'osm')) ?? maps[0];
+  return (
+    <div className="popover popover--layers" role="dialog" aria-label={t('layers')}>
+      <h4>{t('mapType')}</h4>
+      <div className="maptype">
+        <button className={`maptype__opt maptype__opt--map ${!isSat ? 'is-on' : ''}`} onClick={() => isSat && defaultMap && setProviderId(defaultMap.id)}>
+          <span className="maptype__thumb" aria-hidden="true" />
+          {t('mapTypeMap')}
+        </button>
+        {satellites.length > 0 && (
+          <button
+            className={`maptype__opt maptype__opt--sat ${isSat ? 'is-on' : ''}`}
+            // The last satellite provider is the best one configured (Google > Mapbox > Esri).
+            onClick={() => !isSat && setProviderId(satellites[satellites.length - 1].id)}
+          >
+            <span className="maptype__thumb" aria-hidden="true" />
+            {t('mapTypeSatellite')}
+          </button>
+        )}
+      </div>
+      <select aria-label={t('mapProvider')} value={provider?.id} onChange={(e) => setProviderId(e.target.value)}>
+        {config.providers.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
+        ))}
+      </select>
+      <h4>{t('trafficLayers')}</h4>
+      <label className="switch-row">
+        <input type="checkbox" checked={props.showFlow} onChange={(e) => props.onShowFlow(e.target.checked)} />
+        <span>
+          <b>{t('trafficLive')}</b>
+          <small>{t('trafficLiveHint')}</small>
+        </span>
+      </label>
+      {(config.trafficLayers ?? []).map((o) => (
+        <label key={o.id} className="switch-row">
+          <input type="checkbox" checked={props.overlayIds.includes(o.id)} onChange={(e) => props.onOverlay(o.id, e.target.checked)} />
+          <span>
+            <b>{o.name}</b>
+            <small>{o.attribution}</small>
+          </span>
+        </label>
+      ))}
+      {(config.trafficLayers ?? []).length === 0 && <p className="hint">{t('trafficProvidersHint')}</p>}
+      {config.wazeEmbed && (
+        <button className="btn btn--ghost btn--block" onClick={props.onWaze}>
+          {t('openWaze')}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function TrafficLegend({ live }: { live: number }) {
+  const { t } = useI18n();
+  return (
+    <div className="legend" aria-label={t('trafficLayers')}>
+      <span>
+        <i style={{ background: FLOW_COLORS[0] }} />
+        {t('flowGreen')}
+      </span>
+      <span>
+        <i style={{ background: FLOW_COLORS[1] }} />
+        {t('flowYellow')}
+      </span>
+      <span>
+        <i style={{ background: FLOW_COLORS[2] }} />
+        {t('flowRed')}
+      </span>
+      {live === 0 && <small>{t('flowNoData')}</small>}
+    </div>
+  );
+}
+
+/** Waze has no public traffic API; its official Live Map embed shows Waze traffic and incidents. */
+function WazeSheet({ center, onClose }: { center: LatLng; onClose: () => void }) {
+  const { t } = useI18n();
+  const src = `https://embed.waze.com/iframe?zoom=14&lat=${center.lat.toFixed(5)}&lon=${center.lng.toFixed(5)}&ct=livemap`;
+  return (
+    <Sheet title={t('wazeTitle')} onClose={onClose} wide>
+      <div className="waze">
+        <iframe title="Waze Live Map" src={src} loading="lazy" referrerPolicy="no-referrer" allow="geolocation" />
+        <p className="hint">{t('wazeHint')}</p>
+      </div>
+    </Sheet>
   );
 }
 

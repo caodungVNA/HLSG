@@ -2,7 +2,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { LatLng, PlannedRoute, Report, ReportType, TileProvider } from '../lib/api';
+import type { FlowSegment, LatLng, PlannedRoute, Report, ReportType, TileProvider, TrafficOverlay } from '../lib/api';
 import { useApp } from '../lib/app';
 import { ReportGlyph, TYPE_COLOR } from './Icons';
 
@@ -28,6 +28,10 @@ interface Props {
   pendingReports?: Report[];
   heat?: HeatCell[];
   showHeat?: boolean;
+  /** road segments coloured from live GPS (green / yellow / red) */
+  flow?: FlowSegment[];
+  /** third-party live traffic overlays to draw (Google, TomTom) */
+  overlays?: TrafficOverlay[];
   routes?: PlannedRoute[];
   selectedRoute?: number;
   navigating?: boolean;
@@ -75,16 +79,21 @@ const userIcon = (heading: number | null) =>
     iconAnchor: [22, 22],
   });
 
+export const FLOW_COLORS = ['#16a34a', '#f59e0b', '#dc2626'] as const;
+const MAX_ZOOM = 21;
+
 const heatColor = (c: HeatCell) => (c.jam ? '#ef4444' : c.avgSpeed < 12 ? '#f97316' : c.avgSpeed < 25 ? '#eab308' : '#22c55e');
 
 export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, ref) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
-  const base = useRef<L.TileLayer | null>(null);
+  const base = useRef<L.TileLayer[]>([]);
+  const overlayLayers = useRef<L.TileLayer[]>([]);
   const layers = useRef({
     reports: L.layerGroup(),
     pending: L.layerGroup(),
     heat: L.layerGroup(),
+    flow: L.layerGroup(),
     routes: L.layerGroup(),
     user: L.layerGroup(),
     endpoints: L.layerGroup(),
@@ -123,9 +132,14 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
       attributionControl: true,
       preferCanvas: true,
       zoomSnap: 0.5,
+      zoomDelta: 1,
+      wheelPxPerZoomLevel: 80,
+      maxZoom: MAX_ZOOM,
       worldCopyJump: true,
     }).setView([props.initial.lat, props.initial.lng], props.initial.zoom);
-    L.control.zoom({ position: 'bottomright' }).addTo(m);
+    L.control.zoom({ position: 'topright', zoomInTitle: '+', zoomOutTitle: '−' }).addTo(m);
+    // Traffic colours sit above the base map and its labels, below markers and routes.
+    m.createPane('overlay').style.zIndex = '350';
     Object.values(layers.current).forEach((l) => l.addTo(m));
     const emitMove = () => {
       const b = m.getBounds();
@@ -181,20 +195,27 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
     const m = map.current;
     const p = props.provider;
     if (!m || !p) return;
-    base.current?.remove();
-    base.current = L.tileLayer(p.url, {
+    base.current.forEach((l) => l.remove());
+    // Zoom past the provider's last level by scaling its sharpest tiles (no grey squares when zoomed in close).
+    const main = L.tileLayer(p.url, {
       attribution: p.attribution,
-      maxZoom: p.maxZoom,
+      maxNativeZoom: p.maxZoom,
+      maxZoom: MAX_ZOOM,
       subdomains: p.subdomains ?? 'abc',
       tileSize: p.tileSize ?? 256,
       zoomOffset: p.zoomOffset ?? 0,
-      detectRetina: !p.tileSize,
+      detectRetina: !p.tileSize && p.kind !== 'satellite',
       updateWhenIdle: false,
       keepBuffer: 4,
       crossOrigin: true,
       className: p.dark ? 'tiles-dark' : '',
     }).addTo(m);
-    base.current.bringToBack();
+    main.bringToBack();
+    // Street names and road lines over satellite imagery.
+    const labels = (p.labels ?? []).map((url) =>
+      L.tileLayer(url, { maxNativeZoom: Math.min(p.maxZoom, 19), maxZoom: MAX_ZOOM, crossOrigin: true, updateWhenIdle: false }).addTo(m),
+    );
+    base.current = [main, ...labels];
   }, [props.provider]);
 
   // Reports: keyed diff instead of clear-and-redraw, so realtime updates only touch what changed
@@ -248,6 +269,37 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
       }).addTo(g);
     }
   }, [props.heat, props.showHeat]);
+
+  // Third-party live traffic overlays (Google / TomTom), transparent tiles above the base map.
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    overlayLayers.current.forEach((l) => l.remove());
+    overlayLayers.current = (props.overlays ?? []).map((o) =>
+      L.tileLayer(o.url, {
+        pane: 'overlay',
+        attribution: o.attribution,
+        maxNativeZoom: Math.min(o.maxZoom, 20),
+        maxZoom: MAX_ZOOM,
+        opacity: o.opacity ?? 1,
+        crossOrigin: true,
+        updateWhenIdle: false,
+      }).addTo(m),
+    );
+  }, [props.overlays]);
+
+  // Roads coloured from live GPS: a light casing keeps green/yellow/red readable on any base map.
+  useEffect(() => {
+    const g = layers.current.flow;
+    g.clearLayers();
+    const segs = props.flow ?? [];
+    // Two passes: every casing first, then every colour, so neighbouring segments join into one continuous line.
+    for (const f of segs) L.polyline(f.p, { color: '#ffffff', weight: 9, opacity: 0.8, lineCap: 'round', lineJoin: 'round', interactive: false, pane: 'overlay' }).addTo(g);
+    for (const f of segs)
+      L.polyline(f.p, { color: FLOW_COLORS[f.l], weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round', pane: 'overlay' })
+        .bindTooltip(`${f.v} km/h`, { sticky: true, direction: 'top' })
+        .addTo(g);
+  }, [props.flow]);
 
   // Routes: unselected alternatives first, selected on top with a casing for contrast on any basemap.
   useEffect(() => {

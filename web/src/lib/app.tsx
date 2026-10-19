@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { api, type AppConfig, type TileProvider } from './api';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
+export type TextSize = 'md' | 'lg' | 'xl';
+const TEXT_SCALE: Record<TextSize, number> = { md: 1, lg: 1.15, xl: 1.3 };
 type Theme = 'light' | 'dark';
 
 interface AppCtx {
@@ -13,9 +15,9 @@ interface AppCtx {
   themeMode: ThemeMode;
   setThemeMode: (m: ThemeMode) => void;
   setTheme: (t: Theme) => void;
-  /** 0 = crystal clear glass, 1 = fully frosted/opaque */
-  glass: number;
-  setGlass: (v: number) => void;
+  /** UI text/control size (map itself is not scaled) */
+  textSize: TextSize;
+  setTextSize: (v: TextSize) => void;
 }
 
 const Ctx = createContext<AppCtx | null>(null);
@@ -46,9 +48,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return s === 'light' || s === 'dark' ? s : 'system';
   });
   const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
-  const [glass, setGlassState] = useState(() => {
-    const v = Number(read('trt.glass'));
-    return Number.isFinite(v) && read('trt.glass') !== null ? Math.min(1, Math.max(0, v)) : 0.45;
+  const [textSize, setTextSizeState] = useState<TextSize>(() => {
+    const v = read('trt.textSize');
+    return v === 'md' || v === 'xl' ? v : 'lg';
   });
 
   useEffect(() => {
@@ -88,15 +90,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#070c16' : '#eef1f7');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0f1623' : '#ffffff');
   }, [theme]);
 
   useEffect(() => {
-    const s = document.documentElement.style;
-    // Map slider (0..1) to glass alpha and blur. Clearer glass blurs more to keep text legible.
-    s.setProperty('--glass-alpha', (0.12 + glass * 0.8).toFixed(3));
-    s.setProperty('--glass-blur', `${Math.round(30 - glass * 14)}px`);
-  }, [glass]);
+    document.documentElement.style.setProperty('--ui-scale', String(TEXT_SCALE[textSize]));
+  }, [textSize]);
 
   const value = useMemo<AppCtx>(() => {
     const providers = config?.providers ?? [];
@@ -120,13 +119,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setThemeModeState(t);
         write('trt.theme', t);
       },
-      glass,
-      setGlass: (v) => {
-        setGlassState(v);
-        write('trt.glass', String(v));
+      textSize,
+      setTextSize: (v) => {
+        setTextSizeState(v);
+        write('trt.textSize', v);
       },
     };
-  }, [config, configError, providerId, theme, themeMode, glass]);
+  }, [config, configError, providerId, theme, themeMode, textSize]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

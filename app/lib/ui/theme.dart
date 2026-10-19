@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 
 class Brand {
-  static const ink = Color(0xFF0B1220);
-  static const amber = Color(0xFFFFB020);
-  static const amberInk = Color(0xFF2B1B00);
-  static const mint = Color(0xFF2EE6A6);
-  static const blue = Color(0xFF2563EB);
-  static const ok = Color(0xFF12A150);
-  static const danger = Color(0xFFE5484D);
-  static const warn = Color(0xFFF59E0B);
+  static const ink = Color(0xFF0F172A);
+  static const amber = Color(0xFFF59E0B);
+  static const amberInk = Color(0xFF241500);
+  static const mint = Color(0xFF10B981);
+  static const blue = Color(0xFF1A56DB);
+  static const blueDark = Color(0xFF5B8CFF);
+  static const ok = Color(0xFF15803D);
+  static const danger = Color(0xFFDC2626);
+  static const warn = Color(0xFFD97706);
 
   static const typeColors = <String, Color>{
     'construction': Color(0xFFF59E0B),
@@ -55,36 +56,43 @@ ThemeData buildTheme(Brightness b) {
   final scheme = ColorScheme.fromSeed(
     seedColor: Brand.blue,
     brightness: b,
-    surface: dark ? const Color(0xFF111A2B) : Colors.white,
-    primary: dark ? Brand.amber : Brand.ink,
-    onPrimary: dark ? Brand.amberInk : Colors.white,
+    surface: dark ? const Color(0xFF141C28) : Colors.white,
+    primary: dark ? Brand.blueDark : Brand.blue,
+    onPrimary: Colors.white,
     secondary: Brand.amber,
   );
   return ThemeData(
     useMaterial3: true,
     brightness: b,
     colorScheme: scheme,
-    scaffoldBackgroundColor: dark ? const Color(0xFF070C16) : const Color(0xFFEEF1F7),
+    scaffoldBackgroundColor: dark ? const Color(0xFF0B111B) : const Color(0xFFF4F6F9),
     fontFamily: null, // platform default; Vietnamese diacritics render correctly with system fonts
     visualDensity: VisualDensity.standard,
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        shape: const StadiumBorder(),
-        minimumSize: const Size(48, 48),
-        textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        minimumSize: const Size(52, 52),
+        textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(shape: const StadiumBorder(), minimumSize: const Size(44, 44)),
+      style:
+          OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), minimumSize: const Size(48, 48)),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: dark ? Colors.white.withValues(alpha: 0.06) : Colors.white.withValues(alpha: 0.7),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      fillColor: dark ? const Color(0xFF1A2433) : Colors.white,
+      border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: dark ? const Color(0xFF34435A) : const Color(0xFFCBD3DD))),
+      enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: dark ? const Color(0xFF34435A) : const Color(0xFFCBD3DD))),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
-      style: ButtonStyle(shape: WidgetStateProperty.all(const StadiumBorder())),
+      style: ButtonStyle(
+        shape: WidgetStateProperty.all(RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+        minimumSize: WidgetStateProperty.all(const Size(48, 48)),
+      ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,

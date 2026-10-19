@@ -16,7 +16,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import zlib from 'node:zlib';
 import { config } from '../config.js';
-import { REGION } from '../region.js';
+import { boxTouchesRegion, REGION } from '../region.js';
 import { accessFromTags, HW_INDEX, onewayFromTags, parseMaxspeed, type WayRec } from '../routing/graph.js';
 import { tileKey } from '../routing/store.js';
 
@@ -91,13 +91,21 @@ async function build(input: string, outDir: string) {
   }
   fs.mkdirSync(outDir, { recursive: true });
   let bytes = 0;
+  let skipped = 0;
   for (const [k, list] of tiles) {
+    // The extract is a rectangle; only tiles that overlap the city boundary are shipped (others fall back to Overpass).
+    const [ty, tx] = k.split('_').map(Number);
+    if (!boxTouchesRegion({ s: ty * deg, w: tx * deg, n: (ty + 1) * deg, e: (tx + 1) * deg })) {
+      tiles.delete(k);
+      skipped++;
+      continue;
+    }
     const gz = zlib.gzipSync(JSON.stringify(list), { level: 9 });
     fs.writeFileSync(path.join(outDir, `tile_${k}_${deg}.json.gz`), gz);
     bytes += gz.length;
   }
   fs.writeFileSync(path.join(outDir, 'SEED.json'), JSON.stringify({ builtAt: new Date().toISOString(), ways, tiles: tiles.size, deg }));
-  console.log(`[graph-seed] ${ways} routable ways -> ${tiles.size} tiles, ${(bytes / 1024 / 1024).toFixed(1)} MB gzip in ${outDir}`);
+  console.log(`[graph-seed] ${ways} routable ways -> ${tiles.size} tiles (${skipped} outside the city skipped), ${(bytes / 1024 / 1024).toFixed(1)} MB gzip in ${outDir}`);
 }
 
 const args = process.argv.slice(2);

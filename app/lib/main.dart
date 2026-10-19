@@ -8,7 +8,6 @@ import 'core/services.dart';
 import 'core/settings.dart';
 import 'screens/editor_screen.dart';
 import 'screens/live_map_screen.dart';
-import 'screens/mod_screen.dart';
 import 'screens/settings_screen.dart';
 import 'ui/glass.dart';
 import 'ui/theme.dart';
@@ -48,8 +47,14 @@ class TrackerApp extends StatelessWidget {
               GlobalWidgetsLocalizations.delegate,
               GlobalCupertinoLocalizations.delegate,
             ],
-            // One shared blur pass for all liquid-glass surfaces (see Glass / BackdropFilter.grouped).
-            builder: (context, child) => BackdropGroup(child: child ?? const SizedBox.shrink()),
+            // Settings → Text size scales all text on top of the platform setting (the map itself is unaffected).
+            builder: (context, child) {
+              final mq = MediaQuery.of(context);
+              return MediaQuery(
+                data: mq.copyWith(textScaler: TextScaler.linear((mq.textScaler.scale(1) * st.textScale).clamp(1.0, 2.0))),
+                child: child ?? const SizedBox.shrink(),
+              );
+            },
             home: const HomeShell(),
           );
         }),
@@ -58,7 +63,7 @@ class TrackerApp extends StatelessWidget {
   }
 }
 
-/// Map-first shell: screens under a floating liquid-glass pill tab bar + round report button.
+/// Map-first shell: screens above a solid bottom bar + the "Report" action. The moderator area is opened from Settings.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
   @override
@@ -139,7 +144,6 @@ class _HomeShellState extends State<HomeShell> {
                   children: [
                     LiveMapScreen(key: _mapKey, navigating: _navigating),
                     const EditorScreen(),
-                    const ModScreen(),
                     const SettingsScreen(),
                   ],
                 ),
@@ -164,7 +168,6 @@ class _HomeShellState extends State<HomeShell> {
                                     items: [
                                       (icon: Icons.map_rounded, label: s.t('liveMap')),
                                       (icon: Icons.edit_road_rounded, label: s.t('editor')),
-                                      (icon: Icons.shield_rounded, label: s.t('moderator')),
                                       (icon: Icons.tune_rounded, label: s.t('settings')),
                                     ],
                                   ),

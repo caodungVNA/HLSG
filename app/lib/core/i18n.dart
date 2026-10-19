@@ -79,6 +79,37 @@ class S {
     'glassClear': {'vi': 'Trong suốt', 'en': 'Clear'},
     'glassFrosted': {'vi': 'Mờ đục', 'en': 'Frosted'},
     'mapSource': {'vi': 'Nguồn bản đồ', 'en': 'Map source'},
+    'mapTypeMap': {'vi': 'Bản đồ', 'en': 'Map'},
+    'mapTypeSatellite': {'vi': 'Vệ tinh', 'en': 'Satellite'},
+    'trafficLayers': {'vi': 'Giao thông', 'en': 'Traffic'},
+    'trafficLive': {'vi': 'Giao thông trực tiếp (TrackerRT)', 'en': 'Live traffic (TrackerRT)'},
+    'trafficLiveHint': {
+      'vi': 'Tô màu từ tốc độ GPS ẩn danh của người dùng, so với mức bình thường của khung giờ này.',
+      'en': 'Coloured from anonymous GPS speeds, compared with what is normal at this hour.'
+    },
+    'trafficProvidersHint': {
+      'vi': 'Thêm GOOGLE_MAPS_KEY hoặc TOMTOM_API_KEY trên máy chủ để bật lớp giao thông trực tiếp của Google / TomTom.',
+      'en': 'Set GOOGLE_MAPS_KEY or TOMTOM_API_KEY on the server to add Google / TomTom live traffic.'
+    },
+    'openWaze': {'vi': 'Mở bản đồ Waze Live Map', 'en': 'Open Waze Live Map'},
+    'flowGreen': {'vi': 'Thông thoáng', 'en': 'Flowing'},
+    'flowYellow': {'vi': 'Đông hơn bình thường', 'en': 'Busier than usual'},
+    'flowRed': {'vi': 'Kẹt xe', 'en': 'Congested'},
+    'flowNoData': {'vi': 'Chưa có xe gửi GPS ở đây', 'en': 'No live GPS here yet'},
+    'textSize': {'vi': 'Cỡ chữ', 'en': 'Text size'},
+    'textMd': {'vi': 'Vừa', 'en': 'Normal'},
+    'textLg': {'vi': 'Lớn', 'en': 'Large'},
+    'textXl': {'vi': 'Rất lớn', 'en': 'Extra large'},
+    'textSizeHint': {'vi': 'Phóng to chữ và nút bấm; bản đồ giữ nguyên.', 'en': 'Enlarges text and buttons; the map is unchanged.'},
+    'moderatorArea': {'vi': 'Khu vực kiểm duyệt', 'en': 'Moderator area'},
+    'openModerator': {'vi': 'Đăng nhập kiểm duyệt', 'en': 'Moderator sign-in'},
+    'openModeratorHint': {'vi': 'Dành cho owner và moderator của nhóm.', 'en': 'For the team owner and moderators.'},
+    'about': {'vi': 'Giới thiệu', 'en': 'About'},
+    'creditLine': {
+      'vi': 'Dự án thuộc đồ án cuối kỳ I của Nhóm 8 – bộ môn Kỹ năng mềm, năm học 2026/2027.',
+      'en': 'A Semester I final project by Group 8 – Soft Skills course, academic year 2026/2027.'
+    },
+    'creditMembers': {'vi': 'Thành viên:', 'en': 'Members:'},
     'server': {'vi': 'Máy chủ', 'en': 'Server'},
     'voice': {'vi': 'Hướng dẫn giọng nói', 'en': 'Voice guidance'},
     'trafficLayer': {'vi': 'Mật độ giao thông', 'en': 'Traffic density'},

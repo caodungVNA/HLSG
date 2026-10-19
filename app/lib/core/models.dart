@@ -149,7 +149,9 @@ class TileProviderInfo {
         subdomains = (j['subdomains'] as List? ?? const []).cast<String>(),
         tileSize = _d(j['tileSize']) == 0 ? 256 : _d(j['tileSize']),
         zoomOffset = _d(j['zoomOffset']),
-        dark = j['dark'] == true;
+        dark = j['dark'] == true,
+        satellite = j['kind'] == 'satellite',
+        labels = (j['labels'] as List? ?? const []).cast<String>();
   final String id;
   final String name;
   final String url;
@@ -159,6 +161,45 @@ class TileProviderInfo {
   final double tileSize;
   final double zoomOffset;
   final bool dark;
+
+  /// Imagery provider; [labels] are transparent street/name tiles drawn on top.
+  final bool satellite;
+  final List<String> labels;
+}
+
+/// Live traffic drawn by a third party (Google, TomTom), shown as a transparent overlay.
+class TrafficOverlayInfo {
+  TrafficOverlayInfo.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        name = j['name'] as String,
+        url = j['url'] as String,
+        attribution = j['attribution'] as String? ?? '',
+        maxZoom = _d(j['maxZoom']) == 0 ? 20 : _d(j['maxZoom']),
+        opacity = j['opacity'] == null ? 1 : _d(j['opacity']);
+  final String id;
+  final String name;
+  final String url;
+  final String attribution;
+  final double maxZoom;
+  final double opacity;
+}
+
+/// A road segment coloured from live GPS: level 0 green, 1 yellow (slower than usual for this hour), 2 red.
+class FlowSegment {
+  FlowSegment.fromJson(Map<String, dynamic> j)
+      : key = j['k'] as String,
+        level = (j['l'] as num).toInt().clamp(0, 2),
+        speed = _d(j['v']),
+        normal = _d(j['n']),
+        points = (j['p'] as List).map((p) => LatLng(_d((p as List)[0]), _d(p[1]))).toList();
+  final String key;
+  final int level;
+  final double speed;
+  final double normal;
+  final List<LatLng> points;
+
+  static const colors = [Color(0xFF16A34A), Color(0xFFF59E0B), Color(0xFFDC2626)];
+  Color get color => colors[level];
 }
 
 class ReportTypeMeta {
@@ -181,6 +222,9 @@ class AppConfig {
             (j['reportTypes'] as Map<String, dynamic>).map((k, v) => MapEntry(k, ReportTypeMeta.fromJson(v as Map<String, dynamic>))),
         aiReview = j['aiReview'] == true,
         maxPhotos = (j['maxPhotos'] as num?)?.toInt() ?? 4,
+        trafficLayers =
+            (j['trafficLayers'] as List? ?? const []).map((o) => TrafficOverlayInfo.fromJson(o as Map<String, dynamic>)).toList(),
+        wazeEmbed = j['wazeEmbed'] == true,
         center = LatLng(_d((j['defaultCenter'] as Map)['lat']), _d((j['defaultCenter'] as Map)['lng'])),
         minClient = ((j['version'] as Map?)?['minClient'] as String?) ?? '0.0.0',
         regionOutline = (((j['region'] as Map?)?['outline'] as List?) ?? const [])
@@ -197,6 +241,8 @@ class AppConfig {
   final List<List<LatLng>> regionOutline;
   final LatLngBounds? regionBounds;
   final List<TileProviderInfo> providers;
+  final List<TrafficOverlayInfo> trafficLayers;
+  final bool wazeEmbed;
   final Map<String, ReportTypeMeta> reportTypes;
   final bool aiReview;
   final int maxPhotos;

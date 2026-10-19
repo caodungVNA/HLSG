@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:latlong2/latlong.dart' hide Path;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../core/api.dart';
@@ -29,7 +31,6 @@ class LiveMapScreen extends StatefulWidget {
 class LiveMapScreenState extends State<LiveMapScreen> {
   final _map = MapController();
   final Map<String, Report> _reports = {};
-  List<HeatCell> _heat = [];
   String? _bbox;
   MapMode _mode = MapMode.explore;
   bool _panelOpen = false;
@@ -66,7 +67,6 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     _subs.addAll([
       rt.upserts.listen((r) => setState(() => r.status == 'active' ? _reports[r.id] = r : _reports.remove(r.id))),
       rt.removals.listen((r) => setState(() => _reports.remove(r.id))),
-      rt.traffic.listen((cells) => setState(() => _heat = cells)),
       rt.reroute.listen((_) {
         if (_mode == MapMode.navigate) _reroute(hazard: true);
       }),
@@ -293,7 +293,11 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             controller: _map,
             center: cfg?.center ?? const LatLng(10.7769, 106.7009),
             reports: reports,
-            heat: services.settings.showTraffic ? _heat : const [],
+            flow: services.settings.showTraffic ? _services.realtime.flow : null,
+            overlays: [
+              for (final o in cfg?.trafficLayers ?? const <TrafficOverlayInfo>[])
+                if (services.settings.trafficOverlays.contains(o.id)) o,
+            ],
             routes: _mode == MapMode.explore ? const [] : (_plan?.routes ?? const []),
             selectedRoute: _selected,
             navigating: _mode == MapMode.navigate,
@@ -309,6 +313,14 @@ class LiveMapScreenState extends State<LiveMapScreen> {
           ),
         ),
         if (_mode != MapMode.navigate) _topBar(s, pad),
+        if (_mode != MapMode.navigate && services.settings.showTraffic)
+          Positioned(
+            top: pad.top + 76,
+            left: wide ? 420 : 10,
+            right: wide ? null : 10,
+            child: Align(
+                alignment: wide ? Alignment.centerLeft : Alignment.center, child: _TrafficLegend(flow: _services.realtime.flow, s: s)),
+          ),
         if (_mode == MapMode.navigate && _tracker != null) ..._navOverlay(s, pad),
         if (_mode != MapMode.navigate)
           Positioned(
@@ -768,13 +780,26 @@ class LiveMapScreenState extends State<LiveMapScreen> {
   void _showLayers() {
     final services = _services;
     final s = services.settings.s;
+    final cfg = services.config.value;
     showGlassSheet<void>(
       context,
       title: s.t('mapSource'),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final p in services.config.value?.providers ?? <TileProviderInfo>[])
+            _MapTypePicker(
+              providers: cfg?.providers ?? const [],
+              current: services.provider(Theme.of(context).brightness),
+              s: s,
+              onPick: (id) {
+                services.settings.providerId = id;
+                setLocal(() {});
+                setState(() {});
+              },
+            ),
+            const SizedBox(height: 8),
+            for (final p in cfg?.providers ?? <TileProviderInfo>[])
               ListTile(
                 leading: Icon(
                   services.provider(Theme.of(context).brightness)?.id == p.id
@@ -789,15 +814,54 @@ class LiveMapScreenState extends State<LiveMapScreen> {
                   setState(() {});
                 },
               ),
+            const Divider(height: 24),
+            Text(s.t('trafficLayers').toUpperCase(),
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: Theme.of(context).hintColor)),
             SwitchListTile(
+              contentPadding: EdgeInsets.zero,
               value: services.settings.showTraffic,
-              title: Text(s.t('trafficLayer')),
+              title: Text(s.t('trafficLive')),
+              subtitle: Text(s.t('trafficLiveHint')),
               onChanged: (v) {
                 services.settings.showTraffic = v;
                 setLocal(() {});
                 setState(() {});
               },
             ),
+            for (final o in cfg?.trafficLayers ?? const <TrafficOverlayInfo>[])
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: services.settings.trafficOverlays.contains(o.id),
+                title: Text(o.name),
+                subtitle: Text(o.attribution),
+                onChanged: (v) {
+                  services.settings.setTrafficOverlay(o.id, v);
+                  setLocal(() {});
+                  setState(() {});
+                },
+              ),
+            if ((cfg?.trafficLayers ?? const []).isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(s.t('trafficProvidersHint'), style: TextStyle(color: Theme.of(context).hintColor)),
+              ),
+            if (cfg?.wazeEmbed ?? false)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.open_in_new_rounded),
+                  label: Text(s.t('openWaze')),
+                  onPressed: () {
+                    final c = _map.camera.center;
+                    // Waze has no public traffic API: open its official Live Map at the same spot.
+                    launchUrl(
+                      Uri.parse(
+                          'https://www.waze.com/live-map/?ll=${c.latitude.toStringAsFixed(5)},${c.longitude.toStringAsFixed(5)}&zoom=14'),
+                      mode: LaunchMode.externalApplication,
+                    );
+                  },
+                ),
+              ),
           ],
         ),
       ),
@@ -878,4 +942,83 @@ class _LogoPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Two big tiles: street map / satellite.
+class _MapTypePicker extends StatelessWidget {
+  const _MapTypePicker({required this.providers, required this.current, required this.s, required this.onPick});
+  final List<TileProviderInfo> providers;
+  final TileProviderInfo? current;
+  final S s;
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final sats = providers.where((p) => p.satellite).toList();
+    final maps = providers.where((p) => !p.satellite).toList();
+    final isSat = current?.satellite ?? false;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final defaultMap = maps.where((p) => p.id == (dark ? 'osm-dark' : 'osm')).firstOrNull ?? maps.firstOrNull;
+    Widget tile(String label, bool on, List<Color> colors, VoidCallback? onTap) => Expanded(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(width: 2, color: on ? Theme.of(context).colorScheme.primary : Theme.of(context).dividerColor),
+              ),
+              child: Column(children: [
+                Container(
+                  height: 64,
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(9), gradient: LinearGradient(colors: colors)),
+                ),
+                const SizedBox(height: 6),
+                Text(label, style: TextStyle(fontWeight: FontWeight.w700, color: on ? Theme.of(context).colorScheme.primary : null)),
+              ]),
+            ),
+          ),
+        );
+    return Row(children: [
+      tile(
+          s.t('mapTypeMap'), !isSat, const [Color(0xFFE9EEF3), Color(0xFFFFE3A8)], defaultMap == null ? null : () => onPick(defaultMap.id)),
+      if (sats.isNotEmpty) const SizedBox(width: 10),
+      // The last satellite provider is the best one configured (Google > Mapbox > Esri).
+      if (sats.isNotEmpty) tile(s.t('mapTypeSatellite'), isSat, const [Color(0xFF3D4F3A), Color(0xFF8A8574)], () => onPick(sats.last.id)),
+    ]);
+  }
+}
+
+/// Green / yellow / red legend for the live traffic colours.
+class _TrafficLegend extends StatelessWidget {
+  const _TrafficLegend({required this.flow, required this.s});
+  final ValueListenable<List<FlowSegment>> flow;
+  final S s;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget item(Color c, String label) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 18, height: 5, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3))),
+          const SizedBox(width: 6),
+          Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+        ]);
+    return Glass(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      child: ValueListenableBuilder<List<FlowSegment>>(
+        valueListenable: flow,
+        builder: (_, segs, __) => Wrap(
+          spacing: 14,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            item(FlowSegment.colors[0], s.t('flowGreen')),
+            item(FlowSegment.colors[1], s.t('flowYellow')),
+            item(FlowSegment.colors[2], s.t('flowRed')),
+            if (segs.isEmpty) Text(s.t('flowNoData'), style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
+          ],
+        ),
+      ),
+    );
+  }
 }

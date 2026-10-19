@@ -62,6 +62,28 @@ export interface TileProvider {
   tileSize?: number;
   zoomOffset?: number;
   dark?: boolean;
+  /** imagery providers; `labels` are transparent street/name layers drawn on top */
+  kind?: 'map' | 'satellite';
+  labels?: string[];
+}
+
+/** Live traffic drawn by a third party (Google, TomTom), shown as a transparent overlay. */
+export interface TrafficOverlay {
+  id: string;
+  name: string;
+  url: string;
+  attribution: string;
+  maxZoom: number;
+  opacity?: number;
+}
+
+/** A road segment coloured from live GPS: 0 green, 1 yellow (slower than usual for this hour), 2 red. */
+export interface FlowSegment {
+  k: string;
+  l: 0 | 1 | 2;
+  v: number;
+  n: number;
+  p: [number, number][];
 }
 
 export interface ReportTypeMeta {
@@ -75,6 +97,8 @@ export interface ReportTypeMeta {
 
 export interface AppConfig {
   providers: TileProvider[];
+  trafficLayers?: TrafficOverlay[];
+  wazeEmbed?: boolean;
   reportTypes: Record<ReportType, ReportTypeMeta>;
   aiReview: boolean;
   maxPhotos: number;
@@ -252,6 +276,7 @@ export const api = {
     request<PlanResult>('/api/route', { method: 'POST', body: json({ from, to, profile, alternatives: 3 }), signal }),
   geocode: (q: string, near?: LatLng, signal?: AbortSignal) =>
     request<{ results: Place[] }>(`/api/geocode?q=${encodeURIComponent(q)}${near ? `&lat=${near.lat}&lng=${near.lng}` : ''}`, { signal }),
+  traffic: (bbox: string) => request<{ segments: FlowSegment[]; at: number }>(`/api/traffic?bbox=${bbox}`),
   reverse: (p: LatLng) => request<{ result: Place | null }>(`/api/reverse?lat=${p.lat}&lng=${p.lng}`),
   submitReport: (data: Record<string, unknown>, photos: File[]) => {
     const fd = new FormData();

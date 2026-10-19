@@ -1,17 +1,14 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
-import '../core/settings.dart';
+import 'theme.dart';
 
-/// Liquid-glass material: backdrop blur + saturation boost, translucent tint,
-/// a bright specular rim on the top edge and a soft refraction sheen.
-/// Density follows the user's "glass transparency" slider in Settings.
+/// Solid card surface used for every floating panel: opaque fill, hairline border, soft shadow.
+/// (Kept under its original name so every screen picks up the new design without call-site changes.)
 class Glass extends StatelessWidget {
   const Glass({
     super.key,
     required this.child,
-    this.radius = 28,
+    this.radius = 16,
     this.padding = EdgeInsets.zero,
     this.tint,
     this.shape = BoxShape.rectangle,
@@ -26,102 +23,39 @@ class Glass extends StatelessWidget {
   final BoxShape shape;
   final double elevation;
 
-  /// Floor for the tint opacity (e.g. coloured action buttons must stay vivid on a clear-glass setting).
+  /// Unused since the solid redesign; kept for source compatibility.
   final double minOpacity;
 
   @override
   Widget build(BuildContext context) {
-    final settings = SettingsScope.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final level = settings.glass; // 0 clear … 1 frosted
-    // Performance mode (or OS 'reduce motion'): skip the blur entirely, use a near-opaque surface instead.
-    final lowPower = settings.performanceMode || MediaQuery.of(context).disableAnimations;
-    final alpha = lowPower ? 0.94 : (0.12 + level * 0.8).clamp(minOpacity, 1.0);
-    final sigma = 30 - level * 14;
-    final base = tint ?? (dark ? const Color(0xFF121826) : const Color(0xFFFAFBFF));
-    final borderRadius = shape == BoxShape.circle ? null : BorderRadius.circular(radius);
-    final clipper = shape == BoxShape.circle
-        ? ClipOval(child: _body(base, alpha, sigma, dark, null, lowPower))
-        : ClipRRect(borderRadius: borderRadius!, child: _body(base, alpha, sigma, dark, borderRadius, lowPower));
-
-    return DecoratedBox(
+    final fill = tint ?? Theme.of(context).colorScheme.surface;
+    // Large radii from the old pill design are capped so panels read as cards, not capsules.
+    final r = radius >= 999 ? 999.0 : radius.clamp(0, 18).toDouble();
+    final borderRadius = shape == BoxShape.circle ? null : BorderRadius.circular(r);
+    return Container(
+      padding: padding,
       decoration: BoxDecoration(
+        color: fill,
         shape: shape,
         borderRadius: borderRadius,
+        border: Border.all(color: dark ? const Color(0xFF263244) : const Color(0xFFE2E7EE)),
         boxShadow: elevation <= 0
             ? null
             : [
-                BoxShadow(
-                    color: Colors.black.withValues(alpha: dark ? 0.45 : 0.18),
-                    blurRadius: 34,
-                    offset: const Offset(0, 14),
-                    spreadRadius: -10),
-                BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.25 : 0.06), blurRadius: 6, offset: const Offset(0, 2)),
+                BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.45 : 0.10), blurRadius: 18, offset: const Offset(0, 6)),
+                BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.3 : 0.06), blurRadius: 3, offset: const Offset(0, 1)),
               ],
       ),
-      child: clipper,
-    );
-  }
-
-  Widget _body(Color base, double alpha, double sigma, bool dark, BorderRadius? br, bool lowPower) {
-    return _Blur(
-      lowPower: lowPower,
-      filter: ImageFilter.compose(
-        outer: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-        inner: const ColorFilter.matrix(_saturate180),
-      ),
-      // Tint and sheen must be separate layers: BoxDecoration ignores `color` when `gradient` is set.
-      child: Container(
-        decoration: BoxDecoration(
-          shape: shape,
-          borderRadius: br,
-          color: base.withValues(alpha: alpha),
-          border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.16 : 0.75), width: 1),
-        ),
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            shape: shape,
-            borderRadius: br,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Colors.white.withValues(alpha: dark ? 0.10 : 0.38),
-                Colors.white.withValues(alpha: 0.0),
-                Colors.white.withValues(alpha: 0.0),
-                Colors.white.withValues(alpha: dark ? 0.04 : 0.14),
-              ],
-              stops: const [0, 0.38, 0.7, 1],
-            ),
-          ),
-          foregroundDecoration: BoxDecoration(
-            shape: shape,
-            borderRadius: br,
-            // Specular rim: bright hairline along the top edge, fading downward.
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Colors.white.withValues(alpha: dark ? 0.16 : 0.45), Colors.white.withValues(alpha: 0)],
-              stops: const [0, 0.06],
-            ),
-          ),
-          child: Material(type: MaterialType.transparency, child: child),
-        ),
+      child: ClipRRect(
+        borderRadius: borderRadius ?? BorderRadius.circular(999),
+        child: Material(type: MaterialType.transparency, child: child),
       ),
     );
   }
 }
 
-// 1.8x saturation colour matrix (luminance-preserving).
-const List<double> _saturate180 = <double>[
-  1.5732, -0.5148, -0.0584, 0, 0, //
-  -0.1708, 1.2292, -0.0584, 0, 0, //
-  -0.1708, -0.5148, 1.6856, 0, 0, //
-  0, 0, 0, 1, 0, //
-];
-
-/// iOS-style floating pill tab bar.
+/// Bottom navigation: a solid bar; the selected item is tinted with the primary colour.
 class GlassTabBar extends StatelessWidget {
   const GlassTabBar({super.key, required this.items, required this.index, required this.onTap});
   final List<({IconData icon, String label})> items;
@@ -130,10 +64,9 @@ class GlassTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final fg = Theme.of(context).colorScheme.onSurface;
+    final cs = Theme.of(context).colorScheme;
     return Glass(
-      radius: 999,
+      radius: 16,
       padding: const EdgeInsets.all(6),
       child: Row(
         children: [
@@ -143,34 +76,30 @@ class GlassTabBar extends StatelessWidget {
                 selected: i == index,
                 button: true,
                 label: items[i].label,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
                   onTap: () => onTap(i),
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
+                    duration: const Duration(milliseconds: 180),
                     height: 58,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(999),
-                      color: i == index ? Colors.white.withValues(alpha: dark ? 0.14 : 0.66) : Colors.transparent,
-                      boxShadow: i == index
-                          ? [
-                              BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.18), blurRadius: 14, offset: const Offset(0, 6), spreadRadius: -6)
-                            ]
-                          : null,
-                      border: i == index ? Border.all(color: Colors.white.withValues(alpha: dark ? 0.2 : 0.9)) : null,
+                      borderRadius: BorderRadius.circular(12),
+                      color: i == index ? cs.primary.withValues(alpha: 0.14) : Colors.transparent,
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(items[i].icon, size: 24, color: fg.withValues(alpha: i == index ? 1 : 0.75)),
+                        Icon(items[i].icon, size: 25, color: i == index ? cs.primary : cs.onSurface.withValues(alpha: 0.65)),
                         const SizedBox(height: 2),
                         Text(
                           items[i].label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: fg.withValues(alpha: i == index ? 1 : 0.75)),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: i == index ? FontWeight.w800 : FontWeight.w600,
+                            color: i == index ? cs.primary : cs.onSurface.withValues(alpha: 0.7),
+                          ),
                         ),
                       ],
                     ),
@@ -184,7 +113,7 @@ class GlassTabBar extends StatelessWidget {
   }
 }
 
-/// Round glass action button (the separate circle next to the tab bar).
+/// Primary floating action (e.g. "Report"): a large rounded square in a solid colour.
 class GlassCircleButton extends StatelessWidget {
   const GlassCircleButton(
       {super.key, required this.icon, required this.onPressed, this.size = 70, this.tint, this.iconColor, this.tooltip});
@@ -202,14 +131,15 @@ class GlassCircleButton extends StatelessWidget {
       child: SizedBox(
         width: size,
         height: size,
-        child: Glass(
-          shape: BoxShape.circle,
-          tint: tint,
-          minOpacity: tint != null ? 0.88 : 0,
+        child: Material(
+          color: tint ?? Theme.of(context).colorScheme.surface,
+          elevation: 3,
+          shadowColor: Colors.black45,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           child: InkWell(
-            customBorder: const CircleBorder(),
+            borderRadius: BorderRadius.circular(18),
             onTap: onPressed,
-            child: Center(child: Icon(icon, size: size * 0.42, color: iconColor ?? Theme.of(context).colorScheme.onSurface)),
+            child: Center(child: Icon(icon, size: size * 0.44, color: iconColor ?? Theme.of(context).colorScheme.onSurface)),
           ),
         ),
       ),
@@ -217,7 +147,7 @@ class GlassCircleButton extends StatelessWidget {
   }
 }
 
-/// Small round icon button used in floating stacks.
+/// Icon button used in the floating control stacks (large hit target).
 class GlassIconButton extends StatelessWidget {
   const GlassIconButton({super.key, required this.icon, required this.onPressed, this.tooltip, this.active = false});
   final IconData icon;
@@ -230,24 +160,26 @@ class GlassIconButton extends StatelessWidget {
     return IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
-      icon: Icon(icon, color: active ? const Color(0xFF2563EB) : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85)),
+      iconSize: 26,
+      padding: const EdgeInsets.all(12),
+      icon: Icon(icon, color: active ? Brand.blue : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85)),
     );
   }
 }
 
-/// Shows a modal bottom sheet built from glass.
+/// Modal bottom sheet on a solid card.
 Future<T?> showGlassSheet<T>(BuildContext context, {required String title, required Widget Function(BuildContext) builder}) {
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: 0.35),
-    constraints: const BoxConstraints(maxWidth: 640),
+    barrierColor: Colors.black.withValues(alpha: 0.4),
+    constraints: const BoxConstraints(maxWidth: 680),
     builder: (ctx) => Padding(
       padding: EdgeInsets.only(left: 8, right: 8, bottom: MediaQuery.of(ctx).viewInsets.bottom + 8),
       child: Glass(
-        radius: 30,
+        radius: 18,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.9),
           child: Column(
@@ -262,7 +194,7 @@ Future<T?> showGlassSheet<T>(BuildContext context, {required String title, requi
                 padding: const EdgeInsets.fromLTRB(20, 10, 8, 4),
                 child: Row(
                   children: [
-                    Expanded(child: Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
+                    Expanded(child: Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
                     IconButton(onPressed: () => Navigator.of(ctx).pop(), icon: const Icon(Icons.close_rounded)),
                   ],
                 ),
@@ -274,17 +206,4 @@ Future<T?> showGlassSheet<T>(BuildContext context, {required String title, requi
       ),
     ),
   );
-}
-
-/// Backdrop blur that shares one blur pass with every other glass surface on screen
-/// (BackdropFilter.grouped inside the app-wide BackdropGroup) instead of one expensive pass per panel.
-/// In performance mode the blur is skipped entirely.
-class _Blur extends StatelessWidget {
-  const _Blur({required this.lowPower, required this.filter, required this.child});
-  final bool lowPower;
-  final ImageFilter filter;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => lowPower ? child : BackdropFilter.grouped(filter: filter, child: child);
 }

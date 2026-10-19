@@ -35,6 +35,13 @@ export function inRegion(lat: number, lng: number): boolean {
   return polygons.some((poly) => inRing(lng, lat, poly[0]) && !poly.slice(1).some((h) => inRing(lng, lat, h)));
 }
 
+/** Does this lat/lng box overlap the city? (sampled grid + boundary vertices; used to trim the road-graph seed) */
+export function boxTouchesRegion(b: { s: number; w: number; n: number; e: number }): boolean {
+  for (let i = 0; i <= 6; i++)
+    for (let k = 0; k <= 6; k++) if (inRegion(b.s + ((b.n - b.s) * i) / 6, b.w + ((b.e - b.w) * k) / 6)) return true;
+  return polygons.some((poly) => poly[0].some(([lng, lat]) => lat >= b.s && lat <= b.n && lng >= b.w && lng <= b.e));
+}
+
 /** Smaller payload for clients: outer rings only, every other vertex. */
 export function regionForClients() {
   return {

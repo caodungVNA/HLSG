@@ -3,23 +3,25 @@ import { NavLink } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { useI18n } from '../lib/i18n';
 import { getSocket, useConnectionState } from '../lib/socket';
-import { IconMap, IconMoon, IconPen, IconShield, IconSliders, IconSun } from './Icons';
+import { IconMap, IconMoon, IconPen, IconSliders, IconSun } from './Icons';
 import { SettingsSheet } from './Settings';
 
-export function Brand() {
+export function Brand({ compact = false }: { compact?: boolean }) {
   const { t } = useI18n();
   return (
     <NavLink to="/" className="brand" aria-label="TrackerRT">
-      <svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true">
-        <rect width="64" height="64" rx="16" fill="var(--ink-900)" />
-        <path d="M18 46 C 24 30, 40 34, 46 18" fill="none" stroke="var(--amber)" strokeWidth="6" strokeLinecap="round" />
-        <circle cx="46" cy="18" r="6" fill="var(--mint)" />
-        <circle cx="18" cy="46" r="4" fill="#fff" />
+      <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="var(--primary)" />
+        <path d="M17 47 L29 17 L35 31 L47 17" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="47" cy="17" r="5" fill="var(--amber)" />
+        <circle cx="17" cy="47" r="4.5" fill="#fff" />
       </svg>
-      <span className="brand__text">
-        <b>TrackerRT</b>
-        <small>{t('appTagline')}</small>
-      </span>
+      {!compact && (
+        <span className="brand__text">
+          <b>TrackerRT</b>
+          <small>{t('appTagline')}</small>
+        </span>
+      )}
     </NavLink>
   );
 }
@@ -46,32 +48,62 @@ export function Prefs() {
         <span className={lang === 'en' ? 'is-on' : ''}>EN</span>
       </button>
       <button className="icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={t('theme')} title={t('theme')}>
-        {theme === 'dark' ? <IconSun size={18} /> : <IconMoon size={18} />}
+        {theme === 'dark' ? <IconSun size={20} /> : <IconMoon size={20} />}
       </button>
       <button className="icon-btn" onClick={() => setOpen(true)} aria-label={t('settings')} title={t('settings')}>
-        <IconSliders size={18} />
+        <IconSliders size={20} />
       </button>
       {open && <SettingsSheet onClose={() => setOpen(false)} />}
     </div>
   );
 }
 
+/** Public navigation only. The moderator area lives at /mod and is not advertised on the public map. */
 export function NavTabs() {
   const { t } = useI18n();
   return (
     <nav className="tabs" aria-label="Main">
       <NavLink to="/" end className={({ isActive }) => `tab ${isActive ? 'is-on' : ''}`}>
-        <IconMap size={18} />
+        <IconMap size={20} />
         <span>{t('liveMap')}</span>
       </NavLink>
       <NavLink to="/editor" className={({ isActive }) => `tab ${isActive ? 'is-on' : ''}`}>
-        <IconPen size={18} />
+        <IconPen size={20} />
         <span>{t('editor')}</span>
       </NavLink>
-      <NavLink to="/mod" className={({ isActive }) => `tab ${isActive ? 'is-on' : ''}`}>
-        <IconShield size={18} />
-        <span>{t('moderator')}</span>
-      </NavLink>
     </nav>
+  );
+}
+
+export const TEAM = ['Cao Trần Tiến Dũng', 'Trần Lê Diễm Quỳnh', 'Lâm Gia Phú', 'Nguyễn Trần Triệu Lộc', 'Nguyễn Công Phúc Thịnh'];
+
+/** Project credit: Group 8, Soft Skills course, semester I final project, 2026/2027. */
+export function Credits({ variant = 'chip' }: { variant?: 'chip' | 'full' }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const body = (
+    <div className="credits__body">
+      <p>
+        <span className="credits__mark" aria-hidden="true">
+          ©
+        </span>{' '}
+        {t('creditLine')}
+      </p>
+      <p className="credits__team">
+        <b>{t('creditMembers')}</b> {TEAM.join(' · ')}
+      </p>
+    </div>
+  );
+  if (variant === 'full') return <section className="credits credits--full">{body}</section>;
+  return (
+    <div className={`credits ${open ? 'is-open' : ''}`}>
+      <button className="credits__chip" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <span className="credits__logo" aria-hidden="true">
+          N8
+        </span>
+        <span>© {t('creditShort')}</span>
+      </button>
+      {open && body}
+    </div>
   );
 }

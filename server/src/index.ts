@@ -84,6 +84,14 @@ async function main() {
   graphStore.onRebuild((g) => traffic.attach(g));
   traffic.setActiveReports(await store.reports.list({ statuses: ['active'], limit: 2000 }));
 
+  // "Normal speed for this hour" per road segment, learned from anonymous GPS: survives restarts and redeploys.
+  try {
+    traffic.importBaseline(JSON.parse(await fs.promises.readFile(BASELINE_FILE, 'utf8')));
+  } catch {
+    /* first start */
+  }
+  setInterval(() => void saveBaseline(), 10 * 60_000).unref();
+
   let sweeping = false;
   setInterval(async () => {
     if (sweeping) return;
@@ -129,10 +137,22 @@ main().catch((err) => {
   process.exit(1);
 });
 
+const BASELINE_FILE = path.join(config.dataDir, 'traffic-baseline.json');
+async function saveBaseline() {
+  if (!traffic.baselineDirty) return;
+  traffic.baselineDirty = false;
+  const tmp = `${BASELINE_FILE}.tmp`;
+  await fs.promises.writeFile(tmp, JSON.stringify(traffic.exportBaseline()));
+  await fs.promises.rename(tmp, BASELINE_FILE); // atomic: never leave a half-written file behind
+}
+
 const shutdown = () => {
   console.log('Shutting down...');
   server.close(() => {
-    void store.close().finally(() => process.exit(0));
+    void saveBaseline()
+      .catch(() => {})
+      .then(() => store.close())
+      .finally(() => process.exit(0));
   });
   setTimeout(() => process.exit(0), 5000).unref();
 };

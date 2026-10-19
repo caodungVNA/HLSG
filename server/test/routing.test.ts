@@ -170,3 +170,30 @@ test('routing far outside the graph reports a clear error', () => {
     (e: unknown) => e instanceof RouteError && e.code === 'NO_ROAD_NEAR_START',
   );
 });
+
+test('traffic colours: red when crawling, yellow when slower than normal for the hour, green otherwise', async () => {
+  const { flowLevel, hourOfWeek } = await import('../src/routing/traffic.ts');
+  assert.equal(flowLevel(5, 35, 30), 2, 'crawling is red');
+  assert.equal(flowLevel(12, 35, 30), 2, 'under 40 % of free flow is red');
+  assert.equal(flowLevel(20, 35, 30), 1, 'slower than usual for this hour is yellow');
+  assert.equal(flowLevel(20, 35, 20), 1, 'under 65 % of free flow is yellow even if that is normal');
+  assert.equal(flowLevel(30, 35, 30), 0, 'normal speed is green');
+  // Monday 07:30 in Vietnam = Monday 00:30 UTC
+  assert.equal(hourOfWeek(Date.UTC(2026, 9, 19, 0, 30)), 7);
+  // Sunday 23:00 Vietnam -> last bucket
+  assert.equal(hourOfWeek(Date.UTC(2026, 9, 25, 16, 0)), 167);
+});
+
+test('baseline learning: "normal for this hour" appears after enough samples and survives export/import', async () => {
+  const { TrafficState } = await import('../src/routing/traffic.ts');
+  const t = new TrafficState();
+  const priv = t as unknown as { learnBaseline(k: string, v: number, ts: number): void };
+  const ts = Date.UTC(2026, 9, 19, 1, 0);
+  for (let i = 0; i < 4; i++) priv.learnBaseline('w1:1', 30, ts);
+  assert.equal(t.typicalSpeed('w1:1', ts), null, 'not enough history yet');
+  priv.learnBaseline('w1:1', 20, ts);
+  assert.equal(Math.round(t.typicalSpeed('w1:1', ts)!), 28);
+  const t2 = new TrafficState();
+  t2.importBaseline(JSON.parse(JSON.stringify(t.exportBaseline())));
+  assert.equal(Math.round(t2.typicalSpeed('w1:1', ts)!), 28);
+});

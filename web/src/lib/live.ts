@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { HeatCell } from '../components/MapView';
-import { api, type Report } from './api';
+import { api, type FlowSegment, type Report } from './api';
 import { getSocket } from './socket';
 
 /**
@@ -11,7 +11,8 @@ import { getSocket } from './socket';
 export function useLiveMap(bbox: string | null, includeCommunity = false) {
   const [reports, setReports] = useState<Map<string, Report>>(new Map());
   const [heat, setHeat] = useState<HeatCell[]>([]);
-  const heatByRegion = useRef(new Map<string, { cells: HeatCell[]; at: number }>());
+  const [flow, setFlow] = useState<FlowSegment[]>([]);
+  const byRegion = useRef(new Map<string, { cells: HeatCell[]; flow: FlowSegment[]; at: number }>());
 
   useEffect(() => {
     const s = getSocket();
@@ -29,17 +30,24 @@ export function useLiveMap(bbox: string | null, includeCommunity = false) {
         next.delete(r.id);
         return next;
       });
-    const onTraffic = (msg: { cells: HeatCell[]; at: number }) => {
-      if (!msg.cells.length) return;
-      const key = `${Math.floor(msg.cells[0].lat / 0.1)}:${Math.floor(msg.cells[0].lng / 0.1)}`;
-      heatByRegion.current.set(key, msg);
+    // Frames arrive per region every few seconds (empty ones clear old colours); stale regions drop after 15 s.
+    const onTraffic = (msg: { region?: string; cells: HeatCell[]; flow?: FlowSegment[]; at: number }) => {
+      const key = msg.region ?? (msg.cells[0] ? `${Math.floor(msg.cells[0].lat / 0.1)}:${Math.floor(msg.cells[0].lng / 0.1)}` : null);
+      if (!key) return;
+      byRegion.current.set(key, { cells: msg.cells, flow: msg.flow ?? [], at: Date.now() });
       const now = Date.now();
-      const all: HeatCell[] = [];
-      for (const [k, v] of heatByRegion.current) {
-        if (now - v.at > 15_000) heatByRegion.current.delete(k);
-        else all.push(...v.cells);
+      const cells: HeatCell[] = [];
+      const segs = new Map<string, FlowSegment>();
+      for (const [k, v] of byRegion.current) {
+        if (now - v.at > 15_000) {
+          byRegion.current.delete(k);
+          continue;
+        }
+        cells.push(...v.cells);
+        for (const f of v.flow) segs.set(f.k, f);
       }
-      setHeat(all);
+      setHeat(cells);
+      setFlow([...segs.values()]);
     };
     s.on('report:upsert', upsert);
     s.on('report:remove', remove);
@@ -73,6 +81,11 @@ export function useLiveMap(bbox: string | null, includeCommunity = false) {
             return next;
           });
         })
+        .catch(() => {});
+      // Coloured roads right away, without waiting for the next realtime frame.
+      api
+        .traffic(bbox)
+        .then((res) => !cancelled && res.segments.length && setFlow((prev) => (prev.length ? prev : res.segments)))
         .catch(() => {});
     }, 250);
     return () => {
@@ -117,5 +130,5 @@ export function useLiveMap(bbox: string | null, includeCommunity = false) {
     return () => clearInterval(t);
   }, []);
 
-  return { reports, setReports, heat };
+  return { reports, setReports, heat, flow };
 }

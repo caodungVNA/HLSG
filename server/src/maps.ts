@@ -12,28 +12,79 @@ export interface TileProvider {
   zoomOffset?: number;
   /** Render with a dark-mode filter on the client (for providers without a native dark style). */
   dark?: boolean;
+  /** 'satellite' providers are imagery; clients draw `labels` (streets + names) on top of them. */
+  kind?: 'map' | 'satellite';
+  labels?: string[];
 }
 
-let googleSession: { token: string; expiry: number } | null = null;
+/** Live traffic drawn by a third party, shown as a transparent overlay on top of any base map. */
+export interface TrafficOverlay {
+  id: string;
+  name: string;
+  url: string;
+  attribution: string;
+  maxZoom: number;
+  opacity?: number;
+}
 
-async function googleTileSession(): Promise<string | null> {
+const googleSessions = new Map<string, { token: string; expiry: number }>();
+
+/** Google Map Tiles API session (one per map type / layer combination), renewed an hour before it expires. */
+async function googleTileSession(variant: 'roadmap' | 'satellite' | 'traffic'): Promise<string | null> {
   if (!config.googleMapsKey) return null;
-  if (googleSession && googleSession.expiry > Date.now() + 3_600_000) return googleSession.token;
+  const cached = googleSessions.get(variant);
+  if (cached && cached.expiry > Date.now() + 3_600_000) return cached.token;
+  const body =
+    variant === 'traffic'
+      ? { mapType: 'roadmap', language: 'vi-VN', region: 'VN', layerTypes: ['layerTraffic'], overlay: true }
+      : { mapType: variant, language: 'vi-VN', region: 'VN', ...(variant === 'satellite' ? { layerTypes: ['layerRoadmap'] } : {}) };
   try {
     const res = await fetch(`https://tile.googleapis.com/v1/createSession?key=${encodeURIComponent(config.googleMapsKey)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mapType: 'roadmap', language: 'vi-VN', region: 'VN' }),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const j = (await res.json()) as { session: string; expiry: string };
-    googleSession = { token: j.session, expiry: Number(j.expiry) * 1000 };
-    return googleSession.token;
+    googleSessions.set(variant, { token: j.session, expiry: Number(j.expiry) * 1000 });
+    return j.session;
   } catch (err) {
-    console.warn('[maps] Google Map Tiles session failed:', (err as Error).message);
+    console.warn(`[maps] Google Map Tiles ${variant} session failed:`, (err as Error).message);
     return null;
   }
+}
+
+const ESRI_LABELS = [
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+];
+
+/** Live traffic layers from providers that publish them (keys configured on the server). */
+export async function trafficOverlays(): Promise<TrafficOverlay[]> {
+  const list: TrafficOverlay[] = [];
+  const gs = await googleTileSession('traffic');
+  if (gs) {
+    list.push({
+      id: 'google-traffic',
+      name: 'Google Maps – giao thông trực tiếp',
+      url: `https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${gs}&key=${config.googleMapsKey}`,
+      attribution: '© Google',
+      maxZoom: 22,
+    });
+  }
+  if (config.tomtomKey) {
+    // "relative0": colour = current speed relative to free flow (green / orange / red), transparent elsewhere.
+    list.push({
+      id: 'tomtom-traffic',
+      name: 'TomTom – giao thông trực tiếp',
+      url: `https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=${config.tomtomKey}&tileSize=256`,
+      attribution: '© TomTom',
+      maxZoom: 22,
+      opacity: 0.85,
+    });
+  }
+  return list;
 }
 
 /** Tile providers available to clients. API keys are only exposed for providers whose tiles require them client-side. */
@@ -72,6 +123,16 @@ export async function tileProviders(): Promise<TileProvider[]> {
       attribution: 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors',
       maxZoom: 19,
     },
+    {
+      // Esri World Imagery: free, updated continuously (Maxar / Vantor, Airbus…), sub-metre in Vietnamese cities.
+      id: 'esri-satellite',
+      name: 'Vệ tinh (Esri World Imagery)',
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      attribution: 'Ảnh vệ tinh © Esri, Maxar, Earthstar Geographics, cộng đồng GIS',
+      maxZoom: 19,
+      kind: 'satellite',
+      labels: ESRI_LABELS,
+    },
   ];
   if (process.env.CARTO_TILE_URL) {
     list.push({ id: 'carto', name: 'CARTO', url: process.env.CARTO_TILE_URL, attribution: '© OpenStreetMap © CARTO', maxZoom: 20 });
@@ -96,7 +157,19 @@ export async function tileProviders(): Promise<TileProvider[]> {
       zoomOffset: -1,
     });
   }
-  const gs = await googleTileSession();
+  if (config.mapboxToken) {
+    list.push({
+      id: 'mapbox-satellite',
+      name: 'Vệ tinh (Mapbox)',
+      url: `https://api.mapbox.com/styles/v1/mapbox/satellite-streets-v12/tiles/512/{z}/{x}/{y}@2x?access_token=${config.mapboxToken}`,
+      attribution: '© Mapbox © Maxar © OpenStreetMap',
+      maxZoom: 22,
+      tileSize: 512,
+      zoomOffset: -1,
+      kind: 'satellite',
+    });
+  }
+  const gs = await googleTileSession('roadmap');
   if (gs) {
     list.push({
       id: 'google',
@@ -104,6 +177,18 @@ export async function tileProviders(): Promise<TileProvider[]> {
       url: `https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${gs}&key=${config.googleMapsKey}`,
       attribution: '© Google',
       maxZoom: 22,
+    });
+  }
+  const gsat = await googleTileSession('satellite');
+  if (gsat) {
+    // Google's imagery is usually the most recent available for Ho Chi Minh City; labels are baked in (layerRoadmap).
+    list.push({
+      id: 'google-satellite',
+      name: 'Vệ tinh (Google)',
+      url: `https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${gsat}&key=${config.googleMapsKey}`,
+      attribution: '© Google',
+      maxZoom: 22,
+      kind: 'satellite',
     });
   }
   if (config.goongTileUrl) {

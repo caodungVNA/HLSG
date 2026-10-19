@@ -18,6 +18,8 @@ class TrtMap extends StatelessWidget {
     this.reports = const [],
     this.pending = const [],
     this.heat = const [],
+    this.flow,
+    this.overlays = const [],
     this.routes = const [],
     this.selectedRoute = 0,
     this.navigating = false,
@@ -42,6 +44,12 @@ class TrtMap extends StatelessWidget {
   final List<Report> reports;
   final List<Report> pending;
   final List<HeatCell> heat;
+
+  /// Roads coloured from live GPS; only the coloured layer rebuilds when it changes.
+  final ValueListenable<List<FlowSegment>>? flow;
+
+  /// Third-party live traffic tiles (Google / TomTom) drawn over the base map.
+  final List<TrafficOverlayInfo> overlays;
   final List<PlannedRoute> routes;
   final int selectedRoute;
   final bool navigating;
@@ -91,7 +99,8 @@ class TrtMap extends StatelessWidget {
                   LatLng(regionBounds.north + 0.35, regionBounds.east + 0.35),
                 ),
               ),
-        maxZoom: provider?.maxZoom ?? 19,
+        // Zoom past the provider's last level by scaling its sharpest tiles (maxNativeZoom below).
+        maxZoom: 21,
         backgroundColor: brightness == Brightness.dark ? const Color(0xFF0E1525) : const Color(0xFFE8ECF4),
         interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
         onTap: onTap == null ? null : (_, p) => onTap!(p),
@@ -119,6 +128,25 @@ class TrtMap extends StatelessWidget {
             tileBuilder: provider.dark ? _darkTiles : null,
             keepBuffer: 4,
           ),
+        // Street lines and names on top of satellite imagery.
+        if (provider != null)
+          for (final url in provider.labels)
+            TileLayer(
+              key: ValueKey(url),
+              urlTemplate: url,
+              userAgentPackageName: 'vn.trackerrt.app',
+              maxNativeZoom: provider.maxZoom.clamp(1, 19).toInt(),
+            ),
+        for (final o in overlays)
+          Opacity(
+            opacity: o.opacity.clamp(0.0, 1.0),
+            child: TileLayer(
+              key: ValueKey(o.id),
+              urlTemplate: o.url,
+              userAgentPackageName: 'vn.trackerrt.app',
+              maxNativeZoom: o.maxZoom.clamp(1, 20).toInt(),
+            ),
+          ),
         if (outline.isNotEmpty)
           PolygonLayer(
             polygons: [
@@ -142,6 +170,16 @@ class TrtMap extends StatelessWidget {
                   color: c.color.withValues(alpha: 0.28),
                 ),
             ],
+          ),
+        if (flow != null)
+          ValueListenableBuilder<List<FlowSegment>>(
+            valueListenable: flow!,
+            builder: (_, segs, __) => PolylineLayer(
+              polylines: [
+                for (final f in segs) Polyline(points: f.points, strokeWidth: 9, color: const Color(0xCCFFFFFF)),
+                for (final f in segs) Polyline(points: f.points, strokeWidth: 5, color: f.color),
+              ],
+            ),
           ),
         PolylineLayer(
           polylines: [

@@ -5,7 +5,6 @@ ENV NODE_ENV=production \
     PORT=8080 \
     DATA_DIR=/srv/trackerrt \
     NODE_OPTIONS=--max-old-space-size=448 \
-    PRELOAD_BBOX=off \
     MAX_LOADED_TILES=60
 WORKDIR /app
 COPY --chown=node:node . .

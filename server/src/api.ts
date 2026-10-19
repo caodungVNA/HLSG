@@ -10,7 +10,7 @@ import { aiConfigured, config } from './config.js';
 import { bus } from './events.js';
 import { parseBbox } from './geo.js';
 import { langOf, MSG, pick } from './i18n.js';
-import { geocode, reverseGeocode, tileProviders } from './maps.js';
+import { geocode, reverseGeocode, tileProviders, trafficOverlays } from './maps.js';
 import { calibration, MIN_SAMPLES } from './moderation/learning.js';
 import { HttpError, modDecision, review, submitReport, vote } from './moderation/pipeline.js';
 import { inRegion, regionForClients } from './region.js';
@@ -126,6 +126,9 @@ export function apiRouter() {
       res.set('Cache-Control', 'no-cache');
       res.json({
         providers: await tileProviders(),
+        trafficLayers: await trafficOverlays(),
+        // Waze has no public traffic API; its official Live Map embed is the supported way to show Waze data.
+        wazeEmbed: true,
         reportTypes: REPORT_TYPES,
         aiReview: aiConfigured(),
         maxPhotos: config.maxPhotos,
@@ -134,6 +137,18 @@ export function apiRouter() {
         graphVersion: graphStore.graph?.version ?? null,
         defaultCenter: { lat: 10.7769, lng: 106.7009, zoom: 13 },
       });
+    }),
+  );
+
+  /** Live traffic colours (green / yellow / red) for road segments with recent GPS measurements. */
+  r.get(
+    '/traffic',
+    limiter(60_000, 120),
+    wrap(async (req, res) => {
+      const bbox = parseBbox(req.query.bbox);
+      if (!bbox) return res.status(400).json({ error: 'bbox=w,s,e,n required' });
+      res.set('Cache-Control', 'no-store');
+      res.json({ segments: traffic.flowSegments(bbox), cells: traffic.heatmap(), at: Date.now() });
     }),
   );
 
