@@ -133,10 +133,11 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
       zoomControl: false,
       attributionControl: true,
       preferCanvas: true,
-      // Snappy zoom: one wheel notch ≈ one level, short animation, debounced less.
-      zoomSnap: 0.25,
+      // Whole zoom levels when the map comes to rest: map tiles are drawn 1:1, so text is never blurred by scaling.
+      // Still snappy: one wheel notch = one level, short animation.
+      zoomSnap: 1,
       zoomDelta: 1,
-      wheelPxPerZoomLevel: 45,
+      wheelPxPerZoomLevel: 60,
       wheelDebounceTime: 15,
       maxZoom: MAX_ZOOM,
       worldCopyJump: true,
@@ -144,6 +145,10 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
     L.control.zoom({ position: 'topright', zoomInTitle: '+', zoomOutTitle: '−' }).addTo(m);
     // Traffic colours sit above the base map and its labels, below markers and routes.
     m.createPane('overlay').style.zIndex = '350';
+    // Street names sit above the traffic colours (overlayPane = 400) so they stay readable; below markers.
+    const labelsPane = m.createPane('labels');
+    labelsPane.style.zIndex = '450';
+    labelsPane.style.pointerEvents = 'none';
     Object.values(layers.current).forEach((l) => l.addTo(m));
     const emitMove = () => {
       const b = m.getBounds();
@@ -218,7 +223,17 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
     main.bringToBack();
     // Street names and road lines over satellite imagery.
     const labels = (p.labels ?? []).map((url) =>
-      L.tileLayer(url, { maxNativeZoom: Math.min(p.maxZoom, 19), maxZoom: MAX_ZOOM, crossOrigin: true, updateWhenZooming: false, keepBuffer: 2 }).addTo(m),
+      L.tileLayer(url, {
+        pane: 'labels',
+        // grey-on-dark street names are hard to read: brighten them (CSS) on dark maps
+        className: p.kind === 'satellite' ? '' : 'tiles-labels--bright',
+        subdomains: p.subdomains ?? 'abc',
+        maxNativeZoom: Math.min(p.maxZoom, 20),
+        maxZoom: MAX_ZOOM,
+        crossOrigin: true,
+        updateWhenZooming: false,
+        keepBuffer: 2,
+      }).addTo(m),
     );
     base.current = [main, ...labels];
   }, [props.provider]);

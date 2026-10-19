@@ -27,6 +27,9 @@ class PhotoUpload {
 class Api {
   Api(this.settings);
   final AppSettings settings;
+
+  /// Called when the public API answers 503 because maintenance mode is on.
+  void Function(MaintenanceInfo info)? onMaintenance;
   final http.Client _client = http.Client();
 
   String get base => settings.apiUrl;
@@ -71,6 +74,9 @@ class Api {
     }
     _captureCookie(res);
     final body = res.body.isEmpty ? <String, dynamic>{} : jsonDecode(utf8.decode(res.bodyBytes));
+    if (res.statusCode == 503 && body is Map && body['maintenance'] is Map) {
+      onMaintenance?.call(MaintenanceInfo.fromJson(Map<String, dynamic>.from(body['maintenance'] as Map)));
+    }
     if (res.statusCode >= 400) {
       throw ApiException(res.statusCode, (body is Map ? body['error'] as String? : null) ?? 'HTTP ${res.statusCode}',
           body is Map ? body['code'] as String? : null);
@@ -86,10 +92,14 @@ class Api {
   Future<dynamic> patch(String path, Object? body) =>
       _send(() => _client.patch(Uri.parse('$base$path'), headers: _headers(json: true), body: jsonEncode(body)));
 
+  Future<dynamic> put(String path, Object? body) =>
+      _send(() => _client.put(Uri.parse('$base$path'), headers: _headers(json: true), body: jsonEncode(body)));
+
   Future<dynamic> delete(String path) => _send(() => _client.delete(Uri.parse('$base$path'), headers: _headers()));
 
   // ---- public ----
   Future<AppConfig> config() async => AppConfig.fromJson(await get('/api/config') as Map<String, dynamic>);
+  Future<MaintenanceInfo> maintenance() async => MaintenanceInfo.fromJson((await get('/api/maintenance') as Map).cast<String, dynamic>());
 
   Future<List<Report>> reports(String bbox, {bool community = false}) async {
     final j = await get('/api/reports?bbox=$bbox&status=${community ? 'community' : 'active'}') as Map<String, dynamic>;
@@ -150,6 +160,10 @@ class Api {
   }
 
   // ---- moderator ----
+  Future<Map<String, dynamic>> modMaintenance() async => (await get('/api/mod/maintenance') as Map).cast<String, dynamic>();
+  Future<Map<String, dynamic>> modSetMaintenance({required bool on, String? message, DateTime? until}) async =>
+      (await put('/api/mod/maintenance', {'on': on, 'message': message, 'until': until?.millisecondsSinceEpoch}) as Map).cast<String, dynamic>();
+
   Future<String> modWhoami() async => (await get('/api/mod/whoami') as Map)['name'] as String;
 
   Future<Map<String, dynamic>> modStats() async => (await get('/api/mod/stats') as Map).cast<String, dynamic>();

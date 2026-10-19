@@ -129,6 +129,14 @@ for (const [name, make] of backends) {
       assert.equal(await s.avatars.get('nope-0000'), null);
     });
 
+    test('settings: missing key is null, set overwrites, JSON round-trips', async () => {
+      assert.equal(await s.settings.get('maintenance'), null);
+      await s.settings.set('maintenance', { on: true, message: 'Nâng cấp', until: 123 });
+      assert.deepEqual(await s.settings.get('maintenance'), { on: true, message: 'Nâng cấp', until: 123 });
+      await s.settings.set('maintenance', { on: false });
+      assert.deepEqual(await s.settings.get('maintenance'), { on: false });
+    });
+
     test('injection-shaped ids are treated as plain strings', async () => {
       assert.equal(await s.reports.get('{"$ne":null}'), null);
       assert.equal(await s.users.byUsername('{"$gt":""}'), null);

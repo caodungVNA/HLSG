@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { FeedbackForm } from '../components/FeedbackForm';
+import { GeoHelp } from '../components/GeoHelp';
 import {
   IconChat,
   IconLayers,
@@ -29,11 +31,12 @@ import { Segmented, Sheet, Spinner, useMediaQuery, useToast } from '../component
 import { api, ApiError, type LatLng, type PlanResult, type Profile, type Report, type TrafficOverlay } from '../lib/api';
 import { useApp } from '../lib/app';
 import { fmtAgo, fmtClock, fmtDistance, fmtDuration, haversine } from '../lib/format';
-import { getOnce, useGeolocation } from '../lib/geo';
+import { getOnce, useGeolocation, useGeoPermission, type GeoProblem } from '../lib/geo';
 import { useI18n } from '../lib/i18n';
 import { useLiveMap } from '../lib/live';
 import { useNavigation } from '../lib/navigation';
-import { getSocket, useConnectionState } from '../lib/socket';
+import { announceOverlay, useExclusiveOverlay } from '../lib/overlay';
+import { getSocket } from '../lib/socket';
 
 type Mode = 'explore' | 'directions' | 'navigate';
 type Endpoint = { text: string; pos: LatLng | null; isMe?: boolean };
@@ -76,7 +79,11 @@ export default function LiveMap() {
   const [voice, setVoice] = useState(true);
 
   const [query, setQuery] = useState('');
-  const [from, setFrom] = useState<Endpoint>({ text: '', pos: null, isMe: true });
+  const [from, setFrom] = useState<Endpoint>({
+    text: '',
+    pos: null,
+    isMe: true,
+  });
   const [to, setTo] = useState<Endpoint>({ text: '', pos: null });
   const [profile, setProfile] = useState<Profile>('motorbike');
   const [plan, setPlan] = useState<PlanResult | null>(null);
@@ -88,16 +95,28 @@ export default function LiveMap() {
   const [showReport, setShowReport] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [showMine, setShowMine] = useState(false);
-  const [ctxMenu, setCtxMenu] = useState<{ p: LatLng; x: number; y: number } | null>(null);
+  const [ctxMenu, setCtxMenu] = useState<{
+    p: LatLng;
+    x: number;
+    y: number;
+  } | null>(null);
 
-  const { fix, error: geoError } = useGeolocation(true);
+  const geoPerm = useGeoPermission();
+  const [geoKey, setGeoKey] = useState(0);
+  const [geoHelp, setGeoHelp] = useState<GeoProblem | null>(null);
+  const [onceFix, setOnceFix] = useState<LatLng | null>(null);
+  // Permission granted later (prompt answered, browser settings changed): start watching again.
+  useEffect(() => {
+    if (geoPerm === 'granted') setGeoKey((k) => k + 1);
+  }, [geoPerm]);
+  const { fix, problem: geoError } = useGeolocation(true, true, geoKey);
   const { reports, setReports, flow, predicted } = useLiveMap(bbox);
   const overlays = useMemo<TrafficOverlay[]>(
     () => (config?.trafficLayers ?? []).filter((o) => !overlaysOff.includes(o.id)),
     [config?.trafficLayers, overlaysOff],
   );
   const reportList = useMemo(() => [...reports.values()], [reports]);
-  const me = fix ? { lat: fix.lat, lng: fix.lng } : null;
+  const me = fix ? { lat: fix.lat, lng: fix.lng } : onceFix;
 
   const activeRoute = plan?.routes[selected] ?? null;
 
@@ -114,10 +133,25 @@ export default function LiveMap() {
     if (prof === 'car' || prof === 'motorbike' || prof === 'bicycle' || prof === 'foot') setProfile(prof);
     if (dest) {
       setMode('directions');
-      setTo({ pos: dest, text: `${dest.lat.toFixed(5)}, ${dest.lng.toFixed(5)}` });
-      if (orig) setFrom({ pos: orig, text: `${orig.lat.toFixed(5)}, ${orig.lng.toFixed(5)}`, isMe: false });
-      api.reverse(dest).then((r) => r.result && setTo((cur) => (cur.pos === dest ? { ...cur, text: r.result!.name } : cur))).catch(() => {});
-      if (orig) api.reverse(orig).then((r) => r.result && setFrom((cur) => (cur.pos === orig ? { ...cur, text: r.result!.name } : cur))).catch(() => {});
+      setTo({
+        pos: dest,
+        text: `${dest.lat.toFixed(5)}, ${dest.lng.toFixed(5)}`,
+      });
+      if (orig)
+        setFrom({
+          pos: orig,
+          text: `${orig.lat.toFixed(5)}, ${orig.lng.toFixed(5)}`,
+          isMe: false,
+        });
+      api
+        .reverse(dest)
+        .then((r) => r.result && setTo((cur) => (cur.pos === dest ? { ...cur, text: r.result!.name } : cur)))
+        .catch(() => {});
+      if (orig)
+        api
+          .reverse(orig)
+          .then((r) => r.result && setFrom((cur) => (cur.pos === orig ? { ...cur, text: r.result!.name } : cur)))
+          .catch(() => {});
     }
   }, []);
 
@@ -161,14 +195,21 @@ export default function LiveMap() {
       if (!me || !to.pos || Date.now() - lastReroute.current < 8000) return;
       lastReroute.current = Date.now();
       toast(reason === 'off' ? t('offRoute') : t('rerouteHazard'), 'warn');
-      const res = await computeRoute(me, to.pos, profile, { fit: false, silent: true });
+      const res = await computeRoute(me, to.pos, profile, {
+        fit: false,
+        silent: true,
+      });
       const r = res?.routes[res.recommendedIndex];
       if (r) getSocket().emit('nav:start', r.id);
     },
     [me, to.pos, profile, computeRoute, toast, t],
   );
 
-  const nav = useNavigation(mode === 'navigate' ? activeRoute : null, fix, { lang, voice, onOffRoute: () => void reroute('off') });
+  const nav = useNavigation(mode === 'navigate' ? activeRoute : null, fix, {
+    lang,
+    voice,
+    onOffRoute: () => void reroute('off'),
+  });
 
   useEffect(() => {
     const s = getSocket();
@@ -191,7 +232,11 @@ export default function LiveMap() {
   useEffect(() => {
     if (mode !== 'navigate' || !('wakeLock' in navigator)) return;
     let lock: { release: () => Promise<void> } | null = null;
-    (navigator as unknown as { wakeLock: { request: (t: string) => Promise<typeof lock> } }).wakeLock
+    (
+      navigator as unknown as {
+        wakeLock: { request: (t: string) => Promise<typeof lock> };
+      }
+    ).wakeLock
       .request('screen')
       .then((l) => (lock = l))
       .catch(() => {});
@@ -201,7 +246,7 @@ export default function LiveMap() {
   const startNav = () => {
     if (!activeRoute) return;
     if (!me) {
-      toast(t('geoDenied'), 'error');
+      setGeoHelp(geoError ?? 'unavailable');
       return;
     }
     getSocket().emit('nav:start', activeRoute.id);
@@ -218,15 +263,35 @@ export default function LiveMap() {
   }
 
   // ---------- actions ----------
+  // Asked from a tap, so the browser can show its permission prompt; the live watch restarts after it.
   const locate = async () => {
     try {
       const p = me ?? (await getOnce());
+      if (!fix) {
+        setOnceFix({ lat: p.lat, lng: p.lng });
+        setGeoKey((k) => k + 1);
+      }
       mapRef.current?.flyTo({ lat: p.lat, lng: p.lng }, 16);
       setFollow(mode === 'navigate');
-    } catch {
-      toast(t('geoDenied'), 'error');
+    } catch (e) {
+      setGeoHelp((e as { problem?: GeoProblem }).problem ?? 'unavailable');
     }
   };
+
+  // Phones: the bottom sheet and the map-layers card never show at the same time.
+  useEffect(() => {
+    if (sheetOpen && narrow) announceOverlay('sheet');
+  }, [sheetOpen, narrow]);
+  useEffect(() => {
+    const onOther = (e: Event) => (e as CustomEvent<string>).detail === 'layers' && setSheetOpen(false);
+    window.addEventListener('trt:overlay', onOther);
+    return () => window.removeEventListener('trt:overlay', onOther);
+  }, []);
+  const layersRef = useRef<HTMLDivElement>(null);
+  useExclusiveOverlay('layers', layersOpen, () => setLayersOpen(false), [layersRef]);
+  // Searching near the map view when there is no GPS fix (rounded so panning does not re-query every frame).
+  const center = bbox ? mapRef.current?.getCenter() : null;
+  const searchNear = me ?? (center ? { lat: +center.lat.toFixed(2), lng: +center.lng.toFixed(2) } : null);
 
   const openDirections = (dest?: { pos: LatLng; text: string }, origin?: { pos: LatLng; text: string }) => {
     setMode('directions');
@@ -254,11 +319,16 @@ export default function LiveMap() {
   const step = activeRoute && nav ? activeRoute.steps[Math.min(nav.stepIndex + 1, activeRoute.steps.length - 1)] : null;
   const stepAfter = activeRoute && nav ? activeRoute.steps[nav.stepIndex + 2] : null;
   const userMarker = fix
-    ? { lat: nav?.snapped?.lat ?? fix.lat, lng: nav?.snapped?.lng ?? fix.lng, heading: fix.heading, accuracy: fix.accuracy }
+    ? {
+        lat: nav?.snapped?.lat ?? fix.lat,
+        lng: nav?.snapped?.lng ?? fix.lng,
+        heading: fix.heading,
+        accuracy: fix.accuracy,
+      }
     : null;
 
   return (
-    <div className={`screen mode-${mode} ${sheetOpen ? 'sheet-open' : ''} ${panelHidden && !narrow ? 'panel-hidden' : ''}`}>
+    <div className={`screen mode-${mode} ${sheetOpen ? 'sheet-open' : ''} ${panelHidden && !narrow ? 'panel-hidden' : ''} ${layersOpen ? 'layers-open' : ''}`}>
       <MapView
         ref={mapRef}
         provider={provider}
@@ -267,7 +337,7 @@ export default function LiveMap() {
         flow={showHeat ? flow : []}
         predicted={showHeat && mode !== 'navigate' ? predicted : []}
         overlays={overlays}
-        routes={mode === 'explore' ? [] : plan?.routes ?? []}
+        routes={mode === 'explore' ? [] : (plan?.routes ?? [])}
         selectedRoute={selected}
         navigating={mode === 'navigate'}
         user={userMarker}
@@ -295,7 +365,7 @@ export default function LiveMap() {
                 <Brand compact />
                 <SearchBox
                   value={query}
-                  near={me ?? undefined}
+                  near={searchNear ?? undefined}
                   placeholder={t('searchPlaceholder')}
                   listHost={searchHost}
                   onFocus={() => narrow && setSheetOpen(true)}
@@ -375,7 +445,11 @@ export default function LiveMap() {
                 if (plan?.routes[i]) mapRef.current?.fitRoute(plan.routes[i]);
               }}
               onSwap={() => {
-                const f = { ...from, pos: from.isMe ? me : from.pos, text: from.isMe ? t('myLocation') : from.text };
+                const f = {
+                  ...from,
+                  pos: from.isMe ? me : from.pos,
+                  text: from.isMe ? t('myLocation') : from.text,
+                };
                 setFrom({ ...to, isMe: false });
                 setTo({ text: f.text, pos: f.pos });
               }}
@@ -425,19 +499,17 @@ export default function LiveMap() {
       )}
 
       <div className="fabs">
-        <div className="fab-stack">
-          <button className="fab" onClick={() => setLayersOpen((o) => !o)} aria-label={t('layers')} title={t('layers')}>
+        <div className="fab-stack" ref={layersRef}>
+          <button className="fab" onClick={() => setLayersOpen((o) => !o)} aria-label={t('layers')} title={t('layers')} aria-expanded={layersOpen}>
             <IconLayers />
           </button>
-          {layersOpen && (
-            <LayersPopover
-              showFlow={showHeat}
-              onShowFlow={setShowHeat}
-              overlayIds={overlayIds}
-              onOverlay={toggleOverlay}
-            />
-          )}
-          <button className={`fab ${follow ? 'is-on' : ''}`} onClick={locate} aria-label={t('locate')} title={t('locate')}>
+          {layersOpen && <LayersPopover showFlow={showHeat} onShowFlow={setShowHeat} overlayIds={overlayIds} onOverlay={toggleOverlay} />}
+          <button
+            className={`fab ${follow ? 'is-on' : ''} ${!me && geoError ? 'fab--alert' : ''}`}
+            onClick={locate}
+            aria-label={t('locate')}
+            title={!me && geoError ? t('geoHelpTitle') : t('locate')}
+          >
             <IconLocate />
           </button>
         </div>
@@ -457,7 +529,22 @@ export default function LiveMap() {
       {(showHeat || overlays.length > 0) && <TrafficLegend live={flow.length} predicted={predicted.length} />}
       {mode !== 'navigate' && <SiteFooter />}
 
-      {geoError && mode === 'navigate' && <div className="banner banner--warn">{t('geoDenied')}</div>}
+      {geoError && !fix && mode === 'navigate' && (
+        <button className="banner banner--warn" onClick={() => setGeoHelp(geoError)}>
+          {t('geoDenied')}
+        </button>
+      )}
+      {geoHelp && (
+        <GeoHelp
+          problem={geoHelp}
+          onClose={() => setGeoHelp(null)}
+          onFix={(f) => {
+            setOnceFix({ lat: f.lat, lng: f.lng });
+            setGeoKey((k) => k + 1);
+            mapRef.current?.flyTo(f, 16);
+          }}
+        />
+      )}
 
       {ctxMenu && (
         <div className="ctx" style={{ left: ctxMenu.x, top: ctxMenu.y }}>
@@ -662,7 +749,8 @@ function DirectionsPanel(props: {
 function TrafficBar({ runs }: { runs: NonNullable<PlanResult['routes'][number]['traffic']> }) {
   const { t } = useI18n();
   if (!runs.length) return null;
-  const len = (p: [number, number][]) => p.reduce((acc, pt, i) => (i ? acc + haversine({ lat: p[i - 1][0], lng: p[i - 1][1] }, { lat: pt[0], lng: pt[1] }) : 0), 0);
+  const len = (p: [number, number][]) =>
+    p.reduce((acc, pt, i) => (i ? acc + haversine({ lat: p[i - 1][0], lng: p[i - 1][1] }, { lat: pt[0], lng: pt[1] }) : 0), 0);
   const parts = runs.map((r) => ({ l: r.l, m: len(r.p) }));
   const total = parts.reduce((a, b) => a + b.m, 0) || 1;
   const live = runs.some((r) => r.live);
@@ -671,12 +759,26 @@ function TrafficBar({ runs }: { runs: NonNullable<PlanResult['routes'][number]['
     <div className="tbar" title={live ? t('trafficLive') : t('flowPredictedHint')}>
       <div className="tbar__track" aria-hidden="true">
         {parts.map((p, i) => (
-          <i key={i} style={{ width: `${(p.m / total) * 100}%`, background: FLOW_COLORS[p.l] }} />
+          <i
+            key={i}
+            style={{
+              width: `${(p.m / total) * 100}%`,
+              background: FLOW_COLORS[p.l],
+            }}
+          />
         ))}
       </div>
       <small>
-        {share(2) > 0 && <span className="tbar__red">{share(2)}% {t('flowRed').toLowerCase()} · </span>}
-        {share(1) > 0 && <span className="tbar__yellow">{share(1)}% {t('flowYellow').toLowerCase()} · </span>}
+        {share(2) > 0 && (
+          <span className="tbar__red">
+            {share(2)}% {t('flowRed').toLowerCase()} ·{' '}
+          </span>
+        )}
+        {share(1) > 0 && (
+          <span className="tbar__yellow">
+            {share(1)}% {t('flowYellow').toLowerCase()} ·{' '}
+          </span>
+        )}
         {live ? t('trafficNow') : t('flowPredicted')}
       </small>
     </div>
@@ -690,9 +792,14 @@ function AppMenu({ onMine, onFeedback }: { onMine: () => void; onFeedback: () =>
   const [open, setOpen] = useState(false);
   const [settings, setSettings] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
-  const [pos, setPos] = useState<{ top?: number; bottom?: number; right: number }>({ right: 12 });
+  const [pos, setPos] = useState<{
+    top?: number;
+    bottom?: number;
+    right: number;
+  }>({ right: 12 });
   const btn = useRef<HTMLButtonElement>(null);
-  const connected = useConnectionState(getSocket());
+  const list = useRef<HTMLDivElement>(null);
+  useExclusiveOverlay('menu', open, () => setOpen(false), [btn, list]);
   const toggle = () => {
     const r = btn.current?.getBoundingClientRect();
     if (r) {
@@ -710,35 +817,33 @@ function AppMenu({ onMine, onFeedback }: { onMine: () => void; onFeedback: () =>
     <div className="menu">
       <button ref={btn} className="icon-btn menu__btn" onClick={toggle} aria-expanded={open} aria-label={t('menu')} title={t('menu')}>
         <IconMenu />
-        <i className={`menu__dot ${connected ? 'is-on' : ''}`} aria-hidden="true" />
       </button>
-      {open && (
-        <div className="menu__list" role="menu" style={pos}>
-          <a className="menu__item" href="/editor" role="menuitem">
-            <IconPen size={18} /> {t('editor')}
-          </a>
-          <button className="menu__item" role="menuitem" onClick={pick(onMine)}>
-            <IconUser size={18} /> {t('myContrib')}
-          </button>
-          <button className="menu__item" role="menuitem" onClick={pick(onFeedback)}>
-            <IconChat size={18} /> {t('feedback')}
-          </button>
-          <hr />
-          <button className="menu__item" role="menuitem" onClick={pick(() => setLangOpen(true))}>
-            <IconLanguage size={18} /> Language
-            <small className="menu__aside">{LANGUAGES.find((l) => l.value === lang)?.label}</small>
-          </button>
-          <button className="menu__item" role="menuitem" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-            {theme === 'dark' ? <IconSun size={18} /> : <IconMoon size={18} />} {theme === 'dark' ? t('themeLight') : t('themeDark')}
-          </button>
-          <button className="menu__item" role="menuitem" onClick={pick(() => setSettings(true))}>
-            <IconSliders size={18} /> {t('settings')}
-          </button>
-          <p className="menu__status">
-            <i className={`menu__dot ${connected ? 'is-on' : ''}`} /> {connected ? t('live') : t('reconnecting')}
-          </p>
-        </div>
-      )}
+      {open &&
+        createPortal(
+          <div className="menu__list" role="menu" style={pos} ref={list}>
+            <a className="menu__item" href="/editor" role="menuitem">
+              <IconPen size={18} /> {t('editor')}
+            </a>
+            <button className="menu__item" role="menuitem" onClick={pick(onMine)}>
+              <IconUser size={18} /> {t('myContrib')}
+            </button>
+            <button className="menu__item" role="menuitem" onClick={pick(onFeedback)}>
+              <IconChat size={18} /> {t('feedback')}
+            </button>
+            <hr />
+            <button className="menu__item" role="menuitem" onClick={pick(() => setLangOpen(true))}>
+              <IconLanguage size={18} /> Language
+              <small className="menu__aside">{LANGUAGES.find((l) => l.value === lang)?.label}</small>
+            </button>
+            <button className="menu__item" role="menuitem" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+              {theme === 'dark' ? <IconSun size={18} /> : <IconMoon size={18} />} {theme === 'dark' ? t('themeLight') : t('themeDark')}
+            </button>
+            <button className="menu__item" role="menuitem" onClick={pick(() => setSettings(true))}>
+              <IconSliders size={18} /> {t('settings')}
+            </button>
+          </div>,
+          document.body,
+        )}
       {settings && <SettingsSheet onClose={() => setSettings(false)} />}
       {langOpen && <LanguageSheet onClose={() => setLangOpen(false)} />}
     </div>
@@ -762,7 +867,10 @@ function LayersPopover(props: {
     <div className="popover popover--layers" role="dialog" aria-label={t('layers')}>
       <h4>{t('mapType')}</h4>
       <div className="maptype">
-        <button className={`maptype__opt maptype__opt--map ${!isSat ? 'is-on' : ''}`} onClick={() => isSat && defaultMap && setProviderId(defaultMap.id)}>
+        <button
+          className={`maptype__opt maptype__opt--map ${!isSat ? 'is-on' : ''}`}
+          onClick={() => isSat && defaultMap && setProviderId(defaultMap.id)}
+        >
           <span className="maptype__thumb" aria-hidden="true" />
           {t('mapTypeMap')}
         </button>
@@ -831,7 +939,10 @@ function MyContributions({ onClose }: { onClose: () => void }) {
   const { t, lang } = useI18n();
   const [data, setData] = useState<Awaited<ReturnType<typeof api.me>> | null>(null);
   useEffect(() => {
-    api.me().then(setData).catch(() => {});
+    api
+      .me()
+      .then(setData)
+      .catch(() => {});
   }, []);
   return (
     <Sheet title={t('myContrib')} onClose={onClose}>

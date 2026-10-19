@@ -68,6 +68,10 @@ Lần đăng nhập đầu tại `https://<domain>/mod`: mật khẩu → quét 
 Owner thêm moderator ở mục **Nhóm kiểm duyệt** (mật khẩu tạm; moderator phải đổi mật khẩu + bật 2FA khi đăng nhập lần đầu).
 Có shell trên server: `npm run admin:create`, `npm run admin -- unlock|reset-2fa|disable|list <user>`.
 
+**Chế độ bảo trì**: `/mod` → *Bảo trì* (owner hoặc moderator có quyền *Bật / tắt bảo trì*): nhập thông báo + giờ dự kiến →
+*Bật bảo trì*. Người dùng web thấy `/maintenance`, app thấy màn hình bảo trì; `/mod` và đăng nhập vẫn hoạt động. Trạng thái
+lưu trong database nên giữ nguyên qua các lần deploy lại; nhớ *Tắt bảo trì* khi xong. Xem trước: `/maintenance?preview=1`.
+
 **Ảnh đại diện** được cắt/chỉnh ngay trên trình duyệt (kéo, phóng to, xoay) thành 256×256 rồi lưu vào MongoDB (GridFS):
 tối đa `AVATAR_MAX_KB` (300 KB) mỗi ảnh, giữ `AVATAR_KEEP` (3) ảnh gần nhất mỗi người để dùng lại, cả nhóm tối đa
 `AVATAR_QUOTA_MB` (20 MB). Chưa có ảnh thì hiện chữ cái đầu của tên, căn giữa khung tròn.

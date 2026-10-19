@@ -229,9 +229,22 @@ class ReportTypeMeta {
   String localized(String lang) => lang == 'vi' ? label : labelEn;
 }
 
+/// Maintenance mode switched on from the moderator area.
+class MaintenanceInfo {
+  const MaintenanceInfo({required this.on, this.message, this.until});
+  MaintenanceInfo.fromJson(Map<String, dynamic> j)
+      : on = j['on'] == true,
+        message = (j['message'] as String?)?.trim().isEmpty ?? true ? null : (j['message'] as String).trim(),
+        until = j['until'] is num ? DateTime.fromMillisecondsSinceEpoch((j['until'] as num).toInt()) : null;
+  final bool on;
+  final String? message;
+  final DateTime? until;
+}
+
 class AppConfig {
   AppConfig.fromJson(Map<String, dynamic> j)
-      : providers = (j['providers'] as List).map((p) => TileProviderInfo.fromJson(p as Map<String, dynamic>)).toList(),
+      : maintenance = j['maintenance'] is Map ? MaintenanceInfo.fromJson(Map<String, dynamic>.from(j['maintenance'] as Map)) : null,
+        providers = (j['providers'] as List).map((p) => TileProviderInfo.fromJson(p as Map<String, dynamic>)).toList(),
         reportTypes =
             (j['reportTypes'] as Map<String, dynamic>).map((k, v) => MapEntry(k, ReportTypeMeta.fromJson(v as Map<String, dynamic>))),
         aiReview = j['aiReview'] == true,
@@ -249,6 +262,8 @@ class AppConfig {
                 LatLng(_d(j['region']['bbox']['s']), _d(j['region']['bbox']['w'])),
                 LatLng(_d(j['region']['bbox']['n']), _d(j['region']['bbox']['e'])),
               );
+
+  final MaintenanceInfo? maintenance;
 
   /// Service area (Ho Chi Minh City after the 2025 merger): outer rings and bounding box.
   final List<List<LatLng>> regionOutline;

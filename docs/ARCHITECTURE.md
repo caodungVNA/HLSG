@@ -104,7 +104,21 @@ Chỉ mục offline trên server (`places.json.gz` + `streets.json.gz`, dựng t
 mở rộng viết tắt tiếng Việt (ĐH, SP, TP, Q., BV…) và tên tắt tiếng Anh (HCMUE, HCMUS, UEH…), khớp tiền tố, ưu tiên nơi gần.
 Không có kết quả → Goong / Mapbox / Google / Nominatim (nếu có khoá).
 
-## 8. Realtime
+- **Số nhà**: `227 Nguyễn Văn Cừ`, `số 12/3A đường Lê Lợi, Q1` → tách số nhà, tìm tên đường (bỏ phần sau dấu phẩy nếu cần),
+  trả về "227 Nguyễn Văn Cừ · Khu phố 16" cho từng đoạn đường trùng tên (phường/khu phố gần nhất để phân biệt), ưu tiên
+  đúng dấu như người gõ ("Cừ" trước "Cự") và đường chính trước hẻm. Chỉ gõ số (`45`) → số đó trên các đường gần vị trí
+  người dùng / tâm bản đồ. Vị trí là **dự kiến** (điểm giữa đoạn đường) – nguồn `osm-house`.
+- **Khớp mềm**: truy vấn ≥ 3 từ mà không khớp hết → chấp nhận khớp ≥ 60 % số từ, phạt theo độ hiếm (IDF) của từ bị thiếu
+  ("rẫy" quan trọng hơn "quận").
+
+## 8. Chế độ bảo trì
+
+Lưu trong bảng/collection `settings` (khoá `maintenance`: bật/tắt, thông báo, giờ dự kiến, người bật). Khi bật:
+API công khai trả **503** + trạng thái bảo trì (trừ `/api/health`, `/version`, `/config`, `/maintenance`, `/auth`,
+`/team`, `/mod`); server phát sự kiện `maintenance` tới mọi socket → web chuyển sang `/maintenance`, app Flutter hiện màn
+hình bảo trì; cả hai kiểm tra lại mỗi 30 s và tự quay về bản đồ khi tắt. Quyền `site.maintenance` (owner luôn có).
+
+## 9. Realtime
 
 Socket.IO, phòng theo vùng (ô 0,1°) → mỗi client chỉ nhận cảnh báo/giao thông nơi đang xem. Sự kiện:
 `report:upsert`, `report:remove`, `traffic` (ô mật độ ~220 m, 3 s/lần), `reroute:suggested`; moderator thêm

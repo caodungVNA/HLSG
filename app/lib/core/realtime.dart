@@ -21,6 +21,9 @@ class Realtime {
 
   final connected = ValueNotifier<bool>(false);
 
+  /// Maintenance switched on / off (pushed to every client at once).
+  void Function(MaintenanceInfo info)? onMaintenance;
+
   /// Roads coloured from live GPS (green / yellow / red), merged across the regions in view.
   final flow = ValueNotifier<List<FlowSegment>>(const []);
   final _flowByRegion = <String, ({List<FlowSegment> segs, DateTime at})>{};
@@ -67,6 +70,7 @@ class Realtime {
     s.on('traffic:all', (d) => _trafficAll.add(_cells(d)));
     s.on('reroute:suggested', (d) => _reroute.add((d as Map)['reportId'] as String? ?? ''));
     s.on('queue:changed', (_) => _queue.add(null));
+    s.on('maintenance', (d) => onMaintenance?.call(MaintenanceInfo.fromJson(Map<String, dynamic>.from(d as Map))));
     s.on('stats', (d) => _stats.add(Map<String, dynamic>.from(d as Map)));
     _socket = s;
   }

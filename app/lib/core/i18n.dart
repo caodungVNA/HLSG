@@ -118,6 +118,41 @@ class S {
     'message': {'vi': 'Nội dung', 'en': 'Message'},
     'contact': {'vi': 'Liên hệ (không bắt buộc)', 'en': 'Contact (optional)'},
     'feedbackSent': {'vi': 'Đã nhận góp ý, cảm ơn!', 'en': 'Feedback received, thanks!'},
+    'geoHelpTitle': {'vi': 'Bật định vị', 'en': 'Turn on location'},
+    'geoHelpServices': {
+      'vi': 'Định vị của máy đang tắt. Hãy bật “Vị trí” (GPS) trong cài đặt rồi thử lại.',
+      'en': 'Device location is off. Turn on “Location” (GPS) in settings, then try again.'
+    },
+    'geoHelpForever': {
+      'vi': 'TrackerRT đã bị chặn quyền vị trí. Mở cài đặt ứng dụng → Quyền → Vị trí → “Cho phép khi dùng ứng dụng”.',
+      'en': 'Location is blocked for TrackerRT. Open app settings → Permissions → Location → “Allow while using the app”.'
+    },
+    'geoHelpDeniedApp': {
+      'vi': 'TrackerRT cần quyền vị trí để chỉ đường từ chỗ bạn và báo cáo đúng nơi. Bấm “Thử lại” rồi chọn “Cho phép”.',
+      'en': 'TrackerRT needs location to route from where you are and to place reports. Tap “Try again”, then “Allow”.'
+    },
+    'geoHelpSignal': {'vi': 'Chưa bắt được GPS. Ra gần cửa sổ hoặc ngoài trời rồi thử lại.', 'en': 'No GPS fix yet. Move near a window or outdoors and try again.'},
+    'geoOpenSettings': {'vi': 'Mở cài đặt', 'en': 'Open settings'},
+    'geoTryAgain': {'vi': 'Thử lại', 'en': 'Try again'},
+    'maintenance': {'vi': 'Bảo trì', 'en': 'Maintenance'},
+    'maintenanceTitle': {'vi': 'TrackerRT đang bảo trì', 'en': 'TrackerRT is under maintenance'},
+    'maintenanceDefault': {
+      'vi': 'Chúng tôi đang nâng cấp hệ thống để bản đồ chạy nhanh và chính xác hơn. Vui lòng quay lại sau ít phút.',
+      'en': 'We are upgrading the system to make the map faster and more accurate. Please check back in a few minutes.'
+    },
+    'maintenanceUntil': {'vi': 'Dự kiến hoạt động lại: {time}', 'en': 'Expected back: {time}'},
+    'maintenanceAuto': {'vi': 'Ứng dụng sẽ tự mở lại bản đồ khi bảo trì xong.', 'en': 'The map comes back by itself when maintenance ends.'},
+    'maintenanceRetry': {'vi': 'Kiểm tra lại', 'en': 'Check again'},
+    'maintenanceHint': {
+      'vi': 'Khi bật: website và app hiện màn hình bảo trì, API công khai tạm dừng. Khu vực kiểm duyệt vẫn dùng được.',
+      'en': 'When on: the website and apps show the maintenance screen and the public API pauses. The moderator area keeps working.'
+    },
+    'maintenanceStateOn': {'vi': 'Đang bảo trì', 'en': 'Under maintenance'},
+    'maintenanceStateOff': {'vi': 'Đang hoạt động bình thường', 'en': 'Running normally'},
+    'maintenanceMessage': {'vi': 'Thông báo cho người dùng (tuỳ chọn)', 'en': 'Message for users (optional)'},
+    'maintenanceEnd': {'vi': 'Dự kiến xong lúc (tuỳ chọn)', 'en': 'Expected end (optional)'},
+    'perm_site_maintenance': {'vi': 'Bật / tắt bảo trì', 'en': 'Maintenance mode'},
+    'save': {'vi': 'Lưu', 'en': 'Save'},
     'geoDenied': {'vi': 'Không lấy được vị trí. Hãy cấp quyền vị trí.', 'en': 'Location unavailable. Please allow location access.'},
     'error': {'vi': 'Có lỗi xảy ra, thử lại nhé.', 'en': 'Something went wrong, please try again.'},
     'pending': {'vi': 'Đang xác minh', 'en': 'Verifying'},

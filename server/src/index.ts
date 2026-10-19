@@ -13,6 +13,7 @@ import { setupRealtime } from './realtime.js';
 import { graphStore } from './routing/store.js';
 import { loadPlaces } from './search.js';
 import { syncOfficialFeed } from './official.js';
+import { maintenance } from './maintenance.js';
 import { traffic } from './routing/traffic.js';
 import { securityHeaders } from './security.js';
 import { initStore, store } from './store/index.js';
@@ -81,6 +82,8 @@ async function main() {
   await initStore();
   console.log(`[store] ${store.kind}${store.kind === 'mongodb' ? ` (db "${config.mongoDb}")` : ` (${config.dbPath})`}`);
   await prepareFirstRunSetup();
+  await maintenance.load();
+  if (maintenance.on) console.log('[maintenance] ON – public site shows /maintenance until a moderator turns it off');
 
   setupRealtime(server);
   graphStore.onRebuild((g) => traffic.attach(g));

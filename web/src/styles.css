@@ -4042,3 +4042,162 @@ body {
 .lang-row small {
   margin-left: auto;
 }
+
+/* =========================================================
+   v4 – one floating layer at a time, location help, maintenance
+   ========================================================= */
+
+/* the app menu lives at the document root: above the map buttons, below dialogs */
+.menu__list {
+  z-index: 90;
+}
+.menu__item {
+  font-size: calc(15px * var(--ui-scale));
+}
+
+/* locate button: no position yet -> small red dot, tap for help */
+.fab--alert {
+  position: relative;
+}
+.fab--alert::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+button.banner {
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.geo-help {
+  display: grid;
+  gap: 14px;
+}
+.geo-help__lead {
+  margin: 0;
+  font-weight: 600;
+}
+.geo-help ol {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 10px;
+  line-height: 1.5;
+}
+
+/* language button inside small headers */
+.lang-row--compact {
+  width: auto;
+  padding: 8px 12px;
+  gap: 8px;
+}
+.lang-row--compact small {
+  margin-left: 0;
+}
+
+/* /maintenance */
+.maint-page {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  place-items: center;
+  padding: 24px 16px 0;
+  background: var(--bg);
+}
+.maint-page__card {
+  width: min(520px, 100%);
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+  padding: 28px 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: var(--shadow-lg);
+  animation: tr-rise 0.3s ease-out;
+}
+.maint-page__top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.maint-page__art {
+  width: 120px;
+  height: 120px;
+}
+.maint-page h1 {
+  margin: 0;
+  font-size: calc(24px * var(--ui-scale));
+}
+.maint-page__msg {
+  margin: 0;
+  font-size: calc(16px * var(--ui-scale));
+  line-height: 1.55;
+  color: var(--text-2);
+  white-space: pre-line;
+}
+.maint-page__until {
+  margin: 0;
+  font-weight: 700;
+  color: var(--amber);
+}
+.maint-page .site-footer {
+  position: static;
+  width: 100%;
+  margin-top: 20px;
+}
+
+/* /mod maintenance card */
+.maint--on {
+  border-color: var(--amber);
+  box-shadow: inset 0 0 0 1px var(--amber);
+}
+.maint__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.mod__maint {
+  display: block;
+  width: 100%;
+  margin-bottom: 12px;
+  text-align: left;
+  position: static;
+  transform: none;
+}
+.maint-page .site-footer {
+  height: auto;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+}
+.maint-page .site-footer,
+.maint-page .site-footer * {
+  white-space: normal;
+  text-overflow: clip;
+  text-align: center;
+}
+
+/* map labels on the dark base map: brighter and crisper text (Esri draws them in mid grey) */
+.tiles-labels--bright {
+  filter: brightness(1.9) contrast(1.25);
+}
+/* phones: the map-layers card takes the top of the screen, so the colour legend steps aside */
+@media (max-width: 899px) {
+  .layers-open .legend {
+    display: none;
+  }
+}
+.lang-row--compact small {
+  display: none;
+}

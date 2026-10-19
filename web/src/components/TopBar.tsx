@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { useI18n } from '../lib/i18n';
-import { getSocket, useConnectionState } from '../lib/socket';
 import { IconLanguage, IconMap, IconMoon, IconPen, IconSliders, IconSun } from './Icons';
 import { LanguageSheet, SettingsSheet } from './Settings';
 
@@ -23,17 +22,6 @@ export function Brand({ compact = false }: { compact?: boolean }) {
         </span>
       )}
     </NavLink>
-  );
-}
-
-export function LiveBadge() {
-  const { t } = useI18n();
-  const connected = useConnectionState(getSocket());
-  return (
-    <span className={`live ${connected ? 'live--on' : 'live--off'}`} title={connected ? t('live') : t('reconnecting')}>
-      <i />
-      {connected ? t('live') : t('reconnecting')}
-    </span>
   );
 }
 

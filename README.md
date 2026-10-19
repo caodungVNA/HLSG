@@ -25,11 +25,17 @@ nhận báo cáo, tìm kiếm và GPS ngoài ranh giới; bản đồ web/app b�
 - **Chỉ đường gần → xa** (nội thành tới Vũng Tàu, ~100 km): tối đa 5 phương án *Nhanh nhất / Ít kẹt xe nhất / Đường lớn,
   dễ đi / Ngắn nhất / Tuyến khác*, mỗi tuyến có thanh màu giao thông; dẫn đường từng bước có giọng nói.
 - **Tìm kiếm** hiểu tiếng Việt không dấu, viết tắt và tên tiếng Anh (vd `HCMUE`, `ĐH SP TP. HCM`, `HCMUS`):
-  ~53 nghìn địa điểm + tên đường lấy từ OpenStreetMap, chạy ngay trên server.
+  ~53 nghìn địa điểm + tên đường lấy từ OpenStreetMap, chạy ngay trên server. Gõ **số nhà** (`227 Nguyễn Văn Cừ`,
+  `12/3A Lê Lợi`, hay chỉ `45`) → gợi ý địa chỉ dự kiến trên từng đoạn đường trùng tên, kèm phường/khu phố để phân biệt;
+  gõ thừa/sai một từ (`bv chợ rẫy quận 5`) vẫn ra kết quả.
 - **Lớp bản đồ**: bản đồ thường (OSM / Esri Dark Gray), **ảnh vệ tinh** Esri World Imagery (Google/Mapbox khi có key),
   lớp giao thông TomTom / Google.
 - **Cảnh báo cộng đồng** (công trình, rào metro, ngập, kẹt, tai nạn, đường chặn…) + **nguồn chính thức** (`OFFICIAL_FEED_URL`).
 - **Cài đặt**: cỡ chữ (Vừa / Lớn / Rất lớn), giao diện sáng / tối, **Language** (chọn *Tiếng Việt* / *English* trong popup).
+- **Định vị**: hỏi quyền khi bấm nút định vị; bị chặn thì hiện hướng dẫn bật lại đúng cho iPhone / Android / máy tính /
+  trình duyệt trong Zalo-Facebook, rồi tự theo dõi lại vị trí sau khi được cho phép.
+- **Chế độ bảo trì** (`/maintenance`): moderator bật/tắt trong `/mod` → web và app chuyển ngay sang trang bảo trì
+  (kèm thông báo + giờ dự kiến), tự quay lại bản đồ khi tắt.
 
 ## Thành phần
 

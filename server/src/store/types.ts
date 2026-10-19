@@ -180,5 +180,10 @@ export interface Store {
     /** Total bytes used by all avatars, and per user. */
     usage(): Promise<{ total: number; byUser: Record<string, number> }>;
   };
+  /** Small site-wide settings (e.g. maintenance mode), stored as JSON. */
+  settings: {
+    get(key: string): Promise<unknown | null>;
+    set(key: string, value: unknown): Promise<void>;
+  };
   stats(): Promise<Record<string, number>>;
 }

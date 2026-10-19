@@ -264,15 +264,57 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     );
   }
 
-  void _locate() {
-    final me = _me;
+  Future<void> _locate() async {
+    var me = _me;
     if (me == null) {
-      _services.location.start();
-      toast(context, _services.settings.s.t('geoDenied'), error: true);
-      return;
+      final loc = _services.location;
+      // Asks for permission if needed, then waits a moment for the first fix.
+      if (await loc.start()) me = (await loc.firstFix())?.point;
+      if (!mounted) return;
+      if (me == null) return _locationHelp();
     }
     _map.move(me, 16.5);
     setState(() => _follow = _mode == MapMode.navigate);
+  }
+
+  /// Why there is no position and a button to the right settings page.
+  void _locationHelp() {
+    final s = _services.settings.s;
+    final loc = _services.location;
+    final err = loc.error.value;
+    final text = switch (err) {
+      'disabled' => s.t('geoHelpServices'),
+      'deniedForever' => s.t('geoHelpForever'),
+      'denied' => s.t('geoHelpDeniedApp'),
+      _ => s.t('geoHelpSignal'),
+    };
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.location_off_rounded),
+        title: Text(s.t('geoHelpTitle')),
+        content: Text(text),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('cancel'))),
+          if (err == 'disabled' || err == 'deniedForever')
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                loc.openSettings();
+              },
+              child: Text(s.t('geoOpenSettings')),
+            )
+          else
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _locate();
+              },
+              child: Text(s.t('geoTryAgain')),
+            ),
+        ],
+      ),
+    );
   }
 
   // ---------------- UI ----------------
@@ -375,7 +417,6 @@ class LiveMapScreenState extends State<LiveMapScreen> {
   }
 
   Widget _topBar(S s, EdgeInsets pad) {
-    final rt = _services.realtime;
     return Positioned(
       top: pad.top + 10,
       left: 10,
@@ -395,22 +436,6 @@ class LiveMapScreenState extends State<LiveMapScreen> {
                   const Text('TrackerRT', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, letterSpacing: -0.3)),
                   Text(s.t('appTagline'), style: TextStyle(fontSize: 11.5, color: Theme.of(context).hintColor)),
                 ],
-              ),
-            ),
-            ValueListenableBuilder<bool>(
-              valueListenable: rt.connected,
-              builder: (_, ok, __) => Tooltip(
-                message: ok ? s.t('live') : s.t('reconnecting'),
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 8),
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: ok ? Brand.mint : Brand.warn,
-                    shape: BoxShape.circle,
-                    boxShadow: [BoxShadow(color: (ok ? Brand.mint : Brand.warn).withValues(alpha: 0.5), blurRadius: 8)],
-                  ),
-                ),
               ),
             ),
           ],
@@ -943,7 +968,7 @@ class _MapTypePicker extends StatelessWidget {
     final maps = providers.where((p) => !p.satellite).toList();
     final isSat = current?.satellite ?? false;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final defaultMap = maps.where((p) => p.id == (dark ? 'osm-dark' : 'osm')).firstOrNull ?? maps.firstOrNull;
+    final defaultMap = maps.where((p) => p.id == (dark ? 'esri-dark' : 'osm')).firstOrNull ?? maps.firstOrNull;
     Widget tile(String label, bool on, List<Color> colors, VoidCallback? onTap) => Expanded(
           child: InkWell(
             borderRadius: BorderRadius.circular(14),

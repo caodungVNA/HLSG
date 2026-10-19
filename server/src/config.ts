@@ -117,7 +117,7 @@ export const config = {
 
   /** Re-download loaded OSM road tiles older than this so new/changed streets appear without a restart. */
   graphRefreshHours: num('GRAPH_REFRESH_HOURS', 24),
-  appVersion: env('APP_VERSION', '1.0.4'),
+  appVersion: env('APP_VERSION', '1.0.5'),
   /** Clients older than this are told to update (app stores / reload). */
   minClientVersion: env('MIN_CLIENT_VERSION', '1.0.0'),
 

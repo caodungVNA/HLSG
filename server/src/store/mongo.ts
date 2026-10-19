@@ -366,6 +366,13 @@ export class MongoStore implements Store {
     },
   };
 
+  settings: Store['settings'] = {
+    get: async (key) => (await this.c<{ value: unknown }>('settings').findOne({ _id: s(key) }))?.value ?? null,
+    set: async (key, value) => {
+      await this.c<{ value: unknown; updatedAt: number }>('settings').updateOne({ _id: s(key) }, { $set: { value, updatedAt: Date.now() } }, { upsert: true });
+    },
+  };
+
   async stats() {
     const dayAgo = Date.now() - 86_400_000;
     const reports = this.c<Report>('reports');

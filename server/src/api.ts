@@ -14,6 +14,7 @@ import { langOf, MSG, pick } from './i18n.js';
 import { geocode, reverseGeocode, tileProviders, trafficOverlays } from './maps.js';
 import { calibration, MIN_SAMPLES } from './moderation/learning.js';
 import { HttpError, modDecision, review, submitReport, vote } from './moderation/pipeline.js';
+import { maintenance } from './maintenance.js';
 import { inRegion, regionForClients } from './region.js';
 import { bboxForTrip, lookupRoute, planRoutes, RouteError } from './routing/router.js';
 import { graphStore } from './routing/store.js';
@@ -135,9 +136,21 @@ export function apiRouter() {
         region: regionForClients(),
         graphVersion: graphStore.graph?.version ?? null,
         defaultCenter: { lat: 10.7769, lng: 106.7009, zoom: 13 },
+        maintenance: maintenance.public(),
       });
     }),
   );
+
+  r.get('/maintenance', (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(maintenance.public());
+  });
+
+  // Maintenance mode: the public API pauses (503); sign-in, the team API and the moderator API keep working.
+  r.use((req, res, next) => {
+    if (!maintenance.on || /^\/(auth|team|mod)(\/|$)/.test(req.path)) return next();
+    res.status(503).set('Retry-After', '120').json({ error: pick(langOf(req), MSG.maintenance), maintenance: maintenance.public() });
+  });
 
   /** Live traffic colours (green / yellow / red) for road segments with recent GPS measurements. */
   r.get(
@@ -518,6 +531,21 @@ export function apiRouter() {
     '/ai-quality',
     requirePerm('ai.view'),
     wrap(async (_req, res) => res.json({ minSamples: MIN_SAMPLES, aiEnabled: aiConfigured(), types: [...(await calibration()).values()] })),
+  );
+
+  mod.get('/maintenance', requirePerm('site.maintenance'), (_req, res) => res.json(maintenance.state));
+  mod.put(
+    '/maintenance',
+    requirePerm('site.maintenance'),
+    wrap(async (req, res) => {
+      const b = z
+        .object({ on: z.boolean(), message: z.string().max(500).nullish(), until: z.number().int().positive().nullish() })
+        .strict()
+        .parse(req.body);
+      const s = await maintenance.set({ on: b.on, message: b.message ?? null, until: b.until ?? null, by: actor(req) });
+      await store.audit.log(actor(req), b.on ? 'maintenance.on' : 'maintenance.off', null, { message: s.message, until: s.until }, req.ip ?? null);
+      res.json(s);
+    }),
   );
 
   r.use('/mod', mod);

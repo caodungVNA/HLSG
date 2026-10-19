@@ -3,7 +3,7 @@ import { IconTrash, IconUndo, ReportGlyph, TYPE_COLOR } from '../components/Icon
 import { MapView, type MapViewHandle } from '../components/MapView';
 import { ReportDetail } from '../components/ReportDetail';
 import { ReportForm } from '../components/ReportForm';
-import { Brand, LiveBadge, NavTabs, Prefs } from '../components/TopBar';
+import { Brand, NavTabs, Prefs } from '../components/TopBar';
 import { Segmented, useMediaQuery } from '../components/ui';
 import type { LatLng, Report } from '../lib/api';
 import { useApp } from '../lib/app';
@@ -59,7 +59,6 @@ export default function Editor() {
         <Brand />
         {!narrow && <NavTabs />}
         <div className="topbar__right">
-          <LiveBadge />
           <Prefs />
         </div>
       </header>

@@ -6,6 +6,7 @@ export interface BusEvents {
   'report:remove': [Report];
   'queue:changed': [];
   'feedback:new': [];
+  maintenance: [{ on: boolean; message: string | null; until: number | null; at: number }];
 }
 
 class Bus extends EventEmitter<BusEvents> {}

@@ -95,6 +95,14 @@ export interface ReportTypeMeta {
   modOnly: boolean;
 }
 
+export interface Maintenance {
+  on: boolean;
+  message: string | null;
+  /** expected end (epoch ms) */
+  until: number | null;
+  at: number;
+}
+
 export interface AppConfig {
   providers: TileProvider[];
   trafficLayers?: TrafficOverlay[];
@@ -102,6 +110,8 @@ export interface AppConfig {
   aiReview: boolean;
   maxPhotos: number;
   defaultCenter: { lat: number; lng: number; zoom: number };
+  /** Maintenance mode, switched from /mod. */
+  maintenance?: Maintenance;
   /** Service area (Ho Chi Minh City after the 2025 merger). */
   region?: { name: string; nameEn: string; bbox: { s: number; n: number; w: number; e: number }; outline: [number, number][][] };
 }
@@ -157,6 +167,7 @@ export const PERMISSIONS = [
   'live.view',
   'ai.view',
   'audit.view',
+  'site.maintenance',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number] | 'team.manage';
 
@@ -264,6 +275,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   const text = await res.text();
   const data = text ? JSON.parse(text) : {};
+  // The public API pauses during maintenance: tell the app so it can switch to the maintenance screen.
+  if (res.status === 503 && data.maintenance) window.dispatchEvent(new CustomEvent('trt:maintenance', { detail: data.maintenance }));
   if (!res.ok) throw new ApiError(res.status, data.error ?? res.statusText, data.code);
   return data as T;
 }
@@ -272,6 +285,7 @@ const json = (body: unknown) => JSON.stringify(body);
 
 export const api = {
   config: () => request<AppConfig>('/api/config'),
+  maintenance: () => request<Maintenance>('/api/maintenance'),
   reports: (bbox: string, status: 'active' | 'community' = 'active') =>
     request<{ reports: Report[] }>(`/api/reports?bbox=${bbox}&status=${status}`),
   route: (from: LatLng, to: LatLng, profile: Profile, signal?: AbortSignal) =>
@@ -332,6 +346,9 @@ export const api = {
 
   mod: {
     whoami: () => request<{ name: string; username: string; role: 'owner' | 'mod'; permissions: Permission[] }>('/api/mod/whoami'),
+    maintenance: () => request<Maintenance & { by: string | null }>('/api/mod/maintenance'),
+    setMaintenance: (body: { on: boolean; message?: string | null; until?: number | null }) =>
+      request<Maintenance & { by: string | null }>('/api/mod/maintenance', { method: 'PUT', body: json(body) }),
     stats: () => request<Record<string, number>>('/api/mod/stats'),
     reports: (status: string) => request<{ reports: ModReport[] }>(`/api/mod/reports?status=${status}`),
     decide: (id: string, decision: 'approve' | 'reject', note?: string, patch?: Record<string, unknown>) =>

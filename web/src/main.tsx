@@ -6,6 +6,7 @@ import { UpdateBanner } from './components/UpdateBanner';
 import { AppProvider } from './lib/app';
 import { I18nProvider } from './lib/i18n';
 import LiveMap, { BootScreen } from './pages/LiveMap';
+import MaintenancePage, { MaintenanceGate } from './pages/Maintenance';
 import './styles.css';
 
 const Editor = lazy(() => import('./pages/Editor'));
@@ -18,12 +19,15 @@ createRoot(document.getElementById('root')!).render(
         <ToastProvider>
           <BrowserRouter>
             <Suspense fallback={<BootScreen />}>
-              <Routes>
-                <Route path="/" element={<LiveMap />} />
-                <Route path="/editor" element={<Editor />} />
-                <Route path="/mod/*" element={<Mod />} />
-                <Route path="*" element={<LiveMap />} />
-              </Routes>
+              <MaintenanceGate>
+                <Routes>
+                  <Route path="/" element={<LiveMap />} />
+                  <Route path="/editor" element={<Editor />} />
+                  <Route path="/mod/*" element={<Mod />} />
+                  <Route path="/maintenance" element={<MaintenancePage />} />
+                  <Route path="*" element={<LiveMap />} />
+                </Routes>
+              </MaintenanceGate>
             </Suspense>
             <UpdateBanner />
           </BrowserRouter>

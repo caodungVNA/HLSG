@@ -30,7 +30,7 @@ import { useI18n, type DictKey } from '../lib/i18n';
 import { closeModSocket, getModSocket, useConnectionState } from '../lib/socket';
 import { BootScreen } from './LiveMap';
 
-type View = 'queue' | 'live' | 'all' | 'feedback' | 'ai' | 'devices' | 'audit' | 'publish' | 'account' | 'team';
+type View = 'queue' | 'live' | 'all' | 'feedback' | 'ai' | 'devices' | 'audit' | 'publish' | 'maintenance' | 'account' | 'team';
 
 /** Which permission each screen needs (the server enforces the same on every API route). */
 const VIEW_PERM: Partial<Record<View, Permission>> = {
@@ -42,6 +42,7 @@ const VIEW_PERM: Partial<Record<View, Permission>> = {
   ai: 'ai.view',
   audit: 'audit.view',
   publish: 'reports.publish',
+  maintenance: 'site.maintenance',
 };
 
 const CanCtx = createContext<(p: Permission) => boolean>(() => false);
@@ -51,7 +52,7 @@ const fmtBytes = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed
 
 export default function Mod() {
   const { t } = useI18n();
-  const { config } = useApp();
+  const { config, maintenance } = useApp();
   const [user, setUser] = useState<ModUser | null>(null);
   const [checked, setChecked] = useState(false);
   const [setupRequired, setSetupRequired] = useState(false);
@@ -120,6 +121,7 @@ export default function Mod() {
       { id: 'ai', label: 'aiQuality' },
       { id: 'audit', label: 'audit' },
       { id: 'publish', label: 'publish' },
+      { id: 'maintenance', label: 'maintenance', badge: maintenance?.on ? 1 : undefined },
       { id: 'team', label: 'team' },
       { id: 'account', label: 'profile' },
     ] as { id: View; label: DictKey; badge?: number }[]
@@ -156,6 +158,11 @@ export default function Mod() {
           </div>
         </aside>
         <main className="mod__main">
+          {maintenance?.on && (
+            <button className="banner banner--warn mod__maint" onClick={() => can('site.maintenance') && setView('maintenance')}>
+              {t('maintenanceOnBanner')}
+            </button>
+          )}
           {canLive && <StatsRow stats={stats} />}
           {active === 'queue' && <ReviewList statuses="needs_review,pending" />}
           {active === 'all' && <ReviewList statuses="all" />}
@@ -165,6 +172,7 @@ export default function Mod() {
           {active === 'audit' && <AuditView />}
           {active === 'ai' && <AiQualityView />}
           {active === 'publish' && <PublishView />}
+          {active === 'maintenance' && <MaintenanceView />}
           {active === 'team' && <TeamView me={user} />}
           {active === 'account' && <AccountView me={user} onChanged={refreshState} onSignedOut={() => setUser(null)} />}
         </main>
@@ -524,6 +532,7 @@ function StorageBar({ used, total }: { used: number; total: number }) {
 /** Team: everyone sees who is on it; only the owner (team.manage) creates moderators and edits their permissions. */
 function TeamView({ me }: { me: ModUser }) {
   const { t } = useI18n();
+  const { config } = useApp();
   const toast = useToast();
   const can = useCan();
   const isOwner = can('team.manage');
@@ -577,7 +586,7 @@ function TeamView({ me }: { me: ModUser }) {
             </span>
             <div>
               <b>{t('aiModerator')}</b>
-              <small className="muted">Claude</small>
+              <small className="muted">{config?.aiReview ? 'AI vision (Gemini)' : '—'}</small>
             </div>
           </header>
           <p className="muted tiny">{t('aiModeratorHint')}</p>
@@ -1371,6 +1380,84 @@ function AiQualityView() {
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+/** Maintenance mode: users see /maintenance, the public API pauses; moderators keep working here. */
+function MaintenanceView() {
+  const { t, lang } = useI18n();
+  const toast = useToast();
+  const [state, setState] = useState<Awaited<ReturnType<typeof api.mod.maintenance>> | null>(null);
+  const [message, setMessage] = useState('');
+  const [until, setUntil] = useState('');
+  const [busy, setBusy] = useState(false);
+  // <input type="datetime-local"> works in local time without a zone
+  const toLocal = (ms: number | null) => (ms ? new Date(ms - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : '');
+  useEffect(() => {
+    api.mod
+      .maintenance()
+      .then((s) => {
+        setState(s);
+        setMessage(s.message ?? '');
+        setUntil(toLocal(s.until));
+      })
+      .catch((e) => toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error'));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!state) return <Spinner size={22} />;
+  const save = async (on: boolean) => {
+    if (on && !state.on && !confirm(t('maintenanceConfirm'))) return;
+    setBusy(true);
+    try {
+      const s = await api.mod.setMaintenance({ on, message: message.trim() || null, until: on && until ? new Date(until).getTime() : null });
+      setState(s);
+      if (!on) setUntil('');
+      toast(on ? t('maintenanceStateOn') : t('maintenanceStateOff'), on ? 'warn' : 'ok');
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="cards">
+      <article className={`card maint ${state.on ? 'maint--on' : ''}`}>
+        <h3>
+          {t('maintenance')}{' '}
+          <span className={`chip ${state.on ? 'chip--needs_review' : 'chip--active'}`}>{state.on ? t('maintenanceStateOn') : t('maintenanceStateOff')}</span>
+        </h3>
+        <p className="hint">{t('maintenanceHint')}</p>
+        {state.by && state.at > 0 && <p className="muted tiny">{t('maintenanceBy', { who: state.by, ago: fmtAgo(state.at, lang) })}</p>}
+        <div className="form">
+          <div className="field">
+            <label htmlFor="mm">{t('maintenanceMessage')}</label>
+            <textarea id="mm" rows={3} maxLength={500} placeholder={t('maintenanceDefault')} value={message} onChange={(e) => setMessage(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="mu">{t('maintenanceEnd')}</label>
+            <input id="mu" type="datetime-local" value={until} onChange={(e) => setUntil(e.target.value)} />
+          </div>
+          <div className="maint__actions">
+            {state.on ? (
+              <>
+                <button className="btn btn--primary" disabled={busy} onClick={() => void save(false)}>
+                  {busy && <Spinner />} {t('maintenanceTurnOff')}
+                </button>
+                <button className="btn btn--ghost" disabled={busy} onClick={() => void save(true)}>
+                  {t('maintenanceUpdate')}
+                </button>
+              </>
+            ) : (
+              <button className="btn btn--danger" disabled={busy} onClick={() => void save(true)}>
+                {busy && <Spinner />} {t('maintenanceTurnOn')}
+              </button>
+            )}
+            <a className="btn btn--ghost" href="/maintenance?preview=1" target="_blank" rel="noreferrer">
+              /maintenance ↗
+            </a>
+          </div>
+        </div>
+      </article>
     </div>
   );
 }

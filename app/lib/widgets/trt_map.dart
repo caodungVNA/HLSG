@@ -126,18 +126,11 @@ class TrtMap extends StatelessWidget {
             tileSize: provider.tileSize,
             zoomOffset: provider.zoomOffset,
             tileBuilder: provider.dark ? _darkTiles : null,
+            // "{r}" providers serve @2x tiles: crisp street names on high-density screens
+            retinaMode: provider.url.contains('{r}') && RetinaMode.isHighDensity(context),
             keepBuffer: 2,
             panBuffer: 0,
           ),
-        // Street lines and names on top of satellite imagery.
-        if (provider != null)
-          for (final url in provider.labels)
-            TileLayer(
-              key: ValueKey(url),
-              urlTemplate: url,
-              userAgentPackageName: 'vn.trackerrt.app',
-              maxNativeZoom: provider.maxZoom.clamp(1, 19).toInt(),
-            ),
         for (final o in overlays)
           Opacity(
             opacity: o.opacity.clamp(0.0, 1.0),
@@ -212,6 +205,17 @@ class TrtMap extends StatelessWidget {
             if (draftLine.length >= 2) Polyline(points: draftLine, strokeWidth: 5, color: Brand.amber),
           ],
         ),
+        // Street names on top of the traffic colours and routes (and of satellite imagery), below the markers.
+        if (provider != null)
+          for (final url in provider.labels)
+            TileLayer(
+              key: ValueKey(url),
+              urlTemplate: url,
+              subdomains: provider.subdomains.isEmpty ? const ['a', 'b', 'c'] : provider.subdomains,
+              userAgentPackageName: 'vn.trackerrt.app',
+              maxNativeZoom: provider.maxZoom.clamp(1, 20).toInt(),
+              retinaMode: url.contains('{r}') && RetinaMode.isHighDensity(context),
+            ),
         MarkerLayer(
           markers: [
             for (final r in pending) _reportMarker(r, pending: true),

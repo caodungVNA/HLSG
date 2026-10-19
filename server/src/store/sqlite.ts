@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS sessions (id_hash TEXT PRIMARY KEY, user_id TEXT NOT 
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE TABLE IF NOT EXISTS avatars (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, created_at INTEGER NOT NULL, data BLOB NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_avatars_user ON avatars(user_id, created_at);
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL);
 `);
   }
 
@@ -335,6 +336,16 @@ CREATE INDEX IF NOT EXISTS idx_avatars_user ON avatars(user_id, created_at);
         total += Number(r.s);
       }
       return { total, byUser };
+    },
+  };
+
+  settings: Store['settings'] = {
+    get: async (key) => {
+      const r = this.one('SELECT value FROM settings WHERE key=?', key);
+      return r ? pj(r.value, null) : null;
+    },
+    set: async (key, value) => {
+      this.run('INSERT INTO settings (key, value, updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at', key, j(value), Date.now());
     },
   };
 

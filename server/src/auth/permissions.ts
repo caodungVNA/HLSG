@@ -12,6 +12,7 @@ export const PERMISSIONS = [
   'live.view', // live ops map + team stats
   'ai.view', // AI quality / calibration view
   'audit.view', // audit log
+  'site.maintenance', // switch maintenance mode on / off
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number] | 'team.manage';

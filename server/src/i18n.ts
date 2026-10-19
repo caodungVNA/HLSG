@@ -43,6 +43,7 @@ export const MSG = {
     vi: 'TrackerRT hiện chỉ phục vụ khu vực TP. Hồ Chí Minh (gồm Bình Dương và Bà Rịa – Vũng Tàu cũ).',
     en: 'TrackerRT currently serves Ho Chi Minh City only (incl. former Binh Duong and Ba Ria – Vung Tau).',
   },
+  maintenance: { vi: 'TrackerRT đang bảo trì, vui lòng quay lại sau.', en: 'TrackerRT is under maintenance, please come back later.' },
   rateLimited: { vi: 'Bạn thao tác quá nhanh, thử lại sau.', en: 'Too many requests, please try again later.' },
 } satisfies Record<string, Msg>;
 

@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'core/models.dart';
 import 'core/services.dart';
 import 'core/settings.dart';
 import 'screens/editor_screen.dart';
 import 'screens/live_map_screen.dart';
+import 'screens/maintenance_screen.dart';
 import 'screens/settings_screen.dart';
 import 'ui/glass.dart';
 import 'ui/theme.dart';
@@ -136,7 +138,10 @@ class _HomeShellState extends State<HomeShell> {
               ]),
             );
           }
-          return Stack(
+          return ValueListenableBuilder<MaintenanceInfo?>(
+            valueListenable: services.maintenance,
+            builder: (context, m, child) => m?.on == true ? MaintenanceScreen(info: m!) : child!,
+            child: Stack(
             children: [
               Positioned.fill(
                 child: IndexedStack(
@@ -190,6 +195,7 @@ class _HomeShellState extends State<HomeShell> {
                       ),
               ),
             ],
+          ),
           );
         },
       ),

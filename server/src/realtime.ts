@@ -142,6 +142,8 @@ export function setupRealtime(http: HttpServer) {
   });
   bus.on('queue:changed', () => io.to('mods').emit('queue:changed'));
   bus.on('feedback:new', () => io.to('mods').emit('feedback:new'));
+  // Every open map/app switches to (or leaves) the maintenance screen immediately.
+  bus.on('maintenance', (m) => io.emit('maintenance', m));
 
   /** Push a reroute hint to every navigating device whose route crosses a newly active hazard. */
   function suggestReroutes(r: Report) {

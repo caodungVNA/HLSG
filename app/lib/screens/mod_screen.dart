@@ -462,6 +462,15 @@ class _ModDashboardState extends State<_ModDashboard> {
                       selected: {view},
                       onSelectionChanged: (v) => setState(() => _view = v.first),
                     ),
+                  if (perms.contains('site.maintenance'))
+                    ValueListenableBuilder<MaintenanceInfo?>(
+                      valueListenable: ServicesScope.of(context).maintenance,
+                      builder: (_, m, __) => IconButton(
+                        tooltip: s.t('maintenance'),
+                        onPressed: () => showMaintenanceDialog(context),
+                        icon: Icon(Icons.construction_rounded, color: m?.on == true ? Brand.amber : null),
+                      ),
+                    ),
                   IconButton(tooltip: s.t('signOut'), onPressed: widget.onSignOut, icon: const Icon(Icons.logout_rounded)),
                 ],
               ),
@@ -1016,4 +1025,78 @@ class _AiQualityState extends State<_AiQuality> {
       ],
     );
   }
+}
+
+/// Moderator switch for maintenance mode (users see the maintenance screen, the public API pauses).
+Future<void> showMaintenanceDialog(BuildContext context) async {
+  final services = ServicesScope.of(context);
+  final s = services.settings.s;
+  Map<String, dynamic> state;
+  try {
+    state = await services.api.modMaintenance();
+  } catch (e) {
+    if (context.mounted) toast(context, '$e', error: true);
+    return;
+  }
+  if (!context.mounted) return;
+  final msg = TextEditingController(text: state['message'] as String? ?? '');
+  var on = state['on'] == true;
+  DateTime? until = state['until'] is num ? DateTime.fromMillisecondsSinceEpoch((state['until'] as num).toInt()) : null;
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setLocal) => AlertDialog(
+        title: Text(s.t('maintenance')),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(s.t('maintenanceHint'), style: TextStyle(color: Theme.of(ctx).hintColor)),
+            const SizedBox(height: 12),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: on,
+              title: Text(on ? s.t('maintenanceStateOn') : s.t('maintenanceStateOff')),
+              onChanged: (v) => setLocal(() => on = v),
+            ),
+            TextField(
+              controller: msg,
+              maxLength: 500,
+              maxLines: 3,
+              decoration: InputDecoration(labelText: s.t('maintenanceMessage'), hintText: s.t('maintenanceDefault')),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.schedule_rounded),
+              title: Text(s.t('maintenanceEnd')),
+              subtitle: Text(until == null ? '—' : '${until!.hour.toString().padLeft(2, '0')}:${until!.minute.toString().padLeft(2, '0')} ${until!.day}/${until!.month}'),
+              trailing: until == null ? null : IconButton(icon: const Icon(Icons.clear_rounded), onPressed: () => setLocal(() => until = null)),
+              onTap: () async {
+                final now = DateTime.now();
+                final d = await showDatePicker(context: ctx, firstDate: now, lastDate: now.add(const Duration(days: 30)), initialDate: until ?? now);
+                if (d == null || !ctx.mounted) return;
+                final t = await showTimePicker(context: ctx, initialTime: TimeOfDay.fromDateTime(until ?? now.add(const Duration(hours: 1))));
+                if (t == null) return;
+                setLocal(() => until = DateTime(d.year, d.month, d.day, t.hour, t.minute));
+              },
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('cancel'))),
+          FilledButton(
+            onPressed: () async {
+              try {
+                await services.api.modSetMaintenance(on: on, message: msg.text.trim().isEmpty ? null : msg.text.trim(), until: on ? until : null);
+                services.maintenance.value = MaintenanceInfo(on: on, message: msg.text.trim().isEmpty ? null : msg.text.trim(), until: on ? until : null);
+                if (ctx.mounted) Navigator.pop(ctx);
+              } catch (e) {
+                if (ctx.mounted) toast(ctx, '$e', error: true);
+              }
+            },
+            child: Text(s.t('save')),
+          ),
+        ],
+      ),
+    ),
+  );
+  msg.dispose();
 }

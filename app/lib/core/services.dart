@@ -19,11 +19,14 @@ class Services {
   Realtime? _modRealtime;
   final config = ValueNotifier<AppConfig?>(null);
   final configError = ValueNotifier<String?>(null);
+  final maintenance = ValueNotifier<MaintenanceInfo?>(null);
 
   Realtime get realtime {
     if (_realtime == null || _realtime!.url != settings.apiUrl) {
       _realtime?.dispose();
-      _realtime = Realtime(url: settings.apiUrl, deviceId: settings.deviceId)..connect();
+      _realtime = Realtime(url: settings.apiUrl, deviceId: settings.deviceId)
+        ..onMaintenance = ((m) => maintenance.value = m)
+        ..connect();
     }
     return _realtime!;
   }
@@ -46,7 +49,10 @@ class Services {
     var attempt = 0;
     while (true) {
       try {
-        config.value = await api.config();
+        api.onMaintenance ??= (m) => maintenance.value = m;
+        final c = await api.config();
+        config.value = c;
+        maintenance.value = c.maintenance;
         configError.value = null;
         return;
       } catch (e) {

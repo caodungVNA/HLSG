@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, type AppConfig, type TileProvider } from './api';
+import { api, type AppConfig, type Maintenance, type TileProvider } from './api';
+import { getSocket } from './socket';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type TextSize = 'md' | 'lg' | 'xl';
@@ -9,6 +10,8 @@ type Theme = 'light' | 'dark';
 interface AppCtx {
   config: AppConfig | null;
   configError: string | null;
+  /** live maintenance state (config + realtime push + 503 answers) */
+  maintenance: Maintenance | null;
   provider: TileProvider | null;
   setProviderId: (id: string) => void;
   theme: Theme;
@@ -42,6 +45,7 @@ const CONFIG_REFRESH_MS = 10 * 60_000;
 export function AppProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [configError, setConfigError] = useState<string | null>(null);
+  const [maintenance, setMaintenance] = useState<Maintenance | null>(null);
   // One-time move off the CSS-filtered "osm-dark" style (slow to pan on phones) to natively dark tiles.
   const [providerId, setProviderIdState] = useState<string | null>(() => {
     const saved = read('trt.provider');
@@ -76,6 +80,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           if (cancelled) return;
           setConfig(c);
           setConfigError(null);
+          setMaintenance(c.maintenance ?? null);
           timer = setTimeout(() => load(0), CONFIG_REFRESH_MS);
         })
         .catch((e) => {
@@ -87,6 +92,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
       clearTimeout(timer);
+    };
+  }, []);
+
+  // Maintenance switched on / off from /mod reaches every open tab at once.
+  useEffect(() => {
+    const s = getSocket();
+    const on = (m: Maintenance) => setMaintenance(m);
+    const onEvent = (e: Event) => setMaintenance((e as CustomEvent<Maintenance>).detail);
+    s.on('maintenance', on);
+    window.addEventListener('trt:maintenance', onEvent);
+    return () => {
+      s.off('maintenance', on);
+      window.removeEventListener('trt:maintenance', onEvent);
     };
   }, []);
 
@@ -103,11 +121,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AppCtx>(() => {
     const providers = config?.providers ?? [];
-    const fallback = providers.find((p) => p.id === (theme === 'dark' ? 'esri-dark' : 'osm')) ?? providers[0] ?? null;
+    const fallback =
+      providers.find((p) => p.id === (theme === 'dark' ? 'esri-dark' : 'osm')) ??
+      providers[0] ??
+      null;
     const provider = providers.find((p) => p.id === providerId) ?? fallback;
     return {
       config,
       configError,
+      maintenance,
       provider,
       setProviderId: (id) => {
         setProviderIdState(id);
@@ -129,7 +151,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         write('trt.textSize', v);
       },
     };
-  }, [config, configError, providerId, theme, themeMode, textSize]);
+  }, [config, configError, maintenance, providerId, theme, themeMode, textSize]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
