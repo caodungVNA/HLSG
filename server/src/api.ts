@@ -11,14 +11,16 @@ import { bus } from './events.js';
 import { haversine, parseBbox } from './geo.js';
 import { tomtomBudgetLeft, tomtomEnabled, tomtomSpeeds } from './routing/live-sources.js';
 import { langOf, MSG, pick } from './i18n.js';
-import { geocode, reverseGeocode, tileProviders, trafficOverlays } from './maps.js';
+import { geocode, reverseGeocode, tileProviders, trafficOverlays, vectorStyles } from './maps.js';
 import { calibration, MIN_SAMPLES } from './moderation/learning.js';
 import { HttpError, modDecision, review, submitReport, vote } from './moderation/pipeline.js';
 import { maintenance } from './maintenance.js';
 import { inRegion, regionForClients } from './region.js';
 import { setCustomPlaces, type CustomPlace } from './search.js';
 import { bboxForTrip, lookupRoute, planRoutes, RouteError } from './routing/router.js';
+import { camerasAlong, camerasIn, setCustomCameras, type Camera } from './cameras.js';
 import { predictedArterials } from './routing/arterials.js';
+import { segPoints, snap } from './routing/graph.js';
 import { graphStore } from './routing/store.js';
 import { traffic } from './routing/traffic.js';
 import { store, type Device } from './store/index.js';
@@ -131,6 +133,7 @@ export function apiRouter() {
       res.json({
         providers: await tileProviders(),
         trafficLayers: await trafficOverlays(),
+        vectorStyles: vectorStyles(),
         reportTypes: REPORT_TYPES,
         aiReview: aiConfigured(),
         maxPhotos: config.maxPhotos,
@@ -265,7 +268,9 @@ export function apiRouter() {
         }
         const hazardIds = [...new Set(result.routes.flatMap((x) => x.hazardReportIds))];
         const hazards = (await Promise.all(hazardIds.map((id) => store.reports.get(id)))).filter((x) => x !== null).map((x) => toPublic(x!));
-        res.json({ ...result, hazards });
+        // traffic cameras on each option (shown on the route card, announced while navigating)
+        const routes = result.routes.map((rt) => ({ ...rt, cameras: camerasAlong(rt.geometry) }));
+        res.json({ ...result, routes, hazards });
       } catch (err) {
         if (err instanceof RouteError) {
           const status = err.code === 'NO_ROUTE' ? 404 : err.code === 'GRAPH_UNAVAILABLE' ? 503 : 422;
@@ -276,6 +281,38 @@ export function apiRouter() {
         }
         throw err;
       }
+    }),
+  );
+
+  /** Road card: the road nearest to a tapped point, its state now and its usual / measured congestion. */
+  r.get(
+    '/road',
+    limiter(60_000, 60),
+    wrap(async (req, res) => {
+      const lat = Number(req.query.lat);
+      const lng = Number(req.query.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inRegion(lat, lng)) return res.status(400).json({ error: 'lat,lng inside the city required' });
+      const d = 0.01;
+      const g = await Promise.race([graphStore.ensure({ s: lat - d, n: lat + d, w: lng - d, e: lng + d }).catch(() => graphStore.graph), new Promise<null>((r) => setTimeout(() => r(null), 4000))]);
+      const graph = g ?? graphStore.graph;
+      if (!graph) return res.status(503).json({ error: pick(langOf(req), MSG.graphUnavailable) });
+      if (traffic.graph !== graph) traffic.attach(graph);
+      const sn = snap(graph, lat, lng, null, Math.min(80, Math.max(15, Number(req.query.r) || 40)));
+      if (!sn) return res.json({ road: null });
+      res.set('Cache-Control', 'no-store');
+      res.json({ road: { ...traffic.roadInfo(graph, sn.seg), at: { lat: sn.lat, lng: sn.lng }, points: segPoints(graph, sn.seg) } });
+    }),
+  );
+
+  /** Traffic cameras in a box (speed / red light / surveillance). */
+  r.get(
+    '/cameras',
+    limiter(60_000, 120),
+    wrap(async (req, res) => {
+      const bbox = parseBbox(req.query.bbox);
+      if (!bbox) return res.status(400).json({ error: 'bbox=w,s,e,n required' });
+      res.set('Cache-Control', 'public, max-age=300');
+      res.json({ cameras: camerasIn(bbox) });
     }),
   );
 
@@ -602,6 +639,52 @@ export function apiRouter() {
       await store.settings.set('customPlaces', next);
       setCustomPlaces(next);
       await store.audit.log(actor(req), 'place.remove', id, null, req.ip ?? null);
+      res.json({ ok: true });
+    }),
+  );
+
+  // Cameras added by moderators (one by one, or a pasted GeoJSON / "lat,lng,kind,maxspeed,name" list).
+  const readCameras = async () => {
+    const v = await store.settings.get('customCameras');
+    return Array.isArray(v) ? (v as Camera[]) : [];
+  };
+  const CameraInput = z
+    .object({
+      lat: z.number().min(-90).max(90),
+      lng: z.number().min(-180).max(180),
+      kind: z.enum(['speed', 'red_light', 'traffic']),
+      maxspeed: z.number().int().min(5).max(150).nullish(),
+      direction: z.number().min(0).max(360).nullish(),
+      name: z.string().trim().max(120).optional(),
+    })
+    .strict();
+  mod.get('/cameras', requirePerm('places.manage'), wrap(async (_req, res) => res.json({ cameras: await readCameras() })));
+  mod.post(
+    '/cameras',
+    requirePerm('places.manage'),
+    wrap(async (req, res) => {
+      const list = z.array(CameraInput).min(1).max(2000).parse(Array.isArray(req.body) ? req.body : [req.body]);
+      const ok = list.filter((c) => inRegion(c.lat, c.lng));
+      const prev = await readCameras();
+      const added: Camera[] = ok.map((c) => ({ ...c, id: crypto.randomUUID(), source: 'trackerrt' as const }));
+      const next = [...prev, ...added].slice(-5000);
+      await store.settings.set('customCameras', next);
+      setCustomCameras(next);
+      await store.audit.log(actor(req), 'camera.add', null, { count: added.length }, req.ip ?? null);
+      res.status(201).json({ added: added.length, skipped: list.length - ok.length });
+    }),
+  );
+  mod.delete(
+    '/cameras/:id',
+    requirePerm('places.manage'),
+    wrap(async (req, res) => {
+      const id = String(req.params.id ?? '');
+      const prev = await readCameras();
+      const next = prev.filter((c) => c.id !== id);
+      if (next.length === prev.length) return res.status(404).json({ error: pick(langOf(req), MSG.notFound) });
+      await store.settings.set('customCameras', next);
+      setCustomCameras(next);
+      await store.audit.log(actor(req), 'camera.remove', id, null, req.ip ?? null);
       res.json({ ok: true });
     }),
   );

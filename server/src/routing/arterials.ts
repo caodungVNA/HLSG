@@ -41,7 +41,7 @@ function load(): Arterial[] {
 }
 
 /**
- * Usually busy main roads (yellow / red) in a box at this hour. Wide views keep only the bigger roads so the answer
+ * Usual state (green / yellow / red) of the main roads in a box at this hour. Wide views keep only the bigger roads so the answer
  * stays small (a whole-city view is a few hundred KB at most).
  */
 export function predictedArterials(
@@ -61,8 +61,8 @@ export function predictedArterials(
     const mid = a.pts[a.pts.length >> 1];
     if (skip?.(mid[0], mid[1])) continue; // already coloured from the detailed graph
     const f = typicalFactor(a.cls, how);
+    // green too: the whole main-road network shows its state, also outside rush hours
     const level = f < 0.5 ? 2 : f < 0.75 ? 1 : 0;
-    if (level === 0) continue;
     out.push({ k: `w${a.id}`, l: level, v: 0, n: 0, p: a.pts });
     if (out.length >= limit) break;
   }

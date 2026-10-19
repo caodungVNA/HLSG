@@ -20,7 +20,8 @@ const COMMON_CSP = [
   "manifest-src 'self'",
 ];
 
-const WEB_CSP = [...COMMON_CSP, "script-src 'self'", "connect-src 'self' wss: ws:"].join('; ');
+// vector base map (style, tiles, fonts, icons) comes from OpenFreeMap
+const WEB_CSP = [...COMMON_CSP, "script-src 'self'", "connect-src 'self' wss: ws: https://tiles.openfreemap.org"].join('; ');
 const FLUTTER_CSP = [
   ...COMMON_CSP,
   "script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com",

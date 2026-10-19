@@ -1,6 +1,6 @@
 import { currentLang } from './i18n';
 
-export type ReportType = 'construction' | 'metro_works' | 'closure' | 'accident' | 'jam' | 'flood' | 'hazard' | 'police' | 'map_edit';
+export type ReportType = 'construction' | 'metro_works' | 'closure' | 'accident' | 'jam' | 'flood' | 'hazard' | 'police' | 'speed_camera' | 'map_edit';
 export type ReportStatus = 'pending' | 'active' | 'needs_review' | 'rejected' | 'expired';
 export type Profile = 'motorbike' | 'car' | 'bicycle' | 'foot';
 export type LatLng = { lat: number; lng: number };
@@ -65,6 +65,8 @@ export interface TileProvider {
   /** imagery providers; `labels` are transparent street/name layers drawn on top */
   kind?: 'map' | 'satellite';
   labels?: string[];
+  /** vector style URL (MapLibre): crisp text at any zoom / screen density */
+  vectorStyle?: string;
 }
 
 /** Live traffic drawn by a third party (Google, TomTom), shown as a transparent overlay. */
@@ -120,6 +122,7 @@ export interface AppConfig {
   aiReview: boolean;
   maxPhotos: number;
   defaultCenter: { lat: number; lng: number; zoom: number };
+  vectorStyles?: { id: string; name: string; style: string; theme: 'light' | 'dark'; attribution: string }[];
   /** Maintenance mode, switched from /mod. */
   maintenance?: Maintenance;
   /** Service area (Ho Chi Minh City after the 2025 merger). */
@@ -136,6 +139,34 @@ export interface RouteStep {
   lng: number;
 }
 
+/** Road card data: state now, usual pattern (168 hour-of-week speed ratios), worst times, measured averages. */
+export interface RoadInfo {
+  key: string;
+  name: string | null;
+  free: number;
+  now: { level: 0 | 1 | 2; live: boolean; speed: number | null; expected: number };
+  learned: boolean;
+  week: number[];
+  today: number;
+  byDay: number[];
+  peaks: { day: number; hour: number; ratio: number; level: 0 | 1 | 2 }[];
+  week7: { speed: number; ratio: number; samples: number } | null;
+  month30: { speed: number; ratio: number; samples: number } | null;
+  points: [number, number][];
+}
+
+/** Traffic camera: speed / red-light enforcement or traffic surveillance. */
+export interface Camera {
+  id: string;
+  lat: number;
+  lng: number;
+  kind: 'speed' | 'red_light' | 'traffic';
+  maxspeed?: number | null;
+  direction?: number | null;
+  name?: string;
+  source: 'osm' | 'trackerrt' | 'official';
+}
+
 export interface PlannedRoute {
   id: string;
   distance: number;
@@ -150,6 +181,8 @@ export interface PlannedRoute {
   kind?: 'fastest' | 'least_traffic' | 'main_roads' | 'shortest' | 'alternative';
   /** route split into stretches: 0 green, 1 yellow, 2 red; live = measured now, otherwise usual for this hour */
   traffic?: { p: [number, number][]; l: 0 | 1 | 2; live: boolean }[];
+  /** cameras on this route, with their distance from the start (m) */
+  cameras?: (Camera & { at: number })[];
 }
 
 export interface PlanResult {
@@ -297,6 +330,8 @@ const json = (body: unknown) => JSON.stringify(body);
 export const api = {
   config: () => request<AppConfig>('/api/config'),
   maintenance: () => request<Maintenance>('/api/maintenance'),
+  road: (p: LatLng, radiusM: number) => request<{ road: RoadInfo | null }>(`/api/road?lat=${p.lat}&lng=${p.lng}&r=${Math.round(radiusM)}`),
+  cameras: (bbox: string) => request<{ cameras: Camera[] }>(`/api/cameras?bbox=${bbox}`),
   reports: (bbox: string, status: 'active' | 'community' = 'active') =>
     request<{ reports: Report[] }>(`/api/reports?bbox=${bbox}&status=${status}`),
   route: (from: LatLng, to: LatLng, profile: Profile, signal?: AbortSignal) =>
@@ -359,6 +394,10 @@ export const api = {
     whoami: () => request<{ name: string; username: string; role: 'owner' | 'mod'; permissions: Permission[] }>('/api/mod/whoami'),
     maintenance: () => request<Maintenance & { by: string | null }>('/api/mod/maintenance'),
     places: () => request<{ places: CustomPlace[] }>('/api/mod/places'),
+    cameras: () => request<{ cameras: Camera[] }>('/api/mod/cameras'),
+    addCameras: (list: Omit<Camera, 'id' | 'source'>[]) =>
+      request<{ added: number; skipped: number }>('/api/mod/cameras', { method: 'POST', body: json(list) }),
+    removeCamera: (id: string) => request<{ ok: boolean }>(`/api/mod/cameras/${id}`, { method: 'DELETE' }),
     addPlace: (body: Omit<CustomPlace, 'id'>) => request<{ place: CustomPlace }>('/api/mod/places', { method: 'POST', body: json(body) }),
     removePlace: (id: string) => request<{ ok: boolean }>(`/api/mod/places/${id}`, { method: 'DELETE' }),
     setMaintenance: (body: { on: boolean; message?: string | null; until?: number | null }) =>

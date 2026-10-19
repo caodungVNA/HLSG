@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FeedbackForm } from '../components/FeedbackForm';
 import { GeoHelp } from '../components/GeoHelp';
+import { RoadCard } from '../components/RoadCard';
 import {
   IconChat,
   IconLayers,
@@ -28,13 +29,13 @@ import { SearchBox } from '../components/SearchBox';
 import { Brand, SiteFooter } from '../components/TopBar';
 import { LanguageSheet, LANGUAGES, SettingsSheet } from '../components/Settings';
 import { Segmented, Sheet, Spinner, useMediaQuery, useToast } from '../components/ui';
-import { api, ApiError, type LatLng, type PlanResult, type Profile, type Report, type TrafficOverlay } from '../lib/api';
+import { api, ApiError, type LatLng, type PlanResult, type Profile, type Report, type TrafficOverlay, type Camera, type RoadInfo } from '../lib/api';
 import { useApp } from '../lib/app';
 import { fmtAgo, fmtClock, fmtDistance, fmtDuration, haversine } from '../lib/format';
 import { getOnce, useGeolocation, useGeoPermission, type GeoProblem } from '../lib/geo';
 import { useI18n } from '../lib/i18n';
 import { useLiveMap } from '../lib/live';
-import { useNavigation } from '../lib/navigation';
+import { speak, useNavigation } from '../lib/navigation';
 import { announceOverlay, useExclusiveOverlay } from '../lib/overlay';
 import { getSocket } from '../lib/socket';
 
@@ -77,6 +78,37 @@ export default function LiveMap() {
       return next;
     });
   const [voice, setVoice] = useState(true);
+  // Road card: tap a road (neighbourhood zoom) to see its state and when it is usually busy.
+  const [road, setRoad] = useState<{ loading: boolean; info: RoadInfo | null } | null>(null);
+  const roadReq = useRef(0);
+  const openRoad = (p: LatLng) => {
+    const zoom = mapRef.current?.getZoom() ?? 0;
+    if (zoom < 13) return;
+    const id = ++roadReq.current;
+    setRoad((cur) => ({ loading: true, info: cur?.info ?? null }));
+    // tap tolerance in metres grows as the map zooms out
+    api
+      .road(p, Math.min(80, 25 * 2 ** Math.max(0, 16 - zoom)))
+      .then((r) => id === roadReq.current && setRoad({ loading: false, info: r.road }))
+      .catch(() => id === roadReq.current && setRoad({ loading: false, info: null }));
+  };
+  // Traffic cameras: on by default, loaded for the area in view from neighbourhood zoom.
+  const [showCameras, setShowCameras] = useState(() => {
+    try {
+      return localStorage.getItem('trt.camerasOff') !== '1';
+    } catch {
+      return true;
+    }
+  });
+  const toggleCameras = (on: boolean) => {
+    setShowCameras(on);
+    try {
+      localStorage.setItem('trt.camerasOff', on ? '0' : '1');
+    } catch {
+      /* ignore */
+    }
+  };
+  const [cameras, setCameras] = useState<Camera[]>([]);
 
   const [query, setQuery] = useState('');
   const [from, setFrom] = useState<Endpoint>({
@@ -202,6 +234,14 @@ export default function LiveMap() {
     return () => clearInterval(id);
   }, [mode, to.pos, profile, computeRoute]);
 
+  useEffect(() => {
+    if (!bbox || !showCameras) return setCameras([]);
+    const [w, s, e, n] = bbox.split(',').map(Number);
+    if (n - s > 0.4 || e - w > 0.4) return setCameras([]); // city-wide view: too small to see
+    const t = setTimeout(() => api.cameras(bbox).then((r) => setCameras(r.cameras)).catch(() => {}), 300);
+    return () => clearTimeout(t);
+  }, [bbox, showCameras]);
+
   // ---------- navigation ----------
   const lastReroute = useRef(0);
   const reroute = useCallback(
@@ -256,6 +296,18 @@ export default function LiveMap() {
       .catch(() => {});
     return () => void lock?.release();
   }, [mode]);
+
+  const camLabel = (k: Camera['kind']) => (k === 'speed' ? t('camSpeed') : k === 'red_light' ? t('camRedLight') : t('camTraffic'));
+  const travelled = activeRoute && nav ? Math.max(0, activeRoute.distance - nav.remainingDistance) : 0;
+  const nextCam = mode === 'navigate' ? activeRoute?.cameras?.find((c) => c.at > travelled - 10) : undefined;
+  const camAhead = nextCam && nextCam.at - travelled <= 400 ? { ...nextCam, dist: Math.max(0, nextCam.at - travelled) } : null;
+  const warnedCams = useRef(new Set<string>());
+  useEffect(() => {
+    if (!camAhead || warnedCams.current.has(camAhead.id) || camAhead.dist > 320) return;
+    warnedCams.current.add(camAhead.id);
+    if (voice) speak(`${camLabel(camAhead.kind)}${camAhead.maxspeed ? `, ${t('camLimit').replace('{n}', String(camAhead.maxspeed))}` : ''}`, lang);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camAhead?.id, camAhead && camAhead.dist <= 320]);
 
   const startNav = () => {
     if (!activeRoute) return;
@@ -349,6 +401,7 @@ export default function LiveMap() {
         initial={config.defaultCenter}
         reports={reportList}
         flow={showHeat ? flow : []}
+        cameras={showCameras ? (mode === 'navigate' ? activeRoute?.cameras ?? cameras : cameras) : []}
         predicted={showHeat && mode !== 'navigate' ? predicted : []}
         overlays={overlays}
         routes={mode === 'explore' ? [] : (plan?.routes ?? [])}
@@ -363,10 +416,12 @@ export default function LiveMap() {
         onUserPan={() => setFollow(false)}
         onReportClick={(r) => setFocus(r)}
         onRouteClick={(i) => setSelected(i)}
-        onMapClick={() => {
+        onMapClick={(p) => {
           setCtxMenu(null);
           setLayersOpen(false);
+          if (mode !== 'navigate') openRoad(p);
         }}
+        highlight={road?.info?.points ?? null}
         onContextMenu={(p, s) => setCtxMenu({ p, x: s.x, y: s.y })}
       />
 
@@ -479,6 +534,12 @@ export default function LiveMap() {
 
       {mode === 'navigate' && activeRoute && (
         <>
+          {camAhead && (
+            <div className={`cam-ahead cam-ahead--${camAhead.kind}`} role="alert">
+              📷 {t('camAhead').replace('{kind}', camLabel(camAhead.kind)).replace('{d}', fmtDistance(camAhead.dist, lang))}
+              {camAhead.maxspeed ? ` · ${t('camLimit').replace('{n}', String(camAhead.maxspeed))}` : ''}
+            </div>
+          )}
           <div className="nav-hud" role="status" aria-live="polite">
             <div className="nav-hud__icon">
               <ManeuverIcon maneuver={step?.maneuver ?? 'straight'} size={44} />
@@ -517,7 +578,16 @@ export default function LiveMap() {
           <button className="fab" onClick={() => setLayersOpen((o) => !o)} aria-label={t('layers')} title={t('layers')} aria-expanded={layersOpen}>
             <IconLayers />
           </button>
-          {layersOpen && <LayersPopover showFlow={showHeat} onShowFlow={setShowHeat} overlayIds={overlayIds} onOverlay={toggleOverlay} />}
+          {layersOpen && (
+            <LayersPopover
+              showFlow={showHeat}
+              onShowFlow={setShowHeat}
+              overlayIds={overlayIds}
+              onOverlay={toggleOverlay}
+              showCameras={showCameras}
+              onShowCameras={toggleCameras}
+            />
+          )}
           <button
             className={`fab ${follow ? 'is-on' : ''} ${!me && geoError ? 'fab--alert' : ''}`}
             onClick={locate}
@@ -547,6 +617,9 @@ export default function LiveMap() {
         <button className="banner banner--warn" onClick={() => setGeoHelp(geoError)}>
           {t('geoDenied')}
         </button>
+      )}
+      {road && mode !== 'navigate' && (
+        <RoadCard road={road.info} loading={road.loading} onClose={() => setRoad(null)} />
       )}
       {geoHelp && (
         <GeoHelp
@@ -619,7 +692,7 @@ export default function LiveMap() {
             location={reportAt}
             line={[]}
             reporterPos={me}
-            allowedTypes={['construction', 'metro_works', 'closure', 'jam', 'accident', 'flood', 'hazard', 'police']}
+            allowedTypes={['construction', 'metro_works', 'closure', 'jam', 'accident', 'flood', 'hazard', 'police', 'speed_camera']}
             onDone={() => setShowReport(false)}
           />
         </Sheet>
@@ -727,6 +800,11 @@ function DirectionsPanel(props: {
                     {r.hazardReportIds.length > 0 && (
                       <span className="warn">
                         {r.hazardReportIds.length} {t('hazardsOnRoute')}
+                      </span>
+                    )}
+                    {(r.cameras?.length ?? 0) > 0 && (
+                      <span className="cams" title={t('cameras')}>
+                        📷 {r.cameras!.length} {t('camerasOnRoute')}
                       </span>
                     )}
                     {r.passesClosure && <span className="danger">{t('passesClosure')}</span>}
@@ -869,6 +947,8 @@ function LayersPopover(props: {
   onShowFlow: (v: boolean) => void;
   overlayIds: string[];
   onOverlay: (id: string, on: boolean) => void;
+  showCameras: boolean;
+  onShowCameras: (on: boolean) => void;
 }) {
   const { t } = useI18n();
   const { config, provider, setProviderId, theme } = useApp();
@@ -876,7 +956,7 @@ function LayersPopover(props: {
   const satellites = config.providers.filter((p) => p.kind === 'satellite');
   const maps = config.providers.filter((p) => p.kind !== 'satellite');
   const isSat = provider?.kind === 'satellite';
-  const defaultMap = maps.find((p) => p.id === (theme === 'dark' ? 'osm-dark' : 'osm')) ?? maps[0];
+  const defaultMap = maps.find((p) => p.id === (theme === 'dark' ? 'ofm-dark' : 'ofm-light')) ?? maps[0];
   return (
     <div className="popover popover--layers" role="dialog" aria-label={t('layers')}>
       <h4>{t('mapType')}</h4>
@@ -924,6 +1004,13 @@ function LayersPopover(props: {
         </label>
       ))}
       {(config.trafficLayers ?? []).length === 0 && <p className="hint">{t('trafficProvidersHint')}</p>}
+      <label className="switch-row">
+        <input type="checkbox" checked={props.showCameras} onChange={(e) => props.onShowCameras(e.target.checked)} />
+        <span>
+          <b>📷 {t('cameras')}</b>
+          <small>{t('camerasHint')}</small>
+        </span>
+      </label>
     </div>
   );
 }

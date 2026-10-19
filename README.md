@@ -32,7 +32,14 @@ nhận báo cáo, tìm kiếm và GPS ngoài ranh giới; bản đồ web/app b�
   tìm kiếm ghi phường mới ("Phường Chợ Quán"), quận / phường số cũ bị loại khỏi kết quả.
 - **Moderator thêm địa điểm** (`/mod` → *Địa điểm*): nơi OpenStreetMap thiếu (vd. cơ sở 3 của một trường) – tìm thấy ngay
   trên web, app và đồng hồ. Các cơ sở của cùng một trường được xếp cạnh nhau (cơ sở chính trước).
-- **Lớp bản đồ**: bản đồ sáng / tối (OpenStreetMap), Esri Dark Gray, **ảnh vệ tinh** Esri World Imagery (Google/Mapbox khi có key),
+- **Bản đồ vector sắc nét** (web, mặc định): OpenFreeMap – dữ liệu OSM cập nhật hằng tuần (phường mới), chữ vẽ trên máy nên
+  rõ ở mọi độ phân giải / mức zoom; app và đồng hồ dùng OpenStreetMap raster (cũng theo địa giới mới).
+- **Thẻ thông tin đường**: bấm lên một con đường → tình trạng hiện tại, khung giờ / thứ thường kẹt nhất, biểu đồ trong ngày và
+  theo thứ, trung bình 7 / 30 ngày (học từ GPS ẩn danh; chưa đủ dữ liệu thì theo mô hình giờ cao điểm).
+- **Camera giao thông**: lớp camera (tốc độ / đèn đỏ / giám sát), số camera trên mỗi phương án tuyến, cảnh báo + đọc giọng nói
+  ~300 m trước camera khi dẫn đường (web, app). Nguồn: OpenStreetMap, báo cáo **"Camera phạt nguội"** của cộng đồng (đã duyệt),
+  camera moderator thêm trong `/mod` (thêm từng cái hoặc dán danh sách), và `CAMERAS_FEED_URL` (GeoJSON chính thức) khi có.
+- **Lớp bản đồ**: bản đồ sáng / tối (OpenStreetMap), **ảnh vệ tinh** Esri World Imagery (Google/Mapbox khi có key),
   lớp giao thông TomTom / Google.
 - **Cảnh báo cộng đồng** (công trình, rào metro, ngập, kẹt, tai nạn, đường chặn…) + **nguồn chính thức** (`OFFICIAL_FEED_URL`).
 - **Cài đặt**: cỡ chữ (Vừa / Lớn / Rất lớn), giao diện sáng / tối, **Language** (chọn *Tiếng Việt* / *English* trong popup).

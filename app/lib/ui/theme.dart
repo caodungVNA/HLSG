@@ -20,6 +20,7 @@ class Brand {
     'flood': Color(0xFF0EA5E9),
     'hazard': Color(0xFFEAB308),
     'police': Color(0xFF3B82F6),
+    'speed_camera': Color(0xFFBE123C),
     'map_edit': Color(0xFF14B8A6),
   };
 
@@ -32,6 +33,7 @@ class Brand {
     'flood': Icons.water_rounded,
     'hazard': Icons.warning_amber_rounded,
     'police': Icons.local_police_rounded,
+    'speed_camera': Icons.photo_camera_rounded,
     'map_edit': Icons.edit_road_rounded,
   };
 

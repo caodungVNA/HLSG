@@ -101,6 +101,19 @@ class Api {
   Future<AppConfig> config() async => AppConfig.fromJson(await get('/api/config') as Map<String, dynamic>);
   Future<MaintenanceInfo> maintenance() async => MaintenanceInfo.fromJson((await get('/api/maintenance') as Map).cast<String, dynamic>());
 
+  /// Road card: the road nearest to [p] with its usual / measured congestion (null when no road is there).
+  Future<Map<String, dynamic>?> road(LatLng p, double radiusM) async {
+    final res = await get('/api/road?lat=${p.latitude}&lng=${p.longitude}&r=${radiusM.round()}') as Map;
+    final r = res['road'];
+    return r is Map ? Map<String, dynamic>.from(r) : null;
+  }
+
+  /// Traffic cameras in a box.
+  Future<List<Camera>> cameras(String bbox) async {
+    final res = await get('/api/cameras?bbox=$bbox') as Map;
+    return ((res['cameras'] as List?) ?? const []).map((c) => Camera.fromJson(Map<String, dynamic>.from(c as Map))).toList(growable: false);
+  }
+
   /// Usual-for-this-hour colours of the main roads in view (shown where nobody is measuring right now).
   Future<List<FlowSegment>> predictedTraffic(String bbox) async {
     final res = await get('/api/traffic?bbox=$bbox') as Map;

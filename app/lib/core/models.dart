@@ -92,9 +92,27 @@ class RouteStep {
   final LatLng point;
 }
 
+/// Traffic camera (speed / red light / surveillance); [at] = metres from the route start when part of a route.
+class Camera {
+  Camera.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String? ?? '',
+        point = LatLng(_d(j['lat']), _d(j['lng'])),
+        kind = j['kind'] as String? ?? 'traffic',
+        maxspeed = (j['maxspeed'] as num?)?.toInt(),
+        name = j['name'] as String?,
+        at = (j['at'] as num?)?.toDouble() ?? 0;
+  final String id;
+  final LatLng point;
+  final String kind;
+  final int? maxspeed;
+  final String? name;
+  final double at;
+}
+
 class PlannedRoute {
   PlannedRoute.fromJson(Map<String, dynamic> j)
       : id = j['id'] as String,
+        cameras = (j['cameras'] as List? ?? const []).map((c) => Camera.fromJson(Map<String, dynamic>.from(c as Map))).toList(),
         distance = _d(j['distance']),
         duration = _d(j['duration']),
         durationFreeFlow = _d(j['durationFreeFlow']),
@@ -113,6 +131,7 @@ class PlannedRoute {
                 ))
             .toList();
   final String id;
+  final List<Camera> cameras;
   final double distance;
   final double duration;
   final double durationFreeFlow;

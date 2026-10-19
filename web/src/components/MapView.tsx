@@ -2,7 +2,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { FlowSegment, LatLng, PlannedRoute, Report, ReportType, TileProvider, TrafficOverlay } from '../lib/api';
+import type { Camera, FlowSegment, LatLng, PlannedRoute, Report, ReportType, TileProvider, TrafficOverlay } from '../lib/api';
 import { useApp } from '../lib/app';
 import { ReportGlyph, TYPE_COLOR } from './Icons';
 
@@ -19,6 +19,7 @@ export interface MapViewHandle {
   fitRoute: (r: PlannedRoute) => void;
   bboxString: () => string;
   getCenter: () => LatLng;
+  getZoom: () => number;
 }
 
 interface Props {
@@ -30,6 +31,10 @@ interface Props {
   showHeat?: boolean;
   /** road segments coloured from live GPS (green / yellow / red) */
   flow?: FlowSegment[];
+  /** road shown in the road card */
+  highlight?: [number, number][] | null;
+  /** traffic cameras (shown from neighbourhood zoom) */
+  cameras?: Camera[];
   /** main roads usually busy at this hour (drawn lighter and dashed: a prediction, not a measurement) */
   predicted?: FlowSegment[];
   /** third-party live traffic overlays to draw (Google, TomTom) */
@@ -51,6 +56,23 @@ interface Props {
   onUserPan?: () => void;
 }
 
+/** MapLibre GL (vector maps) is a large library: fetched only when a vector map is shown. */
+let vectorLoader: Promise<(style: string, attribution: string) => L.Layer> | null = null;
+function loadVector() {
+  vectorLoader ??= Promise.all([import('maplibre-gl'), import('@maplibre/maplibre-gl-leaflet'), import('maplibre-gl/dist/maplibre-gl.css')]).then(
+    () => (style: string, attribution: string) =>
+      (L as unknown as { maplibreGL: (o: Record<string, unknown>) => L.Layer }).maplibreGL({
+        style,
+        attribution,
+        interactive: false,
+        // keep labels crisp while the Leaflet map animates
+        updateInterval: 16,
+        padding: 0.15,
+      }),
+  );
+  return vectorLoader;
+}
+
 const glyphCache = new Map<string, string>();
 const glyph = (type: ReportType, size = 16) => {
   const key = `${type}:${size}`;
@@ -58,6 +80,17 @@ const glyph = (type: ReportType, size = 16) => {
   if (!s) glyphCache.set(key, (s = renderToStaticMarkup(<ReportGlyph type={type} size={size} />)));
   return s;
 };
+
+/** Camera marker: a small round badge; speed cameras show the limit like a road sign. */
+function cameraIcon(c: Camera) {
+  const inner = c.kind === 'speed' && c.maxspeed ? `<b>${c.maxspeed}</b>` : c.kind === 'red_light' ? '<i class="cam__light"></i>' : '';
+  return L.divIcon({
+    className: '',
+    html: `<div class="cam cam--${c.kind}" title="${(c.name ?? '').replace(/"/g, '')}"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm8 3a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/></svg>${inner}</div>`,
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+  });
+}
 
 function reportIcon(r: Report, pending = false, focused = false) {
   const color = TYPE_COLOR[r.type] ?? '#64748b';
@@ -89,7 +122,7 @@ const heatColor = (c: HeatCell) => (c.jam ? '#ef4444' : c.avgSpeed < 12 ? '#f973
 export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, ref) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
-  const base = useRef<L.TileLayer[]>([]);
+  const base = useRef<L.Layer[]>([]);
   const overlayLayers = useRef<L.TileLayer[]>([]);
   const layers = useRef({
     reports: L.layerGroup(),
@@ -99,6 +132,9 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
     routes: L.layerGroup(),
     user: L.layerGroup(),
     endpoints: L.layerGroup(),
+    cameras: L.layerGroup(),
+    predicted: L.layerGroup(),
+    highlight: L.layerGroup(),
     draft: L.layerGroup(),
   });
   const cb = useRef(props);
@@ -120,6 +156,7 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
       const b = map.current!.getBounds();
       return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((v) => v.toFixed(5)).join(',');
     },
+    getZoom: () => map.current?.getZoom() ?? 0,
     getCenter: () => {
       const c = map.current!.getCenter();
       return { lat: c.lat, lng: c.lng };
@@ -205,6 +242,18 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
     const p = props.provider;
     if (!m || !p) return;
     base.current.forEach((l) => l.remove());
+    base.current = [];
+    if (p.vectorStyle) {
+      let cancelled = false;
+      void loadVector().then((make) => {
+        if (cancelled || !map.current) return;
+        const gl = make(p.vectorStyle!, p.attribution).addTo(m);
+        base.current = [gl];
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
     // Zoom past the provider's last level by scaling its sharpest tiles (no grey squares when zoomed in close).
     const main = L.tileLayer(p.url, {
       attribution: p.attribution,
@@ -274,7 +323,13 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
       drawn.current.delete(id);
     }
   }, [props.reports, props.pendingReports, props.focusReportId]);
-  // Live traffic density
+  useEffect(() => {
+    const g = layers.current.cameras;
+    g.clearLayers();
+    for (const c of props.cameras ?? []) L.marker([c.lat, c.lng], { icon: cameraIcon(c), interactive: false, keyboard: false }).addTo(g);
+  }, [props.cameras]);
+
+    // Live traffic density
   useEffect(() => {
     const g = layers.current.heat;
     g.clearLayers();
@@ -308,20 +363,45 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
     );
   }, [props.overlays]);
 
+  // Usual colours for this hour: one multi-line per colour (thousands of roads = 3 canvas paths, not thousands of
+  // layers), redrawn only when the prediction changes – never on every live update.
+  useEffect(() => {
+    const g = layers.current.predicted;
+    g.clearLayers();
+    const byLevel: [number, number][][][] = [[], [], []];
+    for (const f of props.predicted ?? []) byLevel[f.l]?.push(f.p);
+    byLevel.forEach((lines, l) => {
+      if (lines.length)
+        L.polyline(lines, { color: FLOW_COLORS[l], weight: l ? 3.5 : 2.5, opacity: l ? 0.7 : 0.5, lineCap: 'round', lineJoin: 'round', smoothFactor: 1.5, interactive: false, pane: 'overlay' }).addTo(g);
+    });
+    // live measurements stay on top of the usual colours
+    layers.current.flow.eachLayer((l) => (l as L.Path).bringToFront());
+  }, [props.predicted]);
+
   // Roads coloured from live GPS: a light casing keeps green/yellow/red readable on any base map.
   useEffect(() => {
     const g = layers.current.flow;
     g.clearLayers();
-    for (const f of props.predicted ?? [])
-      L.polyline(f.p, { color: FLOW_COLORS[f.l], weight: 4, opacity: 0.55, dashArray: '6 6', lineCap: 'butt', interactive: false, pane: 'overlay' }).addTo(g);
     const segs = props.flow ?? [];
-    // Two passes: every casing first, then every colour, so neighbouring segments join into one continuous line.
-    for (const f of segs) L.polyline(f.p, { color: '#ffffff', weight: 9, opacity: 0.8, lineCap: 'round', lineJoin: 'round', interactive: false, pane: 'overlay' }).addTo(g);
-    for (const f of segs)
-      L.polyline(f.p, { color: FLOW_COLORS[f.l], weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round', pane: 'overlay' })
-        .bindTooltip(`${f.v} km/h`, { sticky: true, direction: 'top' })
-        .addTo(g);
-  }, [props.flow, props.predicted]);
+    if (!segs.length) return;
+    // casing first, then the colours, so neighbouring segments join into one continuous line
+    L.polyline(segs.map((f) => f.p), { color: '#ffffff', weight: 9, opacity: 0.8, lineCap: 'round', lineJoin: 'round', interactive: false, pane: 'overlay' }).addTo(g);
+    const byLevel: [number, number][][][] = [[], [], []];
+    for (const f of segs) byLevel[f.l]?.push(f.p);
+    byLevel.forEach((lines, l) => {
+      if (lines.length) L.polyline(lines, { color: FLOW_COLORS[l], weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false, pane: 'overlay' }).addTo(g);
+    });
+  }, [props.flow]);
+
+  // The road shown in the road card: outlined so it is clear which street the numbers are about.
+  useEffect(() => {
+    const g = layers.current.highlight;
+    g.clearLayers();
+    const p = props.highlight;
+    if (!p || p.length < 2) return;
+    L.polyline(p, { color: '#0b1220', weight: 14, opacity: 0.55, lineCap: 'round', interactive: false, pane: 'overlay' }).addTo(g);
+    L.polyline(p, { color: '#38bdf8', weight: 7, opacity: 1, lineCap: 'round', interactive: false, pane: 'overlay' }).addTo(g);
+  }, [props.highlight]);
 
   // Routes: unselected alternatives first, selected on top with a casing for contrast on any basemap.
   useEffect(() => {

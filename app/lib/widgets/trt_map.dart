@@ -20,6 +20,8 @@ class TrtMap extends StatelessWidget {
     this.heat = const [],
     this.flow,
     this.predicted,
+    this.cameras = const [],
+    this.highlight = const [],
     this.overlays = const [],
     this.routes = const [],
     this.selectedRoute = 0,
@@ -49,7 +51,13 @@ class TrtMap extends StatelessWidget {
   /// Roads coloured from live GPS; only the coloured layer rebuilds when it changes.
   final ValueListenable<List<FlowSegment>>? flow;
 
-  /// Usual traffic for this hour where nothing is measured live: thinner, dashed (like the website).
+  /// The road shown in the road card (outlined).
+  final List<LatLng> highlight;
+
+  /// Traffic cameras (badge; speed cameras show their limit like a road sign).
+  final List<Camera> cameras;
+
+  /// Usual traffic for this hour where nothing is measured live: thinner and lighter than live colours.
   final ValueListenable<List<FlowSegment>>? predicted;
 
   /// Third-party live traffic tiles (Google / TomTom) drawn over the base map.
@@ -175,12 +183,8 @@ class TrtMap extends StatelessWidget {
             builder: (_, segs, __) => PolylineLayer(
               polylines: [
                 for (final f in segs)
-                  Polyline(
-                    points: f.points,
-                    strokeWidth: 3.5,
-                    color: f.color.withValues(alpha: 0.75),
-                    pattern: StrokePattern.dashed(segments: const [8, 6]),
-                  ),
+                  // solid and thin: dashes cost a lot to draw for thousands of roads
+                  Polyline(points: f.points, strokeWidth: f.level == 0 ? 2.5 : 3.5, color: f.color.withValues(alpha: f.level == 0 ? 0.5 : 0.75)),
               ],
             ),
           ),
@@ -235,6 +239,32 @@ class TrtMap extends StatelessWidget {
               maxNativeZoom: provider.maxZoom.clamp(1, 20).toInt(),
               retinaMode: url.contains('{r}') && RetinaMode.isHighDensity(context),
             ),
+        if (highlight.length >= 2)
+          PolylineLayer(polylines: [
+            Polyline(points: highlight, strokeWidth: 13, color: const Color(0x8C0B1220)),
+            Polyline(points: highlight, strokeWidth: 7, color: const Color(0xFF38BDF8)),
+          ]),
+        if (cameras.isNotEmpty)
+          MarkerLayer(markers: [
+            for (final c in cameras)
+              Marker(
+                point: c.point,
+                width: 26,
+                height: 26,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: c.kind == 'speed' ? Colors.white : (c.kind == 'red_light' ? const Color(0xFF7F1D1D) : const Color(0xFF111827)),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: c.kind == 'speed' ? const Color(0xFFDC2626) : Colors.white, width: c.kind == 'speed' ? 3 : 2),
+                    boxShadow: const [BoxShadow(color: Color(0x59000000), blurRadius: 6, offset: Offset(0, 2))],
+                  ),
+                  alignment: Alignment.center,
+                  child: c.kind == 'speed' && c.maxspeed != null
+                      ? Text('${c.maxspeed}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF111827)))
+                      : Icon(Icons.photo_camera_rounded, size: 14, color: c.kind == 'speed' ? const Color(0xFF111827) : Colors.white),
+                ),
+              ),
+          ]),
         MarkerLayer(
           markers: [
             for (final r in pending) _reportMarker(r, pending: true),

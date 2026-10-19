@@ -121,6 +121,7 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
    | `GOOGLE_MAPS_KEY` | (tuỳ chọn) Google Map Tiles API: bản đồ + ảnh vệ tinh Google + lớp giao thông trực tiếp |
    | `TOMTOM_API_KEY` | (tuỳ chọn) giao thông trực tiếp TomTom: lớp phủ trên bản đồ + tốc độ thực dọc tuyến khi chỉ đường (gói miễn phí 2.500 lượt/ngày) |
    | `TOMTOM_DAILY_LIMIT` | số lượt TomTom tối đa mỗi ngày cho tốc độ dọc tuyến (mặc định `2000`) |
+   | `CAMERAS_FEED_URL` | (tuỳ chọn) danh sách camera giao thông chính thức dạng GeoJSON (điểm; thuộc tính `kind` = speed / red_light / traffic, `maxspeed`, `name`), nhập lại mỗi 6 giờ |
    | `OFFICIAL_FEED_URL` | (tuỳ chọn) GeoJSON thông báo chính thức (thi công, cấm đường…) – tự nhập thành cảnh báo nguồn *chính thức* |
 
    Dữ liệu đường của toàn thành phố đã được đóng gói sẵn trong nhánh `deploy` (CI build từ bản OSM Geofabrik mỗi lần

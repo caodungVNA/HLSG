@@ -13,6 +13,7 @@ import {
   avatarUrl,
   PERMISSIONS,
   type AuthStep,
+  type Camera,
   type CustomPlace,
   type AvatarMeta,
   type AvatarQuota,
@@ -1475,6 +1476,41 @@ function PlacesView() {
   const [point, setPoint] = useState<LatLng | null>(null);
   const [form, setForm] = useState({ name: '', alt: '', address: '' });
   const [busy, setBusy] = useState(false);
+  const [cams, setCams] = useState<Camera[] | null>(null);
+  const [cam, setCam] = useState<{ kind: Camera['kind']; maxspeed: string; name: string }>({ kind: 'speed', maxspeed: '', name: '' });
+  const [bulk, setBulk] = useState('');
+  const loadCams = () =>
+    api.mod
+      .cameras()
+      .then((r) => setCams(r.cameras))
+      .catch(() => {});
+  useEffect(() => void loadCams(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const addCams = async (list: Omit<Camera, 'id' | 'source'>[]) => {
+    if (!list.length) return;
+    setBusy(true);
+    try {
+      const r = await api.mod.addCameras(list);
+      toast(t('camerasAdded').replace('{n}', String(r.added)), 'ok');
+      await loadCams();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  /** "lat, lng, kind, maxspeed, name" per line (kind and the rest optional) */
+  const parseBulk = (text: string) =>
+    text
+      .split(/\r?\n/)
+      .map((l) => l.split(/[,;\t]/).map((x) => x.trim()))
+      .filter((p) => p.length >= 2 && Number.isFinite(+p[0]) && Number.isFinite(+p[1]))
+      .map((p) => ({
+        lat: +p[0],
+        lng: +p[1],
+        kind: (['speed', 'red_light', 'traffic'].includes(p[2]) ? p[2] : 'traffic') as Camera['kind'],
+        maxspeed: p[3] && Number.isFinite(+p[3]) ? Math.round(+p[3]) : null,
+        name: p.slice(4).join(', ') || undefined,
+      }));
   const load = () =>
     api.mod
       .places()
@@ -1528,6 +1564,55 @@ function PlacesView() {
             {busy && <Spinner />} {t('placeAdd')}
           </button>
         </div>
+        <h3>📷 {t('cameras')}</h3>
+        <p className="hint">{t('camerasManage')}</p>
+        <div className="form">
+          <div className="grid2">
+            <div className="field">
+              <select value={cam.kind} onChange={(e) => setCam({ ...cam, kind: e.target.value as Camera['kind'] })} aria-label={t('cameras')}>
+                <option value="speed">{t('camSpeed')}</option>
+                <option value="red_light">{t('camRedLight')}</option>
+                <option value="traffic">{t('camTraffic')}</option>
+              </select>
+            </div>
+            <div className="field">
+              <input inputMode="numeric" placeholder="km/h" value={cam.maxspeed} onChange={(e) => setCam({ ...cam, maxspeed: e.target.value.replace(/\D/g, '') })} />
+            </div>
+          </div>
+          <input placeholder={t('placeName')} maxLength={120} value={cam.name} onChange={(e) => setCam({ ...cam, name: e.target.value })} />
+          <button
+            className="btn btn--ghost"
+            disabled={busy || !point}
+            onClick={() =>
+              point &&
+              void addCams([{ lat: point.lat, lng: point.lng, kind: cam.kind, maxspeed: cam.maxspeed ? +cam.maxspeed : null, name: cam.name.trim() || undefined }])
+            }
+          >
+            📷 {t('cameraAdd')}
+          </button>
+          <textarea rows={3} placeholder={t('camerasPaste') + ': 10.7769, 106.7009, speed, 50, Nguyễn Huệ'} value={bulk} onChange={(e) => setBulk(e.target.value)} />
+          <button className="btn btn--ghost" disabled={busy || !parseBulk(bulk).length} onClick={() => void addCams(parseBulk(bulk)).then(() => setBulk(''))}>
+            {t('camerasImport')} ({parseBulk(bulk).length})
+          </button>
+        </div>
+        {cams && cams.length > 0 && (
+          <ul className="place-list">
+            {cams.map((c) => (
+              <li key={c.id}>
+                <span>
+                  <b>
+                    {c.kind === 'speed' ? t('camSpeed') : c.kind === 'red_light' ? t('camRedLight') : t('camTraffic')}
+                    {c.maxspeed ? ` · ${c.maxspeed} km/h` : ''}
+                  </b>
+                  <small className="muted">{[c.name, `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`].filter(Boolean).join(' · ')}</small>
+                </span>
+                <button className="icon-btn" aria-label="Delete" onClick={() => void api.mod.removeCamera(c.id).then(loadCams)}>
+                  <IconTrash size={18} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <h3>{t('places')}</h3>
         {!list ? (
           <Spinner size={20} />

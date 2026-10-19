@@ -13,6 +13,8 @@ import { setupRealtime } from './realtime.js';
 import { graphStore } from './routing/store.js';
 import { loadPlaces, setCustomPlaces, type CustomPlace } from './search.js';
 import { syncOfficialFeed } from './official.js';
+import { setCommunityCamera, setCustomCameras, syncCameraFeed, type Camera } from './cameras.js';
+import { bus } from './events.js';
 import { maintenance } from './maintenance.js';
 import { traffic } from './routing/traffic.js';
 import { securityHeaders } from './security.js';
@@ -96,6 +98,20 @@ async function main() {
     /* first start */
   }
   setInterval(() => void saveBaseline(), 10 * 60_000).unref();
+
+  // Traffic cameras added by moderators, and the official camera list (CAMERAS_FEED_URL) every 6 hours.
+  setCustomCameras(((await store.settings.get('customCameras').catch(() => null)) as Camera[] | null) ?? []);
+  for (const r of await store.reports.list({ statuses: ['active'], limit: 2000 })) setCommunityCamera(r);
+  bus.on('report:upsert', (r) => setCommunityCamera(r));
+  bus.on('report:remove', (r) => setCommunityCamera({ ...r, status: 'expired' }));
+  if (config.camerasFeedUrl) {
+    const syncCams = () =>
+      syncCameraFeed()
+        .then((n) => console.log(`[cameras] ${n} camera(s) from the official feed`))
+        .catch((err) => console.warn('[cameras]', (err as Error).message));
+    setTimeout(syncCams, 8000).unref();
+    setInterval(syncCams, 6 * 3_600_000).unref();
+  }
 
   // Official road works (when OFFICIAL_FEED_URL is configured): on start and every 30 minutes.
   if (config.officialFeedUrl) {

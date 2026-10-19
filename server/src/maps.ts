@@ -56,12 +56,22 @@ async function googleTileSession(variant: 'roadmap' | 'satellite' | 'traffic'): 
   }
 }
 
-const ESRI_LABELS = [
-  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
-  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-];
+// Streets only: Esri's "boundaries and places" layer still shows the districts abolished on 1 July 2025.
+const ESRI_LABELS = ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'];
 
 /** Live traffic layers from providers that publish them (keys configured on the server). */
+/**
+ * Vector base maps (OpenFreeMap: OpenStreetMap data refreshed weekly, so the 2025 wards; no key). Text is drawn on
+ * the device, so street names stay sharp on every screen and zoom. Sent separately from `providers` so apps that
+ * only draw raster tiles never pick them.
+ */
+export function vectorStyles() {
+  return [
+    { id: 'ofm-light', name: 'Bản đồ sáng (sắc nét)', style: 'https://tiles.openfreemap.org/styles/positron', theme: 'light', attribution: '© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors' },
+    { id: 'ofm-dark', name: 'Bản đồ tối (sắc nét)', style: 'https://tiles.openfreemap.org/styles/dark', theme: 'dark', attribution: '© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors' },
+  ];
+}
+
 export async function trafficOverlays(): Promise<TrafficOverlay[]> {
   const list: TrafficOverlay[] = [];
   const gs = await googleTileSession('traffic');
@@ -117,22 +127,6 @@ export async function tileProviders(): Promise<TileProvider[]> {
       subdomains: ['a', 'b', 'c'],
       attribution: '© OpenStreetMap contributors, Tiles © HOT / OSM France',
       maxZoom: 19,
-    },
-    {
-      id: 'esri',
-      name: 'Esri World Street Map',
-      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-      attribution: 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors',
-      maxZoom: 19,
-    },
-    {
-      // Natively dark tiles from Esri's global CDN: no client-side colour filter, so panning stays smooth.
-      id: 'esri-dark',
-      name: 'Esri Dark Gray',
-      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-      attribution: 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors',
-      maxZoom: 16,
-      labels: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'],
     },
     {
       // Esri World Imagery: free, updated continuously (Maxar / Vantor, Airbus…), sub-metre in Vietnamese cities.

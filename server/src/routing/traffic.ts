@@ -186,7 +186,21 @@ export class TrafficState {
   private baseline = new Map<string, { s: Float32Array; c: Uint16Array }>();
   baselineDirty = false;
 
+  /** segKey -> day number (Vietnam time) -> [mean speed, samples]; the last 35 days, for weekly / monthly averages */
+  private daily = new Map<string, Map<number, [number, number]>>();
+
+  private learnDaily(key: string, speedKmh: number, now: number) {
+    const day = Math.floor((now + 7 * 3_600_000) / 86_400_000);
+    let m = this.daily.get(key);
+    if (!m) this.daily.set(key, (m = new Map()));
+    const cur = m.get(day) ?? [0, 0];
+    const n = Math.min(cur[1] + 1, 5000);
+    m.set(day, [cur[0] + (speedKmh - cur[0]) / n, n]);
+    if (m.size > 35) for (const d of [...m.keys()].sort((a, b) => a - b).slice(0, m.size - 35)) m.delete(d);
+  }
+
   private learnBaseline(key: string, speedKmh: number, now: number) {
+    this.learnDaily(key, speedKmh, now);
     let b = this.baseline.get(key);
     if (!b) this.baseline.set(key, (b = { s: new Float32Array(168), c: new Uint16Array(168) }));
     const h = hourOfWeek(now);
@@ -210,15 +224,77 @@ export class TrafficState {
       for (let h = 0; h < 168; h++) if (b.c[h]) rows.push([h, Math.round(b.s[h] * 10) / 10, b.c[h]]);
       if (rows.length) out[k] = rows;
     }
+    // daily means ride along in the same file, under "d:<segKey>"
+    for (const [k, m] of this.daily) out[`d:${k}`] = [...m].map(([d, [s, n]]) => [d, Math.round(s * 10) / 10, n]);
     return out;
   }
 
   importBaseline(data: Record<string, [number, number, number][]>) {
     for (const [k, rows] of Object.entries(data)) {
+      if (k.startsWith('d:')) {
+        this.daily.set(k.slice(2), new Map(rows.map(([d, s, n]) => [d, [s, n] as [number, number]])));
+        continue;
+      }
       const b = { s: new Float32Array(168), c: new Uint16Array(168) };
       for (const [h, s, c] of rows) if (h >= 0 && h < 168) ((b.s[h] = s), (b.c[h] = c));
       this.baseline.set(k, b);
     }
+  }
+
+  /**
+   * Everything known about one road segment for the road card: live state, the usual pattern by hour and weekday
+   * (learned from GPS when there is enough history, otherwise the city model), the usual worst times, and the
+   * measured daily averages of the last week / month.
+   */
+  roadInfo(g: Graph, seg: number, now = Date.now()) {
+    const key = g.segKey[seg];
+    const free = baseSpeedKmh(g, seg, 'motorbike') || baseSpeedKmh(g, seg, 'car') || 25;
+    const b = this.baseline.get(key);
+    const learnedHours = b ? b.c.reduce((n, c) => n + (c >= BASELINE_MIN_SAMPLES ? 1 : 0), 0) : 0;
+    const ratioAt = (how: number) => {
+      const learned = b && b.c[how] >= BASELINE_MIN_SAMPLES ? b.s[how] : null;
+      return Math.max(0.05, Math.min(1, learned !== null ? learned / free : typicalFactor(g.segClass[seg], how)));
+    };
+    const lvl = (r: number) => (r < 0.5 ? 2 : r < 0.75 ? 1 : 0);
+    const week = Array.from({ length: 168 }, (_, h) => Math.round(ratioAt(h) * 100) / 100);
+    const today = Math.floor(hourOfWeek(now) / 24);
+    // weekday average over waking hours (6 h – 22 h)
+    const byDay = Array.from({ length: 7 }, (_, d) => {
+      let s = 0;
+      for (let h = 6; h < 22; h++) s += week[d * 24 + h];
+      return Math.round((s / 16) * 100) / 100;
+    });
+    const peaks = week
+      .map((r, how) => ({ day: Math.floor(how / 24), hour: how % 24, ratio: r }))
+      .filter((p) => p.hour >= 6 && p.hour < 22)
+      .sort((a, c) => a.ratio - c.ratio)
+      .slice(0, 4)
+      .map((p) => ({ ...p, level: lvl(p.ratio) }));
+    const live = this.levelOf(g, seg, now);
+    const obs = this.obsSpeed[seg];
+    const dayNow = Math.floor((now + 7 * 3_600_000) / 86_400_000);
+    const dm = this.daily.get(key);
+    const avg = (days: number) => {
+      if (!dm) return null;
+      let s = 0, n = 0;
+      for (const [d, [v, c]] of dm) if (d > dayNow - days) (s += v * c), (n += c);
+      return n ? { speed: Math.round(s / n), ratio: Math.round((s / n / free) * 100) / 100, samples: n } : null;
+    };
+    return {
+      key,
+      name: g.names[g.segName[seg]] || null,
+      cls: g.segClass[seg],
+      free: Math.round(free),
+      now: { level: live.level, live: live.live, speed: obs > 0 ? Math.round(obs) : null, expected: Math.round(this.expectedSpeed(g, seg, free, now).speed) },
+      learned: learnedHours >= 24,
+      week,
+      today,
+      byDay,
+      peaks,
+      week7: avg(7),
+      month30: avg(30),
+      daily: dm ? [...dm].sort((a, c) => a[0] - c[0]).slice(-30).map(([d, [v, c]]) => ({ day: d, speed: Math.round(v), samples: c })) : [],
+    };
   }
 
   /**
@@ -251,7 +327,7 @@ export class TrafficState {
   }
 
   /**
-   * Main roads in a box that are usually busy at this hour (yellow / red), for when no live data covers them.
+   * Usual state of the main roads in a box at this hour (green / yellow / red), for when no live data covers them.
    * Only trunk/primary/secondary roads, so the payload stays small.
    */
   predictedSegments(bbox: { s: number; w: number; n: number; e: number }, limit = 4000): FlowSegment[] {
@@ -267,7 +343,6 @@ export class TrafficState {
       const lo = g.lng[a];
       if (la < bbox.s || la > bbox.n || lo < bbox.w || lo > bbox.e) continue;
       const { level } = this.levelOf(g, seg, now);
-      if (level === 0) continue;
       const free = baseSpeedKmh(g, seg, 'motorbike') || 25;
       out.push({ k: g.segKey[seg], l: level, v: 0, n: Math.round(this.expectedSpeed(g, seg, free, now).speed), p: segPoints(g, seg).map(([x, y]) => [round5(x), round5(y)] as [number, number]) });
     }

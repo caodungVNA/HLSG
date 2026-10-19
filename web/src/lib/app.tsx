@@ -49,9 +49,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // One-time move to the OpenStreetMap defaults: they follow the 2025 city map (new wards, no districts).
   const [providerId, setProviderIdState] = useState<string | null>(() => {
     const saved = read('trt.provider');
-    if (read('trt.mapDefaults') !== '3') {
-      write('trt.mapDefaults', '3');
-      if (saved === 'esri-dark' || saved === 'osm') return null;
+    if (read('trt.mapDefaults') !== '4') {
+      write('trt.mapDefaults', '4');
+      // move everyone to the sharp vector maps once (they can still pick another map afterwards)
+      if (saved === 'esri-dark' || saved === 'esri' || saved === 'osm' || saved === 'osm-dark') return null;
     }
     return saved;
   });
@@ -124,14 +125,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [textSize]);
 
   const value = useMemo<AppCtx>(() => {
-    const providers = config?.providers ?? [];
+    // vector maps first (sharp text, smooth zoom), then the raster ones
+    const vectors: TileProvider[] = (config?.vectorStyles ?? []).map((v) => ({
+      id: v.id,
+      name: v.name,
+      url: '',
+      attribution: v.attribution,
+      maxZoom: 21,
+      kind: 'map',
+      vectorStyle: v.style,
+    }));
+    const providers = [...vectors, ...(config?.providers ?? [])];
     const fallback =
+      providers.find((p) => p.id === (theme === 'dark' ? 'ofm-dark' : 'ofm-light')) ??
       providers.find((p) => p.id === (theme === 'dark' ? 'osm-dark' : 'osm')) ??
       providers[0] ??
       null;
     const provider = providers.find((p) => p.id === providerId) ?? fallback;
     return {
-      config,
+      config: config ? { ...config, providers } : config,
       configError,
       maintenance,
       provider,

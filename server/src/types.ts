@@ -81,6 +81,17 @@ export const REPORT_TYPES = {
     modOnly: false,
     maxReporterDistanceKm: 2,
   },
+  // Fixed enforcement cameras ("phạt nguội"): they stay for a year and feed the camera layer / route warnings.
+  speed_camera: {
+    label: 'Camera phạt nguội',
+    labelEn: 'Enforcement camera',
+    radiusM: 0,
+    multiplier: 1,
+    ttlHours: 24 * 365,
+    needsPhoto: false,
+    modOnly: false,
+    maxReporterDistanceKm: 2,
+  },
   map_edit: {
     label: 'Sửa bản đồ (đường mới, đổi chiều, đổi tên...)',
     labelEn: 'Map edit (new road, direction, name...)',

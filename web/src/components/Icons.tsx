@@ -253,6 +253,13 @@ export function ReportGlyph({ type, size = 18 }: { type: ReportType; size?: numb
           <path d="m12 8 1.2 2.4 2.6.4-1.9 1.8.5 2.6L12 14l-2.4 1.2.5-2.6-1.9-1.8 2.6-.4L12 8Z" />
         </S>
       );
+    case 'speed_camera':
+      return (
+        <S size={size}>
+          <path d="M4 8h3l1.5-2h7L17 8h3v10H4V8Z" />
+          <circle cx="12" cy="13" r="3.2" />
+        </S>
+      );
     case 'map_edit':
       return (
         <S size={size}>
@@ -278,5 +285,6 @@ export const TYPE_COLOR: Record<ReportType, string> = {
   flood: '#0ea5e9',
   hazard: '#eab308',
   police: '#3b82f6',
+  speed_camera: '#be123c',
   map_edit: '#14b8a6',
 };

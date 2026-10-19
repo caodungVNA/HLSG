@@ -103,6 +103,19 @@ báo cáo cần ảnh; tất cả chờ moderator (an toàn mặc định). AI t
   "chỉ một vùng có màu". Web làm mới mỗi 2 phút + khi di chuyển bản đồ; app Flutter vẽ thêm lớp dự đoán (nét đứt);
   đồng hồ tải theo đúng khung đang nhìn, 30 s/lần. Màu trực tiếp (GPS, TomTom) vẫn đến qua socket mỗi vài giây.
 
+### Thẻ thông tin đường (`GET /api/road?lat&lng`)
+
+Đoạn đường gần điểm bấm nhất → tình trạng hiện tại, 168 tỉ lệ tốc độ theo giờ trong tuần (học từ GPS khi đủ mẫu, nếu không
+theo mô hình), 3–4 khung giờ thường kẹt nhất, trung bình theo thứ, và trung bình đo được 7 / 30 ngày (máy chủ lưu tốc độ
+trung bình theo ngày của từng đoạn trong 35 ngày, cùng file `traffic-baseline.json`).
+
+### Camera giao thông
+
+`graph-seed/cameras.json.gz` (OSM: `highway=speed_camera`, `man_made=surveillance` + `surveillance:zone=traffic`,
+`enforcement`) + báo cáo "Camera phạt nguội" đang hiệu lực + camera do moderator thêm (`settings.customCameras`) +
+`CAMERAS_FEED_URL`. `/api/route` gắn `cameras` (camera cách tuyến ≤ 30 m, kèm khoảng cách từ điểm đầu) cho từng phương án.
+Cổng camera của Sở GTVT TP.HCM chưa có API / dữ liệu mở nên không được thu thập tự động.
+
 ## 7. Tìm kiếm
 
 Chỉ mục offline trên server (`places.json.gz` + `streets.json.gz`, dựng từ OSM cùng lúc với graph-seed): bỏ dấu, `đ → d`,

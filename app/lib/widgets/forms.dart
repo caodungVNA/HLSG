@@ -18,7 +18,7 @@ void toast(BuildContext context, String text, {bool error = false}) {
     ..showSnackBar(SnackBar(content: Text(text), backgroundColor: error ? Brand.danger : null));
 }
 
-const kQuickTypes = ['construction', 'metro_works', 'closure', 'jam', 'accident', 'flood', 'hazard', 'police'];
+const kQuickTypes = ['construction', 'metro_works', 'closure', 'jam', 'accident', 'flood', 'hazard', 'police', 'speed_camera'];
 
 /// Report submission form (used by the live map, editor and moderator "publish").
 class ReportForm extends StatefulWidget {

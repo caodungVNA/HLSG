@@ -236,11 +236,11 @@ function idsFor(term: string[], prefix: boolean, minPrefix = 2): Set<number> {
 }
 
 /** Entries matching the query: every term (last one as a prefix); when nothing matches, most of the terms. */
-function match(terms: string[][]): { ids: number[]; missed: Map<number, number> } {
+function match(terms: string[][], strict = false): { ids: number[]; missed: Map<number, number> } {
   const sets = terms.map((term, i) => idsFor(term, i === terms.length - 1, terms.length > 1 ? 1 : 2));
   let all = sets[0] ?? new Set<number>();
   for (const set of sets.slice(1)) all = new Set([...all].filter((x) => set.has(x)));
-  if (all.size || terms.length < 3) return { ids: [...all], missed: new Map() };
+  if (all.size || terms.length < 3 || strict) return { ids: [...all], missed: new Map() };
   // Lenient pass for longer queries (extra words such as "quận 5", a typo): most terms (60 %, at least 2) must match.
   const count = new Map<number, number>();
   for (const set of sets) for (const x of set) count.set(x, (count.get(x) ?? 0) + 1);
@@ -354,7 +354,9 @@ export function searchPlaces(q: string, near?: { lat: number; lng: number }, lim
   // An address like "227 Nguyễn Văn Cừ": predicted house-number results on matching streets come first.
   const houses = house ? housePlaces(house.number, house.rest, near, Math.min(5, limit)) : [];
   const terms = queryTerms(q);
-  const { ids, missed } = terms.length ? match(terms) : { ids: [], missed: new Map<number, number>() };
+  // An official acronym ("HCMUE") names one school: no lenient matching that would add look-alikes.
+  const acronym = normalize(q).split(' ').some((t) => ALIASES[t]);
+  const { ids, missed } = terms.length ? match(terms, acronym) : { ids: [], missed: new Map<number, number>() };
   const seen = new Set<string>(houses.map((h) => normalize(h.name)));
   const out: Place[] = [...houses];
   const ranked = rank(ids, q, near, missed);

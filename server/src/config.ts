@@ -89,6 +89,8 @@ export const config = {
   tomtomDailyLimit: num('TOMTOM_DAILY_LIMIT', 2000),
   /** Official road-works GeoJSON feed (Department of Transport / MAUR), polled every 30 minutes when set. */
   officialFeedUrl: env('OFFICIAL_FEED_URL'),
+  /** Official traffic-camera list (GeoJSON points), imported every 6 hours when set. */
+  camerasFeedUrl: env('CAMERAS_FEED_URL'),
   goongApiKey: env('GOONG_API_KEY'),
   goongTileUrl: env('GOONG_TILE_URL'),
   map4dKey: env('MAP4D_KEY'),
@@ -117,7 +119,7 @@ export const config = {
 
   /** Re-download loaded OSM road tiles older than this so new/changed streets appear without a restart. */
   graphRefreshHours: num('GRAPH_REFRESH_HOURS', 24),
-  appVersion: env('APP_VERSION', '1.0.6'),
+  appVersion: env('APP_VERSION', '1.0.7'),
   /** Clients older than this are told to update (app stores / reload). */
   minClientVersion: env('MIN_CLIENT_VERSION', '1.0.0'),
 

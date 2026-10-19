@@ -16,6 +16,7 @@ import '../core/services.dart';
 import '../ui/glass.dart';
 import '../ui/theme.dart';
 import '../widgets/forms.dart';
+import '../widgets/road_card.dart';
 import '../widgets/trt_map.dart';
 
 enum MapMode { explore, directions, navigate }
@@ -89,6 +90,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     }
     _resync?.cancel();
     _predictedTimer?.cancel();
+    _navRefresh?.cancel();
     _predictedDebounce?.cancel();
     _predicted.dispose();
     _services.location.fix.removeListener(_onFix);
@@ -111,6 +113,12 @@ class LiveMapScreenState extends State<LiveMapScreen> {
         if (phrase != null) _speak(phrase);
       }
       if (p.offRoute) _reroute();
+      // speed / red-light camera ahead: one spoken warning per camera, ~300 m before it
+      final cam = _cameraAhead();
+      if (cam != null && cam.$2 <= 320 && _warnedCams.add(cam.$1.id) && _services.settings.voice) {
+        final s = _services.settings.s;
+        _speak('${_camLabel(s, cam.$1.kind)}${cam.$1.maxspeed != null ? ', ${s.t('camLimit').replaceAll('{n}', '${cam.$1.maxspeed}')}' : ''}');
+      }
       if (p.arrived) {
         toast(context, _services.settings.s.t('arrived'));
         stopNav();
@@ -167,9 +175,45 @@ class LiveMapScreenState extends State<LiveMapScreen> {
   Timer? _predictedDebounce;
   Timer? _predictedTimer;
 
+  List<Camera> _cameras = const [];
+  List<LatLng> _roadLine = const [];
+
+  /// Tap a road (neighbourhood zoom): its state now and when it is usually busy.
+  Future<void> _openRoad(LatLng p) async {
+    final zoom = _map.camera.zoom;
+    if (zoom < 13) return;
+    final s = _services.settings.s;
+    Map<String, dynamic>? road;
+    try {
+      road = await _services.api.road(p, (25 * (1 << (16 - zoom).clamp(0, 2).round())).toDouble().clamp(20, 80));
+    } catch (_) {
+      return;
+    }
+    if (!mounted || road == null) return;
+    setState(() => _roadLine = ((road!['points'] as List?) ?? const []).map((q) => LatLng(((q as List)[0] as num).toDouble(), (q[1] as num).toDouble())).toList());
+    await showGlassSheet<void>(
+      context,
+      title: (road['name'] as String?)?.isNotEmpty == true ? road['name'] as String : s.t('roadUnnamed'),
+      builder: (_) => RoadCard(road: road!, s: s),
+    );
+    if (mounted) setState(() => _roadLine = const []);
+  }
+  final _warnedCams = <String>{};
+  Timer? _navRefresh;
+
   Future<void> _loadPredicted() async {
     final b = _bbox;
-    if (b == null || !_services.settings.showTraffic) return;
+    if (b == null) return;
+    // traffic cameras for neighbourhood views
+    final p = b.split(',').map(double.tryParse).toList();
+    if (p.length == 4 && p.every((x) => x != null) && p[3]! - p[1]! < 0.4 && p[2]! - p[0]! < 0.4) {
+      _services.api.cameras(b).then((c) {
+        if (mounted && b == _bbox) setState(() => _cameras = c);
+      }).catchError((_) {});
+    } else if (_cameras.isNotEmpty) {
+      setState(() => _cameras = const []);
+    }
+    if (!_services.settings.showTraffic) return;
     try {
       final segs = await _services.api.predictedTraffic(b);
       if (mounted && b == _bbox) _predicted.value = segs;
@@ -229,6 +273,41 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     }
   }
 
+  /// Next camera on the route within 400 m, with the distance to it.
+  (Camera, double)? _cameraAhead() {
+    final t = _tracker;
+    final p = _progress;
+    if (t == null || p == null) return null;
+    final travelled = (t.route.distance - p.remainingDistance).clamp(0, double.infinity);
+    for (final c in t.route.cameras) {
+      final d = c.at - travelled;
+      if (d >= -10) return d <= 400 ? (c, d < 0 ? 0 : d) : null;
+    }
+    return null;
+  }
+
+  String _camLabel(S s, String kind) => kind == 'speed' ? s.t('camSpeed') : kind == 'red_light' ? s.t('camRedLight') : s.t('camTraffic');
+
+  /// While navigating, the route (traffic colours, time, cameras) is refreshed every 2 minutes.
+  Future<void> _refreshNavRoute() async {
+    final me = _me;
+    if (_mode != MapMode.navigate || me == null || _to == null) return;
+    try {
+      final res = await _services.api.route(me, _to!, _profile);
+      if (!mounted || _mode != MapMode.navigate || res.routes.isEmpty) return;
+      final r = res.routes[res.recommendedIndex];
+      setState(() {
+        _plan = res;
+        _selected = res.recommendedIndex;
+        _tracker = RouteTracker(r);
+      });
+      _services.realtime.startNav(r.id);
+      _onFix();
+    } catch (_) {
+      // keep the current route
+    }
+  }
+
   void startNav() {
     final r = _plan?.routes[_selected];
     if (r == null) return;
@@ -245,10 +324,14 @@ class LiveMapScreenState extends State<LiveMapScreen> {
       _panelOpen = false;
     });
     widget.navigating.value = true;
+    _warnedCams.clear();
+    _navRefresh?.cancel();
+    _navRefresh = Timer.periodic(const Duration(minutes: 2), (_) => _refreshNavRoute());
     _onFix();
   }
 
   void stopNav() {
+    _navRefresh?.cancel();
     _services.realtime.stopNav();
     WakelockPlus.disable();
     try {
@@ -358,6 +441,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             reports: reports,
             flow: services.settings.showTraffic ? _services.realtime.flow : null,
             predicted: services.settings.showTraffic && _mode != MapMode.navigate ? _predicted : null,
+            cameras: _mode == MapMode.navigate ? (_tracker?.route.cameras ?? const []) : _cameras,
             overlays: [
               for (final o in cfg?.trafficLayers ?? const <TrafficOverlayInfo>[])
                 if (services.settings.trafficOverlayOn(o.id)) o,
@@ -374,6 +458,8 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             onUserGesture: () => _follow ? setState(() => _follow = false) : null,
             onReportTap: (r) => setState(() => _focus = r),
             onLongPress: (p) => _showPointMenu(p),
+            onTap: _mode == MapMode.navigate ? null : _openRoad,
+            highlight: _roadLine,
           ),
         ),
         if (_mode != MapMode.navigate) _topBar(s, pad),
@@ -713,6 +799,12 @@ class LiveMapScreenState extends State<LiveMapScreen> {
               if (r.traffic.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 _TrafficBar(route: r, s: s),
+                if (r.cameras.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('📷 ${r.cameras.length} ${s.t('camerasOnRoute')}',
+                        style: TextStyle(fontSize: 12.5, color: Theme.of(context).hintColor, fontWeight: FontWeight.w600)),
+                  ),
               ],
               Wrap(
                 spacing: 10,
@@ -735,9 +827,28 @@ class LiveMapScreenState extends State<LiveMapScreen> {
   List<Widget> _navOverlay(S s, EdgeInsets pad) {
     final p = _progress;
     final route = _tracker!.route;
+    final cam = _cameraAhead();
     final step = p?.nextStep ?? (route.steps.isNotEmpty ? route.steps.first : null);
     final remaining = p?.remainingDuration ?? route.duration;
     return [
+      if (cam != null)
+        Positioned(
+          top: pad.top + 112,
+          left: 24,
+          right: 24,
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(color: cam.$1.kind == 'speed' ? const Color(0xFFB91C1C) : const Color(0xFF111827), borderRadius: BorderRadius.circular(999)),
+              child: Text(
+                '📷 ${s.t('camAhead').replaceAll('{kind}', _camLabel(s, cam.$1.kind)).replaceAll('{d}', fmtDistance(cam.$2, s.lang))}${cam.$1.maxspeed != null ? ' · ${s.t('camLimit').replaceAll('{n}', '${cam.$1.maxspeed}')}' : ''}',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+        ),
       Positioned(
         top: pad.top + 10,
         left: 10,

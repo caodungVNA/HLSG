@@ -102,6 +102,7 @@ private val TYPE_COLORS = mapOf(
     "flood" to Color(0xFF0EA5E9),
     "hazard" to Color(0xFFEAB308),
     "police" to Color(0xFF3B82F6),
+    "speed_camera" to Color(0xFFBE123C),
     "map_edit" to Color(0xFF14B8A6),
 )
 
@@ -140,6 +141,7 @@ class WearViewModel(app: Application) : AndroidViewModel(app) {
     var progress by mutableStateOf<NavProgress?>(null)
     private var lastReroute = 0L
     private var announcedFor: Step? = null
+    private var navRefresh: Job? = null
 
     /** Faster, more precise GPS while navigating (set by the activity). */
     var onNavMode: (Boolean) -> Unit = {}
@@ -301,13 +303,33 @@ class WearViewModel(app: Application) : AndroidViewModel(app) {
 
     fun start(r: PlannedRoute) {
         val nav = Navigator(r)
+        val first = navigator == null
         navigator = nav
         announcedFor = null
         onNavMode(true)
+        if (first) {
+            // traffic colours, time and cameras of the route stay current while driving
+            navRefresh?.cancel()
+            navRefresh = viewModelScope.launch {
+                while (true) {
+                    delay(120_000)
+                    val from = here ?: continue
+                    val dest = destination ?: break
+                    runCatching { api.route(from, LatLng(dest.lat, dest.lng), profile) }.onSuccess { list ->
+                        if (navigator != null) list.firstOrNull()?.let {
+                            routes = list
+                            start(it)
+                        }
+                    }
+                }
+            }
+        }
         here?.let { updateNav(nav, it) }
     }
 
     fun stop() {
+        navRefresh?.cancel()
+        navRefresh = null
         navigator = null
         progress = null
         onNavMode(false)
@@ -1007,6 +1029,7 @@ private fun typeLabel(t: String): String = when (t) {
     "accident" -> stringResource(R.string.type_accident)
     "hazard" -> stringResource(R.string.type_hazard)
     "police" -> stringResource(R.string.type_police)
+    "speed_camera" -> stringResource(R.string.type_speed_camera)
     "flood" -> stringResource(R.string.type_flood)
     "construction" -> stringResource(R.string.type_construction)
     "metro_works" -> stringResource(R.string.type_metro_works)

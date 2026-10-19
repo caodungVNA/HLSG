@@ -29,8 +29,8 @@ android {
         applicationId = "vn.trackerrt.trackerrt"
         minSdk = 30
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.0.6"
+        versionCode = 8
+        versionName = "1.0.7"
         buildConfigField("String", "API_URL", "\"$apiUrl\"")
     }
 

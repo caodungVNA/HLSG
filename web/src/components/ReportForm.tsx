@@ -4,7 +4,7 @@ import { useI18n } from '../lib/i18n';
 import { IconCamera, IconClose, ReportGlyph, TYPE_COLOR } from './Icons';
 import { Segmented, Spinner, useToast } from './ui';
 
-const QUICK_TYPES: ReportType[] = ['construction', 'metro_works', 'closure', 'jam', 'accident', 'flood', 'hazard', 'police', 'map_edit'];
+const QUICK_TYPES: ReportType[] = ['construction', 'metro_works', 'closure', 'jam', 'accident', 'flood', 'hazard', 'police', 'speed_camera', 'map_edit'];
 
 interface Props {
   config: AppConfig;

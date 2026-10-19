@@ -318,6 +318,10 @@ jobs:
           (cd server && npm run -s places -- ../osm/poi.geojsonseq graph-seed)
           # city-wide main roads for zoomed-out traffic colours (a few hundred KB)
           (cd server && npm run -s build:arterials -- graph-seed)
+          # traffic cameras (speed / red light / surveillance) from OpenStreetMap
+          osmium tags-filter --overwrite osm/hcm.osm.pbf n/highway=speed_camera n/man_made=surveillance n/enforcement -o osm/cams.osm.pbf
+          osmium export --overwrite osm/cams.osm.pbf -f geojsonseq -o osm/cams.geojsonseq
+          (cd server && npm run -s build:cameras -- ../osm/cams.geojsonseq graph-seed)
           du -sh server/graph-seed
       - name: Assemble bundle
         run: |
