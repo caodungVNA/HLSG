@@ -23,6 +23,8 @@ export const HW_CLASSES = [
 ] as const;
 export type HwClass = (typeof HW_CLASSES)[number];
 export const HW_INDEX = new Map<string, number>(HW_CLASSES.map((c, i) => [c, i]));
+/** motorway … tertiary_link: the roads long trips use between their start and end areas. */
+export const MAJOR_MAX_HW = HW_INDEX.get('tertiary_link')!;
 
 /** Typical urban free-flow speeds (km/h) for Vietnamese cities. 0 = not allowed. */
 const SPEEDS: Record<RouteProfile, number[]> = {

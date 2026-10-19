@@ -3,7 +3,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { config } from '../config.js';
 import type { Bbox } from '../geo.js';
-import { accessFromTags, buildGraph, HW_CLASSES, HW_INDEX, onewayFromTags, parseMaxspeed, type Graph, type WayRec } from './graph.js';
+import { accessFromTags, buildGraph, HW_CLASSES, HW_INDEX, MAJOR_MAX_HW, onewayFromTags, parseMaxspeed, type Graph, type WayRec } from './graph.js';
 
 const TILE = config.graphTileDeg;
 const CACHE_TTL_MS = Math.max(1, config.graphRefreshHours) * 3_600_000;
@@ -114,11 +114,19 @@ out body geom qt;`;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** 'full' = every street; 'major' = motorway … tertiary only (used between the start and end areas of long trips). */
+export type TileLevel = 'full' | 'major';
+
 interface TileEntry {
   ways: WayRec[];
   lastUsed: number;
   fetchedAt?: number;
+  level?: TileLevel;
+  /** seed tiles are refreshed by redeploying (CI rebuilds them), not from Overpass */
+  source?: 'seed' | 'cache' | 'overpass';
 }
+
+const boxHit = (a: Bbox, b: Bbox) => a.s <= b.n && a.n >= b.s && a.w <= b.e && a.e >= b.w;
 
 /**
  * Loads road data in fixed-size tiles (disk-cached for 14 days) and keeps one merged junction graph in memory.
@@ -149,30 +157,34 @@ export class GraphStore {
     return path.join(config.graphSeedDir, `tile_${key}_${TILE}.json.gz`);
   }
 
-  /** When the bundled seed was built (its tiles count as fetched at that time). */
-  private seedBuiltAt: number | null | undefined;
-  private async seedTime(): Promise<number | null> {
-    if (this.seedBuiltAt !== undefined) return this.seedBuiltAt;
+  /** Bundled seed metadata: build time (tiles count as fetched then) and the area it covers. */
+  private seedMeta: { builtAt: number | null; cover: Bbox | null } | undefined;
+  private async seed(): Promise<{ builtAt: number | null; cover: Bbox | null }> {
+    if (this.seedMeta) return this.seedMeta;
     try {
-      const meta = JSON.parse(await fs.promises.readFile(path.join(config.graphSeedDir, 'SEED.json'), 'utf8')) as { builtAt: string };
-      this.seedBuiltAt = Date.parse(meta.builtAt) || null;
+      const meta = JSON.parse(await fs.promises.readFile(path.join(config.graphSeedDir, 'SEED.json'), 'utf8')) as { builtAt: string; cover?: Bbox };
+      this.seedMeta = { builtAt: Date.parse(meta.builtAt) || null, cover: meta.cover ?? null };
     } catch {
-      this.seedBuiltAt = null;
+      this.seedMeta = { builtAt: null, cover: null };
     }
-    return this.seedBuiltAt;
+    return this.seedMeta;
   }
 
   /** Overpass back-off per tile: public servers fail often; don't hammer them (and our CPU) every hour. */
   private retryAfter = new Map<string, number>();
 
-  private async loadTile(key: string): Promise<void> {
-    if (this.tiles.has(key)) return;
-    let p = this.inflight.get(key);
+  private async loadTile(key: string, level: TileLevel = 'full'): Promise<void> {
+    const have = this.tiles.get(key);
+    if (have && (have.level ?? 'full') === 'full') return;
+    if (have && level === 'major') return;
+    const flightKey = `${key}:${level}`;
+    let p = this.inflight.get(flightKey);
     if (p) return p;
     p = (async () => {
       const file = this.cacheFile(key);
       let ways: WayRec[] | null = null;
       let fetchedAt = 0;
+      let source: TileEntry['source'] = 'cache';
       // 1) our own cache (fresh downloads), 2) the bundled seed, 3) Overpass.
       try {
         const st = await fs.promises.stat(file);
@@ -182,12 +194,24 @@ export class GraphStore {
         /* not cached */
       }
       if (!ways) {
+        const meta = await this.seed();
         try {
           const gz = await fs.promises.readFile(this.seedFile(key));
           ways = JSON.parse(zlib.gunzipSync(gz).toString('utf8')) as WayRec[];
-          fetchedAt = (await this.seedTime()) ?? Date.now();
+          fetchedAt = meta.builtAt ?? Date.now();
+          source = 'seed';
         } catch {
-          /* tile not in the seed (outside the service area) */
+          // Inside the seed's coverage but no file: the tile has no roads (sea, forest). Never ask Overpass for it.
+          if (meta.cover && boxHit(tileBbox(key), meta.cover)) {
+            const t = tileBbox(key);
+            const eps = 1e-9; // tile edges are k * 0.05 in floating point
+            const inside = t.s >= meta.cover.s - eps && t.n <= meta.cover.n + eps && t.w >= meta.cover.w - eps && t.e <= meta.cover.e + eps;
+            if (inside) {
+              ways = [];
+              fetchedAt = meta.builtAt ?? Date.now();
+              source = 'seed';
+            }
+          }
         }
       }
       if (!ways) {
@@ -195,11 +219,14 @@ export class GraphStore {
         ways = await fetchOverpass(tileBbox(key));
         await fs.promises.writeFile(file, JSON.stringify(ways));
         fetchedAt = Date.now();
+        source = 'overpass';
         console.log(`[graph] tile ${key}: ${ways.length} ways fetched in ${Date.now() - t0} ms`);
       }
-      this.tiles.set(key, { ways, lastUsed: Date.now(), fetchedAt });
-    })().finally(() => this.inflight.delete(key));
-    this.inflight.set(key, p);
+      // Main-roads-only tiles keep ~10-20 % of the ways: long trips stay fast and light on memory.
+      const kept = level === 'major' ? ways.filter((w) => w.hw <= MAJOR_MAX_HW) : ways;
+      this.tiles.set(key, { ways: kept, lastUsed: Date.now(), fetchedAt, level, source });
+    })().finally(() => this.inflight.delete(flightKey));
+    this.inflight.set(flightKey, p);
     return p;
   }
 
@@ -228,10 +255,18 @@ export class GraphStore {
     return this.rebuildChain;
   }
 
-  /** Ensure all tiles covering bbox are loaded; returns the (possibly rebuilt) graph. */
-  async ensure(b: Bbox): Promise<Graph> {
+  /**
+   * Ensure all tiles covering bbox are loaded; returns the (possibly rebuilt) graph.
+   * With `detail`, only tiles touching those boxes (the start and end areas) get every street; the rest of a long
+   * trip's corridor loads main roads only – like the road hierarchy navigation apps use.
+   */
+  async ensure(b: Bbox, detail?: Bbox[]): Promise<Graph> {
     const keys = tilesForBbox(b);
-    const missing = keys.filter((k) => !this.tiles.has(k));
+    const levelOf = (k: string): TileLevel => (!detail || detail.some((d) => boxHit(tileBbox(k), d)) ? 'full' : 'major');
+    const missing = keys.filter((k) => {
+      const t = this.tiles.get(k);
+      return !t || ((t.level ?? 'full') === 'major' && levelOf(k) === 'full');
+    });
     const now = Date.now();
     for (const k of keys) {
       const t = this.tiles.get(k);
@@ -242,7 +277,7 @@ export class GraphStore {
       const failed: string[] = [];
       for (const k of missing) {
         try {
-          await this.loadTile(k);
+          await this.loadTile(k, levelOf(k));
         } catch (err) {
           failed.push(k);
           console.warn(`[graph] tile ${k} unavailable: ${(err as Error).message}`);
@@ -277,6 +312,7 @@ export class GraphStore {
     let refreshed = 0;
     const now = Date.now();
     for (const [key, entry] of [...this.tiles.entries()]) {
+      if (entry.source === 'seed') continue; // refreshed by the next deploy, which rebuilds the seed from OSM
       if (now - (entry.fetchedAt ?? 0) < CACHE_TTL_MS) continue;
       if ((this.retryAfter.get(key) ?? 0) > now) continue;
       const file = this.cacheFile(key);
@@ -284,7 +320,8 @@ export class GraphStore {
         const ways = await fetchOverpass(tileBbox(key));
         await fs.promises.writeFile(file, JSON.stringify(ways));
         const prev = this.tiles.get(key);
-        this.tiles.set(key, { ways, lastUsed: prev?.lastUsed ?? Date.now(), fetchedAt: Date.now() });
+        const kept = prev?.level === 'major' ? ways.filter((w) => w.hw <= MAJOR_MAX_HW) : ways;
+        this.tiles.set(key, { ways: kept, lastUsed: prev?.lastUsed ?? Date.now(), fetchedAt: Date.now(), level: prev?.level, source: 'overpass' });
         this.retryAfter.delete(key);
         refreshed++;
       } catch (err) {

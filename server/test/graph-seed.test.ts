@@ -48,3 +48,32 @@ test('GraphStore routes from the bundled seed without any network access', async
     globalThis.fetch = realFetch;
   }
 });
+
+test('long trips: main roads only between the ends, and empty seed tiles never hit Overpass', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trt-seed2-'));
+  const primary = parseOplWay('w11 Thighway=primary Nn11x106.7010y10.7710,n12x106.7020y10.7720,n13x106.7030y10.7730')!;
+  const lane = parseOplWay('w12 Thighway=residential Nn13x106.7030y10.7730,n14x106.7040y10.7740')!;
+  fs.writeFileSync(path.join(dir, 'tile_215_2134_0.05.json.gz'), zlib.gzipSync(JSON.stringify([primary, lane])));
+  // cover spans the neighbouring (empty) tile 215_2135 too
+  fs.writeFileSync(path.join(dir, 'SEED.json'), JSON.stringify({ builtAt: new Date().toISOString(), cover: { s: 10.7, w: 106.65, n: 10.85, e: 106.8 } }));
+  const { config } = await import('../src/config.ts');
+  (config as { graphSeedDir: string }).graphSeedDir = dir;
+  let fetches = 0;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (() => {
+    fetches++;
+    return Promise.reject(new Error('network must not be used'));
+  }) as typeof fetch;
+  try {
+    const { GraphStore } = await import('../src/routing/store.ts');
+    const store = new GraphStore();
+    const far = { s: 10.0, w: 106.0, n: 10.01, e: 106.01 }; // detail box elsewhere -> this tile loads as main roads only
+    const g1 = await store.ensure({ s: 10.771, w: 106.701, n: 10.773, e: 106.755 }, [far]);
+    assert.equal(g1.segCount, 1, 'only the primary road (one segment between junctions), not the residential lane');
+    const g2 = await store.ensure({ s: 10.771, w: 106.701, n: 10.773, e: 106.703 });
+    assert.equal(g2.segCount, 2, 'upgraded to full detail when needed (primary + lane)');
+    assert.equal(fetches, 0, 'the empty neighbouring tile inside the coverage was not fetched');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

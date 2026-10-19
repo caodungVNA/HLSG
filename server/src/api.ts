@@ -8,7 +8,7 @@ import { effectivePermissions, normalizeRole } from './auth/permissions.js';
 import { requireMod, requirePerm } from './auth/session.js';
 import { aiConfigured, config } from './config.js';
 import { bus } from './events.js';
-import { parseBbox } from './geo.js';
+import { haversine, parseBbox } from './geo.js';
 import { langOf, MSG, pick } from './i18n.js';
 import { geocode, reverseGeocode, tileProviders, trafficOverlays } from './maps.js';
 import { calibration, MIN_SAMPLES } from './moderation/learning.js';
@@ -197,8 +197,12 @@ export function apiRouter() {
         const bbox = bboxForTrip(body.from, body.to, config.maxRouteKm);
         // Never leave the client hanging: if road data for this area is still downloading, answer 503 within 20 s
         // (the download keeps going in the background, so the next attempt is fast).
+        // Long trips: every street around the start and the end, main roads only in between.
+        const tripM = haversine(body.from.lat, body.from.lng, body.to.lat, body.to.lng);
+        const around = (p: { lat: number; lng: number }, d = 0.04) => ({ s: p.lat - d, n: p.lat + d, w: p.lng - d, e: p.lng + d });
+        const detail = tripM > 20_000 ? [around(body.from), around(body.to)] : undefined;
         const g = await Promise.race([
-          graphStore.ensure(bbox),
+          graphStore.ensure(bbox, detail),
           new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Overpass timeout: road data still loading')), 20_000).unref()),
         ]);
         if (traffic.graph !== g) traffic.attach(g);

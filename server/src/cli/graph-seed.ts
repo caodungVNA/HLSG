@@ -17,7 +17,7 @@ import readline from 'node:readline';
 import zlib from 'node:zlib';
 import { config } from '../config.js';
 import { boxTouchesRegion, REGION } from '../region.js';
-import { accessFromTags, HW_INDEX, onewayFromTags, parseMaxspeed, type WayRec } from '../routing/graph.js';
+import { accessFromTags, HW_INDEX, MAJOR_MAX_HW, onewayFromTags, parseMaxspeed, type WayRec } from '../routing/graph.js';
 import { tileKey } from '../routing/store.js';
 
 /** OPL escapes every character outside a small safe set as %<hex codepoint>%. */
@@ -90,27 +90,38 @@ async function build(input: string, outDir: string) {
     }
   }
   fs.mkdirSync(outDir, { recursive: true });
+  const cover = seedCoverage();
   let bytes = 0;
-  let skipped = 0;
+  let majorOnly = 0;
   for (const [k, list] of tiles) {
-    // The extract is a rectangle; only tiles that overlap the city boundary are shipped (others fall back to Overpass).
     const [ty, tx] = k.split('_').map(Number);
-    if (!boxTouchesRegion({ s: ty * deg, w: tx * deg, n: (ty + 1) * deg, e: (tx + 1) * deg })) {
-      tiles.delete(k);
-      skipped++;
-      continue;
+    const box = { s: ty * deg, w: tx * deg, n: (ty + 1) * deg, e: (tx + 1) * deg };
+    if (box.n < cover.s || box.s > cover.n || box.e < cover.w || box.w > cover.e) continue;
+    // Inside the city: every street. Around it (routes that briefly leave the city): main roads only, keeps the seed small.
+    let out = list;
+    if (!boxTouchesRegion(box)) {
+      out = list.filter((w) => w.hw <= MAJOR_MAX_HW);
+      majorOnly++;
+      if (!out.length) continue;
     }
-    const gz = zlib.gzipSync(JSON.stringify(list), { level: 9 });
+    const gz = zlib.gzipSync(JSON.stringify(out), { level: 9 });
     fs.writeFileSync(path.join(outDir, `tile_${k}_${deg}.json.gz`), gz);
     bytes += gz.length;
   }
-  fs.writeFileSync(path.join(outDir, 'SEED.json'), JSON.stringify({ builtAt: new Date().toISOString(), ways, tiles: tiles.size, deg }));
-  console.log(`[graph-seed] ${ways} routable ways -> ${tiles.size} tiles (${skipped} outside the city skipped), ${(bytes / 1024 / 1024).toFixed(1)} MB gzip in ${outDir}`);
+  // `cover`: tiles inside it that have no file are genuinely empty (sea, forest) – the server never asks Overpass for them.
+  fs.writeFileSync(path.join(outDir, 'SEED.json'), JSON.stringify({ builtAt: new Date().toISOString(), ways, tiles: tiles.size, deg, cover }));
+  console.log(`[graph-seed] ${ways} routable ways -> ${tiles.size} tiles (${majorOnly} outside the city: main roads only), ${(bytes / 1024 / 1024).toFixed(1)} MB gzip in ${outDir}`);
+}
+
+/** Area covered by the seed: the city plus a margin for trips that leave it briefly (e.g. via Dong Nai to Vung Tau). */
+export function seedCoverage(margin = 0.25) {
+  const b = REGION.bbox;
+  return { s: b.s - margin, w: b.w - margin, n: b.n + margin, e: b.e + margin };
 }
 
 const args = process.argv.slice(2);
 if (args[0] === '--bbox') {
-  const b = REGION.bbox;
+  const b = seedCoverage();
   console.log(`${b.w},${b.s},${b.e},${b.n}`);
 } else if (args.length === 2) {
   build(args[0], args[1]).catch((err) => {
