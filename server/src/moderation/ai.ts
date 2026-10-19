@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
-import { aiConfigured, config } from '../config.js';
+import { aiConfigured, aiProvider, config } from '../config.js';
+import { compatJson, CompatAiError } from './ai-compat.js';
 import { REPORT_TYPES, type AiVerdict, type Report } from '../types.js';
 import type { ImageMime } from './photos.js';
 
@@ -128,6 +129,14 @@ Return your verdict.`,
   });
 
   try {
+    if (aiProvider() === 'compat') {
+      const reportText = (content[content.length - 1] as { text: string }).text;
+      const r = await compatJson({ model: config.aiModel, system: SYSTEM_PROMPT, schema: VERDICT_JSON_SCHEMA, images: photos.slice(0, 4), text: reportText });
+      aiUsage.calls++;
+      const parsed = VerdictSchema.safeParse(JSON.parse(r.text));
+      if (!parsed.success) return fallbackVerdict('Kết quả AI sai định dạng.', r.model);
+      return { ...parsed.data, model: r.model };
+    }
     const response = await getClient().beta.messages.create({
       model: config.anthropicModel,
       max_tokens: 16000,
@@ -154,6 +163,7 @@ Return your verdict.`,
     else if (err instanceof Anthropic.BadRequestError) msg = `Yêu cầu AI không hợp lệ: ${err.message}`;
     else if (err instanceof Anthropic.APIError) msg = `Lỗi AI ${err.status ?? ''}: ${err.message}`;
     else if (err instanceof SyntaxError) msg = 'Không đọc được JSON từ AI';
+    else if (err instanceof CompatAiError) msg = err.message;
     else msg = `Lỗi kết nối AI: ${(err as Error).message}`;
     console.error('[ai]', msg);
     return { ...fallbackVerdict(msg), error: msg };
@@ -227,6 +237,13 @@ location: ${report.lat.toFixed(6)}, ${report.lng.toFixed(6)}
 Should this be published automatically? Return your check.`,
   });
   try {
+    if (aiProvider() === 'compat') {
+      const reportText = (content[content.length - 1] as { text: string }).text;
+      const r = await compatJson({ model: config.aiVerifierModel, system: VERIFIER_PROMPT, schema: VERIFIER_SCHEMA, images: photos.slice(0, 4), text: reportText });
+      aiUsage.calls++;
+      const parsed = VerifierZ.safeParse(JSON.parse(r.text));
+      return parsed.success ? parsed.data : { agree: false, confidence: 0, concerns: ['Kết quả kiểm tra sai định dạng'] };
+    }
     const response = await getClient().beta.messages.create({
       model: config.anthropicVerifierModel,
       max_tokens: 16000,

@@ -154,9 +154,7 @@ kbd {
   font-family: var(--font);
   background: var(--surface-3);
 }
-:root[data-theme='dark'] .leaflet-tile-pane {
-  filter: saturate(0.9);
-}
+/* dark mode uses natively dark tiles (esri-dark); no filter on the tile pane keeps panning smooth */
 .leaflet-control-zoom {
   border: 0 !important;
   box-shadow: var(--shadow) !important;

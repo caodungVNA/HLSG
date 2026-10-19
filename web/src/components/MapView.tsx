@@ -204,16 +204,17 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
       subdomains: p.subdomains ?? 'abc',
       tileSize: p.tileSize ?? 256,
       zoomOffset: p.zoomOffset ?? 0,
-      detectRetina: !p.tileSize && p.kind !== 'satellite',
-      updateWhenIdle: false,
-      keepBuffer: 4,
+      // Retina doubling loads 4x the tiles on phones for little visible gain on a moving map.
+      detectRetina: false,
+      updateWhenZooming: false,
+      keepBuffer: 2,
       crossOrigin: true,
       className: p.dark ? 'tiles-dark' : '',
     }).addTo(m);
     main.bringToBack();
     // Street names and road lines over satellite imagery.
     const labels = (p.labels ?? []).map((url) =>
-      L.tileLayer(url, { maxNativeZoom: Math.min(p.maxZoom, 19), maxZoom: MAX_ZOOM, crossOrigin: true, updateWhenIdle: false }).addTo(m),
+      L.tileLayer(url, { maxNativeZoom: Math.min(p.maxZoom, 19), maxZoom: MAX_ZOOM, crossOrigin: true, updateWhenZooming: false, keepBuffer: 2 }).addTo(m),
     );
     base.current = [main, ...labels];
   }, [props.provider]);

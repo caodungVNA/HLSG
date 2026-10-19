@@ -105,7 +105,8 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
    | `OWNER_USERNAME` | tên đăng nhập của owner |
    | `OWNER_PASSWORD_HASH` | dòng `scrypt:32768:8:1:...` từ `npm run admin -- hash` (**chỉ bản băm**, không bao giờ dán mật khẩu; dạng dấu `:` để trang quản trị không “ăn” ký tự `$`) |
    | `MAX_MODERATORS` | `4` |
-   | `ANTHROPIC_MODEL` / `ANTHROPIC_VERIFIER_MODEL` | tiết kiệm: `claude-haiku-5-5` cho lượt duyệt, `claude-sonnet-5-5` cho lượt kiểm chứng |
+   | `AI_API_KEY` | **AI miễn phí**: key Google Gemini lấy ở https://aistudio.google.com/apikey (đánh dấu bí mật). Có biến này thì server dùng Gemini thay cho Anthropic |
+   | `ANTHROPIC_MODEL` / `ANTHROPIC_VERIFIER_MODEL` | (nếu dùng Claude trả phí) `claude-haiku-5-5` cho lượt duyệt, `claude-sonnet-5-5` cho lượt kiểm chứng |
    | `GOOGLE_MAPS_KEY` | (tuỳ chọn) Google Map Tiles API: bản đồ + ảnh vệ tinh Google + lớp giao thông trực tiếp |
    | `TOMTOM_API_KEY` | (tuỳ chọn) lớp giao thông trực tiếp TomTom (có gói miễn phí) |
 

@@ -13,6 +13,8 @@ export function useLiveMap(bbox: string | null, includeCommunity = false) {
   const [heat, setHeat] = useState<HeatCell[]>([]);
   const [flow, setFlow] = useState<FlowSegment[]>([]);
   const byRegion = useRef(new Map<string, { cells: HeatCell[]; flow: FlowSegment[]; at: number }>());
+  const lastFlowSig = useRef('');
+  const lastHeatSig = useRef('');
 
   useEffect(() => {
     const s = getSocket();
@@ -46,8 +48,17 @@ export function useLiveMap(bbox: string | null, includeCommunity = false) {
         cells.push(...v.cells);
         for (const f of v.flow) segs.set(f.k, f);
       }
-      setHeat(cells);
-      setFlow([...segs.values()]);
+      const flowList = [...segs.values()];
+      const flowSig = flowList.map((f) => `${f.k}:${f.l}:${f.v}`).sort().join('|');
+      if (flowSig !== lastFlowSig.current) {
+        lastFlowSig.current = flowSig;
+        setFlow(flowList);
+      }
+      const heatSig = cells.map((c) => `${c.lat},${c.lng},${c.count}`).join('|');
+      if (heatSig !== lastHeatSig.current) {
+        lastHeatSig.current = heatSig;
+        setHeat(cells);
+      }
     };
     s.on('report:upsert', upsert);
     s.on('report:remove', remove);

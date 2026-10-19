@@ -124,6 +124,15 @@ export async function tileProviders(): Promise<TileProvider[]> {
       maxZoom: 19,
     },
     {
+      // Natively dark tiles from Esri's global CDN: no client-side colour filter, so panning stays smooth.
+      id: 'esri-dark',
+      name: 'Esri Dark Gray (tối)',
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+      attribution: 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors',
+      maxZoom: 16,
+      labels: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'],
+    },
+    {
       // Esri World Imagery: free, updated continuously (Maxar / Vantor, Airbus…), sub-metre in Vietnamese cities.
       id: 'esri-satellite',
       name: 'Vệ tinh (Esri World Imagery)',

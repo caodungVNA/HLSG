@@ -67,6 +67,14 @@ export const config = {
   avatarQuotaBytes: num('AVATAR_QUOTA_MB', 20) * 1024 * 1024,
   sessionMaxHours: num('SESSION_MAX_HOURS', 12),
 
+  /**
+   * Free / low-cost alternative: any OpenAI-compatible vision endpoint. Default: Google Gemini (free key from
+   * aistudio.google.com). When AI_API_KEY is set it is used instead of Anthropic.
+   */
+  aiApiKey: env('AI_API_KEY'),
+  aiBaseUrl: env('AI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta/openai'),
+  aiModel: env('AI_MODEL', 'gemini-2.5-flash'),
+  aiVerifierModel: env('AI_VERIFIER_MODEL', env('AI_MODEL', 'gemini-2.5-flash')),
   anthropicModel: env('ANTHROPIC_MODEL', 'claude-opus-5-5'),
   /** Model for the second, adversarial check (runs only on auto-approve candidates). Defaults to ANTHROPIC_MODEL. */
   anthropicVerifierModel: env('ANTHROPIC_VERIFIER_MODEL', env('ANTHROPIC_MODEL', 'claude-opus-5-5')),
@@ -105,7 +113,7 @@ export const config = {
 
   /** Re-download loaded OSM road tiles older than this so new/changed streets appear without a restart. */
   graphRefreshHours: num('GRAPH_REFRESH_HOURS', 24),
-  appVersion: env('APP_VERSION', '1.0.0'),
+  appVersion: env('APP_VERSION', '1.0.1'),
   /** Clients older than this are told to update (app stores / reload). */
   minClientVersion: env('MIN_CLIENT_VERSION', '1.0.0'),
 
@@ -117,5 +125,13 @@ for (const dir of [config.dataDir, config.uploadDir, config.graphCacheDir]) {
   fs.mkdirSync(dir, { recursive: true });
 }
 
-export const aiConfigured = () =>
-  config.aiEnabled && Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+/** Which AI reviews reports: an OpenAI-compatible endpoint (e.g. free Gemini) when AI_API_KEY is set, else Anthropic. */
+export const aiProvider = (): 'compat' | 'anthropic' | null =>
+  !config.aiEnabled
+    ? null
+    : config.aiApiKey
+      ? 'compat'
+      : process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN
+        ? 'anthropic'
+        : null;
+export const aiConfigured = () => aiProvider() !== null;

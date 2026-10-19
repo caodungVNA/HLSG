@@ -126,7 +126,8 @@ class TrtMap extends StatelessWidget {
             tileSize: provider.tileSize,
             zoomOffset: provider.zoomOffset,
             tileBuilder: provider.dark ? _darkTiles : null,
-            keepBuffer: 4,
+            keepBuffer: 2,
+            panBuffer: 0,
           ),
         // Street lines and names on top of satellite imagery.
         if (provider != null)

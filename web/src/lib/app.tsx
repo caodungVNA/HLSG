@@ -42,7 +42,11 @@ const CONFIG_REFRESH_MS = 10 * 60_000;
 export function AppProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [configError, setConfigError] = useState<string | null>(null);
-  const [providerId, setProviderIdState] = useState<string | null>(read('trt.provider'));
+  // One-time move off the CSS-filtered "osm-dark" style (slow to pan on phones) to natively dark tiles.
+  const [providerId, setProviderIdState] = useState<string | null>(() => {
+    const saved = read('trt.provider');
+    return saved === 'osm-dark' ? null : saved;
+  });
   const [themeMode, setThemeModeState] = useState<ThemeMode>(() => {
     const s = read('trt.theme');
     return s === 'light' || s === 'dark' ? s : 'system';
@@ -99,7 +103,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AppCtx>(() => {
     const providers = config?.providers ?? [];
-    const fallback = providers.find((p) => p.id === (theme === 'dark' ? 'osm-dark' : 'osm')) ?? providers[0] ?? null;
+    const fallback = providers.find((p) => p.id === (theme === 'dark' ? 'esri-dark' : 'osm')) ?? providers[0] ?? null;
     const provider = providers.find((p) => p.id === providerId) ?? fallback;
     return {
       config,

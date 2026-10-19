@@ -681,7 +681,7 @@ function LayersPopover(props: {
   const satellites = config.providers.filter((p) => p.kind === 'satellite');
   const maps = config.providers.filter((p) => p.kind !== 'satellite');
   const isSat = provider?.kind === 'satellite';
-  const defaultMap = maps.find((p) => p.id === (theme === 'dark' ? 'osm-dark' : 'osm')) ?? maps[0];
+  const defaultMap = maps.find((p) => p.id === (theme === 'dark' ? 'esri-dark' : 'osm')) ?? maps[0];
   return (
     <div className="popover popover--layers" role="dialog" aria-label={t('layers')}>
       <h4>{t('mapType')}</h4>
