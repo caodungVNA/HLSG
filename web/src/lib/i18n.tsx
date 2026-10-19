@@ -359,7 +359,7 @@ const dict = {
   all: { vi: 'Tất cả', en: 'All' },
   mapProvider: { vi: 'Nguồn bản đồ', en: 'Map source' },
   theme: { vi: 'Giao diện', en: 'Theme' },
-  language: { vi: 'Language', en: 'Language' },
+  language: { vi: 'Ngôn ngữ', en: 'Language' },
   routeFailed: { vi: 'Không tìm được đường', en: 'Could not find a route' },
   computing: { vi: 'Đang tính đường…', en: 'Calculating…' },
   routeComputed: { vi: 'Tính trong', en: 'Computed in' },

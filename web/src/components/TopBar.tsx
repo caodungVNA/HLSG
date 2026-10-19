@@ -32,7 +32,7 @@ export function Prefs() {
   const [langOpen, setLangOpen] = useState(false);
   return (
     <div className="prefs">
-      <button className="icon-btn" onClick={() => setLangOpen(true)} aria-label="Language" title="Language">
+      <button className="icon-btn" onClick={() => setLangOpen(true)} aria-label={t('language')} title={t('language')}>
         <IconLanguage size={20} />
       </button>
       <button className="icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={t('theme')} title={t('theme')}>

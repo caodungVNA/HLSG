@@ -8,7 +8,7 @@ import { apiRouter } from './api.js';
 import { prepareFirstRunSetup } from './auth/routes.js';
 import { aiConfigured, config } from './config.js';
 import { parseBbox } from './geo.js';
-import { expireDue, reconsiderPending } from './moderation/pipeline.js';
+import { expireDue, reconsiderPending, retryFailedAiReviews } from './moderation/pipeline.js';
 import { setupRealtime } from './realtime.js';
 import { graphStore } from './routing/store.js';
 import { loadPlaces, setCustomPlaces, type CustomPlace } from './search.js';
@@ -124,6 +124,7 @@ async function main() {
   }
 
   let sweeping = false;
+  let lastAiRetry = 0;
   setInterval(async () => {
     if (sweeping) return;
     sweeping = true;
@@ -131,6 +132,12 @@ async function main() {
       await expireDue();
       // Live GPS speeds can confirm waiting jam/accident/closure/flood reports: publish them as soon as the data agrees.
       const promoted = await reconsiderPending();
+      // AI reviews that failed (overloaded provider) are retried every few minutes
+      if (Date.now() - lastAiRetry > 60_000) {
+        lastAiRetry = Date.now();
+        const n = await retryFailedAiReviews();
+        if (n) console.log(`[review] retried AI review for ${n} report(s)`);
+      }
       if (promoted) console.log(`[review] ${promoted} report(s) confirmed by live traffic data`);
       await store.sessions.purgeExpired(Date.now());
     } catch (err) {

@@ -129,6 +129,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const vectors: TileProvider[] = (config?.vectorStyles ?? []).map((v) => ({
       id: v.id,
       name: v.name,
+      nameEn: v.nameEn,
       url: '',
       attribution: v.attribution,
       maxZoom: 21,

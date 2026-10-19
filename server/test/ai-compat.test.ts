@@ -83,3 +83,31 @@ test('AI_MODEL=auto picks the newest general flash model the endpoint lists', as
     Object.assign(config, { aiApiKey: '' });
   }
 });
+
+test('AI overloaded (503 "high demand"): waits, then moves to another model instead of giving up', async () => {
+  const { config } = await import('../src/config.ts');
+  Object.assign(config, { aiApiKey: 'test-key', aiModel: 'gemini-busy-flash', aiBaseUrl: 'https://ai.example/v1' });
+  const { compatJson } = await import('../src/moderation/ai-compat.ts');
+  const used: string[] = [];
+  const realFetch = globalThis.fetch;
+  const realTimeout = globalThis.setTimeout;
+  // no real waiting in the test
+  globalThis.setTimeout = ((fn: () => void) => realTimeout(fn, 0)) as typeof setTimeout;
+  globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+    const u = String(url);
+    if (u.endsWith('/models')) return new Response(JSON.stringify({ data: [{ id: 'models/gemini-busy-flash' }, { id: 'models/gemini-9-flash-lite' }] }));
+    const model = JSON.parse(String(init?.body)).model as string;
+    used.push(model);
+    if (model === 'gemini-busy-flash') return new Response('{"error":{"code":503,"message":"high demand"}}', { status: 503 });
+    return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":true}' }, finish_reason: 'stop' }], model }));
+  }) as typeof fetch;
+  try {
+    const r = await compatJson({ model: 'gemini-busy-flash', system: 's', schema: {}, images: [], text: 't' });
+    assert.equal(r.text, '{"ok":true}');
+    assert.equal(r.model, 'gemini-9-flash-lite');
+    assert.deepEqual(used, ['gemini-busy-flash', 'gemini-busy-flash', 'gemini-9-flash-lite']);
+  } finally {
+    globalThis.fetch = realFetch;
+    globalThis.setTimeout = realTimeout;
+  }
+});

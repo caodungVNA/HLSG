@@ -65,6 +65,7 @@ export interface TileProvider {
   /** imagery providers; `labels` are transparent street/name layers drawn on top */
   kind?: 'map' | 'satellite';
   labels?: string[];
+  nameEn?: string;
   /** vector style URL (MapLibre): crisp text at any zoom / screen density */
   vectorStyle?: string;
 }
@@ -122,7 +123,7 @@ export interface AppConfig {
   aiReview: boolean;
   maxPhotos: number;
   defaultCenter: { lat: number; lng: number; zoom: number };
-  vectorStyles?: { id: string; name: string; style: string; theme: 'light' | 'dark'; attribution: string }[];
+  vectorStyles?: { id: string; name: string; nameEn?: string; style: string; theme: 'light' | 'dark'; attribution: string }[];
   /** Maintenance mode, switched from /mod. */
   maintenance?: Maintenance;
   /** Service area (Ho Chi Minh City after the 2025 merger). */

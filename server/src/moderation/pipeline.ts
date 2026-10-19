@@ -217,6 +217,26 @@ export async function reconsider(reportId: string): Promise<Report | null> {
   return r;
 }
 
+/**
+ * Reports whose AI review failed (provider overloaded, network) are reviewed again automatically: after 2, 5, 10,
+ * 20 and 40 minutes. Moderators can still decide at any time; their decision always wins.
+ */
+const aiRetries = new Map<string, { n: number; at: number }>();
+const AI_RETRY_MIN = [2, 5, 10, 20, 40];
+export async function retryFailedAiReviews(now = Date.now()) {
+  let retried = 0;
+  for (const r of await store.reports.list({ statuses: ['needs_review', 'pending'], since: now - 24 * 3_600_000, limit: 300 })) {
+    if (r.reviewedBy || !r.ai?.error) continue;
+    const st = aiRetries.get(r.id) ?? { n: 0, at: r.updatedAt ?? r.createdAt };
+    if (st.n >= AI_RETRY_MIN.length || now - st.at < AI_RETRY_MIN[st.n] * 60_000) continue;
+    aiRetries.set(r.id, { n: st.n + 1, at: now });
+    await review(r.id).catch((err) => console.error('[review retry]', (err as Error).message));
+    retried++;
+    if (retried >= 3) break; // gentle on free AI quotas
+  }
+  return retried;
+}
+
 /** Periodic sweep: recent reports whose truth can be checked against live GPS speeds. */
 export async function reconsiderPending() {
   const since = Date.now() - 3 * 3_600_000;

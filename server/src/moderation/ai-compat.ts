@@ -37,6 +37,26 @@ async function newestFlash(exclude: string[] = []): Promise<string | null> {
   }
 }
 
+/**
+ * Other usable models of the endpoint, best first (full "flash" before "flash-lite"), for when the main model is
+ * overloaded (Gemini answers 503 "high demand" at busy times).
+ */
+async function fallbackModels(exclude: string[]): Promise<string[]> {
+  try {
+    const res = await fetch(`${base()}/models`, { headers: headers(), signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) return [];
+    const ids = ((await res.json()) as { data?: { id: string }[] }).data?.map((m) => m.id.replace(/^models\//, '')) ?? [];
+    return ids
+      .filter((id) => /flash/i.test(id) && !/(image|tts|audio|live|embed|exp|thinking)/i.test(id) && !exclude.includes(id))
+      .sort((a, b) => Number(/lite/i.test(a)) - Number(/lite/i.test(b)) || version(b) - version(a))
+      .slice(0, 4);
+  } catch {
+    return [];
+  }
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 export async function resolveModel(wanted: string): Promise<string> {
   if (resolved?.wanted === wanted) return resolved.model;
   let p = resolving.get(wanted);
@@ -55,7 +75,10 @@ export async function resolveModel(wanted: string): Promise<string> {
   return p;
 }
 
-/** One JSON-only completion with images. Retries once on rate limits (free tiers allow ~10–15 requests / minute). */
+/**
+ * One JSON-only completion with images. Busy / rate-limited answers (429, 500, 502, 503, 504) and network errors are
+ * retried with growing pauses; if the model stays overloaded the request moves to the next available model.
+ */
 export async function compatJson(opts: {
   model: string;
   system: string;
@@ -83,14 +106,37 @@ export async function compatJson(opts: {
       { role: 'user', content },
     ],
   });
-  let retriedRateLimit = false;
   let switchedModel = false;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const res = await fetch(`${base()}/chat/completions`, { method: 'POST', headers: headers(), body: bodyFor(model), signal: AbortSignal.timeout(60_000) });
-    if (res.status === 429 && !retriedRateLimit) {
-      retriedRateLimit = true;
-      const wait = Math.min(20, Number(res.headers.get('retry-after')) || 8);
-      await new Promise((r) => setTimeout(r, wait * 1000));
+  let busyOnModel = 0;
+  const tried = new Set<string>([model]);
+  let fallbacks: string[] | null = null;
+  for (let attempt = 0; attempt < 7; attempt++) {
+    let res: Response;
+    try {
+      res = await fetch(`${base()}/chat/completions`, { method: 'POST', headers: headers(), body: bodyFor(model), signal: AbortSignal.timeout(60_000) });
+    } catch (err) {
+      // network hiccup / timeout: short pause, try again
+      if (attempt >= 5) throw new CompatAiError(`Không kết nối được AI: ${(err as Error).message}`);
+      await sleep(2000 * (attempt + 1));
+      continue;
+    }
+    if ([429, 500, 502, 503, 504].includes(res.status)) {
+      await res.text().catch(() => '');
+      busyOnModel++;
+      if (busyOnModel >= 2) {
+        // still overloaded: move to another model of the same provider
+        fallbacks ??= await fallbackModels([...tried]);
+        const next = fallbacks.find((m) => !tried.has(m));
+        if (next) {
+          console.warn(`[ai] "${model}" busy (${res.status}), using "${next}" for this review`);
+          model = next;
+          tried.add(next);
+          busyOnModel = 0;
+          continue;
+        }
+      }
+      const wait = Math.min(20, Number(res.headers.get('retry-after')) || [3, 8, 15, 20][Math.min(3, busyOnModel - 1)]);
+      await sleep(wait * 1000);
       continue;
     }
     if ((res.status === 404 || res.status === 400) && !switchedModel) {
@@ -109,7 +155,7 @@ export async function compatJson(opts: {
       }
       throw new CompatAiError(`AI ${res.status}: ${errText.slice(0, 200)}`);
     }
-    if (!res.ok) throw new CompatAiError(`AI ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    if (!res.ok) throw new CompatAiError(res.status === 401 || res.status === 403 ? 'Sai hoặc hết hạn AI_API_KEY' : `AI ${res.status}: ${(await res.text()).slice(0, 160)}`);
     const j = (await res.json()) as { choices?: { message?: { content?: string | null }; finish_reason?: string }[]; model?: string };
     const choice = j.choices?.[0];
     if (choice?.finish_reason === 'content_filter') throw new CompatAiError('AI từ chối đánh giá nội dung này');
@@ -117,5 +163,5 @@ export async function compatJson(opts: {
     if (!text) throw new CompatAiError('AI không trả về kết quả');
     return { text, model: j.model ?? model };
   }
-  throw new CompatAiError('AI đang quá tải (rate limit)');
+  throw new CompatAiError('AI đang quá tải – hệ thống sẽ tự duyệt lại sau ít phút');
 }

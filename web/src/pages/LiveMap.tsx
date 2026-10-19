@@ -924,7 +924,7 @@ function AppMenu({ onMine, onFeedback }: { onMine: () => void; onFeedback: () =>
             </button>
             <hr />
             <button className="menu__item" role="menuitem" onClick={pick(() => setLangOpen(true))}>
-              <IconLanguage size={18} /> Language
+              <IconLanguage size={18} /> {t('language')}
               <small className="menu__aside">{LANGUAGES.find((l) => l.value === lang)?.label}</small>
             </button>
             <button className="menu__item" role="menuitem" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
@@ -950,7 +950,7 @@ function LayersPopover(props: {
   showCameras: boolean;
   onShowCameras: (on: boolean) => void;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { config, provider, setProviderId, theme } = useApp();
   if (!config) return null;
   const satellites = config.providers.filter((p) => p.kind === 'satellite');
@@ -982,7 +982,7 @@ function LayersPopover(props: {
       <select aria-label={t('mapProvider')} value={provider?.id} onChange={(e) => setProviderId(e.target.value)}>
         {config.providers.map((p) => (
           <option key={p.id} value={p.id}>
-            {p.name}
+            {lang === 'en' && p.nameEn ? p.nameEn : p.name}
           </option>
         ))}
       </select>

@@ -11,10 +11,10 @@ export const LANGUAGES: { value: Lang; label: string; hint: string }[] = [
 
 /** Popup for choosing the interface language. */
 export function LanguageSheet({ onClose }: { onClose: () => void }) {
-  const { lang, setLang } = useI18n();
+  const { lang, setLang, t } = useI18n();
   return (
-    <Sheet title="Language" onClose={onClose}>
-      <div className="lang-list" role="radiogroup" aria-label="Language">
+    <Sheet title={t('language')} onClose={onClose}>
+      <div className="lang-list" role="radiogroup" aria-label={t('language')}>
         {LANGUAGES.map((l) => (
           <button
             key={l.value}
@@ -40,13 +40,13 @@ export function LanguageSheet({ onClose }: { onClose: () => void }) {
 
 /** Row that shows the current language and opens the picker. */
 export function LanguageButton({ className = 'lang-row' }: { className?: string }) {
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)}>
         <IconLanguage size={18} />
-        <span>Language</span>
+        <span>{t('language')}</span>
         <small>{LANGUAGES.find((l) => l.value === lang)?.label}</small>
       </button>
       {open && <LanguageSheet onClose={() => setOpen(false)} />}
@@ -55,7 +55,7 @@ export function LanguageButton({ className = 'lang-row' }: { className?: string 
 }
 
 export function SettingsSheet({ onClose }: { onClose: () => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { textSize, setTextSize, themeMode, setThemeMode, config, provider, setProviderId } = useApp();
   return (
     <Sheet title={t('settings')} onClose={onClose}>
@@ -86,7 +86,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
           />
         </div>
         <div className="field">
-          <label>Language</label>
+          <label>{t('language')}</label>
           <LanguageButton />
         </div>
         {config && (
@@ -95,7 +95,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
             <select id="prov" value={provider?.id} onChange={(e) => setProviderId(e.target.value)}>
               {config.providers.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name}
+                  {lang === 'en' && p.nameEn ? p.nameEn : p.name}
                 </option>
               ))}
             </select>

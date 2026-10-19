@@ -5,6 +5,8 @@ import { searchPlaces } from './search.js';
 export interface TileProvider {
   id: string;
   name: string;
+  /** English name (the UI shows the name in the user's language) */
+  nameEn?: string;
   url: string;
   attribution: string;
   maxZoom: number;
@@ -67,8 +69,8 @@ const ESRI_LABELS = ['https://server.arcgisonline.com/ArcGIS/rest/services/Refer
  */
 export function vectorStyles() {
   return [
-    { id: 'ofm-light', name: 'Bản đồ sáng (sắc nét)', style: 'https://tiles.openfreemap.org/styles/positron', theme: 'light', attribution: '© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors' },
-    { id: 'ofm-dark', name: 'Bản đồ tối (sắc nét)', style: 'https://tiles.openfreemap.org/styles/dark', theme: 'dark', attribution: '© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors' },
+    { id: 'ofm-light', name: 'Bản đồ sáng (sắc nét)', nameEn: 'Light map (sharp)', style: 'https://tiles.openfreemap.org/styles/positron', theme: 'light', attribution: '© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors' },
+    { id: 'ofm-dark', name: 'Bản đồ tối (sắc nét)', nameEn: 'Dark map (sharp)', style: 'https://tiles.openfreemap.org/styles/dark', theme: 'dark', attribution: '© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors' },
   ];
 }
 
@@ -108,6 +110,7 @@ export async function tileProviders(): Promise<TileProvider[]> {
       // OpenStreetMap is already drawn with the 2025 city map (new wards, no districts); Esri labels are older.
       id: 'osm',
       name: 'Bản đồ sáng (OpenStreetMap)',
+      nameEn: 'Light map (OpenStreetMap)',
       url: osmUrl,
       attribution: '© OpenStreetMap contributors',
       maxZoom: 19,
@@ -115,6 +118,7 @@ export async function tileProviders(): Promise<TileProvider[]> {
     {
       id: 'osm-dark',
       name: 'Bản đồ tối (OpenStreetMap)',
+      nameEn: 'Dark map (OpenStreetMap)',
       url: osmUrl,
       attribution: '© OpenStreetMap contributors',
       maxZoom: 19,
@@ -122,7 +126,8 @@ export async function tileProviders(): Promise<TileProvider[]> {
     },
     {
       id: 'osm-hot',
-      name: 'OpenStreetMap Humanitarian',
+      name: 'OpenStreetMap nhân đạo (HOT)',
+      nameEn: 'OpenStreetMap Humanitarian',
       url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
       subdomains: ['a', 'b', 'c'],
       attribution: '© OpenStreetMap contributors, Tiles © HOT / OSM France',
@@ -132,6 +137,7 @@ export async function tileProviders(): Promise<TileProvider[]> {
       // Esri World Imagery: free, updated continuously (Maxar / Vantor, Airbus…), sub-metre in Vietnamese cities.
       id: 'esri-satellite',
       name: 'Vệ tinh (Esri World Imagery)',
+      nameEn: 'Satellite (Esri World Imagery)',
       url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
       attribution: 'Ảnh vệ tinh © Esri, Maxar, Earthstar Geographics, cộng đồng GIS',
       maxZoom: 19,

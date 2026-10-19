@@ -1,7 +1,7 @@
 name: trackerrt
 description: "TrackerRT – live traffic map, metro-works alerts, A* routing with crowd balancing, community reports and moderation."
 publish_to: "none"
-version: 1.0.7+8
+version: 1.0.8+9
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -61,7 +61,7 @@ msix_config:
   display_name: TrackerRT
   publisher_display_name: TrackerRT
   identity_name: vn.trackerrt.app
-  msix_version: 1.0.7.0
+  msix_version: 1.0.8.0
   logo_path: assets/icon.png
   capabilities: internetClient, location, webcam
   languages: vi-vn, en-us

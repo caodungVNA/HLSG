@@ -4,6 +4,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Camera, FlowSegment, LatLng, PlannedRoute, Report, ReportType, TileProvider, TrafficOverlay } from '../lib/api';
 import { useApp } from '../lib/app';
+import { useI18n } from '../lib/i18n';
 import { ReportGlyph, TYPE_COLOR } from './Icons';
 
 export interface HeatCell {
@@ -54,6 +55,14 @@ interface Props {
   onReportClick?: (r: Report) => void;
   onRouteClick?: (index: number) => void;
   onUserPan?: () => void;
+}
+
+/** The few MapLibre map methods used here (to switch label language). */
+interface GlMap {
+  getStyle(): { layers?: { id: string; type: string; layout?: Record<string, unknown> }[] } | undefined;
+  setLayoutProperty(layer: string, name: string, value: unknown): void;
+  isStyleLoaded(): boolean;
+  once(event: string, cb: () => void): void;
 }
 
 /** MapLibre GL (vector maps) is a large library: fetched only when a vector map is shown. */
@@ -123,6 +132,28 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const base = useRef<L.Layer[]>([]);
+  // Vector map labels follow the UI language: Vietnamese names (with diacritics) or English ones.
+  const { lang } = useI18n();
+  const glMap = useRef<GlMap | null>(null);
+  const langRef = useRef(lang);
+  langRef.current = lang;
+  const applyLabelLang = () => {
+    const gm = glMap.current;
+    if (!gm) return;
+    const set = () => {
+      const field =
+        langRef.current === 'en'
+          ? ['coalesce', ['get', 'name:en'], ['get', 'name_en'], ['get', 'name:latin'], ['get', 'name']]
+          : ['coalesce', ['get', 'name:vi'], ['get', 'name']];
+      for (const l of gm.getStyle()?.layers ?? []) {
+        const tf = l.layout?.['text-field'];
+        if (l.type === 'symbol' && tf && JSON.stringify(tf).includes('name')) gm.setLayoutProperty(l.id, 'text-field', field);
+      }
+    };
+    if (gm.isStyleLoaded()) set();
+    else gm.once('styledata', set);
+  };
+  useEffect(applyLabelLang, [lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const overlayLayers = useRef<L.TileLayer[]>([]);
   const layers = useRef({
     reports: L.layerGroup(),
@@ -249,6 +280,8 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
         if (cancelled || !map.current) return;
         const gl = make(p.vectorStyle!, p.attribution).addTo(m);
         base.current = [gl];
+        glMap.current = (gl as unknown as { getMaplibreMap?: () => GlMap }).getMaplibreMap?.() ?? null;
+        applyLabelLang();
       });
       return () => {
         cancelled = true;
@@ -307,8 +340,14 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
       const out: L.Layer[] = [];
       if (r.line && r.line.length >= 2) {
         const color = pending ? '#94a3b8' : TYPE_COLOR[r.type];
-        if (!pending) out.push(L.polyline(r.line, { color, weight: 7, opacity: 0.35, lineCap: 'round', interactive: false }).addTo(group));
-        out.push(L.polyline(r.line, { color, weight: 3, opacity: 0.95, dashArray: pending ? '2 6' : '6 7', interactive: false }).addTo(group));
+        // the whole stretch is tappable (not only the pin): opens the report instead of the road card underneath
+        const open = (e: L.LeafletMouseEvent) => {
+          L.DomEvent.stopPropagation(e);
+          cb.current.onReportClick?.(r);
+        };
+        if (!pending)
+          out.push(L.polyline(r.line, { color, weight: 14, opacity: 0.35, lineCap: 'round', bubblingMouseEvents: false }).on('click', open).addTo(group));
+        out.push(L.polyline(r.line, { color, weight: 3, opacity: 0.95, dashArray: pending ? '2 6' : '6 7', bubblingMouseEvents: false }).on('click', open).addTo(group));
       }
       out.push(
         L.marker([r.lat, r.lng], { icon: reportIcon(r, pending, focused), riseOnHover: true, keyboard: true, title: r.title })

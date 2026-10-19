@@ -102,7 +102,7 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
                       OutlinedButton.icon(
                         onPressed: () => showLanguagePicker(context),
                         icon: const Icon(Icons.translate_rounded),
-                        label: const Text('Language'),
+                        label: Text(s.t('language')),
                       ),
                       // Moderators keep working during maintenance (and switch it off from there).
                       TextButton.icon(
