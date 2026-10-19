@@ -858,7 +858,7 @@ function ReviewList({ statuses }: { statuses: string }) {
   const actRef = useRef<(d: 'approve' | 'reject') => void>(() => {});
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input,textarea,select')) return;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest('input,textarea,select,[contenteditable="true"]')) return;
       const idx = current ? list.indexOf(current) : -1;
       if (e.key === 'j' && idx < list.length - 1) setSel(list[idx + 1].id);
       else if (e.key === 'k' && idx > 0) setSel(list[idx - 1].id);
@@ -968,8 +968,11 @@ function ReviewDetail({
   const [busy, setBusy] = useState(false);
   const mapRef = useRef<MapViewHandle>(null);
 
+  const busyRef = useRef(false);
   const decide = useCallback(
     async (decision: 'approve' | 'reject') => {
+      if (busyRef.current) return; // one decision at a time (held keys, double clicks)
+      busyRef.current = true;
       setBusy(true);
       try {
         const patch: Record<string, unknown> = {};
@@ -977,13 +980,14 @@ function ReviewDetail({
         if (title !== report.title) patch.title = title;
         if (severity !== report.severity) patch.severity = severity;
         if (noExpiry) patch.expiresInHours = null;
-        else if (hours) patch.expiresInHours = Number(hours);
+        else if (hours && Number(hours) > 0) patch.expiresInHours = Number(hours);
         const res = await api.mod.decide(report.id, decision, note || undefined, Object.keys(patch).length ? patch : undefined);
         toast(`${decision === 'approve' ? t('approve') : t('reject')} ✓`, 'ok');
         onDone(res.report);
       } catch (e) {
         toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error');
       } finally {
+        busyRef.current = false;
         setBusy(false);
       }
     },
@@ -1075,9 +1079,6 @@ function ReviewDetail({
           {report.reporter ? (
             <div className="reporter__row">
               <code>{report.reporter.id}</code>
-              <span>
-                {t('trust')} {Math.round(report.reporter.trust * 100)}%
-              </span>
               <span className="muted">
                 ✓{report.reporter.ok} ✗{report.reporter.bad}
               </span>
@@ -1288,7 +1289,6 @@ function DevicesView() {
           <tr>
             <th>ID</th>
             <th>Platform</th>
-            <th>{t('trust')}</th>
             <th>✓ / ✗</th>
             <th>Last seen</th>
             <th />
@@ -1301,11 +1301,6 @@ function DevicesView() {
                 <code>{d.id.slice(0, 10)}</code>
               </td>
               <td>{d.platform ?? '—'}</td>
-              <td>
-                <div className="meter meter--sm">
-                  <i style={{ width: `${Math.round(d.trust * 100)}%` }} />
-                </div>
-              </td>
               <td>
                 {d.reportsOk} / {d.reportsBad}
               </td>

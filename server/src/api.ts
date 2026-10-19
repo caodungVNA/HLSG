@@ -714,7 +714,10 @@ export function apiRouter() {
   r.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
     const lang = langOf(req);
     if (err instanceof HttpError) return res.status(err.status).json({ error: pick(lang, err.msg) });
-    if (err instanceof z.ZodError) return res.status(400).json({ error: pick(lang, MSG.badData), details: err.issues.slice(0, 5) });
+    if (err instanceof z.ZodError) {
+      const fields = [...new Set(err.issues.map((i) => i.path.join('.')).filter(Boolean))].slice(0, 3).join(', ');
+      return res.status(400).json({ error: `${pick(lang, MSG.badData)}${fields ? ` (${fields})` : ''}`, details: err.issues.slice(0, 5) });
+    }
     if (err instanceof multer.MulterError) return res.status(400).json({ error: `${lang === 'en' ? 'Upload error' : 'Lỗi tải ảnh'}: ${err.code}` });
     if (err instanceof SyntaxError) return res.status(400).json({ error: pick(lang, MSG.badJson) });
     console.error('[api]', err);

@@ -8,7 +8,12 @@ const ToastCtx = createContext<(text: string, tone?: Toast['tone']) => void>(() 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const seq = useRef(0);
+  const recent = useRef(new Map<string, number>());
   const push = useCallback((text: string, tone: Toast['tone'] = 'info') => {
+    const now = Date.now();
+    const key = `${tone}|${text}`;
+    if (now - (recent.current.get(key) ?? 0) < 5000) return;
+    recent.current.set(key, now);
     const id = ++seq.current;
     setToasts((t) => [...t.slice(-2), { id, text, tone }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === 'error' ? 6000 : 4000);
