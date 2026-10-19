@@ -166,16 +166,17 @@ export function apiRouter() {
       if (!bbox) return res.status(400).json({ error: 'bbox=w,s,e,n required' });
       res.set('Cache-Control', 'no-store');
       // Usually-busy main roads for this hour (flagged as predicted); only for city-scale views to keep it light.
-      const small = bbox.n - bbox.s < 0.35 && bbox.e - bbox.w < 0.35;
       // Neighbourhood views load their road tiles from the bundled seed (fast, local) so predictions cover them too.
       if (bbox.n - bbox.s < 0.15 && bbox.e - bbox.w < 0.15) {
         await Promise.race([graphStore.ensure(bbox).then((g) => traffic.graph !== g && traffic.attach(g)).catch(() => {}), new Promise((r) => setTimeout(r, 4000))]);
       }
       // Usual colours for this hour: from the detailed road graph for neighbourhood views, from the city-wide
       // main-road layer for wider views (the graph only holds the tiles around current trips).
-      const predicted = small ? traffic.predictedSegments(bbox) : [];
+      // the detailed graph only for neighbourhood views (it holds just the tiles around current trips)
+      const local = bbox.n - bbox.s < 0.12 && bbox.e - bbox.w < 0.12;
+      const predicted = local ? traffic.predictedSegments(bbox) : [];
       // parts of the view outside the loaded tiles still get colours (never just one coloured patch)
-      const rest = predictedArterials(bbox, Date.now(), small ? (la, lo) => graphStore.hasTileAt(la, lo) : undefined);
+      const rest = predictedArterials(bbox, Date.now(), local ? (la, lo) => graphStore.hasTileAt(la, lo) : undefined);
       res.json({
         segments: traffic.flowSegments(bbox),
         predicted: [...predicted, ...rest],

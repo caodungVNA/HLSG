@@ -330,7 +330,7 @@ export class TrafficState {
    * Usual state of the main roads in a box at this hour (green / yellow / red), for when no live data covers them.
    * Only trunk/primary/secondary roads, so the payload stays small.
    */
-  predictedSegments(bbox: { s: number; w: number; n: number; e: number }, limit = 4000): FlowSegment[] {
+  predictedSegments(bbox: { s: number; w: number; n: number; e: number }, limit = 12000): FlowSegment[] {
     const g = this.graph;
     if (!g) return [];
     const out: FlowSegment[] = [];
