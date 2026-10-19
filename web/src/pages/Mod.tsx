@@ -13,6 +13,7 @@ import {
   avatarUrl,
   PERMISSIONS,
   type AuthStep,
+  type CustomPlace,
   type AvatarMeta,
   type AvatarQuota,
   type Feedback,
@@ -30,7 +31,7 @@ import { useI18n, type DictKey } from '../lib/i18n';
 import { closeModSocket, getModSocket, useConnectionState } from '../lib/socket';
 import { BootScreen } from './LiveMap';
 
-type View = 'queue' | 'live' | 'all' | 'feedback' | 'ai' | 'devices' | 'audit' | 'publish' | 'maintenance' | 'account' | 'team';
+type View = 'queue' | 'live' | 'all' | 'feedback' | 'ai' | 'devices' | 'audit' | 'publish' | 'places' | 'maintenance' | 'account' | 'team';
 
 /** Which permission each screen needs (the server enforces the same on every API route). */
 const VIEW_PERM: Partial<Record<View, Permission>> = {
@@ -43,6 +44,7 @@ const VIEW_PERM: Partial<Record<View, Permission>> = {
   audit: 'audit.view',
   publish: 'reports.publish',
   maintenance: 'site.maintenance',
+  places: 'places.manage',
 };
 
 const CanCtx = createContext<(p: Permission) => boolean>(() => false);
@@ -121,6 +123,7 @@ export default function Mod() {
       { id: 'ai', label: 'aiQuality' },
       { id: 'audit', label: 'audit' },
       { id: 'publish', label: 'publish' },
+      { id: 'places', label: 'places' },
       { id: 'maintenance', label: 'maintenance', badge: maintenance?.on ? 1 : undefined },
       { id: 'team', label: 'team' },
       { id: 'account', label: 'profile' },
@@ -173,6 +176,7 @@ export default function Mod() {
           {active === 'ai' && <AiQualityView />}
           {active === 'publish' && <PublishView />}
           {active === 'maintenance' && <MaintenanceView />}
+          {active === 'places' && <PlacesView />}
           {active === 'team' && <TeamView me={user} />}
           {active === 'account' && <AccountView me={user} onChanged={refreshState} onSignedOut={() => setUser(null)} />}
         </main>
@@ -1458,6 +1462,102 @@ function MaintenanceView() {
           </div>
         </div>
       </article>
+    </div>
+  );
+}
+
+/** Places for search that OpenStreetMap lacks: name + other names + a point picked on the map. */
+function PlacesView() {
+  const { t } = useI18n();
+  const { config, provider } = useApp();
+  const toast = useToast();
+  const [list, setList] = useState<CustomPlace[] | null>(null);
+  const [point, setPoint] = useState<LatLng | null>(null);
+  const [form, setForm] = useState({ name: '', alt: '', address: '' });
+  const [busy, setBusy] = useState(false);
+  const load = () =>
+    api.mod
+      .places()
+      .then((r) => setList(r.places))
+      .catch((e) => toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error'));
+  useEffect(() => void load(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!config) return null;
+  const add = async () => {
+    if (!point) return toast(t('placePick'), 'warn');
+    setBusy(true);
+    try {
+      await api.mod.addPlace({
+        name: form.name.trim(),
+        alt: form.alt.split(',').map((x) => x.trim()).filter(Boolean),
+        address: form.address.trim() || undefined,
+        lat: point.lat,
+        lng: point.lng,
+      });
+      setForm({ name: '', alt: '', address: '' });
+      setPoint(null);
+      toast(t('placeAdded'), 'ok');
+      await load();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="publish">
+      <div className="publish__map">
+        <MapView provider={provider} initial={config.defaultCenter} draft={{ point, line: [] }} onMapClick={setPoint} />
+      </div>
+      <div className="publish__form">
+        <p className="hint">{t('placesHint')}</p>
+        <div className="form">
+          <div className="field">
+            <label htmlFor="pn">{t('placeName')}</label>
+            <input id="pn" maxLength={160} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </div>
+          <div className="field">
+            <label htmlFor="pa">{t('placeAlt')}</label>
+            <input id="pa" maxLength={400} placeholder="HCMUE, ĐHSP cơ sở 3" value={form.alt} onChange={(e) => setForm({ ...form, alt: e.target.value })} />
+          </div>
+          <div className="field">
+            <label htmlFor="pd">{t('placeAddress')}</label>
+            <input id="pd" maxLength={200} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+          </div>
+          <p className="hint">{point ? `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}` : t('placePick')}</p>
+          <button className="btn btn--primary" disabled={busy || form.name.trim().length < 2 || !point} onClick={() => void add()}>
+            {busy && <Spinner />} {t('placeAdd')}
+          </button>
+        </div>
+        <h3>{t('places')}</h3>
+        {!list ? (
+          <Spinner size={20} />
+        ) : list.length === 0 ? (
+          <p className="muted">{t('placesEmpty')}</p>
+        ) : (
+          <ul className="place-list">
+            {list.map((p) => (
+              <li key={p.id}>
+                <span>
+                  <b>{p.name}</b>
+                  <small className="muted">{[p.alt?.join(', '), p.address].filter(Boolean).join(' · ')}</small>
+                </span>
+                <button
+                  className="icon-btn"
+                  aria-label="Delete"
+                  onClick={() =>
+                    void api.mod
+                      .removePlace(p.id)
+                      .then(load)
+                      .catch((e) => toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error'))
+                  }
+                >
+                  <IconTrash size={18} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

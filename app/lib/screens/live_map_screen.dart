@@ -74,6 +74,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     _services.location.start();
     // Safety net against missed realtime events: full resync every 60 s.
     _resync = Timer.periodic(const Duration(seconds: 60), (_) => _loadReports());
+    _predictedTimer = Timer.periodic(const Duration(minutes: 2), (_) => _loadPredicted());
     try {
       _tts = FlutterTts();
     } catch (_) {
@@ -87,6 +88,9 @@ class LiveMapScreenState extends State<LiveMapScreen> {
       s.cancel();
     }
     _resync?.cancel();
+    _predictedTimer?.cancel();
+    _predictedDebounce?.cancel();
+    _predicted.dispose();
     _services.location.fix.removeListener(_onFix);
     WakelockPlus.disable();
     super.dispose();
@@ -154,6 +158,24 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     _bbox = bbox;
     _services.realtime.setViewport(bbox);
     _loadReports();
+    _predictedDebounce?.cancel();
+    _predictedDebounce = Timer(const Duration(milliseconds: 600), _loadPredicted);
+  }
+
+  /// Usual-for-this-hour colours (live colours come over the socket every few seconds).
+  final _predicted = ValueNotifier<List<FlowSegment>>(const []);
+  Timer? _predictedDebounce;
+  Timer? _predictedTimer;
+
+  Future<void> _loadPredicted() async {
+    final b = _bbox;
+    if (b == null || !_services.settings.showTraffic) return;
+    try {
+      final segs = await _services.api.predictedTraffic(b);
+      if (mounted && b == _bbox) _predicted.value = segs;
+    } catch (_) {
+      /* keep the last colours */
+    }
   }
 
   // ---------------- routing ----------------
@@ -335,6 +357,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             center: cfg?.center ?? const LatLng(10.7769, 106.7009),
             reports: reports,
             flow: services.settings.showTraffic ? _services.realtime.flow : null,
+            predicted: services.settings.showTraffic && _mode != MapMode.navigate ? _predicted : null,
             overlays: [
               for (final o in cfg?.trafficLayers ?? const <TrafficOverlayInfo>[])
                 if (services.settings.trafficOverlayOn(o.id)) o,
@@ -968,7 +991,7 @@ class _MapTypePicker extends StatelessWidget {
     final maps = providers.where((p) => !p.satellite).toList();
     final isSat = current?.satellite ?? false;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final defaultMap = maps.where((p) => p.id == (dark ? 'esri-dark' : 'osm')).firstOrNull ?? maps.firstOrNull;
+    final defaultMap = maps.where((p) => p.id == (dark ? 'osm-dark' : 'osm')).firstOrNull ?? maps.firstOrNull;
     Widget tile(String label, bool on, List<Color> colors, VoidCallback? onTap) => Expanded(
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
@@ -1008,16 +1031,25 @@ class _TrafficLegend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Label may wrap instead of being cut off (large text size, long English labels, narrow phones).
     Widget item(Color c, String label) => Row(mainAxisSize: MainAxisSize.min, children: [
           Container(width: 18, height: 5, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3))),
           const SizedBox(width: 6),
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+          Flexible(
+            // a little room on the right: bold glyphs (the last "d") are drawn slightly wider than measured
+            child: Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Text(label,
+                  softWrap: true, maxLines: 2, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, height: 1.25)),
+            ),
+          ),
         ]);
     return Glass(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       child: ValueListenableBuilder<List<FlowSegment>>(
         valueListenable: flow,
         builder: (_, segs, __) => Wrap(
+          alignment: WrapAlignment.center,
           spacing: 14,
           runSpacing: 4,
           crossAxisAlignment: WrapCrossAlignment.center,

@@ -158,7 +158,7 @@ export default function LiveMap() {
   // ---------- routing ----------
   const routeAbort = useRef<AbortController | null>(null);
   const computeRoute = useCallback(
-    async (origin: LatLng, dest: LatLng, prof: Profile, opts: { fit?: boolean; silent?: boolean } = {}) => {
+    async (origin: LatLng, dest: LatLng, prof: Profile, opts: { fit?: boolean; silent?: boolean; keepSelection?: boolean } = {}) => {
       routeAbort.current?.abort();
       const ctrl = new AbortController();
       routeAbort.current = ctrl;
@@ -166,7 +166,8 @@ export default function LiveMap() {
       try {
         const res = await api.route(origin, dest, prof, ctrl.signal);
         setPlan(res);
-        setSelected(res.recommendedIndex);
+        if (!opts.keepSelection) setSelected(res.recommendedIndex);
+        else setSelected((cur) => (cur < res.routes.length ? cur : res.recommendedIndex));
         if (opts.fit !== false && res.routes[res.recommendedIndex]) mapRef.current?.fitRoute(res.routes[res.recommendedIndex]);
         return res;
       } catch (e) {
@@ -187,6 +188,19 @@ export default function LiveMap() {
     // Recompute when endpoints/profile change; GPS jitter alone must not trigger new requests.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, to.pos, profile, from.isMe ? !!me : from.pos]);
+
+  // Route options keep their traffic colours and times up to date while they are on screen.
+  const fromRef = useRef(fromPos);
+  fromRef.current = fromPos;
+  useEffect(() => {
+    if (mode !== 'directions' || !to.pos) return;
+    const dest = to.pos;
+    const id = setInterval(() => {
+      if (document.visibilityState !== 'visible' || !fromRef.current) return;
+      void computeRoute(fromRef.current, dest, profile, { fit: false, silent: true, keepSelection: true });
+    }, 120_000);
+    return () => clearInterval(id);
+  }, [mode, to.pos, profile, computeRoute]);
 
   // ---------- navigation ----------
   const lastReroute = useRef(0);
@@ -862,7 +876,7 @@ function LayersPopover(props: {
   const satellites = config.providers.filter((p) => p.kind === 'satellite');
   const maps = config.providers.filter((p) => p.kind !== 'satellite');
   const isSat = provider?.kind === 'satellite';
-  const defaultMap = maps.find((p) => p.id === (theme === 'dark' ? 'esri-dark' : 'osm')) ?? maps[0];
+  const defaultMap = maps.find((p) => p.id === (theme === 'dark' ? 'osm-dark' : 'osm')) ?? maps[0];
   return (
     <div className="popover popover--layers" role="dialog" aria-label={t('layers')}>
       <h4>{t('mapType')}</h4>

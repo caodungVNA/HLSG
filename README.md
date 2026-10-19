@@ -28,7 +28,11 @@ nhận báo cáo, tìm kiếm và GPS ngoài ranh giới; bản đồ web/app b�
   ~53 nghìn địa điểm + tên đường lấy từ OpenStreetMap, chạy ngay trên server. Gõ **số nhà** (`227 Nguyễn Văn Cừ`,
   `12/3A Lê Lợi`, hay chỉ `45`) → gợi ý địa chỉ dự kiến trên từng đoạn đường trùng tên, kèm phường/khu phố để phân biệt;
   gõ thừa/sai một từ (`bv chợ rẫy quận 5`) vẫn ra kết quả.
-- **Lớp bản đồ**: bản đồ thường (OSM / Esri Dark Gray), **ảnh vệ tinh** Esri World Imagery (Google/Mapbox khi có key),
+- **Địa giới mới (từ 1/7/2025)**: bản đồ mặc định là OpenStreetMap (đã theo phường/xã mới, không còn quận); địa chỉ trong
+  tìm kiếm ghi phường mới ("Phường Chợ Quán"), quận / phường số cũ bị loại khỏi kết quả.
+- **Moderator thêm địa điểm** (`/mod` → *Địa điểm*): nơi OpenStreetMap thiếu (vd. cơ sở 3 của một trường) – tìm thấy ngay
+  trên web, app và đồng hồ. Các cơ sở của cùng một trường được xếp cạnh nhau (cơ sở chính trước).
+- **Lớp bản đồ**: bản đồ sáng / tối (OpenStreetMap), Esri Dark Gray, **ảnh vệ tinh** Esri World Imagery (Google/Mapbox khi có key),
   lớp giao thông TomTom / Google.
 - **Cảnh báo cộng đồng** (công trình, rào metro, ngập, kẹt, tai nạn, đường chặn…) + **nguồn chính thức** (`OFFICIAL_FEED_URL`).
 - **Cài đặt**: cỡ chữ (Vừa / Lớn / Rất lớn), giao diện sáng / tối, **Language** (chọn *Tiếng Việt* / *English* trong popup).
@@ -44,7 +48,7 @@ nhận báo cáo, tìm kiếm và GPS ngoài ranh giới; bản đồ web/app b�
 | [`server/`](server/) | API + realtime (Socket.IO), định tuyến A\*, phân luồng, giao thông, tìm kiếm, AI duyệt, MongoDB / SQLite | Node.js 24 (Docker) |
 | [`web/`](web/) | Website: bản đồ trực tiếp `/`, trình đóng góp `/editor`, **bảng điều khiển moderator** `/mod` | Mọi trình duyệt |
 | [`app/`](app/) | Ứng dụng Flutter: bản đồ, chỉ đường từng bước, đóng góp, **mod app**, cài đặt | Android, iOS, iPadOS, Windows, Linux (Ubuntu), macOS, **Web** (`/app/`) |
-| [`wear/`](wear/) | Ứng dụng đồng hồ: cảnh báo quanh đây (rung khi có cảnh báo mới), báo cáo 1 chạm, xác nhận | **Wear OS** |
+| [`wear/`](wear/) | Ứng dụng đồng hồ: **bản đồ giao thông**, **chỉ đường + dẫn đường từng bước** (rung trước chỗ rẽ, tự tính lại khi lệch tuyến), cảnh báo quanh đây, báo cáo 1 chạm, Credits; bố cục tự co giãn cho mặt **tròn / vuông** mọi cỡ | **Wear OS** 3+ |
 
 ## Chạy nhanh (local)
 

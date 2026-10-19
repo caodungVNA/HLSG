@@ -152,6 +152,7 @@ class S {
     'maintenanceMessage': {'vi': 'Thông báo cho người dùng (tuỳ chọn)', 'en': 'Message for users (optional)'},
     'maintenanceEnd': {'vi': 'Dự kiến xong lúc (tuỳ chọn)', 'en': 'Expected end (optional)'},
     'perm_site_maintenance': {'vi': 'Bật / tắt bảo trì', 'en': 'Maintenance mode'},
+    'perm_places_manage': {'vi': 'Thêm địa điểm tìm kiếm', 'en': 'Manage search places'},
     'save': {'vi': 'Lưu', 'en': 'Save'},
     'geoDenied': {'vi': 'Không lấy được vị trí. Hãy cấp quyền vị trí.', 'en': 'Location unavailable. Please allow location access.'},
     'error': {'vi': 'Có lỗi xảy ra, thử lại nhé.', 'en': 'Something went wrong, please try again.'},

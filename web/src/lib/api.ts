@@ -95,6 +95,16 @@ export interface ReportTypeMeta {
   modOnly: boolean;
 }
 
+/** A place added by a moderator for search (e.g. a campus missing from OpenStreetMap). */
+export interface CustomPlace {
+  id: string;
+  name: string;
+  alt?: string[];
+  address?: string;
+  lat: number;
+  lng: number;
+}
+
 export interface Maintenance {
   on: boolean;
   message: string | null;
@@ -168,6 +178,7 @@ export const PERMISSIONS = [
   'ai.view',
   'audit.view',
   'site.maintenance',
+  'places.manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number] | 'team.manage';
 
@@ -347,6 +358,9 @@ export const api = {
   mod: {
     whoami: () => request<{ name: string; username: string; role: 'owner' | 'mod'; permissions: Permission[] }>('/api/mod/whoami'),
     maintenance: () => request<Maintenance & { by: string | null }>('/api/mod/maintenance'),
+    places: () => request<{ places: CustomPlace[] }>('/api/mod/places'),
+    addPlace: (body: Omit<CustomPlace, 'id'>) => request<{ place: CustomPlace }>('/api/mod/places', { method: 'POST', body: json(body) }),
+    removePlace: (id: string) => request<{ ok: boolean }>(`/api/mod/places/${id}`, { method: 'DELETE' }),
     setMaintenance: (body: { on: boolean; message?: string | null; until?: number | null }) =>
       request<Maintenance & { by: string | null }>('/api/mod/maintenance', { method: 'PUT', body: json(body) }),
     stats: () => request<Record<string, number>>('/api/mod/stats'),

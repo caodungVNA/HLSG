@@ -95,15 +95,16 @@ export async function tileProviders(): Promise<TileProvider[]> {
   const osmUrl = process.env.OSM_TILE_URL?.trim() || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   const list: TileProvider[] = [
     {
+      // OpenStreetMap is already drawn with the 2025 city map (new wards, no districts); Esri labels are older.
       id: 'osm',
-      name: 'OpenStreetMap',
+      name: 'Bản đồ sáng (OpenStreetMap)',
       url: osmUrl,
       attribution: '© OpenStreetMap contributors',
       maxZoom: 19,
     },
     {
       id: 'osm-dark',
-      name: 'OpenStreetMap (dark)',
+      name: 'Bản đồ tối (OpenStreetMap)',
       url: osmUrl,
       attribution: '© OpenStreetMap contributors',
       maxZoom: 19,

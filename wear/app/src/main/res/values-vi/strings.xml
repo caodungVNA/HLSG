@@ -10,8 +10,10 @@
     <string name="thanks">Cảm ơn bạn!</string>
     <string name="need_location">Cho phép vị trí để xem cảnh báo quanh bạn</string>
     <string name="grant">Cho phép</string>
-    <string name="offline">Mất kết nối – đang thử lại</string>
-    <string name="live">Trực tiếp</string>
+    <string name="locating">Đang xác định vị trí…</string>
+    <string name="unreachable">Chưa kết nối được máy chủ – đang thử lại</string>
+    <string name="maintenance_title">Đang bảo trì</string>
+    <string name="maintenance">TrackerRT đang được nâng cấp. Vui lòng quay lại sau ít phút.</string>
     <string name="type_jam">Kẹt xe</string>
     <string name="type_accident">Tai nạn</string>
     <string name="type_hazard">Nguy hiểm</string>
@@ -22,4 +24,18 @@
     <string name="type_closure">Đường bị chặn</string>
     <string name="type_map_edit">Sửa bản đồ</string>
     <string name="away">cách %1$s</string>
+    <string name="map">Bản đồ</string>
+    <string name="directions">Chỉ đường</string>
+    <string name="where_to">Đi đâu?</string>
+    <string name="recent">Gần đây</string>
+    <string name="loading">Đang tải…</string>
+    <string name="stop">Dừng</string>
+    <string name="kind_fastest">Nhanh nhất</string>
+    <string name="kind_least_traffic">Ít kẹt xe nhất</string>
+    <string name="kind_main_roads">Đường lớn, dễ đi</string>
+    <string name="kind_shortest">Ngắn nhất</string>
+    <string name="kind_alternative">Tuyến khác</string>
+    <string name="credits">Credits</string>
+    <string name="credits_text">© Dự án thuộc đồ án cuối kỳ I của nhóm 8 – bộ môn Kỹ năng mềm, năm học 2026/2027. Các thành viên gồm:</string>
+    <string name="credits_data">Dữ liệu bản đồ © OpenStreetMap · Ảnh nền © Esri · Giao thông © TomTom</string>
 </resources>

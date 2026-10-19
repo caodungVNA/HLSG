@@ -55,7 +55,8 @@ async function build(input: string, outDir: string) {
       .flatMap((v) => (v ? v.split(';') : []))
       .map((v) => v.trim())
       .filter((v) => v && v !== name);
-    const addr = [p['addr:housenumber'], p['addr:street'], p['addr:district'] || p['addr:subdistrict']].filter(Boolean).join(' ');
+    // no district: Ho Chi Minh City has none since 2025 (the new ward is added when results are shown)
+    const addr = [p['addr:housenumber'], p['addr:street']].filter(Boolean).join(' ');
     rows.push([name, [...new Set(alt)].join('|'), kind, Math.round(c[0] * 1e5) / 1e5, Math.round(c[1] * 1e5) / 1e5, addr || KIND_VI[kind] || '']);
   }
   fs.mkdirSync(outDir, { recursive: true });

@@ -13,6 +13,7 @@ export const PERMISSIONS = [
   'ai.view', // AI quality / calibration view
   'audit.view', // audit log
   'site.maintenance', // switch maintenance mode on / off
+  'places.manage', // add / remove places for search (campuses missing from OpenStreetMap…)
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number] | 'team.manage';

@@ -11,7 +11,7 @@ import { parseBbox } from './geo.js';
 import { expireDue, reconsiderPending } from './moderation/pipeline.js';
 import { setupRealtime } from './realtime.js';
 import { graphStore } from './routing/store.js';
-import { loadPlaces } from './search.js';
+import { loadPlaces, setCustomPlaces, type CustomPlace } from './search.js';
 import { syncOfficialFeed } from './official.js';
 import { maintenance } from './maintenance.js';
 import { traffic } from './routing/traffic.js';
@@ -137,7 +137,13 @@ async function main() {
 
   server.listen(config.port, config.host, () => {
     console.log(`TrackerRT server on http://${config.host}:${config.port}  (AI review: ${aiConfigured() ? 'on' : 'off - reports go to moderators'})`);
-    setTimeout(loadPlaces, 500).unref(); // offline search index (first query must not wait for it)
+    // offline search index (first query must not wait for it), with the places moderators added
+    setTimeout(() => {
+      store.settings
+        .get('customPlaces')
+        .then((v) => setCustomPlaces(Array.isArray(v) ? (v as CustomPlace[]) : []))
+        .catch(() => loadPlaces());
+    }, 500).unref();
     const pre = parseBbox(config.preloadBbox);
     if (pre && process.env.NODE_ENV !== 'test') {
       graphStore

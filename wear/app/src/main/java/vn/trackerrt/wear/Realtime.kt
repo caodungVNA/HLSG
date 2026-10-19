@@ -1,5 +1,6 @@
 package vn.trackerrt.wear
 
+import android.util.Log
 import io.socket.client.IO
 import io.socket.client.Socket
 import io.socket.engineio.client.transports.WebSocket
@@ -12,45 +13,70 @@ class Realtime(
     deviceId: String,
     private val onUpsert: (Alert) -> Unit,
     private val onRemove: (String) -> Unit,
-    private val onConnection: (Boolean) -> Unit,
+    private val onMaintenance: (Boolean, String?) -> Unit,
 ) {
     private var viewport: String? = null
-    private val socket: Socket = IO.socket(
-        URI.create(url),
-        IO.Options.builder()
-            .setTransports(arrayOf(WebSocket.NAME))
-            .setAuth(mapOf("deviceId" to deviceId, "platform" to "wearos"))
-            .setReconnection(true)
-            .setReconnectionDelay(1000)
-            .setReconnectionDelayMax(10_000)
-            .build(),
-    )
+
+    /** Null when the server address cannot be used: the watch then works from periodic refreshes only. */
+    private val socket: Socket? =
+        try {
+            IO.socket(
+                URI.create(url),
+                IO.Options.builder()
+                    .setTransports(arrayOf(WebSocket.NAME))
+                    .setAuth(mapOf("deviceId" to deviceId, "platform" to "wearos"))
+                    .setReconnection(true)
+                    .setReconnectionDelay(1000)
+                    .setReconnectionDelayMax(10_000)
+                    .build(),
+            )
+        } catch (e: Exception) {
+            Log.w("TrackerRT", "realtime disabled: ${e.message}")
+            null
+        }
 
     init {
-        socket.on(Socket.EVENT_CONNECT) {
-            onConnection(true)
-            viewport?.let { socket.emit("viewport", it) }
+        socket?.apply {
+            on(Socket.EVENT_CONNECT) { viewport?.let { emit("viewport", it) } }
+            // Events arrive on the socket thread: never let a malformed payload crash the app.
+            on("report:upsert") { args -> safely { (args.firstOrNull() as? JSONObject)?.let(Alert::parse)?.let(onUpsert) } }
+            on("report:remove") { args -> safely { (args.firstOrNull() as? JSONObject)?.optString("id")?.takeIf { it.isNotEmpty() }?.let(onRemove) } }
+            on("maintenance") { args ->
+                safely {
+                    val o = args.firstOrNull() as? JSONObject ?: return@safely
+                    onMaintenance(o.optBoolean("on"), o.optString("message").takeIf { it.isNotBlank() && it != "null" })
+                }
+            }
         }
-        socket.on(Socket.EVENT_DISCONNECT) { onConnection(false) }
-        socket.on("report:upsert") { args -> (args.firstOrNull() as? JSONObject)?.let { onUpsert(Alert.from(it)) } }
-        socket.on("report:remove") { args -> (args.firstOrNull() as? JSONObject)?.optString("id")?.let(onRemove) }
     }
 
-    fun connect() = socket.connect()
+    private inline fun safely(block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Exception) {
+            Log.w("TrackerRT", "realtime event ignored: ${e.message}")
+        }
+    }
+
+    fun connect() {
+        safely { socket?.connect() }
+    }
 
     fun setViewport(lat: Double, lng: Double, radiusDeg: Double = 0.03) {
         val b = "${lng - radiusDeg},${lat - radiusDeg},${lng + radiusDeg},${lat + radiusDeg}"
         viewport = b
-        socket.emit("viewport", b)
+        safely { socket?.emit("viewport", b) }
     }
 
     /** Anonymous speed sample: helps the live traffic picture (throttled by the caller). */
     fun sendLocation(lat: Double, lng: Double, speedMs: Float) {
-        socket.emit("loc", JSONObject().put("lat", lat).put("lng", lng).put("speed", speedMs.toDouble()))
+        safely { socket?.emit("loc", JSONObject().put("lat", lat).put("lng", lng).put("speed", speedMs.toDouble())) }
     }
 
     fun close() {
-        socket.off()
-        socket.disconnect()
+        safely {
+            socket?.off()
+            socket?.disconnect()
+        }
     }
 }

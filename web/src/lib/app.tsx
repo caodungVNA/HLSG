@@ -46,10 +46,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [configError, setConfigError] = useState<string | null>(null);
   const [maintenance, setMaintenance] = useState<Maintenance | null>(null);
-  // One-time move off the CSS-filtered "osm-dark" style (slow to pan on phones) to natively dark tiles.
+  // One-time move to the OpenStreetMap defaults: they follow the 2025 city map (new wards, no districts).
   const [providerId, setProviderIdState] = useState<string | null>(() => {
     const saved = read('trt.provider');
-    return saved === 'osm-dark' ? null : saved;
+    if (read('trt.mapDefaults') !== '3') {
+      write('trt.mapDefaults', '3');
+      if (saved === 'esri-dark' || saved === 'osm') return null;
+    }
+    return saved;
   });
   const [themeMode, setThemeModeState] = useState<ThemeMode>(() => {
     const s = read('trt.theme');
@@ -122,7 +126,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AppCtx>(() => {
     const providers = config?.providers ?? [];
     const fallback =
-      providers.find((p) => p.id === (theme === 'dark' ? 'esri-dark' : 'osm')) ??
+      providers.find((p) => p.id === (theme === 'dark' ? 'osm-dark' : 'osm')) ??
       providers[0] ??
       null;
     const provider = providers.find((p) => p.id === providerId) ?? fallback;

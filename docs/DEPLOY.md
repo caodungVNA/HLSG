@@ -72,6 +72,9 @@ Có shell trên server: `npm run admin:create`, `npm run admin -- unlock|reset-2
 *Bật bảo trì*. Người dùng web thấy `/maintenance`, app thấy màn hình bảo trì; `/mod` và đăng nhập vẫn hoạt động. Trạng thái
 lưu trong database nên giữ nguyên qua các lần deploy lại; nhớ *Tắt bảo trì* khi xong. Xem trước: `/maintenance?preview=1`.
 
+**Địa điểm tìm kiếm**: `/mod` → *Địa điểm* (quyền *Thêm địa điểm tìm kiếm*): nhập tên, tên khác / viết tắt, địa chỉ, bấm
+lên bản đồ để chọn vị trí → *Thêm địa điểm*. Dùng cho nơi OpenStreetMap còn thiếu (vd. một cơ sở mới của trường).
+
 **Ảnh đại diện** được cắt/chỉnh ngay trên trình duyệt (kéo, phóng to, xoay) thành 256×256 rồi lưu vào MongoDB (GridFS):
 tối đa `AVATAR_MAX_KB` (300 KB) mỗi ảnh, giữ `AVATAR_KEEP` (3) ảnh gần nhất mỗi người để dùng lại, cả nhóm tối đa
 `AVATAR_QUOTA_MB` (20 MB). Chưa có ảnh thì hiện chữ cái đầu của tên, căn giữa khung tròn.

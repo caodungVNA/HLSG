@@ -10,7 +10,7 @@ Không cần tài khoản để dùng bản đồ, chỉ đường và báo cáo
 | Android emulator, Chromebook x86 | `TrackerRT-android-x86_64.apk` | Android 7.0 (API 24) | x86-64 | Android Studio emulator |
 | Android (không rõ CPU) | `TrackerRT-android-universal.apk` | Android 7.0 (API 24) | Tất cả | Lớn hơn nhưng chạy mọi máy |
 | Google Play | `TrackerRT-android-playstore.aab` | Android 7.0 (API 24), target API 36 | Tất cả | Tải lên Play Console, không cài trực tiếp |
-| **Wear OS** (đồng hồ) | `TrackerRT-wearos.apk` | Wear OS 3 (API 30) | ARM | Chạy độc lập, không cần điện thoại; cài qua `adb install` |
+| **Wear OS** (đồng hồ) | `TrackerRT-wearos.apk` | Wear OS 3 (API 30) | ARM / x86 | Chạy độc lập, không cần điện thoại; mặt tròn và vuông; cài qua `adb install` (gỡ bản cũ trước nếu báo xung đột chữ ký) |
 | Wear OS – Google Play | `TrackerRT-wearos-playstore.aab` | Wear OS 3 (API 30) | Tất cả | Track Wear OS trên Play Console |
 | iPhone / **iPadOS** | `TrackerRT-ios-ipados-unsigned.ipa` | iOS / iPadOS 15.0 | ARM64 | **Chưa ký**: cần ký bằng tài khoản Apple Developer (Xcode / AltStore) hoặc phát hành qua TestFlight / App Store |
 | macOS | `TrackerRT-macos-universal.dmg` | macOS 12 Monterey | Apple Silicon + Intel | Chưa notarize: lần đầu mở bằng chuột phải → Open |

@@ -66,12 +66,12 @@ class Services {
   TileProviderInfo? provider(Brightness b) {
     final list = config.value?.providers ?? const [];
     if (list.isEmpty) return null;
-    // "osm-dark" recolours every tile on the device (slow to pan); natively dark tiles are used instead.
-    final id = settings.providerId == 'osm-dark' ? null : settings.providerId;
+    // Defaults follow OpenStreetMap, which already shows the 2025 city map (new wards, no districts).
+    final id = settings.providerId == 'esri-dark' ? null : settings.providerId;
     for (final p in list) {
       if (p.id == id) return p;
     }
-    final fallbackId = b == Brightness.dark ? 'esri-dark' : 'osm';
+    final fallbackId = b == Brightness.dark ? 'osm-dark' : 'osm';
     return list.firstWhere((p) => p.id == fallbackId, orElse: () => list.first);
   }
 }

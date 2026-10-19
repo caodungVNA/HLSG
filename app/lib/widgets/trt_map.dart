@@ -19,6 +19,7 @@ class TrtMap extends StatelessWidget {
     this.pending = const [],
     this.heat = const [],
     this.flow,
+    this.predicted,
     this.overlays = const [],
     this.routes = const [],
     this.selectedRoute = 0,
@@ -47,6 +48,9 @@ class TrtMap extends StatelessWidget {
 
   /// Roads coloured from live GPS; only the coloured layer rebuilds when it changes.
   final ValueListenable<List<FlowSegment>>? flow;
+
+  /// Usual traffic for this hour where nothing is measured live: thinner, dashed (like the website).
+  final ValueListenable<List<FlowSegment>>? predicted;
 
   /// Third-party live traffic tiles (Google / TomTom) drawn over the base map.
   final List<TrafficOverlayInfo> overlays;
@@ -164,6 +168,21 @@ class TrtMap extends StatelessWidget {
                   color: c.color.withValues(alpha: 0.28),
                 ),
             ],
+          ),
+        if (predicted != null)
+          ValueListenableBuilder<List<FlowSegment>>(
+            valueListenable: predicted!,
+            builder: (_, segs, __) => PolylineLayer(
+              polylines: [
+                for (final f in segs)
+                  Polyline(
+                    points: f.points,
+                    strokeWidth: 3.5,
+                    color: f.color.withValues(alpha: 0.75),
+                    pattern: StrokePattern.dashed(segments: const [8, 6]),
+                  ),
+              ],
+            ),
           ),
         if (flow != null)
           ValueListenableBuilder<List<FlowSegment>>(

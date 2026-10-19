@@ -97,12 +97,22 @@ báo cáo cần ảnh; tất cả chờ moderator (an toàn mặc định). AI t
 - Mức "bình thường" được **tự học** theo từng đoạn × 168 giờ trong tuần, lưu `DATA_DIR/traffic-baseline.json`.
 - Chưa có dữ liệu trực tiếp → mô hình giờ cao điểm TP.HCM (7–9 h, 17–19 h ngày thường trên trục chính), vẽ **nét đứt**.
 - Lớp phủ TomTom / Google (khi có key) bật sẵn trong menu *Lớp bản đồ*.
+- **Toàn thành phố**: bộ định tuyến chỉ giữ vài chục ô đường trong RAM, nên màu dự đoán khi thu nhỏ bản đồ lấy từ
+  `graph-seed/arterials.json.gz` (≈ 14 nghìn đoạn trục chính, ~200 KB, tạo bằng `npm run build:arterials`). Khung nhìn lớn
+  chỉ trả trục lớn (bỏ nhánh nối), khung nhỏ dùng đồ thị chi tiết và bù trục chính cho phần chưa nạp → không bao giờ
+  "chỉ một vùng có màu". Web làm mới mỗi 2 phút + khi di chuyển bản đồ; app Flutter vẽ thêm lớp dự đoán (nét đứt);
+  đồng hồ tải theo đúng khung đang nhìn, 30 s/lần. Màu trực tiếp (GPS, TomTom) vẫn đến qua socket mỗi vài giây.
 
 ## 7. Tìm kiếm
 
 Chỉ mục offline trên server (`places.json.gz` + `streets.json.gz`, dựng từ OSM cùng lúc với graph-seed): bỏ dấu, `đ → d`,
 mở rộng viết tắt tiếng Việt (ĐH, SP, TP, Q., BV…) và tên tắt tiếng Anh (HCMUE, HCMUS, UEH…), khớp tiền tố, ưu tiên nơi gần.
 Không có kết quả → Goong / Mapbox / Google / Nominatim (nếu có khoá).
+
+- **Địa giới 2025**: phường mới là `place=suburb` trong OSM; "Quận …", "Huyện …", "Phường <số>", "Khu phố <số>" bị loại
+  khỏi chỉ mục; địa chỉ được làm sạch (bỏ quận/phường số) và gắn phường mới gần nhất.
+- **Nhiều cơ sở**: kết quả cùng một trường (khác hậu tố "cơ sở …", "CS …") được gom cạnh nhau, cơ sở chính trước.
+- **Địa điểm do moderator thêm** (lưu trong `settings.customPlaces`, quyền `places.manage`) được nạp lại vào chỉ mục ngay.
 
 - **Số nhà**: `227 Nguyễn Văn Cừ`, `số 12/3A đường Lê Lợi, Q1` → tách số nhà, tìm tên đường (bỏ phần sau dấu phẩy nếu cần),
   trả về "227 Nguyễn Văn Cừ · Khu phố 16" cho từng đoạn đường trùng tên (phường/khu phố gần nhất để phân biệt), ưu tiên

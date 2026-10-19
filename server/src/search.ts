@@ -117,12 +117,34 @@ let byWord = new Map<string, number[]>();
 let loaded = false;
 /** Wards / neighbourhoods, used to tell apart streets of the same name in different parts of the city. */
 let areas: number[] = [];
-const AREA_KINDS = new Set(['suburb', 'quarter', 'neighbourhood', 'village', 'city_district']);
+/**
+ * Since 1 July 2025 Ho Chi Minh City has no districts and far fewer, renamed wards. In OpenStreetMap the new
+ * wards are place=suburb ("Chợ Quán", "Bàn Cờ", "Sài Gòn"…); old numbered wards, districts and numbered
+ * neighbourhood blocks are leftovers that must not show up as an address any more.
+ */
+const AREA_KINDS = new Set(['suburb']);
+const OBSOLETE_AREA = /^(quận|huyện|thị xã|q\.)\s|^phường\s*\d+$|^khu phố\s*\d+[a-z]?$|^tổ\s*\d+/i;
+const AREA_LIKE = new Set(['suburb', 'quarter', 'neighbourhood', 'city_district', 'village', 'town']);
+
+/** Removes abolished units from an address: "280 An Dương Vương, Phường 4, Quận 5" -> "280 An Dương Vương". */
+export function cleanAddress(a: string): string {
+  return a
+    .replace(/,?\s*(quận|q\.)\s*\d+\b/gi, '')
+    .replace(/,?\s*[Qq]uận\s+\p{Lu}[^,]*/gu, '')
+    .replace(/,?\s*[Hh]uyện\s+[^,]+/g, '')
+    .replace(/,?\s*(phường|p\.)\s*\d+\b/gi, '')
+    .replace(/,?\s*(tp\.?\s*hcm|thành phố hồ chí minh|hồ chí minh)\s*$/i, '')
+    // "280 Đường An Dương Vương 5": a bare district number left at the end by addr:district
+    // (but not the number that belongs to the street name: "Đường 3 Tháng 2", "Đường số 7")
+    .replace(/^(\d+\S*\s+.+?)(?<![Tt]háng|[Ss]ố)\s+\d{1,2}$/, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[,\s]+|[,\s]+$/g, '');
+}
 
 /** Rough importance of a place kind, so a university beats a café with a similar name. */
 const KIND_RANK: Record<string, number> = {
   university: 3, college: 2.5, hospital: 3, school: 2, aerodrome: 3, station: 2.5, marketplace: 2, mall: 2, park: 2,
-  stadium: 2, townhall: 2, place_of_worship: 1.5, museum: 2, attraction: 2, bus_station: 2, street: 1.2,
+  stadium: 2, townhall: 2, place_of_worship: 1.5, museum: 2, attraction: 2, bus_station: 2, street: 1.2, custom: 3.5, suburb: 2,
 };
 
 function initials(words: string[]) {
@@ -133,12 +155,18 @@ function add(name: string, alt: string[], kind: string, lat: number, lng: number
   const words = new Set<string>();
   for (const n of [name, ...alt]) {
     const ws = normalize(n).split(' ').filter(Boolean);
-    ws.forEach((w) => words.add(w));
+    ws.forEach((w) => {
+      words.add(w);
+      // "TP.HCM", "ĐHSP" written in a name also match the spelled-out query ("thanh pho ho chi minh")
+      const full = ABBREVIATIONS[w] ?? ALIASES[w];
+      if (full) full.split(' ').forEach((x) => words.add(x));
+    });
     const ini = initials(ws);
     if (ini.length >= 3) words.add(ini);
   }
+  if (AREA_LIKE.has(kind) && OBSOLETE_AREA.test(name.trim())) return; // abolished district / numbered ward
   const i = entries.length;
-  entries.push({ name, address, lat, lng, words: [...words], rank: KIND_RANK[kind] ?? 1, kind });
+  entries.push({ name, address: cleanAddress(address), lat, lng, words: [...words], rank: KIND_RANK[kind] ?? 1, kind });
   if (AREA_KINDS.has(kind)) areas.push(i);
   for (const w of words) {
     let list = byWord.get(w);
@@ -164,7 +192,26 @@ export function loadPlaces() {
   // [name, altNames joined by "|", kind, lat, lng, address]
   for (const [name, alt, kind, lat, lng, addr] of read(path.join(config.graphSeedDir, 'places.json.gz'))) add(name, alt ? alt.split('|') : [], kind, lat, lng, addr);
   for (const [name, alt, kind, lat, lng, addr] of read(path.join(config.graphSeedDir, 'streets.json.gz'))) add(name, alt ? alt.split('|') : [], kind, lat, lng, addr);
+  // Places added or corrected by moderators (campuses missing from OpenStreetMap, new buildings…): ranked first.
+  for (const p of customPlaces) add(p.name, p.alt ?? [], 'custom', p.lat, p.lng, p.address ?? '');
   if (entries.length) console.log(`[search] ${entries.length} places and streets indexed`);
+}
+
+export interface CustomPlace {
+  id: string;
+  name: string;
+  alt?: string[];
+  address?: string;
+  lat: number;
+  lng: number;
+}
+let customPlaces: CustomPlace[] = [];
+
+/** Replaces the moderator-added places and rebuilds the index. */
+export function setCustomPlaces(list: CustomPlace[]) {
+  customPlaces = list;
+  loaded = false;
+  loadPlaces();
 }
 
 /** Query -> list of alternatives for each token (abbreviations and acronyms expanded). */
@@ -221,17 +268,33 @@ function rank(ids: number[], q: string, near?: { lat: number; lng: number }, mis
     .map((x) => x.i);
 }
 
-/** Nearest ward / neighbourhood name (within 4 km), e.g. "Phường 4". */
+/** Nearest ward of the new (2025) city map, e.g. "Phường Chợ Quán" (within 5 km). */
 export function areaName(lat: number, lng: number): string | null {
   let best: Entry | null = null;
-  let bestD = 4000;
+  let bestD = 5000;
   for (const i of areas) {
     const a = entries[i];
     if (Math.abs(a.lat - lat) > 0.04 || Math.abs(a.lng - lng) > 0.04) continue;
     const d = haversine(lat, lng, a.lat, a.lng);
     if (d < bestD) (bestD = d), (best = a);
   }
-  return best?.name ?? null;
+  if (!best) return null;
+  return /^(phường|xã|đặc khu)\s/i.test(best.name) ? best.name : `Phường ${best.name}`;
+}
+
+/** "201B Nguyễn Chí Thanh · Phường Chợ Lớn": the street address (if any) and the new ward. */
+function addressOf(e: Entry): string {
+  if (e.kind === 'suburb') return 'Phường / xã (từ 1/7/2025)';
+  const ward = areaName(e.lat, e.lng);
+  const parts = [e.address, ward].filter((x): x is string => !!x && x.length > 0);
+  return [...new Set(parts)].join(' · ');
+}
+
+/** "Trường Đại học X (cơ sở 2)" / "X - CS3" -> "truong dai hoc x" (to keep the campuses of one school together). */
+function campusBase(name: string): string {
+  return normalize(name)
+    .replace(/\b(co so|cs|campus|chi nhanh|phan hieu)\s*\d*\b.*$/, '')
+    .trim();
 }
 
 /** "227", "12/3A", "số 45B" at the start of a query -> house number + the rest ("Nguyễn Văn Cừ, Q5"). */
@@ -294,15 +357,30 @@ export function searchPlaces(q: string, near?: { lat: number; lng: number }, lim
   const { ids, missed } = terms.length ? match(terms) : { ids: [], missed: new Map<number, number>() };
   const seen = new Set<string>(houses.map((h) => normalize(h.name)));
   const out: Place[] = [...houses];
-  for (const i of rank(ids, q, near, missed)) {
+  const ranked = rank(ids, q, near, missed);
+  // Campuses of the same school stay together, right after the best match ("HCMUE" -> main campus, campus 2…).
+  const firstSchool = ranked.find((i) => !houses.length || entries[i].kind !== 'street');
+  if (firstSchool !== undefined && /university|college|school|custom|hospital/.test(entries[firstSchool].kind)) {
+    const base = campusBase(entries[firstSchool].name);
+    const group = ranked.filter((i) => campusBase(entries[i].name) === base);
+    const rest = ranked.filter((i) => !group.includes(i));
+    // the main campus (no "cơ sở …" in its name) first, then the others in ranking order
+    const isBranch = (i: number) => (campusBase(entries[i].name) !== normalize(entries[i].name) ? 1 : 0);
+    group.sort((a, b) => isBranch(a) - isBranch(b));
+    ranked.splice(0, ranked.length, ...group, ...rest);
+  }
+  const kept: Entry[] = [];
+  for (const i of ranked) {
     if (out.length >= limit) break;
     const e = entries[i];
     if (houses.length && e.kind === 'street') continue; // already listed with the house number
-    const key = `${normalize(e.name)}|${e.lat.toFixed(3)}|${e.lng.toFixed(3)}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const address = e.kind === 'street' ? [e.address, areaName(e.lat, e.lng)].filter(Boolean).join(' · ') : e.address;
-    out.push({ name: e.name, address, lat: e.lat, lng: e.lng, source: 'osm-local' });
+    const nn = normalize(e.name);
+    // the same place mapped twice (a point and an outline a few metres apart)
+    if (kept.some((k) => normalize(k.name) === nn && haversine(k.lat, k.lng, e.lat, e.lng) < 300)) continue;
+    if (seen.has(nn) && e.kind === 'street') continue;
+    seen.add(nn);
+    kept.push(e);
+    out.push({ name: e.name, address: addressOf(e), lat: e.lat, lng: e.lng, source: e.kind === 'custom' ? 'trackerrt' : 'osm-local' });
   }
   return out;
 }
@@ -313,5 +391,6 @@ export function indexForTests(list: { name: string; alt?: string[]; kind: string
   entries = [];
   byWord = new Map();
   areas = [];
+  customPlaces = [];
   for (const p of list) add(p.name, p.alt ?? [], p.kind, p.lat, p.lng, p.address ?? '');
 }

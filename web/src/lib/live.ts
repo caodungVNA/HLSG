@@ -147,10 +147,10 @@ export function useLiveMap(bbox: string | null, includeCommunity = false) {
     return () => clearInterval(t);
   }, []);
 
-  // The hourly pattern changes slowly: refresh predictions every 5 minutes.
+  // Usual-for-this-hour colours: refreshed every 2 minutes (live colours arrive over the socket every few seconds).
   useEffect(() => {
     if (!bbox) return;
-    const t = setInterval(() => api.traffic(bbox).then((res) => setPredicted(res.predicted ?? [])).catch(() => {}), 5 * 60_000);
+    const t = setInterval(() => api.traffic(bbox).then((res) => setPredicted(res.predicted ?? [])).catch(() => {}), 2 * 60_000);
     return () => clearInterval(t);
   }, [bbox]);
 

@@ -300,6 +300,12 @@ export class GraphStore {
     while (this.tiles.size > config.maxLoadedTiles && sorted.length) this.tiles.delete(sorted.shift()![0]);
   }
 
+  /** Is the road tile around this point part of the current routing graph? */
+  hasTileAt(lat: number, lng: number): boolean {
+    const key = tilesForBbox({ s: lat, n: lat, w: lng, e: lng })[0];
+    return !!key && this.tiles.has(key);
+  }
+
   get loadedTiles() {
     return this.tiles.size;
   }

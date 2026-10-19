@@ -316,6 +316,8 @@ jobs:
             -o osm/poi.osm.pbf
           osmium export --overwrite osm/poi.osm.pbf -f geojsonseq -o osm/poi.geojsonseq
           (cd server && npm run -s places -- ../osm/poi.geojsonseq graph-seed)
+          # city-wide main roads for zoomed-out traffic colours (a few hundred KB)
+          (cd server && npm run -s build:arterials -- graph-seed)
           du -sh server/graph-seed
       - name: Assemble bundle
         run: |

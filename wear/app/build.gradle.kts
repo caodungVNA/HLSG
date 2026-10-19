@@ -5,8 +5,14 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Server URL baked into the build; can be overridden: ./gradlew assembleRelease -PapiUrl=https://map.example.com
-val apiUrl: String = (project.findProperty("apiUrl") as String?) ?: "https://map.example.com"
+// Server URL baked into the build; override with -PapiUrl=https://map.example.com or the API_URL environment variable.
+// A malformed value (e.g. an unexpanded shell variable like "$u") stops the build instead of shipping a broken app.
+val apiUrl: String = ((project.findProperty("apiUrl") as String?)?.takeIf { it.isNotBlank() }
+    ?: System.getenv("API_URL")?.takeIf { it.isNotBlank() }
+    ?: "https://trackerrt.n2.tinhgon.xyz").trim().trimEnd('/')
+if (!Regex("""^https?://([A-Za-z0-9.-]+\.[A-Za-z]{2,}|\d{1,3}(\.\d{1,3}){3})(:\d+)?(/.*)?$""").matches(apiUrl)) {
+    throw GradleException("apiUrl is not a valid http(s) URL: '$apiUrl'")
+}
 
 val keystoreProperties = Properties().apply {
     val f = rootProject.file("key.properties")
@@ -23,8 +29,8 @@ android {
         applicationId = "vn.trackerrt.trackerrt"
         minSdk = 30
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.0.5"
+        versionCode = 7
+        versionName = "1.0.6"
         buildConfigField("String", "API_URL", "\"$apiUrl\"")
     }
 
@@ -73,6 +79,7 @@ dependencies {
     implementation("androidx.wear.compose:compose-material:1.4.1")
     implementation("androidx.wear.compose:compose-foundation:1.4.1")
     implementation("androidx.wear:wear:1.3.0")
+    implementation("androidx.wear:wear-input:1.2.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("com.google.android.gms:play-services-location:21.3.0")

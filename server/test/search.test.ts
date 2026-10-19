@@ -1,7 +1,7 @@
 import './setup.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { indexForTests, normalize, parseHouseNumber, searchPlaces } from '../src/search.ts';
+import { cleanAddress, indexForTests, normalize, parseHouseNumber, searchPlaces } from '../src/search.ts';
 
 indexForTests([
   { name: 'Trường Đại học Sư phạm Thành phố Hồ Chí Minh', alt: ['Ho Chi Minh City University of Education'], kind: 'university', lat: 10.7616, lng: 106.6827 },
@@ -12,8 +12,10 @@ indexForTests([
   { name: 'Nguyễn Văn Cừ', kind: 'street', lat: 10.7600, lng: 106.6830 },
   { name: 'Nguyễn Văn Cừ', kind: 'street', lat: 10.8400, lng: 106.6200 },
   { name: 'Lê Lợi', kind: 'street', lat: 10.7730, lng: 106.6990 },
-  { name: 'Phường 4', kind: 'suburb', lat: 10.7605, lng: 106.6835 },
-  { name: 'Phường Bến Thành', kind: 'suburb', lat: 10.7735, lng: 106.6985 },
+  { name: 'Chợ Quán', kind: 'suburb', lat: 10.7605, lng: 106.6835 },
+  { name: 'Phường 4', kind: 'suburb', lat: 10.7606, lng: 106.6836 },
+  { name: 'Quận 5', kind: 'suburb', lat: 10.7555, lng: 106.6667 },
+  { name: 'Bến Thành', kind: 'suburb', lat: 10.7735, lng: 106.6985 },
   { name: 'Sân bay Quốc tế Tân Sơn Nhất', kind: 'aerodrome', lat: 10.8188, lng: 106.6519 },
 ]);
 
@@ -42,7 +44,7 @@ test('house numbers: "227 Nguyễn Văn Cừ" predicts the address on each match
   const r = searchPlaces('227 nguyen van cu', { lat: 10.761, lng: 106.684 });
   assert.equal(r[0].name, '227 Nguyễn Văn Cừ');
   assert.equal(r[0].source, 'osm-house');
-  assert.match(r[0].address, /Phường 4/, 'the ward tells same-name streets apart');
+  assert.match(r[0].address, /Phường Chợ Quán/, 'the new (2025) ward tells same-name streets apart');
   assert.equal(r.filter((p) => p.source === 'osm-house').length, 2, 'one suggestion per part of the city');
   assert.equal(searchPlaces('227 Nguyễn Văn Cừ, Quận 5', { lat: 10.761, lng: 106.684 })[0].name, '227 Nguyễn Văn Cừ', 'ward / district after a comma is ignored');
 });
@@ -55,4 +57,24 @@ test('only a house number: suggests it on the closest streets', () => {
 
 test('longer queries still match when one word is extra or misspelled', () => {
   assert.equal(first('benh vien cho ray quan 5'), 'Bệnh viện Chợ Rẫy');
+});
+
+test('abolished districts and numbered wards never show up (2025 city map)', () => {
+  assert.equal(searchPlaces('quận 5').some((p) => p.name === 'Quận 5'), false);
+  assert.equal(searchPlaces('phường 4').some((p) => p.name === 'Phường 4'), false);
+  assert.equal(cleanAddress('280 Đường An Dương Vương 5'), '280 Đường An Dương Vương');
+  assert.equal(cleanAddress('12 Lê Lợi, Phường 4, Quận 1, TP.HCM'), '12 Lê Lợi');
+  assert.equal(cleanAddress('15 Phan Văn Trị, Quận Bình Thạnh'), '15 Phan Văn Trị');
+  assert.equal(cleanAddress('91 Đường 3 Tháng 2'), '91 Đường 3 Tháng 2', 'a number that is part of the street name stays');
+});
+
+test('campuses of one school are listed together, main campus first', () => {
+  indexForTests([
+    { name: 'Trường Đại học Kinh tế - cơ sở B', kind: 'university', lat: 10.761, lng: 106.668 },
+    { name: 'Quán Kinh tế', kind: 'cafe', lat: 10.7627, lng: 106.6823 },
+    { name: 'Trường Đại học Kinh tế', kind: 'university', lat: 10.783, lng: 106.695 },
+    { name: 'Trường Đại học Kinh tế (cơ sở 2)', kind: 'university', lat: 10.79, lng: 106.7 },
+  ]);
+  const names = searchPlaces('dai hoc kinh te', { lat: 10.7626, lng: 106.6822 }).map((p) => p.name);
+  assert.deepEqual(names.slice(0, 3), ['Trường Đại học Kinh tế', 'Trường Đại học Kinh tế - cơ sở B', 'Trường Đại học Kinh tế (cơ sở 2)']);
 });

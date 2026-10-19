@@ -1,6 +1,6 @@
 {
   "name": "trackerrt-server",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "private": true,
   "type": "module",
   "description": "TrackerRT realtime backend: live map, A* routing, crowd balancing, AI-assisted moderation",
@@ -20,7 +20,8 @@
     "eval:export": "tsx eval/export.ts",
     "eval:fetch": "node eval/fetch-commons.mjs",
     "graph:seed": "tsx src/cli/graph-seed.ts",
-    "places": "tsx src/cli/places.ts"
+    "places": "tsx src/cli/places.ts",
+    "build:arterials": "tsx src/cli/arterials.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.135.0",

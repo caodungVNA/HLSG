@@ -16,7 +16,9 @@ import { calibration, MIN_SAMPLES } from './moderation/learning.js';
 import { HttpError, modDecision, review, submitReport, vote } from './moderation/pipeline.js';
 import { maintenance } from './maintenance.js';
 import { inRegion, regionForClients } from './region.js';
+import { setCustomPlaces, type CustomPlace } from './search.js';
 import { bboxForTrip, lookupRoute, planRoutes, RouteError } from './routing/router.js';
+import { predictedArterials } from './routing/arterials.js';
 import { graphStore } from './routing/store.js';
 import { traffic } from './routing/traffic.js';
 import { store, type Device } from './store/index.js';
@@ -166,7 +168,17 @@ export function apiRouter() {
       if (bbox.n - bbox.s < 0.15 && bbox.e - bbox.w < 0.15) {
         await Promise.race([graphStore.ensure(bbox).then((g) => traffic.graph !== g && traffic.attach(g)).catch(() => {}), new Promise((r) => setTimeout(r, 4000))]);
       }
-      res.json({ segments: traffic.flowSegments(bbox), predicted: small ? traffic.predictedSegments(bbox) : [], cells: traffic.heatmap(), at: Date.now() });
+      // Usual colours for this hour: from the detailed road graph for neighbourhood views, from the city-wide
+      // main-road layer for wider views (the graph only holds the tiles around current trips).
+      const predicted = small ? traffic.predictedSegments(bbox) : [];
+      // parts of the view outside the loaded tiles still get colours (never just one coloured patch)
+      const rest = predictedArterials(bbox, Date.now(), small ? (la, lo) => graphStore.hasTileAt(la, lo) : undefined);
+      res.json({
+        segments: traffic.flowSegments(bbox),
+        predicted: [...predicted, ...rest],
+        cells: traffic.heatmap(),
+        at: Date.now(),
+      });
     }),
   );
 
@@ -545,6 +557,52 @@ export function apiRouter() {
       const s = await maintenance.set({ on: b.on, message: b.message ?? null, until: b.until ?? null, by: actor(req) });
       await store.audit.log(actor(req), b.on ? 'maintenance.on' : 'maintenance.off', null, { message: s.message, until: s.until }, req.ip ?? null);
       res.json(s);
+    }),
+  );
+
+  // Places for search that OpenStreetMap lacks or names differently (e.g. a third campus): shown first in results.
+  const readPlaces = async () => {
+    const v = await store.settings.get('customPlaces');
+    return Array.isArray(v) ? (v as CustomPlace[]) : [];
+  };
+  mod.get('/places', requirePerm('places.manage'), wrap(async (_req, res) => res.json({ places: await readPlaces() })));
+  mod.post(
+    '/places',
+    requirePerm('places.manage'),
+    wrap(async (req, res) => {
+      const b = z
+        .object({
+          name: z.string().trim().min(2).max(160),
+          alt: z.array(z.string().trim().min(1).max(160)).max(10).optional(),
+          address: z.string().trim().max(200).optional(),
+          lat: z.number().min(-90).max(90),
+          lng: z.number().min(-180).max(180),
+        })
+        .strict()
+        .parse(req.body);
+      if (!inRegion(b.lat, b.lng)) return res.status(422).json({ error: pick(langOf(req), MSG.outsideRegion), code: 'OUTSIDE_REGION' });
+      const list = await readPlaces();
+      if (list.length >= 2000) return res.status(409).json({ error: 'Too many places' });
+      const place: CustomPlace = { id: crypto.randomUUID(), ...b, alt: b.alt?.filter(Boolean) };
+      const next = [...list, place];
+      await store.settings.set('customPlaces', next);
+      setCustomPlaces(next);
+      await store.audit.log(actor(req), 'place.add', place.id, { name: place.name }, req.ip ?? null);
+      res.status(201).json({ place });
+    }),
+  );
+  mod.delete(
+    '/places/:id',
+    requirePerm('places.manage'),
+    wrap(async (req, res) => {
+      const id = String(req.params.id ?? '');
+      const list = await readPlaces();
+      const next = list.filter((p) => p.id !== id);
+      if (next.length === list.length) return res.status(404).json({ error: pick(langOf(req), MSG.notFound) });
+      await store.settings.set('customPlaces', next);
+      setCustomPlaces(next);
+      await store.audit.log(actor(req), 'place.remove', id, null, req.ip ?? null);
+      res.json({ ok: true });
     }),
   );
 
