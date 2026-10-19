@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { IconClose } from './Icons';
 
 type Toast = { id: number; text: string; tone: 'info' | 'ok' | 'warn' | 'error' };
@@ -35,7 +36,8 @@ export function Sheet({ title, onClose, children, wide }: { title: string; onClo
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
-  return (
+  // Rendered at the document root so a sheet opened from inside the panel is never covered by map buttons.
+  return createPortal(
     <div className="sheet-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`sheet ${wide ? 'sheet--wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="sheet__grab" />
@@ -47,7 +49,8 @@ export function Sheet({ title, onClose, children, wide }: { title: string; onClo
         </header>
         <div className="sheet__body">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
