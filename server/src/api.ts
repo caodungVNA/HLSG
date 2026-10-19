@@ -148,7 +148,13 @@ export function apiRouter() {
       const bbox = parseBbox(req.query.bbox);
       if (!bbox) return res.status(400).json({ error: 'bbox=w,s,e,n required' });
       res.set('Cache-Control', 'no-store');
-      res.json({ segments: traffic.flowSegments(bbox), cells: traffic.heatmap(), at: Date.now() });
+      // Usually-busy main roads for this hour (flagged as predicted); only for city-scale views to keep it light.
+      const small = bbox.n - bbox.s < 0.35 && bbox.e - bbox.w < 0.35;
+      // Neighbourhood views load their road tiles from the bundled seed (fast, local) so predictions cover them too.
+      if (bbox.n - bbox.s < 0.15 && bbox.e - bbox.w < 0.15) {
+        await Promise.race([graphStore.ensure(bbox).then((g) => traffic.graph !== g && traffic.attach(g)).catch(() => {}), new Promise((r) => setTimeout(r, 4000))]);
+      }
+      res.json({ segments: traffic.flowSegments(bbox), predicted: small ? traffic.predictedSegments(bbox) : [], cells: traffic.heatmap(), at: Date.now() });
     }),
   );
 

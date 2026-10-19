@@ -142,7 +142,7 @@ export interface Report {
   expiresAt: number | null;
   reviewedBy: string | null;
   reviewNote: string | null;
-  source: 'user' | 'seed' | 'auto';
+  source: 'user' | 'seed' | 'auto' | 'official';
 }
 
 export type PublicReport = Omit<Report, 'deviceId' | 'photoHashes' | 'reporterLat' | 'reporterLng'>;

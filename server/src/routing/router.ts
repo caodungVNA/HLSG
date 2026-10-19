@@ -37,7 +37,13 @@ export interface PlannedRoute {
   crowd: { othersOnRoute: number; loadIndex: number; peakUsers: number };
   passesClosure: boolean;
   label: string;
+  /** what makes this option different: fastest, least traffic, main roads, shortest, or another alternative */
+  kind: RouteKind;
+  /** the route split into stretches coloured by traffic: live GPS where measured, else the usual pattern for this hour */
+  traffic: { p: [number, number][]; l: 0 | 1 | 2; live: boolean }[];
 }
+
+export type RouteKind = 'fastest' | 'least_traffic' | 'main_roads' | 'shortest' | 'alternative';
 
 export interface PlanResult {
   routes: PlannedRoute[];
@@ -63,19 +69,30 @@ interface CostCtx {
   profile: RouteProfile;
   live: boolean;
   extra?: Map<number, number>;
+  /** variant shaping: avoid usual/live congestion, prefer main roads, or minimise distance */
+  mode?: 'least_traffic' | 'main_roads' | 'shortest';
 }
 
 function makeEdgeCost(ctx: CostCtx) {
   const { g, t, profile, live, extra } = ctx;
+  const now = Date.now();
   const usesObs = profile === 'car' || profile === 'motorbike';
   return (seg: number, dir: number): number => {
     if (!segAllowed(g, seg, profile) || !dirAllowed(g, seg, dir, profile)) return Infinity;
+    if (ctx.mode === 'shortest') return g.segLen[seg] * (extra?.get(seg) ?? 1);
     let speed = baseSpeedKmh(g, seg, profile);
     if (live && usesObs) {
       const obs = t.obsSpeed[seg];
+      // Live GPS when someone is driving there now; otherwise the speed usually seen at this hour.
       if (obs > 0) speed = Math.min(speed, Math.max(3, obs * 1.1));
+      else speed = Math.max(3, t.expectedSpeed(g, seg, speed, now).speed);
     }
     let time = g.segLen[seg] / (speed / 3.6);
+    if (ctx.mode === 'least_traffic' && live && usesObs) {
+      const { level } = t.levelOf(g, seg, now);
+      time *= level === 2 ? 2.2 : level === 1 ? 1.45 : 1;
+    }
+    if (ctx.mode === 'main_roads' && g.segClass[seg] > 9) time *= 1.9; // below tertiary: lanes and alleys
     if (live) {
       time *= t.penalty[seg] || 1;
       if (usesObs) time *= t.crowdMultiplier(seg);
@@ -325,27 +342,36 @@ export function planRoutes(g: Graph, t: TrafficState, from: LatLng, to: LatLng, 
   const live = opts.avoidHazards !== false;
   const baseCtx: CostCtx = { g, t, profile, live };
   const freeCtx: CostCtx = { g, t, profile, live: false };
-  const wanted = Math.max(1, Math.min(4, opts.alternatives ?? 3));
+  const wanted = Math.max(1, Math.min(5, opts.alternatives ?? 4));
 
   const best = search(g, baseCtx, s1, s2);
   if (!best) throw new RouteError('NO_ROUTE', MSG.noRoute);
 
-  const found: RawPath[] = [best];
+  const found: { p: RawPath; kind: RouteKind }[] = [{ p: best, kind: 'fastest' }];
   const bestEval = evaluate(g, baseCtx, best, s1, s2);
-  // Penalty method for alternatives: inflate the cost of already-used segments and search again.
+  const distinct = (alt: RawPath, maxOverlap: number) => {
+    const altSegs = pathSegs(alt, s1, s2);
+    return !found.some((f) => overlap(g, pathSegs(f.p, s1, s2), altSegs) > maxOverlap);
+  };
+  const acceptable = (alt: RawPath, slack: number) => evaluate(g, baseCtx, alt, s1, s2).duration <= bestEval.duration * slack + 180;
+  // Purpose-built options first (each must really differ from what we have), then penalty-method alternatives.
+  if (!best.direct) {
+    for (const mode of ['least_traffic', 'main_roads', 'shortest'] as const) {
+      if (found.length >= wanted) break;
+      const alt = search(g, { ...baseCtx, mode }, s1, s2);
+      if (alt && !alt.direct && distinct(alt, 0.85) && acceptable(alt, mode === 'shortest' ? 1.5 : 1.45)) found.push({ p: alt, kind: mode });
+    }
+  }
   const extra = new Map<number, number>();
   for (let attempt = 0; attempt < wanted * 2 && found.length < wanted && !best.direct; attempt++) {
-    for (const p of found) for (const s of p.segs) extra.set(s, (extra.get(s) ?? 1) * 1.45);
+    for (const f of found) for (const s of f.p.segs) extra.set(s, (extra.get(s) ?? 1) * 1.45);
     const alt = search(g, { ...baseCtx, extra }, s1, s2);
     if (!alt || alt.direct) break;
-    const altSegs = pathSegs(alt, s1, s2);
-    if (found.some((f) => overlap(g, pathSegs(f, s1, s2), altSegs) > 0.72)) continue;
-    const ev = evaluate(g, baseCtx, alt, s1, s2);
-    if (ev.duration > bestEval.duration * 1.6 + 120) continue;
-    found.push(alt);
+    if (!distinct(alt, 0.72) || !acceptable(alt, 1.6)) continue;
+    found.push({ p: alt, kind: 'alternative' });
   }
 
-  const routes: PlannedRoute[] = found.map((p) => {
+  const routes: PlannedRoute[] = found.map(({ p, kind }) => {
     const ev = evaluate(g, baseCtx, p, s1, s2);
     const free = evaluate(g, freeCtx, p, s1, s2);
     const legs = buildLegs(g, baseCtx, p, s1, s2);
@@ -376,6 +402,21 @@ export function planRoutes(g: Graph, t: TrafficState, from: LatLng, to: LatLng, 
       if ((t.penalty[s] || 1) >= 1000) passesClosure = true;
       for (const id of t.hazards.get(s) ?? []) hazardIds.add(id);
     }
+    // Traffic colours along the route, merged into runs of the same level.
+    const traffic: PlannedRoute['traffic'] = [];
+    const now = Date.now();
+    for (const sg of segs) {
+      const { level, live: isLive } = t.levelOf(g, sg, now);
+      const pts = segPoints(g, sg) as [number, number][];
+      const last = traffic[traffic.length - 1];
+      const tail = last?.p[last.p.length - 1];
+      const same = (x?: [number, number], y?: [number, number]) => !!x && !!y && x[0] === y[0] && x[1] === y[1];
+      // Segments are stored A->B; the route may drive them B->A, so orient each one to continue the run.
+      const oriented = tail && same(tail, pts[pts.length - 1]) ? [...pts].reverse() : pts;
+      if (last && last.l === level && last.live === isLive && same(tail, oriented[0])) last.p.push(...oriented.slice(1));
+      else traffic.push({ p: [...oriented], l: level, live: isLive });
+    }
+    for (const run of traffic) run.p = run.p.map(([a, b]) => [Math.round(a * 1e5) / 1e5, Math.round(b * 1e5) / 1e5]);
     const id = crypto.randomBytes(9).toString('base64url');
     remember(id, segKeys, g.version);
     return {
@@ -389,20 +430,30 @@ export function planRoutes(g: Graph, t: TrafficState, from: LatLng, to: LatLng, 
       crowd: { othersOnRoute, loadIndex: Math.round((weighted / Math.max(1, total)) * 100) / 100, peakUsers: peak },
       passesClosure,
       label: '',
+      kind,
+      traffic,
     };
   });
 
   // Sort by live duration; closures always last.
   routes.sort((a, b) => Number(a.passesClosure) - Number(b.passesClosure) || a.duration - b.duration);
   const fastest = routes[0].duration;
+  const KIND_LABEL: Record<RouteKind, [string, string]> = {
+    fastest: ['Nhanh nhất', 'Fastest'],
+    least_traffic: ['Ít kẹt xe nhất', 'Least traffic'],
+    main_roads: ['Đường lớn, dễ đi', 'Main roads'],
+    shortest: ['Ngắn nhất', 'Shortest'],
+    alternative: ['Tuyến khác', 'Alternative'],
+  };
+  const shortestDist = Math.min(...routes.map((r) => r.distance));
   routes.forEach((r, i) => {
     const via = r.steps.filter((s) => s.name).sort((a, b) => b.distance - a.distance)[0]?.name;
-    const extraMin = Math.max(0, Math.round((r.duration - fastest) / 60));
     const viaTxt = via ? tr(lang, ' · qua ', ' · via ') + via : '';
-    r.label =
-      i === 0
-        ? tr(lang, 'Nhanh nhất', 'Fastest') + viaTxt
-        : tr(lang, `Phương án ${i + 1}`, `Option ${i + 1}`) + viaTxt + ` (+${extraMin} ${tr(lang, 'phút', 'min')})`;
+    // After sorting, the quickest option is first whatever search produced it.
+    if (i === 0) r.kind = 'fastest';
+    else if (r.kind === 'fastest') r.kind = 'alternative';
+    if (r.kind !== 'shortest' && r.distance === shortestDist && i > 0) r.kind = 'shortest';
+    r.label = tr(lang, ...KIND_LABEL[r.kind]) + viaTxt;
   });
 
   // Load-balancing recommendation: softmax over routes within 15% of the fastest.

@@ -297,6 +297,14 @@ jobs:
           osmium tags-filter --overwrite osm/hcm.osm.pbf w/highway -o osm/hw.osm.pbf
           osmium add-locations-to-ways --overwrite osm/hw.osm.pbf -f opl,add_metadata=false -o osm/hw.opl
           (cd server && npm run -s graph:seed -- ../osm/hw.opl graph-seed)
+          # Offline place search: schools, hospitals, markets, stations, parks, offices, neighbourhoods...
+          osmium tags-filter --overwrite osm/hcm.osm.pbf nwr/amenity nwr/tourism nwr/historic \
+            nwr/leisure=park,stadium,sports_centre,water_park nwr/shop=mall,supermarket,department_store,marketplace \
+            nwr/office=government nwr/public_transport=station nwr/railway=station,halt nwr/aeroway=aerodrome,terminal \
+            nwr/building=university,school,hospital,college,church,temple nwr/place=suburb,quarter,neighbourhood,village,town \
+            -o osm/poi.osm.pbf
+          osmium export --overwrite osm/poi.osm.pbf -f geojsonseq -o osm/poi.geojsonseq
+          (cd server && npm run -s places -- ../osm/poi.geojsonseq graph-seed)
           du -sh server/graph-seed
       - name: Assemble bundle
         run: |

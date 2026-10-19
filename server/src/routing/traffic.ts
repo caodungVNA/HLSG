@@ -68,6 +68,29 @@ export function flowLevel(speed: number, freeFlow: number, typical: number): Flo
   return 0;
 }
 
+/**
+ * Typical Ho Chi Minh City congestion by road class and time, used until enough real GPS history exists for a road.
+ * Returns the share of free-flow speed one can usually expect (1 = free flow). Weekday peaks 7–9 h and 16:30–19 h hit
+ * the arterials hardest; weekends peak lighter in the late afternoon and evening.
+ */
+export function typicalFactor(hwClass: number, how: number): number {
+  const day = Math.floor(how / 24); // 0 = Monday
+  const h = how % 24;
+  const weekend = day >= 5;
+  // HW_CLASSES order: motorway, motorway_link, trunk, trunk_link, primary, primary_link, secondary, secondary_link, tertiary, tertiary_link, …
+  const arterial = hwClass >= 2 && hwClass <= 7; // trunk … secondary
+  const collector = hwClass === 8 || hwClass === 9; // tertiary
+  const weight = arterial ? 1 : collector ? 0.7 : hwClass <= 1 ? 0.6 : 0.35;
+  let load: number; // 0 = empty roads, 1 = worst usual peak
+  if (weekend) load = h >= 16 && h < 21 ? 0.55 : h >= 9 && h < 16 ? 0.35 : h >= 6 && h < 9 ? 0.25 : 0.05;
+  else if ((h >= 7 && h < 9) || (h >= 17 && h < 19)) load = 1;
+  else if (h === 16 || h === 19 || h === 6 || h === 9) load = 0.65;
+  else if (h >= 10 && h < 16) load = 0.35;
+  else if (h >= 20 && h < 22) load = 0.3;
+  else load = 0.05;
+  return Math.max(0.3, 1 - 0.62 * load * weight);
+}
+
 const BASELINE_MIN_SAMPLES = 5;
 const round5 = (x: number) => Math.round(x * 1e5) / 1e5;
 
@@ -161,6 +184,54 @@ export class TrafficState {
       for (const [h, s, c] of rows) if (h >= 0 && h < 168) ((b.s[h] = s), (b.c[h] = c));
       this.baseline.set(k, b);
     }
+  }
+
+  /**
+   * Expected speed on a segment at a given time (km/h) when nobody is measuring it right now:
+   * learned history for that road and hour if available, otherwise the typical city pattern.
+   */
+  expectedSpeed(g: Graph, seg: number, free: number, ts = Date.now()): { speed: number; learned: boolean } {
+    const learned = this.typicalSpeed(g.segKey[seg], ts);
+    if (learned !== null) return { speed: Math.min(free, learned), learned: true };
+    return { speed: free * typicalFactor(g.segClass[seg], hourOfWeek(ts)), learned: false };
+  }
+
+  /**
+   * Colour of a segment right now: live GPS if fresh (`live`), else the expected pattern for this hour (`predicted`).
+   */
+  levelOf(g: Graph, seg: number, ts = Date.now()): { level: FlowLevel; live: boolean } {
+    const free = baseSpeedKmh(g, seg, 'motorbike') || baseSpeedKmh(g, seg, 'car') || 25;
+    const obs = this.obsSpeed[seg];
+    if (obs > 0) {
+      const typical = this.typicalSpeed(g.segKey[seg], ts) ?? free * 0.75;
+      return { level: flowLevel(obs, free, typical), live: true };
+    }
+    const exp = this.expectedSpeed(g, seg, free, ts).speed / free;
+    return { level: exp < 0.5 ? 2 : exp < 0.75 ? 1 : 0, live: false };
+  }
+
+  /**
+   * Main roads in a box that are usually busy at this hour (yellow / red), for when no live data covers them.
+   * Only trunk/primary/secondary roads, so the payload stays small.
+   */
+  predictedSegments(bbox: { s: number; w: number; n: number; e: number }, limit = 4000): FlowSegment[] {
+    const g = this.graph;
+    if (!g) return [];
+    const out: FlowSegment[] = [];
+    const now = Date.now();
+    for (let seg = 0; seg < g.segCount && out.length < limit; seg++) {
+      const c = g.segClass[seg];
+      if (c < 2 || c > 7 || this.obsSpeed[seg] > 0) continue;
+      const a = g.segA[seg];
+      const la = g.lat[a];
+      const lo = g.lng[a];
+      if (la < bbox.s || la > bbox.n || lo < bbox.w || lo > bbox.e) continue;
+      const { level } = this.levelOf(g, seg, now);
+      if (level === 0) continue;
+      const free = baseSpeedKmh(g, seg, 'motorbike') || 25;
+      out.push({ k: g.segKey[seg], l: level, v: 0, n: Math.round(this.expectedSpeed(g, seg, free, now).speed), p: segPoints(g, seg).map(([x, y]) => [round5(x), round5(y)] as [number, number]) });
+    }
+    return out;
   }
 
   /**

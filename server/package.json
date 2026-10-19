@@ -19,7 +19,8 @@
     "eval:ai": "tsx eval/run.ts",
     "eval:export": "tsx eval/export.ts",
     "eval:fetch": "node eval/fetch-commons.mjs",
-    "graph:seed": "tsx src/cli/graph-seed.ts"
+    "graph:seed": "tsx src/cli/graph-seed.ts",
+    "places": "tsx src/cli/places.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.135.0",

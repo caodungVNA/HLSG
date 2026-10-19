@@ -11,6 +11,8 @@ import { parseBbox } from './geo.js';
 import { expireDue, reconsiderPending } from './moderation/pipeline.js';
 import { setupRealtime } from './realtime.js';
 import { graphStore } from './routing/store.js';
+import { loadPlaces } from './search.js';
+import { syncOfficialFeed } from './official.js';
 import { traffic } from './routing/traffic.js';
 import { securityHeaders } from './security.js';
 import { initStore, store } from './store/index.js';
@@ -92,6 +94,16 @@ async function main() {
   }
   setInterval(() => void saveBaseline(), 10 * 60_000).unref();
 
+  // Official road works (when OFFICIAL_FEED_URL is configured): on start and every 30 minutes.
+  if (config.officialFeedUrl) {
+    const sync = () =>
+      syncOfficialFeed()
+        .then((n) => console.log(`[official] ${n} item(s) from the official feed`))
+        .catch((err) => console.warn('[official]', (err as Error).message));
+    setTimeout(sync, 5000).unref();
+    setInterval(sync, 30 * 60_000).unref();
+  }
+
   let sweeping = false;
   setInterval(async () => {
     if (sweeping) return;
@@ -122,6 +134,7 @@ async function main() {
 
   server.listen(config.port, config.host, () => {
     console.log(`TrackerRT server on http://${config.host}:${config.port}  (AI review: ${aiConfigured() ? 'on' : 'off - reports go to moderators'})`);
+    setTimeout(loadPlaces, 500).unref(); // offline search index (first query must not wait for it)
     const pre = parseBbox(config.preloadBbox);
     if (pre && process.env.NODE_ENV !== 'test') {
       graphStore

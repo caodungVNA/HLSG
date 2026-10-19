@@ -16,7 +16,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import zlib from 'node:zlib';
 import { config } from '../config.js';
-import { boxTouchesRegion, REGION } from '../region.js';
+import { boxTouchesRegion, inRegion, REGION } from '../region.js';
 import { accessFromTags, HW_INDEX, MAJOR_MAX_HW, onewayFromTags, parseMaxspeed, type WayRec } from '../routing/graph.js';
 import { tileKey } from '../routing/store.js';
 
@@ -79,10 +79,19 @@ async function build(input: string, outDir: string) {
   const tiles = new Map<string, WayRec[]>();
   const rl = readline.createInterface({ input: fs.createReadStream(input), crlfDelay: Infinity });
   let ways = 0;
+  // Street names for search: one point per name per ~2 km cell, inside the city.
+  const streets = new Map<string, [string, string, string, number, number, string]>();
   for await (const line of rl) {
     const w = parseOplWay(line);
     if (!w) continue;
     ways++;
+    if (w.name && w.hw <= HW_INDEX.get('living_street')!) {
+      const mid = Math.floor(w.coords.length / 4) * 2;
+      const lat = w.coords[mid];
+      const lng = w.coords[mid + 1];
+      const key = `${w.name.toLowerCase()}|${Math.floor(lat / 0.02)}|${Math.floor(lng / 0.02)}`;
+      if (!streets.has(key) && inRegion(lat, lng)) streets.set(key, [w.name, '', 'street', Math.round(lat * 1e5) / 1e5, Math.round(lng * 1e5) / 1e5, 'Đường']);
+    }
     for (const k of tilesOfWay(w, deg)) {
       let list = tiles.get(k);
       if (!list) tiles.set(k, (list = []));
@@ -108,6 +117,8 @@ async function build(input: string, outDir: string) {
     fs.writeFileSync(path.join(outDir, `tile_${k}_${deg}.json.gz`), gz);
     bytes += gz.length;
   }
+  fs.writeFileSync(path.join(outDir, 'streets.json.gz'), zlib.gzipSync(JSON.stringify([...streets.values()]), { level: 9 }));
+  console.log(`[graph-seed] ${streets.size} street name points for search`);
   // `cover`: tiles inside it that have no file are genuinely empty (sea, forest) – the server never asks Overpass for them.
   fs.writeFileSync(path.join(outDir, 'SEED.json'), JSON.stringify({ builtAt: new Date().toISOString(), ways, tiles: tiles.size, deg, cover }));
   console.log(`[graph-seed] ${ways} routable ways -> ${tiles.size} tiles (${majorOnly} outside the city: main roads only), ${(bytes / 1024 / 1024).toFixed(1)} MB gzip in ${outDir}`);

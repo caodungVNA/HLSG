@@ -197,3 +197,30 @@ test('baseline learning: "normal for this hour" appears after enough samples and
   t2.importBaseline(JSON.parse(JSON.stringify(t.exportBaseline())));
   assert.equal(Math.round(t2.typicalSpeed('w1:1', ts)!), 28);
 });
+
+test('rush-hour pattern: arterials slow down at 8:00 and 17:30 on weekdays, roads are free at night', async () => {
+  const { typicalFactor } = await import('../src/routing/traffic.ts');
+  const PRIMARY = 4;
+  const RESIDENTIAL = 11;
+  const mon = (h: number) => h; // Monday hour-of-week
+  assert.ok(typicalFactor(PRIMARY, mon(8)) < 0.5, 'Monday 8:00 on a primary road is congested');
+  assert.ok(typicalFactor(PRIMARY, mon(17)) < 0.5);
+  assert.equal(typicalFactor(PRIMARY, mon(3)), 1 - 0.62 * 0.05);
+  assert.ok(typicalFactor(RESIDENTIAL, mon(8)) > typicalFactor(PRIMARY, mon(8)), 'side streets suffer less');
+  assert.ok(typicalFactor(PRIMARY, 6 * 24 + 8) > typicalFactor(PRIMARY, mon(8)), 'Sunday morning is lighter than Monday morning');
+});
+
+test('options are labelled by purpose and carry traffic colours along the whole route', () => {
+  const g = buildGraph(gridWays(8, { primaryRow: 3 }));
+  const t = new TrafficState();
+  t.attach(g);
+  const res = planRoutes(g, t, P(0, 0), P(7, 7), { profile: 'motorbike', alternatives: 5, random: () => 0, lang: 'vi' });
+  assert.ok(res.routes.length >= 2);
+  assert.equal(res.routes[0].kind, 'fastest');
+  assert.match(res.routes[0].label, /^Nhanh nhất/);
+  for (const r of res.routes) {
+    assert.ok(['fastest', 'least_traffic', 'main_roads', 'shortest', 'alternative'].includes(r.kind));
+    assert.ok(r.traffic.length >= 1 && r.traffic.every((run) => run.p.length >= 2 && [0, 1, 2].includes(run.l)));
+    assert.ok(r.traffic.every((run) => run.live === false), 'no GPS in this test: colours are the hourly pattern, flagged as not live');
+  }
+});

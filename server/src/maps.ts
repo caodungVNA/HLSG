@@ -1,5 +1,6 @@
 import { config } from './config.js';
 import { REGION } from './region.js';
+import { searchPlaces } from './search.js';
 
 export interface TileProvider {
   id: string;
@@ -316,6 +317,10 @@ async function nominatimSearch(q: string, lat?: number, lng?: number): Promise<P
 export async function geocode(q: string, lat?: number, lng?: number): Promise<Place[]> {
   const key = `${q.toLowerCase()}|${lat?.toFixed(2)}|${lng?.toFixed(2)}`;
   return cached(key, async () => {
+    // 1) Offline index of the city (abbreviations, acronyms, no diacritics needed; instant, no rate limits).
+    const local = searchPlaces(q, lat !== undefined && lng !== undefined ? { lat, lng } : undefined);
+    if (local.length >= 3) return local;
+    // 2) Online providers fill in (house numbers, brand-new places).
     const chain: (() => Promise<Place[]>)[] = [];
     if (config.goongApiKey) chain.push(() => goongSearch(q, lat, lng));
     if (config.mapboxToken) chain.push(() => mapboxSearch(q, lat, lng));
@@ -324,12 +329,16 @@ export async function geocode(q: string, lat?: number, lng?: number): Promise<Pl
     for (const fn of chain) {
       try {
         const r = await fn();
-        if (r.length) return r;
+        if (r.length) {
+          const merged = [...local];
+          for (const p of r) if (!merged.some((m) => Math.abs(m.lat - p.lat) < 0.0008 && Math.abs(m.lng - p.lng) < 0.0008)) merged.push(p);
+          return merged.slice(0, 8);
+        }
       } catch (err) {
         console.warn('[geocode]', (err as Error).message);
       }
     }
-    return [];
+    return local;
   });
 }
 
