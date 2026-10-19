@@ -74,7 +74,7 @@ class S {
     'system': {'vi': 'Theo hệ thống', 'en': 'System'},
     'light': {'vi': 'Sáng', 'en': 'Light'},
     'dark': {'vi': 'Tối', 'en': 'Dark'},
-    'language': {'vi': 'Ngôn ngữ', 'en': 'Language'},
+    'language': {'vi': 'Language', 'en': 'Language'},
     'glass': {'vi': 'Độ trong của kính', 'en': 'Glass transparency'},
     'glassClear': {'vi': 'Trong suốt', 'en': 'Clear'},
     'glassFrosted': {'vi': 'Mờ đục', 'en': 'Frosted'},
@@ -91,7 +91,6 @@ class S {
       'vi': 'Thêm GOOGLE_MAPS_KEY hoặc TOMTOM_API_KEY trên máy chủ để bật lớp giao thông trực tiếp của Google / TomTom.',
       'en': 'Set GOOGLE_MAPS_KEY or TOMTOM_API_KEY on the server to add Google / TomTom live traffic.'
     },
-    'openWaze': {'vi': 'Mở bản đồ Waze Live Map', 'en': 'Open Waze Live Map'},
     'flowGreen': {'vi': 'Thông thoáng', 'en': 'Flowing'},
     'flowYellow': {'vi': 'Đông hơn bình thường', 'en': 'Busier than usual'},
     'flowRed': {'vi': 'Kẹt xe', 'en': 'Congested'},

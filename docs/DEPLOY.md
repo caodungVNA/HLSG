@@ -10,7 +10,7 @@ cp .env.example .env
 #   DOMAIN=map.example.com
 #   MONGODB_URI=...                    (bỏ trống = SQLite trong volume)
 #   SECRET_KEY=<openssl rand -hex 32>
-#   ANTHROPIC_API_KEY=sk-ant-...         (bật AI duyệt; bỏ trống => mọi báo cáo chờ moderator)
+#   AI_API_KEY=...                       (Google Gemini miễn phí – bật AI duyệt; bỏ trống => mọi báo cáo chờ moderator)
 #   USER_AGENT=TrackerRT/1.0 (contact: you@example.com)
 docker compose --profile https up -d --build
 ```
@@ -34,11 +34,12 @@ docker compose --profile https --profile overpass up -d
 
 ### Bản đồ nền
 
-- Mặc định (không cần khoá): OpenStreetMap, OSM tối, OSM Humanitarian, Esri. Lưu lượng lớn → đặt `OSM_TILE_URL`
-  về tile server/CDN của bạn (chính sách sử dụng tile OSM công cộng có giới hạn).
+- Mặc định (không cần khoá): OpenStreetMap (nền sáng), **Esri Dark Gray** (nền tối), OSM Humanitarian, Esri Street Map và
+  **ảnh vệ tinh Esri World Imagery** (kèm nhãn đường). Lưu lượng lớn → đặt `OSM_TILE_URL` về tile server/CDN của bạn
+  (chính sách sử dụng tile OSM công cộng có giới hạn).
 - Có khoá thì tự hiện thêm trong menu *Lớp bản đồ*: `MAPBOX_TOKEN`, `GOOGLE_MAPS_KEY` (Map Tiles API – server tự tạo
   session và làm mới), `GOONG_TILE_URL`/`GOONG_API_KEY`, `MAP4D_TILE_URL`/`MAP4D_KEY`.
-- Tìm kiếm địa điểm thử lần lượt Goong → Mapbox → Google → Nominatim.
+- Tìm kiếm địa điểm: chỉ mục offline trên server trước (địa điểm + tên đường OSM), sau đó Goong → Mapbox → Google → Nominatim.
 
 ### Nhóm kiểm duyệt: 1 owner + tối đa 4 moderator (ngoài AI)
 
@@ -90,7 +91,10 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
    - **Tài nguyên**: CPU **0.5 core**, RAM **1 GB** (đo thực tế: rảnh ~0% CPU / ~70 MB; đang chỉ đường ~170 MB, mỗi lộ trình
      ~8 ms). Gói còn trống thì có thể chọn 1 core cho lúc đông người. Tối thiểu chạy được: 0.25 core / 512 MB kèm
      `NODE_OPTIONS=--max-old-space-size=320` và `MAX_LOADED_TILES=30`.
-   - Mỗi lần push lên `main`, CI cập nhật nhánh `deploy`. Bấm *Deploy lại* (hoặc bật auto-deploy) trên MatBao để lấy bản mới.
+   - Mỗi lần push lên `main`, CI cập nhật nhánh `deploy`; Vibe Host **tự deploy** khi nhánh `deploy` thay đổi.
+   - GitHub Actions hết phút / bị khoá billing: build trên máy (`server`, `web`, `flutter build web`) rồi commit bản build
+     vào nhánh `deploy` (giữ nguyên `graph-seed/` và `node_modules/`) – Vibe Host vẫn tự deploy như thường.
+   - **Không** bấm *Compare & pull request* cho nhánh `deploy`: nhánh này chỉ chứa bản build, không bao giờ merge vào `main`.
    - Không cần build gì: file `trackerrt-server-bundle.tar.gz` trong GitHub Release cũng chính là bản này.
 3. **Biến môi trường** của website:
 
@@ -99,8 +103,8 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
    | `MONGODB_URI` | `mongodb://<user>:<password>@vays-db-dbeaf7fa-mongodb-27017:27017/trackerrt?authSource=admin` |
    | `MONGODB_DB` | `trackerrt` |
    | `SECRET_KEY` | kết quả `openssl rand -hex 32` (lưu lại, mất key = mọi moderator phải đặt lại 2FA) |
-   | `ANTHROPIC_API_KEY` | khoá Claude (tuỳ chọn – bật AI duyệt) |
-   | `DATA_DIR` | thư mục có **ổ lưu trữ bền** (persistent volume) cho ảnh báo cáo + cache đồ thị đường, ví dụ `/data` |
+   | `ANTHROPIC_API_KEY` | (tuỳ chọn, trả phí) khoá Claude – chỉ dùng khi không đặt `AI_API_KEY` |
+   | `DATA_DIR` | thư mục có **ổ lưu trữ bền** (persistent volume) cho ảnh, cache đồ thị đường, `traffic-baseline.json`; trên Vibe Host là `/srv/trackerrt` |
    | `USER_AGENT` | `TrackerRT/1.0 (contact: <email của bạn>)` |
    | `OWNER_USERNAME` | tên đăng nhập của owner |
    | `OWNER_PASSWORD_HASH` | dòng `scrypt:32768:8:1:...` từ `npm run admin -- hash` (**chỉ bản băm**, không bao giờ dán mật khẩu; dạng dấu `:` để trang quản trị không “ăn” ký tự `$`) |
@@ -108,7 +112,9 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
    | `AI_API_KEY` | **AI miễn phí**: key Google Gemini lấy ở https://aistudio.google.com/apikey (đánh dấu bí mật). Có biến này thì server dùng Gemini thay cho Anthropic |
    | `ANTHROPIC_MODEL` / `ANTHROPIC_VERIFIER_MODEL` | (nếu dùng Claude trả phí) `claude-haiku-5-5` cho lượt duyệt, `claude-sonnet-5-5` cho lượt kiểm chứng |
    | `GOOGLE_MAPS_KEY` | (tuỳ chọn) Google Map Tiles API: bản đồ + ảnh vệ tinh Google + lớp giao thông trực tiếp |
-   | `TOMTOM_API_KEY` | (tuỳ chọn) lớp giao thông trực tiếp TomTom (có gói miễn phí) |
+   | `TOMTOM_API_KEY` | (tuỳ chọn) giao thông trực tiếp TomTom: lớp phủ trên bản đồ + tốc độ thực dọc tuyến khi chỉ đường (gói miễn phí 2.500 lượt/ngày) |
+   | `TOMTOM_DAILY_LIMIT` | số lượt TomTom tối đa mỗi ngày cho tốc độ dọc tuyến (mặc định `2000`) |
+   | `OFFICIAL_FEED_URL` | (tuỳ chọn) GeoJSON thông báo chính thức (thi công, cấm đường…) – tự nhập thành cảnh báo nguồn *chính thức* |
 
    Dữ liệu đường của toàn thành phố đã được đóng gói sẵn trong nhánh `deploy` (CI build từ bản OSM Geofabrik mỗi lần
    push), nên chỉ đường chạy ngay, không phụ thuộc máy chủ Overpass công cộng.
@@ -116,8 +122,7 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
    **Màu giao thông** (xanh / vàng / đỏ) được tính từ GPS ẩn danh của người dùng TrackerRT: đỏ = kẹt (< 8 km/h hoặc
    < 40 % tốc độ thông thoáng), vàng = chậm hơn mức bình thường *của chính đoạn đường đó trong khung giờ này* (máy chủ
    tự học theo từng giờ trong tuần, lưu ở `traffic-baseline.json`), xanh = thông thoáng. Google / TomTom (khi có key)
-   hiển thị thêm giao thông trực tiếp của họ. Waze không có API công khai (chỉ cấp cho đối tác *Waze for Cities*), nên
-   app mở bản đồ Waze Live Map chính thức.
+   hiển thị thêm giao thông trực tiếp của họ (Waze không có API công khai nên không được dùng).
 
    Mật khẩu có ký tự đặc biệt phải URL-encode (`@` → `%40`, `:` → `%3A`, `/` → `%2F`).
 4. **Tên miền**: Vibe Host cấp sẵn `https://trackerrt.n2.tinhgon.xyz` (HTTPS). Muốn dùng tên miền riêng thì gắn vào website và bật **SSL/HTTPS** của MatBao (Let's Encrypt). Nếu proxy của MatBao không gửi
@@ -157,6 +162,7 @@ location / {
 - Client chỉ nhận sự kiện của **vùng đang xem** (ô ~11 km) → ít băng thông; moderator nhận toàn bộ.
 - Lưới an toàn: client đồng bộ lại toàn bộ cảnh báo mỗi 60 s và khi mở lại tab/app.
 - Đo thực tế trên máy dev: cảnh báo đến client 21 ms sau khi duyệt; A\* nội thành TP.HCM ~15–20 ms/tuyến (3 phương án).
+- Đo trên production: ĐH KHTN → Vũng Tàu bằng ô tô 98 km (4 phương án), xe máy 114 km (3 phương án, tránh cao tốc).
 
 ## 4. Chạy nhiều instance
 

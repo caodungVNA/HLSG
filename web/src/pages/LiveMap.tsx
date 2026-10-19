@@ -4,6 +4,7 @@ import {
   IconChat,
   IconLayers,
   IconLocate,
+  IconLanguage,
   IconMenu,
   IconMoon,
   IconPen,
@@ -23,7 +24,7 @@ import { ReportDetail } from '../components/ReportDetail';
 import { ReportForm } from '../components/ReportForm';
 import { SearchBox } from '../components/SearchBox';
 import { Brand, SiteFooter } from '../components/TopBar';
-import { SettingsSheet } from '../components/Settings';
+import { LanguageSheet, LANGUAGES, SettingsSheet } from '../components/Settings';
 import { Segmented, Sheet, Spinner, useMediaQuery, useToast } from '../components/ui';
 import { api, ApiError, type LatLng, type PlanResult, type Profile, type Report, type TrafficOverlay } from '../lib/api';
 import { useApp } from '../lib/app';
@@ -53,7 +54,6 @@ export default function LiveMap() {
   const [panelHidden, setPanelHidden] = useState(false);
   // Full-width slots under the search rows where suggestions appear (instead of narrow popups over the panel).
   const [searchHost, setSearchHost] = useState<HTMLDivElement | null>(null);
-  const [wazeOpen, setWazeOpen] = useState(false);
   // Live traffic layers (TomTom / Google) are ON by default; we remember only the ones a user switched off.
   const [overlaysOff, setOverlaysOff] = useState<string[]>(() => {
     try {
@@ -435,10 +435,6 @@ export default function LiveMap() {
               onShowFlow={setShowHeat}
               overlayIds={overlayIds}
               onOverlay={toggleOverlay}
-              onWaze={() => {
-                setLayersOpen(false);
-                setWazeOpen(true);
-              }}
             />
           )}
           <button className={`fab ${follow ? 'is-on' : ''}`} onClick={locate} aria-label={t('locate')} title={t('locate')}>
@@ -460,7 +456,6 @@ export default function LiveMap() {
 
       {(showHeat || overlays.length > 0) && <TrafficLegend live={flow.length} predicted={predicted.length} />}
       {mode !== 'navigate' && <SiteFooter />}
-      {wazeOpen && <WazeSheet center={mapRef.current?.getCenter() ?? config.defaultCenter} onClose={() => setWazeOpen(false)} />}
 
       {geoError && mode === 'navigate' && <div className="banner banner--warn">{t('geoDenied')}</div>}
 
@@ -690,10 +685,11 @@ function TrafficBar({ runs }: { runs: NonNullable<PlanResult['routes'][number]['
 
 /** One menu for everything that is not the map: contribute, my reports, feedback, language, theme, settings. */
 function AppMenu({ onMine, onFeedback }: { onMine: () => void; onFeedback: () => void }) {
-  const { t, lang, setLang } = useI18n();
+  const { t, lang } = useI18n();
   const { theme, setTheme } = useApp();
   const [open, setOpen] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
   const [pos, setPos] = useState<{ top?: number; bottom?: number; right: number }>({ right: 12 });
   const btn = useRef<HTMLButtonElement>(null);
   const connected = useConnectionState(getSocket());
@@ -728,8 +724,9 @@ function AppMenu({ onMine, onFeedback }: { onMine: () => void; onFeedback: () =>
             <IconChat size={18} /> {t('feedback')}
           </button>
           <hr />
-          <button className="menu__item" role="menuitem" onClick={() => setLang(lang === 'vi' ? 'en' : 'vi')}>
-            🌐 {lang === 'vi' ? 'English' : 'Tiếng Việt'}
+          <button className="menu__item" role="menuitem" onClick={pick(() => setLangOpen(true))}>
+            <IconLanguage size={18} /> Language
+            <small className="menu__aside">{LANGUAGES.find((l) => l.value === lang)?.label}</small>
           </button>
           <button className="menu__item" role="menuitem" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
             {theme === 'dark' ? <IconSun size={18} /> : <IconMoon size={18} />} {theme === 'dark' ? t('themeLight') : t('themeDark')}
@@ -743,6 +740,7 @@ function AppMenu({ onMine, onFeedback }: { onMine: () => void; onFeedback: () =>
         </div>
       )}
       {settings && <SettingsSheet onClose={() => setSettings(false)} />}
+      {langOpen && <LanguageSheet onClose={() => setLangOpen(false)} />}
     </div>
   );
 }
@@ -752,7 +750,6 @@ function LayersPopover(props: {
   onShowFlow: (v: boolean) => void;
   overlayIds: string[];
   onOverlay: (id: string, on: boolean) => void;
-  onWaze: () => void;
 }) {
   const { t } = useI18n();
   const { config, provider, setProviderId, theme } = useApp();
@@ -805,11 +802,6 @@ function LayersPopover(props: {
         </label>
       ))}
       {(config.trafficLayers ?? []).length === 0 && <p className="hint">{t('trafficProvidersHint')}</p>}
-      {config.wazeEmbed && (
-        <button className="btn btn--ghost btn--block" onClick={props.onWaze}>
-          {t('openWaze')}
-        </button>
-      )}
     </div>
   );
 }
@@ -832,20 +824,6 @@ function TrafficLegend({ live, predicted }: { live: number; predicted: number })
       </span>
       {live === 0 && <small>{predicted > 0 ? t('flowPredicted') : t('flowNoData')}</small>}
     </div>
-  );
-}
-
-/** Waze has no public traffic API; its official Live Map embed shows Waze traffic and incidents. */
-function WazeSheet({ center, onClose }: { center: LatLng; onClose: () => void }) {
-  const { t } = useI18n();
-  const src = `https://embed.waze.com/iframe?zoom=14&lat=${center.lat.toFixed(5)}&lon=${center.lng.toFixed(5)}&ct=livemap`;
-  return (
-    <Sheet title={t('wazeTitle')} onClose={onClose} wide>
-      <div className="waze">
-        <iframe title="Waze Live Map" src={src} loading="lazy" referrerPolicy="no-referrer" allow="geolocation" />
-        <p className="hint">{t('wazeHint')}</p>
-      </div>
-    </Sheet>
   );
 }
 

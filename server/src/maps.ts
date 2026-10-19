@@ -127,7 +127,7 @@ export async function tileProviders(): Promise<TileProvider[]> {
     {
       // Natively dark tiles from Esri's global CDN: no client-side colour filter, so panning stays smooth.
       id: 'esri-dark',
-      name: 'Esri Dark Gray (tối)',
+      name: 'Esri Dark Gray',
       url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
       attribution: 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors',
       maxZoom: 16,

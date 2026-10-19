@@ -59,15 +59,16 @@ class SettingsScreen extends StatelessWidget {
                     onSelectionChanged: (v) => st.themeMode = v.first,
                   ),
                 ]),
-                _section(context, s.t('language'), [
-                  SegmentedButton<String>(
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(value: 'vi', label: Text('Tiếng Việt')),
-                      ButtonSegment(value: 'en', label: Text('English'))
-                    ],
-                    selected: {st.lang},
-                    onSelectionChanged: (v) => st.lang = v.first,
+                _section(context, 'Language', [
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.translate_rounded),
+                    title: const Text('Language'),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(_langName(st.lang), style: TextStyle(color: Theme.of(context).hintColor)),
+                      const Icon(Icons.chevron_right_rounded),
+                    ]),
+                    onTap: () => showLanguagePicker(context),
                   ),
                 ]),
                 _section(context, s.t('voice'), [
@@ -148,4 +149,29 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
       );
+}
+
+String _langName(String code) => code == 'vi' ? 'Tiếng Việt' : 'English';
+
+/// Popup for choosing the interface language.
+Future<void> showLanguagePicker(BuildContext context) {
+  final st = ServicesScope.of(context).settings;
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => SimpleDialog(
+      title: const Row(children: [Icon(Icons.translate_rounded), SizedBox(width: 10), Text('Language')]),
+      children: [
+        for (final (code, name, hint) in const [('vi', 'Tiếng Việt', 'Vietnamese'), ('en', 'English', 'Tiếng Anh')])
+          ListTile(
+            title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: Text(hint),
+            trailing: st.lang == code ? Icon(Icons.check_rounded, color: Theme.of(ctx).colorScheme.primary) : null,
+            onTap: () {
+              st.lang = code;
+              Navigator.pop(ctx);
+            },
+          ),
+      ],
+    ),
+  );
 }

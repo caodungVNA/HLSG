@@ -42,6 +42,16 @@ export const IconPlus = (p: P) => (
     <path d="M12 5v14M5 12h14" />
   </S>
 );
+/** "Translate" glyph (文 + A) for the language picker. */
+export const IconLanguage = (p: P) => (
+  <S {...p}>
+    <path d="M3 5h9M7.5 3v2" />
+    <path d="M10 5c-.9 3.8-3.4 6.8-6.5 8.5" />
+    <path d="M5.5 8.5c1.3 2.2 3.2 3.9 5.5 4.8" />
+    <path d="m12.5 21 4.25-9.5L21 21" />
+    <path d="M14 17.6h5.5" />
+  </S>
+);
 export const IconClose = (p: P) => (
   <S {...p}>
     <path d="M6 6l12 12M18 6 6 18" />

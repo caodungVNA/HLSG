@@ -7,18 +7,22 @@
                                                     ▼
                                    server (Node 24, Express, Socket.IO)
      ┌───────────────┬──────────────────────┬────────────────────────┬───────────────────────────┐
-     │ GraphStore    │ TrafficState (RAM)   │ Moderation pipeline    │ SQLite (node:sqlite, WAL) │
+     │ GraphStore    │ TrafficState (RAM)   │ Moderation pipeline    │ MongoDB / SQLite (WAL)    │
      │ OSM → đồ thị  │ vị trí, tốc độ thực, │ ảnh → AI →    │ reports, votes, devices,  │
      │ nút giao (CSR)│ phiên dẫn đường, BPR │ hợp nhất tín hiệu      │ feedback, audit_log       │
      └──────┬────────┴──────────────────────┴───────────┬────────────┴───────────────────────────┘
             ▼                                           ▼
-   Overpass API (OSM, tự host được)            AI APIs (vision)
+   graph-seed (OSM Geofabrik, đóng gói sẵn)    AI vision: Gemini (miễn phí) / Claude
+   + Overpass (dự phòng, tự host được)          TomTom Traffic (tốc độ thực)
 ```
 
 ## 1. Đồ thị đường
 
-- Tải dữ liệu `highway=*` theo ô 0,05° (~5,5 km) từ Overpass, cache ra đĩa và tự làm mới sau `GRAPH_REFRESH_HOURS`.
-  Ô quá nặng bị server từ chối sẽ được **chia tư đệ quy**.
+- Dữ liệu `highway=*` chia ô 0,05° (~5,5 km). CI dựng sẵn toàn bộ ô từ bản OSM Việt Nam của Geofabrik (osmium) →
+  `graph-seed/` gửi kèm nhánh `deploy`: trong thành phố đủ mọi đường, vùng đệm 0,25° xung quanh chỉ giữ đường chính.
+  Ô thiếu mới tải từ Overpass (ô quá nặng được **chia tư đệ quy**) và tự làm mới sau `GRAPH_REFRESH_HOURS`.
+- **Tuyến xa** (> 20 km): chỉ nạp đủ chi tiết quanh điểm đi/đến (±0,04°), đoạn giữa dùng đường chính → nhanh và ít RAM.
+  Không tìm được đường (vd xe máy không được đi cao tốc) → tự nới rộng vùng tìm 0,25° rồi thử lại.
 - **Nén nút giao**: chỉ nút giao/điểm cuối thành đỉnh, điểm hình dạng nằm trong cạnh → đồ thị nhỏ hơn ~5–10 lần
   (TP.HCM nội thành: 49k nút, 61k cạnh, dựng trong ~180 ms).
 - Lưu dạng mảng định kiểu (CSR) + lưới không gian 0,005° để bắt điểm (snap) vào đoạn đường gần nhất (không chỉ nút).
@@ -41,8 +45,9 @@ thời_gian = độ_dài / min(tốc_độ_loại_đường, tốc_độ_GPS_th�
 
 ## 3. Phương án thay thế & chia tách đám đông
 
-1. Tìm tuyến tốt nhất, sau đó **phạt** (×1,45) các cạnh đã dùng và chạy lại A\* → tuyến khác biệt; loại tuyến trùng >72%
-   hoặc chậm hơn 60% + 2 phút.
+1. Tìm tuyến tốt nhất, rồi chạy thêm các biến thể theo mục đích: **Ít kẹt xe nhất** (phạt nặng đoạn đỏ/vàng), **Đường lớn,
+   dễ đi** (ưu tiên trục chính), **Ngắn nhất** (theo quãng đường), và **phạt** (×1,45) các cạnh đã dùng → *Tuyến khác*.
+   Tối đa 5 phương án; loại tuyến trùng > 72% hoặc chậm hơn 60% + 2 phút.
 2. Mỗi tuyến báo: thời gian (có giao thông/cảnh báo), thời gian lúc thông thoáng, **số người dùng khác đang đi tuyến
    tương tự**, số cảnh báo trên tuyến, có đi qua đoạn bị chặn không.
 3. **Đề xuất xác suất**: trong các tuyến chậm hơn tối đa 15%, chọn ngẫu nhiên theo softmax của (thời gian × mức đông).
@@ -75,9 +80,31 @@ Lệch tuyến > 45 m (+ sai số GPS) **3 lần liên tiếp** → tự tính l
 | Uy tín | Được duyệt +0,05; bị từ chối −0,1; người bầu đúng/sai ±0,01; moderator có thể khoá thiết bị |
 | Truy vết | Mọi quyết định của moderator ghi vào `audit_log` |
 
-Không có `ANTHROPIC_API_KEY` → hệ thống **không bao giờ tự duyệt** báo cáo cần ảnh; tất cả chờ moderator (an toàn mặc định).
+AI: `AI_API_KEY` (Google Gemini, miễn phí, endpoint tương thích OpenAI; `AI_MODEL=auto` tự chọn bản *flash* mới nhất và tự
+chuyển khi Google ngừng model cũ) hoặc `ANTHROPIC_API_KEY` (trả phí). Không có khoá nào → hệ thống **không bao giờ tự duyệt**
+báo cáo cần ảnh; tất cả chờ moderator (an toàn mặc định). AI trả lời sai định dạng → coi như lỗi, không tự đăng.
 
-## 6. Realtime
+## 6. Màu giao thông
+
+| Màu | Ý nghĩa |
+|---|---|
+| 🟢 Xanh | Thông thoáng |
+| 🟡 Vàng | Chậm hơn mức bình thường **của chính đoạn đó trong giờ này của tuần** |
+| 🔴 Đỏ | Kẹt: < 8 km/h hoặc < 40 % tốc độ thông thoáng |
+
+- Nguồn trực tiếp: GPS ẩn danh của người dùng TrackerRT (≥ 3 mẫu / 5 phút) và **TomTom Flow Segment Data** lấy mẫu dọc
+  tuyến khi chỉ đường (giới hạn `TOMTOM_DAILY_LIMIT`, cache 3 phút) – có mẫu mới thì tuyến được tính lại.
+- Mức "bình thường" được **tự học** theo từng đoạn × 168 giờ trong tuần, lưu `DATA_DIR/traffic-baseline.json`.
+- Chưa có dữ liệu trực tiếp → mô hình giờ cao điểm TP.HCM (7–9 h, 17–19 h ngày thường trên trục chính), vẽ **nét đứt**.
+- Lớp phủ TomTom / Google (khi có key) bật sẵn trong menu *Lớp bản đồ*.
+
+## 7. Tìm kiếm
+
+Chỉ mục offline trên server (`places.json.gz` + `streets.json.gz`, dựng từ OSM cùng lúc với graph-seed): bỏ dấu, `đ → d`,
+mở rộng viết tắt tiếng Việt (ĐH, SP, TP, Q., BV…) và tên tắt tiếng Anh (HCMUE, HCMUS, UEH…), khớp tiền tố, ưu tiên nơi gần.
+Không có kết quả → Goong / Mapbox / Google / Nominatim (nếu có khoá).
+
+## 8. Realtime
 
 Socket.IO, phòng theo vùng (ô 0,1°) → mỗi client chỉ nhận cảnh báo/giao thông nơi đang xem. Sự kiện:
 `report:upsert`, `report:remove`, `traffic` (ô mật độ ~220 m, 3 s/lần), `reroute:suggested`; moderator thêm

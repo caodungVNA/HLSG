@@ -98,7 +98,6 @@ export interface ReportTypeMeta {
 export interface AppConfig {
   providers: TileProvider[];
   trafficLayers?: TrafficOverlay[];
-  wazeEmbed?: boolean;
   reportTypes: Record<ReportType, ReportTypeMeta>;
   aiReview: boolean;
   maxPhotos: number;

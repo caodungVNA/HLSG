@@ -18,8 +18,6 @@ const COMMON_CSP = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
-  // Official Waze Live Map embed (Waze has no public traffic API).
-  'frame-src https://embed.waze.com',
 ];
 
 const WEB_CSP = [...COMMON_CSP, "script-src 'self'", "connect-src 'self' wss: ws:"].join('; ');

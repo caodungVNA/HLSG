@@ -3,8 +3,8 @@ import { NavLink } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { useI18n } from '../lib/i18n';
 import { getSocket, useConnectionState } from '../lib/socket';
-import { IconMap, IconMoon, IconPen, IconSliders, IconSun } from './Icons';
-import { SettingsSheet } from './Settings';
+import { IconLanguage, IconMap, IconMoon, IconPen, IconSliders, IconSun } from './Icons';
+import { LanguageSheet, SettingsSheet } from './Settings';
 
 export function Brand({ compact = false }: { compact?: boolean }) {
   const { t } = useI18n();
@@ -38,14 +38,14 @@ export function LiveBadge() {
 }
 
 export function Prefs() {
-  const { lang, setLang, t } = useI18n();
+  const { t } = useI18n();
   const { theme, setTheme } = useApp();
   const [open, setOpen] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
   return (
     <div className="prefs">
-      <button className="pill" onClick={() => setLang(lang === 'vi' ? 'en' : 'vi')} aria-label={t('language')} title={t('language')}>
-        <span className={lang === 'vi' ? 'is-on' : ''}>VI</span>
-        <span className={lang === 'en' ? 'is-on' : ''}>EN</span>
+      <button className="icon-btn" onClick={() => setLangOpen(true)} aria-label="Language" title="Language">
+        <IconLanguage size={20} />
       </button>
       <button className="icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={t('theme')} title={t('theme')}>
         {theme === 'dark' ? <IconSun size={20} /> : <IconMoon size={20} />}
@@ -54,6 +54,7 @@ export function Prefs() {
         <IconSliders size={20} />
       </button>
       {open && <SettingsSheet onClose={() => setOpen(false)} />}
+      {langOpen && <LanguageSheet onClose={() => setLangOpen(false)} />}
     </div>
   );
 }

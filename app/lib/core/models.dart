@@ -238,7 +238,6 @@ class AppConfig {
         maxPhotos = (j['maxPhotos'] as num?)?.toInt() ?? 4,
         trafficLayers =
             (j['trafficLayers'] as List? ?? const []).map((o) => TrafficOverlayInfo.fromJson(o as Map<String, dynamic>)).toList(),
-        wazeEmbed = j['wazeEmbed'] == true,
         center = LatLng(_d((j['defaultCenter'] as Map)['lat']), _d((j['defaultCenter'] as Map)['lng'])),
         minClient = ((j['version'] as Map?)?['minClient'] as String?) ?? '0.0.0',
         regionOutline = (((j['region'] as Map?)?['outline'] as List?) ?? const [])
@@ -256,7 +255,6 @@ class AppConfig {
   final LatLngBounds? regionBounds;
   final List<TileProviderInfo> providers;
   final List<TrafficOverlayInfo> trafficLayers;
-  final bool wazeEmbed;
   final Map<String, ReportTypeMeta> reportTypes;
   final bool aiReview;
   final int maxPhotos;

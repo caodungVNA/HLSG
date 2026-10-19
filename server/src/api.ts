@@ -128,8 +128,6 @@ export function apiRouter() {
       res.json({
         providers: await tileProviders(),
         trafficLayers: await trafficOverlays(),
-        // Waze has no public traffic API; its official Live Map embed is the supported way to show Waze data.
-        wazeEmbed: true,
         reportTypes: REPORT_TYPES,
         aiReview: aiConfigured(),
         maxPhotos: config.maxPhotos,

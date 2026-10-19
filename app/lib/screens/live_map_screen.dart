@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:latlong2/latlong.dart' hide Path;
-import 'package:url_launcher/url_launcher.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../core/api.dart';
@@ -847,23 +846,6 @@ class LiveMapScreenState extends State<LiveMapScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Text(s.t('trafficProvidersHint'), style: TextStyle(color: Theme.of(context).hintColor)),
-              ),
-            if (cfg?.wazeEmbed ?? false)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.open_in_new_rounded),
-                  label: Text(s.t('openWaze')),
-                  onPressed: () {
-                    final c = _map.camera.center;
-                    // Waze has no public traffic API: open its official Live Map at the same spot.
-                    launchUrl(
-                      Uri.parse(
-                          'https://www.waze.com/live-map/?ll=${c.latitude.toStringAsFixed(5)},${c.longitude.toStringAsFixed(5)}&zoom=14'),
-                      mode: LaunchMode.externalApplication,
-                    );
-                  },
-                ),
               ),
           ],
         ),

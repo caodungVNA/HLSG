@@ -2,8 +2,10 @@
 
 Bản đồ giao thông **thời gian thực** kiểu Waze cho bối cảnh đô thị Việt Nam: đường xá thay đổi liên tục do thi công
 metro, nên ứng dụng **cảnh báo các tuyến đang thi công**, **tự tính tuyến khác phù hợp hơn** (A\*), và **tính lượng xe
-đang đi cùng tuyến** để đưa ra phương án khác nhằm **chia tách đám đông**. Cộng đồng đóng góp báo cáo kèm ảnh, **AI duyệt** trước, moderator xác nhận các ca chưa chắc chắn. Không cần đăng nhập. Hỗ trợ **Tiếng Việt & English**,
-nền **sáng/tối**.
+đang đi cùng tuyến** để đưa ra phương án khác nhằm **chia tách đám đông**. Cộng đồng đóng góp báo cáo kèm ảnh, **AI duyệt** trước (Google Gemini miễn phí), moderator xác nhận các ca chưa chắc chắn.
+Không cần đăng nhập. Hỗ trợ **Tiếng Việt & English**, nền **sáng/tối**.
+
+Bản đang chạy: **https://trackerrt.n2.tinhgon.xyz** (phiên bản hiện tại: `/api/version`).
 
 *Waze-style live traffic map for Vietnamese cities: metro-construction alerts, A\* routing with crowd balancing,
 AI-moderated community reports, bilingual (VI/EN), no sign-in.*
@@ -14,11 +16,26 @@ Chỉ **TP. Hồ Chí Minh sau sáp nhập (1/7/2025)**: TP.HCM cũ + Bình Dư�
 Ranh giới lấy từ OpenStreetMap (relation 1973756) tại `server/src/region/hcmc.json`. Server từ chối tính đường,
 nhận báo cáo, tìm kiếm và GPS ngoài ranh giới; bản đồ web/app bị khoá trong thành phố và tô mờ phần bên ngoài.
 
+## Tính năng chính
+
+- **Bản đồ chiếm trọn màn hình**: một ô tìm kiếm duy nhất, danh sách gợi ý trải rộng hết khung; trên điện thoại là bảng kéo
+  từ dưới lên. Không có thành phần nào đè lên nhau ở mọi kích thước màn hình (kiểm tra 360 → 1440 px).
+- **Màu giao thông**: 🟢 thông thoáng · 🟡 đông hơn bình thường *so với chính đoạn đường đó trong khung giờ này* · 🔴 kẹt.
+  Nguồn: GPS ẩn danh của người dùng TrackerRT + **TomTom Traffic** (khi có key) + mô hình giờ cao điểm TP.HCM (nét đứt = dự đoán).
+- **Chỉ đường gần → xa** (nội thành tới Vũng Tàu, ~100 km): tối đa 5 phương án *Nhanh nhất / Ít kẹt xe nhất / Đường lớn,
+  dễ đi / Ngắn nhất / Tuyến khác*, mỗi tuyến có thanh màu giao thông; dẫn đường từng bước có giọng nói.
+- **Tìm kiếm** hiểu tiếng Việt không dấu, viết tắt và tên tiếng Anh (vd `HCMUE`, `ĐH SP TP. HCM`, `HCMUS`):
+  ~53 nghìn địa điểm + tên đường lấy từ OpenStreetMap, chạy ngay trên server.
+- **Lớp bản đồ**: bản đồ thường (OSM / Esri Dark Gray), **ảnh vệ tinh** Esri World Imagery (Google/Mapbox khi có key),
+  lớp giao thông TomTom / Google.
+- **Cảnh báo cộng đồng** (công trình, rào metro, ngập, kẹt, tai nạn, đường chặn…) + **nguồn chính thức** (`OFFICIAL_FEED_URL`).
+- **Cài đặt**: cỡ chữ (Vừa / Lớn / Rất lớn), giao diện sáng / tối, **Language** (chọn *Tiếng Việt* / *English* trong popup).
+
 ## Thành phần
 
 | Thư mục | Nội dung | Nền tảng |
 |---|---|---|
-| [`server/`](server/) | API + realtime (Socket.IO), định tuyến A\*, phân luồng, AI duyệt, SQLite | Node.js 24 (Docker) |
+| [`server/`](server/) | API + realtime (Socket.IO), định tuyến A\*, phân luồng, giao thông, tìm kiếm, AI duyệt, MongoDB / SQLite | Node.js 24 (Docker) |
 | [`web/`](web/) | Website: bản đồ trực tiếp `/`, trình đóng góp `/editor`, **bảng điều khiển moderator** `/mod` | Mọi trình duyệt |
 | [`app/`](app/) | Ứng dụng Flutter: bản đồ, chỉ đường từng bước, đóng góp, **mod app**, cài đặt | Android, iOS, iPadOS, Windows, Linux (Ubuntu), macOS, **Web** (`/app/`) |
 | [`wear/`](wear/) | Ứng dụng đồng hồ: cảnh báo quanh đây (rung khi có cảnh báo mới), báo cáo 1 chạm, xác nhận | **Wear OS** |
@@ -27,7 +44,7 @@ nhận báo cáo, tìm kiếm và GPS ngoài ranh giới; bản đồ web/app b�
 
 ```bash
 # 1) Server (cổng 8080)
-cd server && npm install && cp ../.env.example ../.env   # (tuỳ chọn) MONGODB_URI, ANTHROPIC_API_KEY
+cd server && npm install && cp ../.env.example ../.env   # (tuỳ chọn) MONGODB_URI, AI_API_KEY, TOMTOM_API_KEY
 npm run dev
 
 # 2) Website (cổng 5173, proxy tới server)
@@ -45,21 +62,27 @@ cd app && flutter pub get && flutter run            # chọn thiết bị: Andro
 ## Triển khai (deploy)
 
 ```bash
-cp .env.example .env        # điền DOMAIN, MONGODB_URI, ANTHROPIC_API_KEY, khoá bản đồ (nếu có)
+cp .env.example .env        # điền DOMAIN, MONGODB_URI, AI_API_KEY, khoá bản đồ / TomTom (nếu có)
 docker compose up -d                          # http://<server>:8080
 docker compose --profile https up -d          # + HTTPS tự động (Caddy / Let's Encrypt) cho $DOMAIN
 docker compose --profile overpass up -d       # + Overpass tự host (dữ liệu đường Việt Nam, khuyên dùng production)
 ```
 
 Một image phục vụ tất cả: API, websocket, website React và bản Flutter Web tại `/app/`.
+Bản production chạy trên **MatBao Vibe Host** từ nhánh `deploy` (đã build sẵn, kèm dữ liệu đường cả thành phố).
 Chi tiết: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Build & xuất file từng hệ điều hành
 
 Xem [docs/BUILD.md](docs/BUILD.md) – mở bằng **Android Studio** (Android, Wear OS), **Xcode** (iOS/iPadOS/macOS),
 **Visual Studio 2022** (Windows), **VS Code/CLion** (Linux), và lệnh xuất APK/AAB/IPA/MSIX/Snap/tar.gz.
-CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) build tất cả nền tảng mỗi lần push và đính kèm file cài đặt
-vào GitHub Release khi gắn tag `v*`.
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)):
+
+- **Push lên `main`**: kiểm tra server, web, Flutter (chỉ máy Linux, tốn ít phút) và cập nhật nhánh `deploy`.
+- **Gắn tag `v*`** (hoặc bấm *Run workflow*): build thêm Android, Wear OS, Windows, Linux, macOS, iOS, Docker và tạo
+  GitHub Release kèm file cài đặt.
+- Khi GitHub Actions hết phút/bị khoá billing, có thể build trên máy (xem [docs/BUILD.md](docs/BUILD.md)) và đẩy bản build
+  lên nhánh `deploy`.
 
 ## Bảo mật
 
@@ -85,6 +108,11 @@ chống báo cáo sai/giả.
 ## Kiểm thử
 
 ```bash
-cd server && npm test          # A*, phương án thay thế, một chiều, né đường chặn, BPR, quy tắc duyệt, xoá EXIF
-cd app && flutter test         # theo dõi tiến trình dẫn đường, lệch tuyến, thông báo giọng nói, định dạng VI/EN
+cd server && npm test          # 64 test: A*, phương án, tuyến xa, giao thông, tìm kiếm, AI (Gemini), quy tắc duyệt, xoá EXIF
+cd app && flutter test         # dẫn đường, lệch tuyến, giọng nói, định dạng VI/EN, ảnh đại diện
 ```
+
+## Nhóm thực hiện
+
+© Dự án thuộc đồ án cuối kỳ I của **nhóm 8** – bộ môn **Kỹ năng mềm**, năm học 2026/2027.
+Thành viên: Cao Trần Tiến Dũng, Trần Lê Diễm Quỳnh, Lâm Gia Phú, Nguyễn Trần Triệu Lộc, Nguyễn Công Phúc Thịnh.
