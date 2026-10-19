@@ -70,6 +70,7 @@ import androidx.wear.compose.material.PositionIndicator
 import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.TimeText
+import androidx.wear.compose.material.TimeTextDefaults
 import androidx.wear.compose.material.ToggleChip
 import androidx.wear.compose.material.ToggleChipDefaults
 import androidx.wear.compose.material.Vignette
@@ -552,8 +553,10 @@ fun WearApp(onPermissionGranted: (WearViewModel) -> Unit) {
         val listState = rememberScalingLazyListState()
         val fullScreenMap = page == Page.Map || page == Page.Nav
         Scaffold(
-            timeText = { if (!fullScreenMap) TimeText() },
-            vignette = { if (screen.round && !fullScreenMap) Vignette(vignettePosition = VignettePosition.TopAndBottom) },
+            // Wear's Scaffold does not paint a background: the chosen white / black one is drawn here
+            modifier = Modifier.fillMaxSize().background(MaterialTheme.colors.background),
+            timeText = { if (!fullScreenMap) TimeText(timeTextStyle = TimeTextDefaults.timeTextStyle(color = MaterialTheme.colors.onBackground)) },
+            vignette = { if (screen.round && !fullScreenMap && !vm.lightTheme) Vignette(vignettePosition = VignettePosition.TopAndBottom) },
             positionIndicator = { if (page == Page.Home) PositionIndicator(scalingLazyListState = listState) },
         ) {
             when {
