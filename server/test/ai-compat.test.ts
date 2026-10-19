@@ -6,12 +6,11 @@ const PNG = { mime: 'image/png' as const, data: Buffer.from('89504e470d0a1a0a000
 const report = { type: 'construction' as const, title: 'Rào chắn metro', description: 'Thi công ga', lat: 10.77, lng: 106.7, line: null, severity: 'medium' as const };
 const ctx = { reporterTrust: 0.5, reporterDistanceKm: 0.1, nearbyActive: [], photoReusedFromRejected: false };
 
-test('free OpenAI-compatible AI (Gemini): picks an available model, parses the verdict, fails closed on junk', async () => {
-  process.env.AI_API_KEY = 'test-key';
+test('free OpenAI-compatible AI (Gemini): survives a retired model and a rate limit, parses, fails closed on junk', async () => {
   const { config } = await import('../src/config.ts');
   Object.assign(config, { aiApiKey: 'test-key', aiModel: 'gemini-old-flash', aiVerifierModel: 'gemini-old-flash', aiEnabled: true });
   const calls: { url: string; body?: { model: string; messages: { content: unknown }[] } }[] = [];
-  let reply: string = JSON.stringify({
+  let reply = JSON.stringify({
     decision: 'approve',
     confidence: 0.93,
     detected_type: 'construction',
@@ -22,13 +21,21 @@ test('free OpenAI-compatible AI (Gemini): picks an available model, parses the v
     suggested_title: 'Thi công metro',
     suggested_severity: 'medium',
   });
+  let first404 = true;
   let first429 = true;
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
     const u = String(url);
     calls.push({ url: u, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-    if (u.endsWith('/models'))
-      return new Response(JSON.stringify({ data: [{ id: 'models/gemini-9.0-flash' }, { id: 'models/gemini-9.5-flash' }, { id: 'models/gemini-9.5-flash-lite' }, { id: 'models/text-embedding' }] }));
+    if (u.endsWith('/models')) return new Response(JSON.stringify({ data: [{ id: 'models/gemini-9.5-flash' }] }));
+    if (first404) {
+      first404 = false;
+      // what Google answered in production for a retired model
+      return new Response(
+        '[{"error":{"code":404,"message":"This model models/gemini-old-flash is no longer available to new users. Please update your code to use models/gemini-9.5-flash for the latest features"}}]',
+        { status: 404 },
+      );
+    }
     if (first429) {
       first429 = false;
       return new Response('slow down', { status: 429, headers: { 'retry-after': '0' } });
@@ -41,9 +48,10 @@ test('free OpenAI-compatible AI (Gemini): picks an available model, parses the v
     assert.equal(v?.decision, 'approve');
     assert.equal(v?.model, 'gemini-9.5-flash');
     const chat = calls.filter((c) => c.url.endsWith('/chat/completions'));
-    assert.equal(chat.length, 2, 'retried once after 429');
-    assert.equal(chat[1].body!.model, 'gemini-9.5-flash', 'unknown model replaced by the newest non-lite flash');
-    assert.match(JSON.stringify(chat[1].body!.messages[1].content), /data:image\/png;base64,/);
+    assert.equal(chat.length, 3, 'retired model -> switch, then one retry after the rate limit');
+    assert.equal(chat[0].body!.model, 'gemini-old-flash');
+    assert.equal(chat[2].body!.model, 'gemini-9.5-flash', 'switched to the model Google suggested');
+    assert.match(JSON.stringify(chat[2].body!.messages[1].content), /data:image\/png;base64,/);
 
     reply = '{"decision":"approve"}'; // missing fields -> must not auto-approve
     const bad = await aiReview(report, [PNG], ctx);
@@ -53,7 +61,25 @@ test('free OpenAI-compatible AI (Gemini): picks an available model, parses the v
     assert.deepEqual(await aiVerify(report, [PNG]), { agree: true, confidence: 0.9, concerns: [] });
   } finally {
     globalThis.fetch = realFetch;
-    delete process.env.AI_API_KEY;
+    Object.assign(config, { aiApiKey: '' });
+  }
+});
+
+test('AI_MODEL=auto picks the newest general flash model the endpoint lists', async () => {
+  const { config } = await import('../src/config.ts');
+  Object.assign(config, { aiApiKey: 'k' });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify({
+        data: [{ id: 'models/gemini-3.8-flash' }, { id: 'models/gemini-4.0-flash-lite' }, { id: 'models/gemini-2.5-flash' }, { id: 'models/gemini-4.0-flash-preview' }],
+      }),
+    )) as typeof fetch;
+  try {
+    const { resolveModel } = await import('../src/moderation/ai-compat.ts');
+    assert.equal(await resolveModel('auto'), 'gemini-3.8-flash');
+  } finally {
+    globalThis.fetch = realFetch;
     Object.assign(config, { aiApiKey: '' });
   }
 });

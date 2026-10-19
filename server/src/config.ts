@@ -73,8 +73,8 @@ export const config = {
    */
   aiApiKey: env('AI_API_KEY'),
   aiBaseUrl: env('AI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta/openai'),
-  aiModel: env('AI_MODEL', 'gemini-2.5-flash'),
-  aiVerifierModel: env('AI_VERIFIER_MODEL', env('AI_MODEL', 'gemini-2.5-flash')),
+  aiModel: env('AI_MODEL', 'auto'),
+  aiVerifierModel: env('AI_VERIFIER_MODEL', env('AI_MODEL', 'auto')),
   anthropicModel: env('ANTHROPIC_MODEL', 'claude-opus-5-5'),
   /** Model for the second, adversarial check (runs only on auto-approve candidates). Defaults to ANTHROPIC_MODEL. */
   anthropicVerifierModel: env('ANTHROPIC_VERIFIER_MODEL', env('ANTHROPIC_MODEL', 'claude-opus-5-5')),
