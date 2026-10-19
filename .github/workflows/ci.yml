@@ -99,6 +99,8 @@ jobs:
 
   android:
     needs: flutter-checks
+    # Heavy builds (macOS / Windows minutes cost 10x / 2x) run only for releases or on demand.
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: app } }
     env:
@@ -135,6 +137,8 @@ jobs:
         with: { name: android, path: app/out/* }
 
   wear-os:
+    # Heavy builds (macOS / Windows minutes cost 10x / 2x) run only for releases or on demand.
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: wear } }
     env:
@@ -164,6 +168,8 @@ jobs:
 
   windows:
     needs: flutter-checks
+    # Heavy builds (macOS / Windows minutes cost 10x / 2x) run only for releases or on demand.
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     defaults: { run: { working-directory: app } }
     steps:
@@ -184,6 +190,8 @@ jobs:
 
   linux:
     needs: flutter-checks
+    # Heavy builds (macOS / Windows minutes cost 10x / 2x) run only for releases or on demand.
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     # Built on 22.04 so the binary's glibc requirement (2.35) also runs on Ubuntu 22.04, 24.04 and newer.
     runs-on: ubuntu-22.04
     defaults: { run: { working-directory: app } }
@@ -210,6 +218,8 @@ jobs:
 
   apple:
     needs: flutter-checks
+    # Heavy builds (macOS / Windows minutes cost 10x / 2x) run only for releases or on demand.
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     defaults: { run: { working-directory: app } }
     steps:
@@ -233,7 +243,8 @@ jobs:
 
   docker:
     needs: [server, web, flutter-checks]
-    if: github.event_name != 'pull_request'
+    # Heavy builds (macOS / Windows minutes cost 10x / 2x) run only for releases or on demand.
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     env:
       # Don't upload the BuildKit "*.dockerbuild" record artifact (it broke artifact downloads in the release job).
