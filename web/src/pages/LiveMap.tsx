@@ -4,6 +4,11 @@ import {
   IconChat,
   IconLayers,
   IconLocate,
+  IconMenu,
+  IconMoon,
+  IconPen,
+  IconSliders,
+  IconSun,
   IconPlus,
   IconRoute,
   IconSwap,
@@ -17,7 +22,8 @@ import { FLOW_COLORS, MapView, type MapViewHandle } from '../components/MapView'
 import { ReportDetail } from '../components/ReportDetail';
 import { ReportForm } from '../components/ReportForm';
 import { SearchBox } from '../components/SearchBox';
-import { Brand, Credits, LiveBadge, NavTabs, Prefs } from '../components/TopBar';
+import { Brand, Credits } from '../components/TopBar';
+import { SettingsSheet } from '../components/Settings';
 import { Segmented, Sheet, Spinner, useMediaQuery, useToast } from '../components/ui';
 import { api, ApiError, type LatLng, type PlanResult, type Profile, type Report, type TrafficOverlay } from '../lib/api';
 import { useApp } from '../lib/app';
@@ -26,7 +32,7 @@ import { getOnce, useGeolocation } from '../lib/geo';
 import { useI18n } from '../lib/i18n';
 import { useLiveMap } from '../lib/live';
 import { useNavigation } from '../lib/navigation';
-import { getSocket } from '../lib/socket';
+import { getSocket, useConnectionState } from '../lib/socket';
 
 type Mode = 'explore' | 'directions' | 'navigate';
 type Endpoint = { text: string; pos: LatLng | null; isMe?: boolean };
@@ -81,7 +87,7 @@ export default function LiveMap() {
   const [ctxMenu, setCtxMenu] = useState<{ p: LatLng; x: number; y: number } | null>(null);
 
   const { fix, error: geoError } = useGeolocation(true);
-  const { reports, setReports, flow } = useLiveMap(bbox);
+  const { reports, setReports, flow, predicted } = useLiveMap(bbox);
   const overlays = useMemo<TrafficOverlay[]>(
     () => (config?.trafficLayers ?? []).filter((o) => overlayIds.includes(o.id)),
     [config?.trafficLayers, overlayIds],
@@ -106,6 +112,8 @@ export default function LiveMap() {
       setMode('directions');
       setTo({ pos: dest, text: `${dest.lat.toFixed(5)}, ${dest.lng.toFixed(5)}` });
       if (orig) setFrom({ pos: orig, text: `${orig.lat.toFixed(5)}, ${orig.lng.toFixed(5)}`, isMe: false });
+      api.reverse(dest).then((r) => r.result && setTo((cur) => (cur.pos === dest ? { ...cur, text: r.result!.name } : cur))).catch(() => {});
+      if (orig) api.reverse(orig).then((r) => r.result && setFrom((cur) => (cur.pos === orig ? { ...cur, text: r.result!.name } : cur))).catch(() => {});
     }
   }, []);
 
@@ -253,6 +261,7 @@ export default function LiveMap() {
         initial={config.defaultCenter}
         reports={reportList}
         flow={showHeat ? flow : []}
+        predicted={showHeat && mode !== 'navigate' ? predicted : []}
         overlays={overlays}
         routes={mode === 'explore' ? [] : plan?.routes ?? []}
         selectedRoute={selected}
@@ -274,33 +283,12 @@ export default function LiveMap() {
       />
 
       {mode !== 'navigate' && (
-        <header className="topbar">
-          <Brand />
-          {!narrow && <NavTabs />}
-          <div className="topbar__right">
-            <LiveBadge />
-            <Prefs />
-          </div>
-        </header>
-      )}
-
-      {mode !== 'navigate' && !narrow && (
-        <button
-          className="panel-toggle"
-          onClick={() => setPanelHidden((h) => !h)}
-          aria-label={panelHidden ? t('showPanel') : t('hidePanel')}
-          title={panelHidden ? t('showPanel') : t('hidePanel')}
-        >
-          {panelHidden ? '›' : '‹'}
-        </button>
-      )}
-
-      {mode !== 'navigate' && (
         <aside className={`panel ${sheetOpen ? 'is-open' : ''}`}>
           {narrow && <button className="panel__grab" aria-label="Toggle panel" onClick={() => setSheetOpen((o) => !o)} />}
           {mode === 'explore' ? (
             <>
               <div className="panel__search">
+                <Brand compact />
                 <SearchBox
                   value={query}
                   near={me ?? undefined}
@@ -315,7 +303,13 @@ export default function LiveMap() {
                 <button className="btn btn--primary btn--icon" onClick={() => openDirections()} aria-label={t('directions')} title={t('directions')}>
                   <IconRoute size={20} />
                 </button>
+                <AppMenu onMine={() => setShowMine(true)} onFeedback={() => setShowFeedback(true)} />
               </div>
+              {!narrow && (
+                <button className="panel__collapse" onClick={() => setPanelHidden((h) => !h)} aria-expanded={!panelHidden}>
+                  {panelHidden ? t('showPanel') : t('hidePanel')}
+                </button>
+              )}
               <section className="panel__section" onClick={() => narrow && !sheetOpen && setSheetOpen(true)}>
                 <h3 className="section-title">
                   {t('nearbyAlerts')} <span className="count">{reportList.length}</span>
@@ -351,7 +345,7 @@ export default function LiveMap() {
                   </ul>
                 )}
               </section>
-              {narrow && <Credits variant="full" />}
+              <Credits variant="full" />
             </>
           ) : (
             <DirectionsPanel
@@ -440,16 +434,6 @@ export default function LiveMap() {
           <button className={`fab ${follow ? 'is-on' : ''}`} onClick={locate} aria-label={t('locate')} title={t('locate')}>
             <IconLocate />
           </button>
-          {mode !== 'navigate' && (
-            <>
-              <button className="fab" onClick={() => setShowMine(true)} aria-label={t('myContrib')} title={t('myContrib')}>
-                <IconUser />
-              </button>
-              <button className="fab" onClick={() => setShowFeedback(true)} aria-label={t('feedback')} title={t('feedback')}>
-                <IconChat />
-              </button>
-            </>
-          )}
         </div>
         <button
           className="fab fab--report"
@@ -464,8 +448,7 @@ export default function LiveMap() {
         </button>
       </div>
 
-      {mode !== 'navigate' && (showHeat || overlays.length > 0) && <TrafficLegend live={flow.length} />}
-      {mode !== 'navigate' && !narrow && <Credits />}
+      {(showHeat || overlays.length > 0) && <TrafficLegend live={flow.length} predicted={predicted.length} />}
       {wazeOpen && <WazeSheet center={mapRef.current?.getCenter() ?? config.defaultCenter} onClose={() => setWazeOpen(false)} />}
 
       {geoError && mode === 'navigate' && <div className="banner banner--warn">{t('geoDenied')}</div>}
@@ -540,11 +523,6 @@ export default function LiveMap() {
         </Sheet>
       )}
       {showMine && <MyContributions onClose={() => setShowMine(false)} />}
-      {narrow && mode !== 'navigate' && (
-        <div className="bottom-tabs">
-          <NavTabs />
-        </div>
-      )}
     </div>
   );
 }
@@ -622,10 +600,13 @@ function DirectionsPanel(props: {
                 <button className={`route-card ${i === props.selected ? 'is-on' : ''}`} onClick={() => props.onSelect(i)}>
                   <div className="route-card__top">
                     <b className="route-card__time">{fmtDuration(r.duration, lang)}</b>
-                    <span className="route-card__dist">{fmtDistance(r.distance, lang)}</span>
+                    <span className="route-card__dist">
+                      {fmtDistance(r.distance, lang)} · {t('arriveAt')} {fmtClock(Date.now() + r.duration * 1000, lang)}
+                    </span>
                     {i === plan.recommendedIndex && <span className="tag tag--rec">{t('recommended')}</span>}
                   </div>
                   <span className="route-card__label">{r.label}</span>
+                  <TrafficBar runs={r.traffic ?? []} />
                   <div className="route-card__meta">
                     {r.crowd.othersOnRoute > 0 && (
                       <span>
@@ -638,7 +619,9 @@ function DirectionsPanel(props: {
                       </span>
                     )}
                     {r.passesClosure && <span className="danger">{t('passesClosure')}</span>}
-                    {r.duration > r.durationFreeFlow * 1.15 && <span className="slow">+{fmtDuration(r.duration - r.durationFreeFlow, lang)}</span>}
+                    {r.duration > r.durationFreeFlow * 1.15 && (
+                      <span className="slow">{t('slowerBy').replace('{d}', fmtDuration(r.duration - r.durationFreeFlow, lang))}</span>
+                    )}
                   </div>
                 </button>
               </li>
@@ -659,11 +642,92 @@ function DirectionsPanel(props: {
               ))}
             </ol>
           )}
-          <p className="muted tiny">
-            A* · {t('routeComputed')} {plan.computeMs} ms
-          </p>
         </>
       )}
+    </div>
+  );
+}
+
+/** Share of the route that is clear / busier than usual / jammed, as a thin coloured bar. */
+function TrafficBar({ runs }: { runs: NonNullable<PlanResult['routes'][number]['traffic']> }) {
+  const { t } = useI18n();
+  if (!runs.length) return null;
+  const len = (p: [number, number][]) => p.reduce((acc, pt, i) => (i ? acc + haversine({ lat: p[i - 1][0], lng: p[i - 1][1] }, { lat: pt[0], lng: pt[1] }) : 0), 0);
+  const parts = runs.map((r) => ({ l: r.l, m: len(r.p) }));
+  const total = parts.reduce((a, b) => a + b.m, 0) || 1;
+  const live = runs.some((r) => r.live);
+  const share = (l: number) => Math.round((parts.filter((p) => p.l === l).reduce((a, b) => a + b.m, 0) / total) * 100);
+  return (
+    <div className="tbar" title={live ? t('trafficLive') : t('flowPredictedHint')}>
+      <div className="tbar__track" aria-hidden="true">
+        {parts.map((p, i) => (
+          <i key={i} style={{ width: `${(p.m / total) * 100}%`, background: FLOW_COLORS[p.l] }} />
+        ))}
+      </div>
+      <small>
+        {share(2) > 0 && <span className="tbar__red">{share(2)}% {t('flowRed').toLowerCase()} · </span>}
+        {share(1) > 0 && <span className="tbar__yellow">{share(1)}% {t('flowYellow').toLowerCase()} · </span>}
+        {live ? t('trafficNow') : t('flowPredicted')}
+      </small>
+    </div>
+  );
+}
+
+/** One menu for everything that is not the map: contribute, my reports, feedback, language, theme, settings. */
+function AppMenu({ onMine, onFeedback }: { onMine: () => void; onFeedback: () => void }) {
+  const { t, lang, setLang } = useI18n();
+  const { theme, setTheme } = useApp();
+  const [open, setOpen] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; right: number }>({ right: 12 });
+  const btn = useRef<HTMLButtonElement>(null);
+  const connected = useConnectionState(getSocket());
+  const toggle = () => {
+    const r = btn.current?.getBoundingClientRect();
+    if (r) {
+      const right = Math.max(8, window.innerWidth - r.right);
+      // open downwards from a top search card, upwards from the phone bottom sheet
+      setPos(r.top > window.innerHeight / 2 ? { bottom: window.innerHeight - r.top + 8, right } : { top: r.bottom + 8, right });
+    }
+    setOpen((o) => !o);
+  };
+  const pick = (fn: () => void) => () => {
+    setOpen(false);
+    fn();
+  };
+  return (
+    <div className="menu">
+      <button ref={btn} className="icon-btn menu__btn" onClick={toggle} aria-expanded={open} aria-label={t('menu')} title={t('menu')}>
+        <IconMenu />
+        <i className={`menu__dot ${connected ? 'is-on' : ''}`} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="menu__list" role="menu" style={pos}>
+          <a className="menu__item" href="/editor" role="menuitem">
+            <IconPen size={18} /> {t('editor')}
+          </a>
+          <button className="menu__item" role="menuitem" onClick={pick(onMine)}>
+            <IconUser size={18} /> {t('myContrib')}
+          </button>
+          <button className="menu__item" role="menuitem" onClick={pick(onFeedback)}>
+            <IconChat size={18} /> {t('feedback')}
+          </button>
+          <hr />
+          <button className="menu__item" role="menuitem" onClick={() => setLang(lang === 'vi' ? 'en' : 'vi')}>
+            🌐 {lang === 'vi' ? 'English' : 'Tiếng Việt'}
+          </button>
+          <button className="menu__item" role="menuitem" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+            {theme === 'dark' ? <IconSun size={18} /> : <IconMoon size={18} />} {theme === 'dark' ? t('themeLight') : t('themeDark')}
+          </button>
+          <button className="menu__item" role="menuitem" onClick={pick(() => setSettings(true))}>
+            <IconSliders size={18} /> {t('settings')}
+          </button>
+          <p className="menu__status">
+            <i className={`menu__dot ${connected ? 'is-on' : ''}`} /> {connected ? t('live') : t('reconnecting')}
+          </p>
+        </div>
+      )}
+      {settings && <SettingsSheet onClose={() => setSettings(false)} />}
     </div>
   );
 }
@@ -735,10 +799,10 @@ function LayersPopover(props: {
   );
 }
 
-function TrafficLegend({ live }: { live: number }) {
+function TrafficLegend({ live, predicted }: { live: number; predicted: number }) {
   const { t } = useI18n();
   return (
-    <div className="legend" aria-label={t('trafficLayers')}>
+    <div className="legend" aria-label={t('trafficLayers')} title={live === 0 ? t('flowPredictedHint') : undefined}>
       <span>
         <i style={{ background: FLOW_COLORS[0] }} />
         {t('flowGreen')}
@@ -751,7 +815,7 @@ function TrafficLegend({ live }: { live: number }) {
         <i style={{ background: FLOW_COLORS[2] }} />
         {t('flowRed')}
       </span>
-      {live === 0 && <small>{t('flowNoData')}</small>}
+      {live === 0 && <small>{predicted > 0 ? t('flowPredicted') : t('flowNoData')}</small>}
     </div>
   );
 }

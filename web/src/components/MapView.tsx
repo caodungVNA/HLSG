@@ -30,6 +30,8 @@ interface Props {
   showHeat?: boolean;
   /** road segments coloured from live GPS (green / yellow / red) */
   flow?: FlowSegment[];
+  /** main roads usually busy at this hour (drawn lighter and dashed: a prediction, not a measurement) */
+  predicted?: FlowSegment[];
   /** third-party live traffic overlays to draw (Google, TomTom) */
   overlays?: TrafficOverlay[];
   routes?: PlannedRoute[];
@@ -131,9 +133,11 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
       zoomControl: false,
       attributionControl: true,
       preferCanvas: true,
-      zoomSnap: 0.5,
+      // Snappy zoom: one wheel notch ≈ one level, short animation, debounced less.
+      zoomSnap: 0.25,
       zoomDelta: 1,
-      wheelPxPerZoomLevel: 80,
+      wheelPxPerZoomLevel: 45,
+      wheelDebounceTime: 15,
       maxZoom: MAX_ZOOM,
       worldCopyJump: true,
     }).setView([props.initial.lat, props.initial.lng], props.initial.zoom);
@@ -293,6 +297,8 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
   useEffect(() => {
     const g = layers.current.flow;
     g.clearLayers();
+    for (const f of props.predicted ?? [])
+      L.polyline(f.p, { color: FLOW_COLORS[f.l], weight: 4, opacity: 0.55, dashArray: '6 6', lineCap: 'butt', interactive: false, pane: 'overlay' }).addTo(g);
     const segs = props.flow ?? [];
     // Two passes: every casing first, then every colour, so neighbouring segments join into one continuous line.
     for (const f of segs) L.polyline(f.p, { color: '#ffffff', weight: 9, opacity: 0.8, lineCap: 'round', lineJoin: 'round', interactive: false, pane: 'overlay' }).addTo(g);
@@ -300,7 +306,7 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
       L.polyline(f.p, { color: FLOW_COLORS[f.l], weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round', pane: 'overlay' })
         .bindTooltip(`${f.v} km/h`, { sticky: true, direction: 'top' })
         .addTo(g);
-  }, [props.flow]);
+  }, [props.flow, props.predicted]);
 
   // Routes: unselected alternatives first, selected on top with a casing for contrast on any basemap.
   useEffect(() => {
@@ -319,9 +325,14 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
     });
     const r = routes[sel];
     if (r) {
-      L.polyline(r.geometry, { color: '#0b1220', weight: props.navigating ? 13 : 11, opacity: 0.55, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(g);
-      L.polyline(r.geometry, { color: '#2563eb', weight: props.navigating ? 8 : 7, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(g);
-      L.polyline(r.geometry, { color: '#93c5fd', weight: 2, opacity: 0.8, dashArray: '1 10', lineCap: 'round', interactive: false }).addTo(g);
+      const w = props.navigating ? 9 : 7;
+      L.polyline(r.geometry, { color: '#0f172a', weight: w + 5, opacity: 0.5, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(g);
+      L.polyline(r.geometry, { color: '#1a56db', weight: w, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(g);
+      // Traffic along the selected route: yellow / red stretches drawn over the blue line (green stays blue = clear).
+      for (const run of r.traffic ?? []) {
+        if (run.l === 0 || run.p.length < 2) continue;
+        L.polyline(run.p, { color: FLOW_COLORS[run.l], weight: w, opacity: run.live ? 1 : 0.9, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(g);
+      }
     }
   }, [props.routes, props.selectedRoute, props.navigating]);
 

@@ -103,7 +103,15 @@ class PlannedRoute {
         hazardIds = (j['hazardReportIds'] as List? ?? []).cast<String>(),
         othersOnRoute = ((j['crowd'] as Map?)?['othersOnRoute'] as num?)?.toInt() ?? 0,
         passesClosure = j['passesClosure'] == true,
-        label = j['label'] as String? ?? '';
+        label = j['label'] as String? ?? '',
+        kind = j['kind'] as String? ?? 'alternative',
+        traffic = (j['traffic'] as List? ?? const [])
+            .map((r) => (
+                  points: ((r as Map)['p'] as List).map((p) => LatLng(_d((p as List)[0]), _d(p[1]))).toList(),
+                  level: (r['l'] as num).toInt().clamp(0, 2),
+                  live: r['live'] == true,
+                ))
+            .toList();
   final String id;
   final double distance;
   final double duration;
@@ -114,6 +122,12 @@ class PlannedRoute {
   final int othersOnRoute;
   final bool passesClosure;
   final String label;
+
+  /// fastest / least_traffic / main_roads / shortest / alternative
+  final String kind;
+
+  /// Route stretches coloured by traffic: level 0 green, 1 yellow, 2 red; live = measured now, else usual for this hour.
+  final List<({List<LatLng> points, int level, bool live})> traffic;
 }
 
 class PlanResult {

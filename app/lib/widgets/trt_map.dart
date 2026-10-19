@@ -204,6 +204,11 @@ class TrtMap extends StatelessWidget {
                 borderStrokeWidth: 3,
                 borderColor: const Color(0xAA0B1220),
               ),
+            // Busy / jammed stretches of the selected route drawn over the blue line.
+            if (sel != null)
+              for (final run in sel.traffic)
+                if (run.level > 0 && run.points.length >= 2)
+                  Polyline(points: run.points, strokeWidth: navigating ? 9 : 7, color: FlowSegment.colors[run.level]),
             if (draftLine.length >= 2) Polyline(points: draftLine, strokeWidth: 5, color: Brand.amber),
           ],
         ),

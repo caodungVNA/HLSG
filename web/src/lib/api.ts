@@ -128,6 +128,9 @@ export interface PlannedRoute {
   crowd: { othersOnRoute: number; loadIndex: number; peakUsers: number };
   passesClosure: boolean;
   label: string;
+  kind?: 'fastest' | 'least_traffic' | 'main_roads' | 'shortest' | 'alternative';
+  /** route split into stretches: 0 green, 1 yellow, 2 red; live = measured now, otherwise usual for this hour */
+  traffic?: { p: [number, number][]; l: 0 | 1 | 2; live: boolean }[];
 }
 
 export interface PlanResult {
@@ -276,7 +279,7 @@ export const api = {
     request<PlanResult>('/api/route', { method: 'POST', body: json({ from, to, profile, alternatives: 3 }), signal }),
   geocode: (q: string, near?: LatLng, signal?: AbortSignal) =>
     request<{ results: Place[] }>(`/api/geocode?q=${encodeURIComponent(q)}${near ? `&lat=${near.lat}&lng=${near.lng}` : ''}`, { signal }),
-  traffic: (bbox: string) => request<{ segments: FlowSegment[]; at: number }>(`/api/traffic?bbox=${bbox}`),
+  traffic: (bbox: string) => request<{ segments: FlowSegment[]; predicted?: FlowSegment[]; at: number }>(`/api/traffic?bbox=${bbox}`),
   reverse: (p: LatLng) => request<{ result: Place | null }>(`/api/reverse?lat=${p.lat}&lng=${p.lng}`),
   submitReport: (data: Record<string, unknown>, photos: File[]) => {
     const fd = new FormData();

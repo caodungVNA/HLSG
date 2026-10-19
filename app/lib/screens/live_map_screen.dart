@@ -616,7 +616,6 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             title: Text(st.instruction),
             trailing: st.distance > 0 ? Text(fmtDistance(st.distance, s.lang)) : null,
           ),
-        Text('A* · ${plan.computeMs.toStringAsFixed(1)} ms', style: TextStyle(fontSize: 11.5, color: Theme.of(context).hintColor)),
       ],
     ];
   }
@@ -663,7 +662,11 @@ class LiveMapScreenState extends State<LiveMapScreen> {
                     ),
                 ],
               ),
-              Text(r.label, style: const TextStyle(fontSize: 13.5)),
+              Text(r.label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+              if (r.traffic.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                _TrafficBar(route: r, s: s),
+              ],
               Wrap(
                 spacing: 10,
                 children: [
@@ -1020,5 +1023,49 @@ class _TrafficLegend extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Share of the route that is clear / busier than usual / jammed (live, or the usual pattern for this hour).
+class _TrafficBar extends StatelessWidget {
+  const _TrafficBar({required this.route, required this.s});
+  final PlannedRoute route;
+  final S s;
+
+  @override
+  Widget build(BuildContext context) {
+    const dist = Distance();
+    double len(List<LatLng> p) {
+      var m = 0.0;
+      for (var i = 1; i < p.length; i++) {
+        m += dist.as(LengthUnit.Meter, p[i - 1], p[i]);
+      }
+      return m;
+    }
+
+    final parts = [for (final r in route.traffic) (level: r.level, m: len(r.points))];
+    final total = parts.fold<double>(0, (a, b) => a + b.m);
+    if (total <= 0) return const SizedBox.shrink();
+    int share(int l) => (parts.where((p) => p.level == l).fold<double>(0, (a, b) => a + b.m) / total * 100).round();
+    final live = route.traffic.any((r) => r.live);
+    final notes = [
+      if (share(2) > 0) '${share(2)}% ${s.t('flowRed').toLowerCase()}',
+      if (share(1) > 0) '${share(1)}% ${s.t('flowYellow').toLowerCase()}',
+      live ? s.t('trafficNow') : s.t('flowPredicted'),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(3),
+        child: SizedBox(
+          height: 6,
+          child: Row(children: [
+            for (final p in parts)
+              if (p.m > 0) Expanded(flex: (p.m * 10).round().clamp(1, 1 << 30), child: ColoredBox(color: FlowSegment.colors[p.level])),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 4),
+      Text(notes.join(' · '), style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
+    ]);
   }
 }

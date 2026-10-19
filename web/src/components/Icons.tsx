@@ -64,6 +64,11 @@ export const IconVolume = ({ off, ...p }: P & { off?: boolean }) => (
     {off ? <path d="m17 9 5 6M22 9l-5 6" /> : <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />}
   </S>
 );
+export const IconMenu = (p: P) => (
+  <S {...p}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </S>
+);
 export const IconChat = (p: P) => (
   <S {...p}>
     <path d="M5 18.5V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8l-3 2.5Z" />

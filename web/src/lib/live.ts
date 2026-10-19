@@ -12,6 +12,8 @@ export function useLiveMap(bbox: string | null, includeCommunity = false) {
   const [reports, setReports] = useState<Map<string, Report>>(new Map());
   const [heat, setHeat] = useState<HeatCell[]>([]);
   const [flow, setFlow] = useState<FlowSegment[]>([]);
+  /** usually-busy main roads at this hour (only shown where nobody is measuring live) */
+  const [predicted, setPredicted] = useState<FlowSegment[]>([]);
   const byRegion = useRef(new Map<string, { cells: HeatCell[]; flow: FlowSegment[]; at: number }>());
   const lastFlowSig = useRef('');
   const lastHeatSig = useRef('');
@@ -96,7 +98,11 @@ export function useLiveMap(bbox: string | null, includeCommunity = false) {
       // Coloured roads right away, without waiting for the next realtime frame.
       api
         .traffic(bbox)
-        .then((res) => !cancelled && res.segments.length && setFlow((prev) => (prev.length ? prev : res.segments)))
+        .then((res) => {
+          if (cancelled) return;
+          if (res.segments.length) setFlow((prev) => (prev.length ? prev : res.segments));
+          setPredicted(res.predicted ?? []);
+        })
         .catch(() => {});
     }, 250);
     return () => {
@@ -141,5 +147,12 @@ export function useLiveMap(bbox: string | null, includeCommunity = false) {
     return () => clearInterval(t);
   }, []);
 
-  return { reports, setReports, heat, flow };
+  // The hourly pattern changes slowly: refresh predictions every 5 minutes.
+  useEffect(() => {
+    if (!bbox) return;
+    const t = setInterval(() => api.traffic(bbox).then((res) => setPredicted(res.predicted ?? [])).catch(() => {}), 5 * 60_000);
+    return () => clearInterval(t);
+  }, [bbox]);
+
+  return { reports, setReports, heat, flow, predicted };
 }

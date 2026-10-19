@@ -95,6 +95,8 @@ class S {
     'flowGreen': {'vi': 'Thông thoáng', 'en': 'Flowing'},
     'flowYellow': {'vi': 'Đông hơn bình thường', 'en': 'Busier than usual'},
     'flowRed': {'vi': 'Kẹt xe', 'en': 'Congested'},
+    'flowPredicted': {'vi': 'dự báo theo giờ', 'en': 'usual for this hour'},
+    'trafficNow': {'vi': 'đo trực tiếp', 'en': 'live'},
     'flowNoData': {'vi': 'Chưa có xe gửi GPS ở đây', 'en': 'No live GPS here yet'},
     'textSize': {'vi': 'Cỡ chữ', 'en': 'Text size'},
     'textMd': {'vi': 'Vừa', 'en': 'Normal'},
