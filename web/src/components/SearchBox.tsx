@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { api, type LatLng, type Place } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { IconLocate, IconSearch } from './Icons';
@@ -13,9 +14,12 @@ interface Props {
   onUseMyLocation?: () => void;
   autoFocus?: boolean;
   dot?: 'from' | 'to';
+  /** Render suggestions into this element (a full-width slot under the search row) instead of a narrow popup. */
+  listHost?: HTMLElement | null;
+  onFocus?: () => void;
 }
 
-export function SearchBox({ value, placeholder, near, onChange, onPick, onUseMyLocation, autoFocus, dot }: Props) {
+export function SearchBox({ value, placeholder, near, onChange, onPick, onUseMyLocation, autoFocus, dot, listHost, onFocus }: Props) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [results, setResults] = useState<Place[]>([]);
@@ -66,7 +70,10 @@ export function SearchBox({ value, placeholder, near, onChange, onPick, onUseMyL
             onChange(e.target.value);
             setOpen(true);
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            setOpen(true);
+            onFocus?.();
+          }}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
           onKeyDown={(e) => {
             if (!results.length) return;
@@ -84,8 +91,8 @@ export function SearchBox({ value, placeholder, near, onChange, onPick, onUseMyL
           </button>
         )}
       </div>
-      {open && results.length > 0 && (
-        <ul className="search__list" id={listId} role="listbox">
+      {open && results.length > 0 && renderList(
+        <ul className={`search__list ${listHost ? 'search__list--inline' : ''}`} id={listId} role="listbox">
           {results.map((r, i) => (
             <li
               key={`${r.lat},${r.lng},${i}`}
@@ -101,8 +108,12 @@ export function SearchBox({ value, placeholder, near, onChange, onPick, onUseMyL
               <span>{r.address}</span>
             </li>
           ))}
-        </ul>
+        </ul>,
       )}
     </div>
   );
+
+  function renderList(list: JSX.Element) {
+    return listHost ? createPortal(list, listHost) : list;
+  }
 }

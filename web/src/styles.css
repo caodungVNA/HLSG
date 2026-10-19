@@ -3746,3 +3746,248 @@ body {
     bottom: calc(245px + var(--safe-b));
   }
 }
+
+/* =========================================================
+   v3b – no overlaps on any screen size, roomier search, light motion
+   ========================================================= */
+
+/* search suggestions: a full-width list in the panel flow, under the search row */
+.panel__results:empty {
+  display: none;
+}
+.search__list--inline {
+  position: static;
+  margin: 0;
+  max-height: min(50vh, 440px);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: none;
+  animation: tr-drop 0.16s ease-out;
+}
+.search__list--inline li {
+  padding: 10px 12px;
+}
+.search__list--inline li strong {
+  font-size: 15px;
+  line-height: 1.35;
+}
+.search__list--inline li span {
+  white-space: normal;
+}
+
+/* roomier search row: the input takes all free width */
+.panel__search {
+  display: flex;
+  min-width: 0;
+}
+.panel__search .search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.panel__search .brand svg {
+  width: 34px;
+  height: 34px;
+}
+.panel__search .btn--icon,
+.panel__search .menu__btn {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+@media (min-width: 1200px) {
+  .panel {
+    width: 440px;
+  }
+  .float-card,
+  .panel-hidden .float-card {
+    left: 464px;
+  }
+}
+
+/* legend: bottom-left of the map area, never on top of the panel or the zoom buttons */
+@media (min-width: 900px) {
+  .legend,
+  .panel-hidden .legend {
+    top: auto;
+    bottom: calc(36px + var(--safe-b));
+    left: 424px;
+    right: auto;
+    transform: none;
+    max-width: calc(100% - 424px - 200px);
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+  .legend small {
+    display: none; /* explained in the tooltip; keeps the chip short */
+  }
+  .mode-navigate .legend {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(100px + var(--safe-b));
+    max-width: calc(100% - 24px);
+  }
+}
+@media (min-width: 1200px) {
+  .legend,
+  .panel-hidden .legend {
+    left: 464px;
+    max-width: calc(100% - 464px - 200px);
+  }
+}
+/* tablets (900–1100 px): the panel is narrower so the map keeps room */
+@media (min-width: 900px) and (max-width: 1099px) {
+  .panel {
+    width: 360px;
+  }
+  .legend,
+  .panel-hidden .legend {
+    left: 384px;
+    max-width: calc(100% - 384px - 190px);
+  }
+  .float-card,
+  .panel-hidden .float-card {
+    left: 384px;
+    width: min(360px, calc(100% - 396px));
+  }
+}
+/* small phones */
+@media (max-width: 380px) {
+  .panel__search {
+    gap: 6px;
+  }
+  .panel__search .btn--icon,
+  .panel__search .menu__btn {
+    width: 40px;
+    height: 40px;
+  }
+  .legend,
+  .panel-hidden .legend {
+    font-size: 10.5px;
+  }
+}
+
+/* ---- light motion (switched off by prefers-reduced-motion, see the global rule) ---- */
+@keyframes tr-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes tr-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes tr-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes tr-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.panel {
+  animation: tr-fade 0.25s ease-out;
+}
+.panel__section,
+.directions {
+  animation: tr-rise 0.22s ease-out;
+}
+.route-list li {
+  animation: tr-rise 0.24s ease-out both;
+}
+.route-list li:nth-child(2) {
+  animation-delay: 0.04s;
+}
+.route-list li:nth-child(3) {
+  animation-delay: 0.08s;
+}
+.route-list li:nth-child(4) {
+  animation-delay: 0.12s;
+}
+.route-list li:nth-child(5) {
+  animation-delay: 0.16s;
+}
+.route-card {
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.12s;
+}
+.route-card:hover {
+  transform: translateY(-1px);
+}
+.menu__list {
+  animation: tr-pop 0.14s ease-out;
+  transform-origin: top right;
+}
+.legend {
+  animation: tr-fade 0.3s ease-out;
+}
+.nav-hud,
+.nav-bar {
+  animation: tr-rise 0.25s ease-out;
+}
+.fab,
+.btn,
+.icon-btn {
+  transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
+}
+.fab:active,
+.btn:active:not(:disabled),
+.icon-btn:active {
+  transform: scale(0.96);
+}
+.fab--report:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(217, 119, 6, 0.4), var(--shadow);
+}
+.tbar__track i {
+  transform-origin: left;
+  animation: tr-grow 0.4s ease-out both;
+}
+@keyframes tr-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .panel__section,
+  .directions,
+  .route-list li,
+  .menu__list,
+  .legend,
+  .nav-hud,
+  .nav-bar,
+  .tbar__track i,
+  .search__list--inline {
+    animation: none !important;
+  }
+}
+/* below 1200 px the logo gives its space to the search field */
+@media (min-width: 900px) and (max-width: 1199px) {
+  .panel__search .brand {
+    display: none;
+  }
+}

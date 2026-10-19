@@ -51,6 +51,8 @@ export default function LiveMap() {
   const [showHeat, setShowHeat] = useState(true);
   const [layersOpen, setLayersOpen] = useState(false);
   const [panelHidden, setPanelHidden] = useState(false);
+  // Full-width slots under the search rows where suggestions appear (instead of narrow popups over the panel).
+  const [searchHost, setSearchHost] = useState<HTMLDivElement | null>(null);
   const [wazeOpen, setWazeOpen] = useState(false);
   // Live traffic layers (TomTom / Google) are ON by default; we remember only the ones a user switched off.
   const [overlaysOff, setOverlaysOff] = useState<string[]>(() => {
@@ -295,7 +297,13 @@ export default function LiveMap() {
                   value={query}
                   near={me ?? undefined}
                   placeholder={t('searchPlaceholder')}
-                  onChange={setQuery}
+                  listHost={searchHost}
+                  onFocus={() => narrow && setSheetOpen(true)}
+                  onChange={(v) => {
+                    setQuery(v);
+                    // phones: the sheet grows so suggestions are never cut off
+                    if (narrow) setSheetOpen(true);
+                  }}
                   onPick={(p) => {
                     setQuery(p.name);
                     mapRef.current?.flyTo(p, 16);
@@ -307,6 +315,7 @@ export default function LiveMap() {
                 </button>
                 <AppMenu onMine={() => setShowMine(true)} onFeedback={() => setShowFeedback(true)} />
               </div>
+              <div className="panel__results" ref={setSearchHost} />
               {!narrow && (
                 <button className="panel__collapse" onClick={() => setPanelHidden((h) => !h)} aria-expanded={!panelHidden}>
                   {panelHidden ? t('showPanel') : t('hidePanel')}
@@ -548,6 +557,7 @@ function DirectionsPanel(props: {
 }) {
   const { t, lang } = useI18n();
   const { from, to, plan } = props;
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
   return (
     <div className="directions">
       <div className="directions__head">
@@ -563,6 +573,7 @@ function DirectionsPanel(props: {
             value={from.isMe ? t('myLocation') : from.text}
             near={props.me}
             placeholder={t('from')}
+            listHost={host}
             onChange={(text) => props.onFrom({ text, pos: null, isMe: false })}
             onPick={(p) => props.onFrom({ text: p.name, pos: p, isMe: false })}
             onUseMyLocation={() => props.onFrom({ text: '', pos: null, isMe: true })}
@@ -572,6 +583,7 @@ function DirectionsPanel(props: {
             value={to.text}
             near={props.me}
             placeholder={t('to')}
+            listHost={host}
             autoFocus={!to.pos}
             onChange={(text) => props.onTo({ text, pos: null })}
             onPick={(p) => props.onTo({ text: p.name, pos: p })}
@@ -581,6 +593,7 @@ function DirectionsPanel(props: {
           <IconSwap />
         </button>
       </div>
+      <div className="panel__results" ref={setHost} />
       <Segmented
         size="sm"
         value={props.profile}
