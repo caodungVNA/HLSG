@@ -13,8 +13,10 @@ import { tomtomBudgetLeft, tomtomEnabled, tomtomSpeeds } from './routing/live-so
 import { langOf, MSG, pick } from './i18n.js';
 import { geocode, reverseGeocode, tileProviders, trafficOverlays, vectorStyles } from './maps.js';
 import { calibration, MIN_SAMPLES } from './moderation/learning.js';
-import { HttpError, modDecision, review, submitReport, vote } from './moderation/pipeline.js';
+import { aiRetryQueue, HttpError, modDecision, review, submitReport, vote } from './moderation/pipeline.js';
+import { aiStatus } from './moderation/ai-compat.js';
 import { maintenance } from './maintenance.js';
+import { siteSettings } from './site-settings.js';
 import { inRegion, regionForClients } from './region.js';
 import { setCustomPlaces, type CustomPlace } from './search.js';
 import { bboxForTrip, lookupRoute, planRoutes, RouteError } from './routing/router.js';
@@ -142,6 +144,7 @@ export function apiRouter() {
         graphVersion: graphStore.graph?.version ?? null,
         defaultCenter: { lat: 10.7769, lng: 106.7009, zoom: 13 },
         maintenance: maintenance.public(),
+        devtoolsGuard: siteSettings.get().devtoolsGuard,
       });
     }),
   );
@@ -580,9 +583,22 @@ export function apiRouter() {
   mod.get(
     '/ai-quality',
     requirePerm('ai.view'),
-    wrap(async (_req, res) => res.json({ minSamples: MIN_SAMPLES, aiEnabled: aiConfigured(), types: [...(await calibration()).values()] })),
+    wrap(async (_req, res) =>
+      res.json({ minSamples: MIN_SAMPLES, aiEnabled: aiConfigured(), types: [...(await calibration()).values()], status: { ...aiStatus, retryQueue: aiRetryQueue() } }),
+    ),
   );
 
+  mod.get('/site', requirePerm('site.maintenance'), (_req, res) => res.json(siteSettings.get()));
+  mod.put(
+    '/site',
+    requirePerm('site.maintenance'),
+    wrap(async (req, res) => {
+      const b = z.object({ devtoolsGuard: z.boolean().optional() }).strict().parse(req.body);
+      const s = await siteSettings.set(b);
+      await store.audit.log(actor(req), 'site.settings', null, b, req.ip ?? null);
+      res.json(s);
+    }),
+  );
   mod.get('/maintenance', requirePerm('site.maintenance'), (_req, res) => res.json(maintenance.state));
   mod.put(
     '/maintenance',

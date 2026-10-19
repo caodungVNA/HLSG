@@ -222,10 +222,15 @@ export async function reconsider(reportId: string): Promise<Report | null> {
  * 20 and 40 minutes. Moderators can still decide at any time; their decision always wins.
  */
 const aiRetries = new Map<string, { n: number; at: number }>();
-const AI_RETRY_MIN = [2, 5, 10, 20, 40];
+const AI_RETRY_MIN = [2, 5, 10, 20, 40, 60, 120, 240, 480, 720, 1440, 1440];
+/** Reports still waiting for a successful AI review (shown on the moderator page). */
+export function aiRetryQueue() {
+  return [...aiRetries.values()].filter((v) => v.n < AI_RETRY_MIN.length).length;
+}
+
 export async function retryFailedAiReviews(now = Date.now()) {
   let retried = 0;
-  for (const r of await store.reports.list({ statuses: ['needs_review', 'pending'], since: now - 24 * 3_600_000, limit: 300 })) {
+  for (const r of await store.reports.list({ statuses: ['needs_review', 'pending'], since: now - 3 * 24 * 3_600_000, limit: 300 })) {
     if (r.reviewedBy || !r.ai?.error) continue;
     const st = aiRetries.get(r.id) ?? { n: 0, at: r.updatedAt ?? r.createdAt };
     if (st.n >= AI_RETRY_MIN.length || now - st.at < AI_RETRY_MIN[st.n] * 60_000) continue;

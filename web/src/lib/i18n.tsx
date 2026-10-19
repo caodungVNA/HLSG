@@ -292,6 +292,16 @@ const dict = {
   maintenanceTurnOff: { vi: 'Tắt bảo trì', en: 'Turn maintenance off' },
   maintenanceUpdate: { vi: 'Cập nhật thông báo', en: 'Update message' },
   maintenanceConfirm: { vi: 'Bật bảo trì? Mọi người dùng sẽ tạm thời không dùng được bản đồ.', en: 'Turn maintenance on? Everyone will lose access to the map for now.' },
+  aiStatusLine: {
+    vi: 'Model đang dùng: {model} · thành công {ok} · lỗi {failed} · đổi model dự phòng {fb} · chờ AI duyệt lại: {queue}',
+    en: 'Model: {model} · ok {ok} · failed {failed} · fallbacks {fb} · waiting for an AI retry: {queue}',
+  },
+  aiLastError: { vi: 'Lỗi gần nhất ({ago}): {msg}', en: 'Last error ({ago}): {msg}' },
+  devtoolsGuard: { vi: 'Chặn F12 / chuột phải “Kiểm tra” trên website', en: 'Block F12 / right-click “Inspect” on the website' },
+  devtoolsGuardHint: {
+    vi: 'Chặn menu chuột phải và phím tắt mở DevTools / xem mã nguồn ở trang công khai (không áp dụng cho /mod). Chỉ là biện pháp răn đe: máy chủ vẫn tự bảo vệ mọi API.',
+    en: 'Blocks the right-click menu and DevTools / view-source shortcuts on public pages (not /mod). A deterrent only: the server protects every API on its own.',
+  },
   maintenanceBy: { vi: 'Thay đổi bởi {who}, {ago}', en: 'Changed by {who}, {ago}' },
   savePermissions: { vi: 'Lưu quyền', en: 'Save permissions' },
   saved: { vi: 'Đã lưu', en: 'Saved' },

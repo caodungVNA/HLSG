@@ -143,6 +143,16 @@ class WearViewModel(app: Application) : AndroidViewModel(app) {
     private var announcedFor: Step? = null
     private var navRefresh: Job? = null
 
+    /** Light (white) or dark (black) background, remembered on the watch. */
+    private val prefs = app.getSharedPreferences("trackerrt", android.content.Context.MODE_PRIVATE)
+    var lightTheme by mutableStateOf(prefs.getBoolean("light", false))
+        private set
+
+    fun toggleTheme() {
+        lightTheme = !lightTheme
+        prefs.edit().putBoolean("light", lightTheme).apply()
+    }
+
     /** Faster, more precise GPS while navigating (set by the activity). */
     var onNavMode: (Boolean) -> Unit = {}
 
@@ -531,7 +541,14 @@ fun WearApp(onPermissionGranted: (WearViewModel) -> Unit) {
         }
     }
 
-    MaterialTheme(colors = WearColors(primary = Amber, onPrimary = Ink, secondary = Mint, background = Color.Black)) {
+    val colors =
+        if (vm.lightTheme)
+            WearColors(
+                primary = Color(0xFFB45309), onPrimary = Color.White, secondary = Color(0xFF047857), background = Color.White,
+                surface = Color(0xFFE8EAED), onSurface = Color(0xFF111827), onSurfaceVariant = Color(0xFF4B5563), onBackground = Color(0xFF111827),
+            )
+        else WearColors(primary = Amber, onPrimary = Ink, secondary = Mint, background = Color.Black)
+    MaterialTheme(colors = colors) {
         val listState = rememberScalingLazyListState()
         val fullScreenMap = page == Page.Map || page == Page.Nav
         Scaffold(
@@ -614,10 +631,17 @@ private fun HomeScreen(
         }
         item {
             CompactChip(
+                onClick = { vm.toggleTheme() },
+                label = { Text(if (vm.lightTheme) "🌙  " + stringResource(R.string.theme_dark) else "☀  " + stringResource(R.string.theme_light), fontSize = screen.sp(12f)) },
+                colors = ChipDefaults.secondaryChipColors(),
+                modifier = Modifier.padding(top = screen.dp(6f)),
+            )
+        }
+        item {
+            CompactChip(
                 onClick = onCredits,
                 label = { Text("ⓘ  " + stringResource(R.string.credits), fontSize = screen.sp(12f)) },
                 colors = ChipDefaults.secondaryChipColors(),
-                modifier = Modifier.padding(top = screen.dp(6f)),
             )
         }
     }
@@ -640,7 +664,7 @@ private fun CreditsScreen(screen: WatchScreen) {
         items(listOf("Cao Trần Tiến Dũng", "Trần Lê Diễm Quỳnh", "Lâm Gia Phú", "Nguyễn Trần Triệu Lộc", "Nguyễn Công Phúc Thịnh")) {
             Text(it, fontSize = screen.sp(13f), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         }
-        item { Text(stringResource(R.string.credits_data), fontSize = screen.sp(10f), color = Color.LightGray, textAlign = TextAlign.Center, modifier = Modifier.padding(top = screen.dp(6f))) }
+        item { Text(stringResource(R.string.credits_data), fontSize = screen.sp(10f), color = MaterialTheme.colors.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(top = screen.dp(6f))) }
     }
 }
 
@@ -698,7 +722,7 @@ private fun MapScreen(vm: WearViewModel, screen: WatchScreen) {
     }
     val (lines, dots) = mapLayers(vm, density, null)
     Box(Modifier.fillMaxSize()) {
-        WatchMap(camera, lines, dots, Modifier.fillMaxSize())
+        WatchMap(camera, lines, dots, Modifier.fillMaxSize(), dark = !vm.lightTheme)
         ZoomButtons(screen, camera)
         // re-centre on the user
         if (!camera.follow && vm.here != null) {
@@ -844,7 +868,7 @@ private fun NavScreen(vm: WearViewModel, screen: WatchScreen) {
     LaunchedEffect(vm.here) { if (camera.follow) vm.here?.let(camera::moveTo) }
     val (lines, dots) = mapLayers(vm, density, nav.route)
     Box(Modifier.fillMaxSize()) {
-        WatchMap(camera, lines, dots, Modifier.fillMaxSize())
+        WatchMap(camera, lines, dots, Modifier.fillMaxSize(), dark = !vm.lightTheme)
         // next manoeuvre: top, inside the visible part of the face
         Row(
             Modifier
@@ -865,7 +889,7 @@ private fun NavScreen(vm: WearViewModel, screen: WatchScreen) {
                     fontSize = screen.sp(11f),
                     maxLines = if (screen.small) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
-                    color = Color.LightGray,
+                    color = MaterialTheme.colors.onSurfaceVariant,
                 )
             }
         }
@@ -972,7 +996,7 @@ private fun DetailScreen(vm: WearViewModel, a: Alert, screen: WatchScreen, onDon
                 listOfNotNull(d?.let { stringResource(R.string.away, formatDistance(it.toDouble())) }, "▲ ${a.upvotes} · ▼ ${a.downvotes}").joinToString(" · "),
                 fontSize = screen.sp(12f),
                 textAlign = TextAlign.Center,
-                color = Color.LightGray,
+                color = MaterialTheme.colors.onSurfaceVariant,
             )
         }
         item {
@@ -992,12 +1016,12 @@ private fun VoteButton(label: String, glyph: String, screen: WatchScreen, size: 
             modifier = Modifier.size(size),
             colors = if (color != null) ButtonDefaults.buttonColors(backgroundColor = color, contentColor = Ink) else ButtonDefaults.secondaryButtonColors(),
         ) { Text(glyph, fontSize = screen.sp(18f), fontWeight = FontWeight.Bold) }
-        Text(label, fontSize = screen.sp(10f), textAlign = TextAlign.Center, maxLines = 2, color = Color.LightGray)
+        Text(label, fontSize = screen.sp(10f), textAlign = TextAlign.Center, maxLines = 2, color = MaterialTheme.colors.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun Hint(screen: WatchScreen, text: String, color: Color = Color.LightGray) {
+private fun Hint(screen: WatchScreen, text: String, color: Color = MaterialTheme.colors.onSurfaceVariant) {
     Text(
         text,
         modifier = Modifier.fillMaxWidth().padding(horizontal = screen.dp(6f), vertical = screen.dp(6f)),

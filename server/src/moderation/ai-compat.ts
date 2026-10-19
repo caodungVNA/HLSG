@@ -46,16 +46,38 @@ async function fallbackModels(exclude: string[]): Promise<string[]> {
     const res = await fetch(`${base()}/models`, { headers: headers(), signal: AbortSignal.timeout(10_000) });
     if (!res.ok) return [];
     const ids = ((await res.json()) as { data?: { id: string }[] }).data?.map((m) => m.id.replace(/^models\//, '')) ?? [];
+    const rank = (id: string) => (/gemma/i.test(id) ? 2 : /lite/i.test(id) ? 1 : 0);
     return ids
-      .filter((id) => /flash/i.test(id) && !/(image|tts|audio|live|embed|exp|thinking)/i.test(id) && !exclude.includes(id))
-      .sort((a, b) => Number(/lite/i.test(a)) - Number(/lite/i.test(b)) || version(b) - version(a))
-      .slice(0, 4);
+      .filter(
+        (id) =>
+          (/flash/i.test(id) || /gemma-3-(12|27)b/i.test(id)) && !/(image|tts|audio|live|embed|exp|thinking|native)/i.test(id) && !exclude.includes(id),
+      )
+      .sort((a, b) => rank(a) - rank(b) || version(b) - version(a))
+      .slice(0, 6);
   } catch {
     return [];
   }
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+let running = 0;
+let lastStart = 0;
+const waiting: (() => void)[] = [];
+async function slot() {
+  while (running >= 2) await new Promise<void>((r) => waiting.push(r));
+  running++;
+  const gap = lastStart + 2500 - Date.now();
+  if (gap > 0) await sleep(gap);
+  lastStart = Date.now();
+}
+function release() {
+  running--;
+  waiting.shift()?.();
+}
+
+/** What the moderator page shows about the AI: model in use, last error, totals. */
+export const aiStatus = { model: '', lastOk: 0, lastError: '', lastErrorAt: 0, ok: 0, failed: 0, fallbacks: 0 };
 
 export async function resolveModel(wanted: string): Promise<string> {
   if (resolved?.wanted === wanted) return resolved.model;
@@ -86,6 +108,30 @@ export async function compatJson(opts: {
   images: { mime: ImageMime; data: Buffer }[];
   text: string;
 }): Promise<{ text: string; model: string }> {
+  await slot();
+  try {
+    const r = await compatJsonNow(opts);
+    aiStatus.ok++;
+    aiStatus.lastOk = Date.now();
+    aiStatus.model = r.model;
+    return r;
+  } catch (err) {
+    aiStatus.failed++;
+    aiStatus.lastError = (err as Error).message;
+    aiStatus.lastErrorAt = Date.now();
+    throw err;
+  } finally {
+    release();
+  }
+}
+
+async function compatJsonNow(opts: {
+  model: string;
+  system: string;
+  schema: object;
+  images: { mime: ImageMime; data: Buffer }[];
+  text: string;
+}): Promise<{ text: string; model: string }> {
   let model = await resolveModel(opts.model);
   const content: object[] = [];
   opts.images.forEach((img, i) => {
@@ -93,24 +139,24 @@ export async function compatJson(opts: {
     content.push({ type: 'image_url', image_url: { url: `data:${img.mime};base64,${img.data.toString('base64')}` } });
   });
   content.push({ type: 'text', text: opts.text });
+  const instructions = `${opts.system}\n\nAnswer with ONE JSON object only (no markdown), matching this JSON Schema exactly:\n${JSON.stringify(opts.schema)}`;
   const bodyFor = (m: string) =>
-    JSON.stringify({
-      model: m,
-      temperature: 0,
-    response_format: { type: 'json_object' },
-    messages: [
-      {
-        role: 'system',
-        content: `${opts.system}\n\nAnswer with ONE JSON object only (no markdown), matching this JSON Schema exactly:\n${JSON.stringify(opts.schema)}`,
-      },
-      { role: 'user', content },
-    ],
-  });
+    /gemma/i.test(m)
+      ? JSON.stringify({ model: m, temperature: 0, messages: [{ role: 'user', content: [{ type: 'text', text: instructions }, ...content] }] })
+      : JSON.stringify({
+          model: m,
+          temperature: 0,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: instructions },
+            { role: 'user', content },
+          ],
+        });
   let switchedModel = false;
   let busyOnModel = 0;
   const tried = new Set<string>([model]);
   let fallbacks: string[] | null = null;
-  for (let attempt = 0; attempt < 7; attempt++) {
+  for (let attempt = 0; attempt < 10; attempt++) {
     let res: Response;
     try {
       res = await fetch(`${base()}/chat/completions`, { method: 'POST', headers: headers(), body: bodyFor(model), signal: AbortSignal.timeout(60_000) });
@@ -129,6 +175,7 @@ export async function compatJson(opts: {
         const next = fallbacks.find((m) => !tried.has(m));
         if (next) {
           console.warn(`[ai] "${model}" busy (${res.status}), using "${next}" for this review`);
+          aiStatus.fallbacks++;
           model = next;
           tried.add(next);
           busyOnModel = 0;

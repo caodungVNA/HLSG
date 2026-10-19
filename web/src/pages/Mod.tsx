@@ -20,7 +20,6 @@ import {
   type Feedback,
   type ModUser,
   type Permission,
-  type TypeQuality,
   type LatLng,
   type ModReport,
   type Report,
@@ -1335,9 +1334,12 @@ function DevicesView() {
 function AiQualityView() {
   const { t, lang } = useI18n();
   const { config } = useApp();
-  const [data, setData] = useState<{ minSamples: number; aiEnabled: boolean; types: TypeQuality[] } | null>(null);
+  const [data, setData] = useState<Awaited<ReturnType<typeof api.mod.aiQuality>> | null>(null);
   useEffect(() => {
-    api.mod.aiQuality().then(setData).catch(() => {});
+    const load = () => api.mod.aiQuality().then(setData).catch(() => {});
+    load();
+    const id = setInterval(load, 30_000);
+    return () => clearInterval(id);
   }, []);
   if (!data || !config) return <Spinner size={22} />;
   const pct = (v: number | null) => (v === null ? '—' : `${Math.round(v * 100)}%`);
@@ -1345,6 +1347,17 @@ function AiQualityView() {
     <div className="ai-quality">
       <p className="lead">{t('aiQualityIntro')}</p>
       {!data.aiEnabled && <p className="hint hint--warn">{t('aiOff')}</p>}
+      {data.status && (
+        <p className="hint">
+          {t('aiStatusLine', { model: data.status.model || '—', ok: data.status.ok, failed: data.status.failed, fb: data.status.fallbacks, queue: data.status.retryQueue })}
+          {data.status.lastError && data.status.lastErrorAt > data.status.lastOk && (
+            <>
+              <br />
+              {t('aiLastError', { ago: fmtAgo(data.status.lastErrorAt, lang), msg: data.status.lastError })}
+            </>
+          )}
+        </p>
+      )}
       <div className="table-wrap">
         <table className="table">
           <thead>
@@ -1389,6 +1402,42 @@ function AiQualityView() {
   );
 }
 
+/** Site options (same permission as maintenance): DevTools guard on the public website. */
+function SiteOptions() {
+  const { t } = useI18n();
+  const toast = useToast();
+  const [guard, setGuard] = useState<boolean | null>(null);
+  useEffect(() => {
+    api.mod
+      .site()
+      .then((s) => setGuard(s.devtoolsGuard))
+      .catch(() => setGuard(null));
+  }, []);
+  if (guard === null) return null;
+  return (
+    <article className="card">
+      <label className="switch-row">
+        <input
+          type="checkbox"
+          checked={guard}
+          onChange={(e) => {
+            const on = e.target.checked;
+            setGuard(on);
+            api.mod.setSite({ devtoolsGuard: on }).catch((err) => {
+              setGuard(!on);
+              toast(err instanceof ApiError ? err.message : t('errorGeneric'), 'error');
+            });
+          }}
+        />
+        <span>
+          <b>{t('devtoolsGuard')}</b>
+          <small>{t('devtoolsGuardHint')}</small>
+        </span>
+      </label>
+    </article>
+  );
+}
+
 /** Maintenance mode: users see /maintenance, the public API pauses; moderators keep working here. */
 function MaintenanceView() {
   const { t, lang } = useI18n();
@@ -1426,6 +1475,7 @@ function MaintenanceView() {
   };
   return (
     <div className="cards">
+      <SiteOptions />
       <article className={`card maint ${state.on ? 'maint--on' : ''}`}>
         <h3>
           {t('maintenance')}{' '}

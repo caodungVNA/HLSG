@@ -16,6 +16,7 @@ import { syncOfficialFeed } from './official.js';
 import { setCommunityCamera, setCustomCameras, syncCameraFeed, type Camera } from './cameras.js';
 import { bus } from './events.js';
 import { maintenance } from './maintenance.js';
+import { siteSettings } from './site-settings.js';
 import { traffic } from './routing/traffic.js';
 import { securityHeaders } from './security.js';
 import { initStore, store } from './store/index.js';
@@ -85,6 +86,7 @@ async function main() {
   console.log(`[store] ${store.kind}${store.kind === 'mongodb' ? ` (db "${config.mongoDb}")` : ` (${config.dbPath})`}`);
   await prepareFirstRunSetup();
   await maintenance.load();
+  await siteSettings.load();
   if (maintenance.on) console.log('[maintenance] ON – public site shows /maintenance until a moderator turns it off');
 
   setupRealtime(server);

@@ -171,6 +171,8 @@ fun WatchMap(
     lines: List<MapLine>,
     dots: List<MapDot>,
     modifier: Modifier = Modifier,
+    /** dark map (inverted OpenStreetMap) for the black theme, the normal light map otherwise */
+    dark: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
     var tick by remember { mutableIntStateOf(0) }
@@ -245,7 +247,7 @@ fun WatchMap(
                             bmp.asImageBitmap(),
                             dstOffset = IntOffset(dx.roundToInt(), dy.roundToInt()),
                             dstSize = IntSize(tilePx.roundToInt() + 1, tilePx.roundToInt() + 1),
-                            colorFilter = DARK,
+                            colorFilter = if (dark) DARK else null,
                         )
                     } else {
                         Tiles.request(scope, layer, tz, wx, ty) { tick++ }

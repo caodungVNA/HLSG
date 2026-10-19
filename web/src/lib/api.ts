@@ -126,6 +126,8 @@ export interface AppConfig {
   vectorStyles?: { id: string; name: string; nameEn?: string; style: string; theme: 'light' | 'dark'; attribution: string }[];
   /** Maintenance mode, switched from /mod. */
   maintenance?: Maintenance;
+  /** block F12 / right-click inspect on the public site (switched in /mod) */
+  devtoolsGuard?: boolean;
   /** Service area (Ho Chi Minh City after the 2025 merger). */
   region?: { name: string; nameEn: string; bbox: { s: number; n: number; w: number; e: number }; outline: [number, number][][] };
 }
@@ -394,6 +396,8 @@ export const api = {
   mod: {
     whoami: () => request<{ name: string; username: string; role: 'owner' | 'mod'; permissions: Permission[] }>('/api/mod/whoami'),
     maintenance: () => request<Maintenance & { by: string | null }>('/api/mod/maintenance'),
+    site: () => request<{ devtoolsGuard: boolean }>('/api/mod/site'),
+    setSite: (body: { devtoolsGuard?: boolean }) => request<{ devtoolsGuard: boolean }>('/api/mod/site', { method: 'PUT', body: json(body) }),
     places: () => request<{ places: CustomPlace[] }>('/api/mod/places'),
     cameras: () => request<{ cameras: Camera[] }>('/api/mod/cameras'),
     addCameras: (list: Omit<Camera, 'id' | 'source'>[]) =>
@@ -425,7 +429,12 @@ export const api = {
     ban: (id: string, banned: boolean) =>
       request<{ ok: boolean }>(`/api/mod/devices/${id}/ban`, { method: 'POST', body: json({ banned }) }),
     aiQuality: () =>
-      request<{ minSamples: number; aiEnabled: boolean; types: TypeQuality[] }>('/api/mod/ai-quality'),
+      request<{
+        minSamples: number;
+        aiEnabled: boolean;
+        types: TypeQuality[];
+        status?: { model: string; lastOk: number; lastError: string; lastErrorAt: number; ok: number; failed: number; fallbacks: number; retryQueue: number };
+      }>('/api/mod/ai-quality'),
     audit: () =>
       request<{ entries: { id: string; actor: string; action: string; target: string | null; data: unknown; createdAt: number }[] }>(
         '/api/mod/audit',

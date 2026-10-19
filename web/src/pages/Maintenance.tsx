@@ -5,6 +5,7 @@ import { Brand, SiteFooter } from '../components/TopBar';
 import { Spinner } from '../components/ui';
 import { api, type Maintenance } from '../lib/api';
 import { useApp } from '../lib/app';
+import { useDevtoolsGuard } from '../lib/guard';
 import { useI18n } from '../lib/i18n';
 
 /** Public page shown while a moderator has switched maintenance mode on (/maintenance). */
@@ -64,8 +65,10 @@ export default function MaintenancePage() {
 
 /** Sends every public page to /maintenance while maintenance mode is on (moderator pages stay reachable). */
 export function MaintenanceGate({ children }: { children: React.ReactNode }) {
-  const { maintenance } = useApp();
+  const { maintenance, config } = useApp();
   const { pathname } = useLocation();
+  // F12 / right-click inspect guard on public pages (moderators keep their tools in /mod)
+  useDevtoolsGuard(config?.devtoolsGuard !== false && !pathname.startsWith('/mod'));
   if (maintenance?.on && !pathname.startsWith('/mod') && !pathname.startsWith('/maintenance')) return <Navigate to="/maintenance" replace />;
   return <>{children}</>;
 }
