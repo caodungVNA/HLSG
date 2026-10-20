@@ -14,7 +14,7 @@ import { langOf, MSG, pick } from './i18n.js';
 import { geocode, reverseGeocode, tileProviders, trafficOverlays, vectorStyles } from './maps.js';
 import { calibration, MIN_SAMPLES } from './moderation/learning.js';
 import { aiRetryQueue, HttpError, modDecision, review, submitReport, vote } from './moderation/pipeline.js';
-import { aiStatus } from './moderation/ai-compat.js';
+import { aiKeyCheck, aiStatus } from './moderation/ai-compat.js';
 import { maintenance } from './maintenance.js';
 import { siteSettings } from './site-settings.js';
 import { inRegion, regionForClients } from './region.js';
@@ -121,6 +121,7 @@ export function apiRouter() {
       store: store.kind,
       graph: graphStore.graph ? { version: graphStore.graph.version, segments: graphStore.graph.segCount, tiles: graphStore.loadedTiles } : null,
       ai: aiConfigured(),
+      aiKey: aiKeyCheck,
       tomtom: tomtomStats(),
       online: traffic.onlineCount,
       time: Date.now(),

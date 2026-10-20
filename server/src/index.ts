@@ -14,6 +14,8 @@ import { setupRealtime } from './realtime.js';
 import { graphStore } from './routing/store.js';
 import { loadPlaces, setCustomPlaces, type CustomPlace } from './search.js';
 import { initLearnedPlaces } from './maps.js';
+import { checkAiKey } from './moderation/ai-compat.js';
+import { checkTomtomKey } from './routing/live-sources.js';
 import { syncOfficialFeed } from './official.js';
 import { setCommunityCamera, setCustomCameras, syncCameraFeed, type Camera } from './cameras.js';
 import { bus } from './events.js';
@@ -180,6 +182,14 @@ async function main() {
       .then((n) => n && console.log(`[graph] refreshed ${n} tile(s) from OpenStreetMap`))
       .finally(() => (refreshing = false));
   }, 3_600_000).unref();
+
+  // Are the AI and TomTom keys accepted? Checked at start and every 30 minutes (see /api/health).
+  const checkKeys = () => {
+    void checkAiKey();
+    void checkTomtomKey();
+  };
+  setTimeout(checkKeys, 3000).unref();
+  setInterval(checkKeys, 30 * 60_000).unref();
 
   server.listen(config.port, config.host, () => {
     console.log(`TrackerRT server on http://${config.host}:${config.port}  (AI review: ${aiConfigured() ? 'on' : 'off - reports go to moderators'})`);

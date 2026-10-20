@@ -79,6 +79,24 @@ function release() {
 /** What the moderator page shows about the AI: model in use, last error, totals. */
 export const aiStatus = { model: '', lastOk: 0, lastError: '', lastErrorAt: 0, ok: 0, failed: 0, fallbacks: 0 };
 
+/** Result of the last AI key check (shown in /api/health; the key itself never appears). */
+export const aiKeyCheck = { checkedAt: 0, ok: null as boolean | null, status: 0, detail: '' };
+
+/** Cheap check that the AI key is accepted: lists the models (no tokens used). */
+export async function checkAiKey(): Promise<void> {
+  if (!config.aiApiKey) {
+    Object.assign(aiKeyCheck, { checkedAt: Date.now(), ok: null, status: 0, detail: 'AI_API_KEY not set' });
+    return;
+  }
+  try {
+    const res = await fetch(`${base()}/models`, { headers: headers(), signal: AbortSignal.timeout(10_000) });
+    const detail = res.ok ? '' : (await res.text()).split(config.aiApiKey).join('***').replace(/\s+/g, ' ').slice(0, 220);
+    Object.assign(aiKeyCheck, { checkedAt: Date.now(), ok: res.ok, status: res.status, detail });
+  } catch (err) {
+    Object.assign(aiKeyCheck, { checkedAt: Date.now(), ok: false, status: 0, detail: (err as Error).name });
+  }
+}
+
 export async function resolveModel(wanted: string): Promise<string> {
   if (resolved?.wanted === wanted) return resolved.model;
   let p = resolving.get(wanted);
