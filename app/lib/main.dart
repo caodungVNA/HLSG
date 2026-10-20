@@ -114,6 +114,7 @@ class _HomeShellState extends State<HomeShell> {
     final s = services.settings.s;
     final pad = MediaQuery.of(context).padding;
     final wide = MediaQuery.of(context).size.width >= 900;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
 
     return Scaffold(
       extendBody: true,
@@ -141,22 +142,27 @@ class _HomeShellState extends State<HomeShell> {
           return ValueListenableBuilder<MaintenanceInfo?>(
             valueListenable: services.maintenance,
             builder: (context, m, child) => m?.on == true ? MaintenanceScreen(info: m!) : child!,
+            // StackFit.expand: the stack always fills the screen. (With the tab bar gone while navigating, a
+            // loose stack shrank to 0×0 and clipped everything away — the white screen on "Start".)
             child: Stack(
+            fit: StackFit.expand,
             children: [
               Positioned.fill(
                 child: IndexedStack(
                   index: _index,
                   children: [
                     LiveMapScreen(key: _mapKey, navigating: _navigating),
-                    const EditorScreen(),
-                    const SettingsScreen(),
+                    // the keyboard covers the bottom of these pages: let them scroll above it
+                    Padding(padding: EdgeInsets.only(bottom: keyboard), child: const EditorScreen()),
+                    Padding(padding: EdgeInsets.only(bottom: keyboard), child: const SettingsScreen()),
                   ],
                 ),
               ),
               ValueListenableBuilder<bool>(
                 valueListenable: _navigating,
-                builder: (_, nav, __) => nav
-                    ? const SizedBox.shrink()
+                // hidden while navigating and while typing (it would sit on top of the keyboard's input)
+                builder: (_, nav, __) => nav || keyboard > 0
+                    ? const Positioned(left: 0, top: 0, child: SizedBox.shrink())
                     : Positioned(
                         left: 12,
                         right: 12,

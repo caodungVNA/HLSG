@@ -431,22 +431,35 @@ class StatusChip extends StatelessWidget {
 
 /// Debounced place search with suggestions.
 class PlaceSearchField extends StatefulWidget {
-  const PlaceSearchField({super.key, required this.hint, this.near, required this.onPick, this.initial = '', this.leading, this.trailing});
+  const PlaceSearchField(
+      {super.key, required this.hint, this.near, required this.onPick, this.initial = '', this.leading, this.trailing, this.onActive});
   final String hint;
   final LatLng? near;
   final void Function(Place) onPick;
   final String initial;
   final Widget? leading;
   final Widget? trailing;
+
+  /// Called when the field is focused or results appear, so a collapsed panel around it can open.
+  final VoidCallback? onActive;
   @override
   State<PlaceSearchField> createState() => _PlaceSearchFieldState();
 }
 
 class _PlaceSearchFieldState extends State<PlaceSearchField> {
   late final _ctrl = TextEditingController(text: widget.initial);
+  final _focus = FocusNode();
   Timer? _debounce;
   List<Place> _results = [];
   bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (_focus.hasFocus) widget.onActive?.call();
+    });
+  }
 
   @override
   void didUpdateWidget(PlaceSearchField old) {
@@ -464,7 +477,10 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
       setState(() => _loading = true);
       try {
         final r = await ServicesScope.of(context).api.geocode(q.trim(), widget.near);
-        if (mounted) setState(() => _results = r);
+        if (mounted) {
+          setState(() => _results = r);
+          if (r.isNotEmpty) widget.onActive?.call();
+        }
       } catch (_) {
         // ignore transient search errors
       } finally {
@@ -477,6 +493,7 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
   void dispose() {
     _debounce?.cancel();
     _ctrl.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -487,7 +504,9 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
       children: [
         TextField(
           controller: _ctrl,
+          focusNode: _focus,
           onChanged: _onChanged,
+          onTap: widget.onActive,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
             hintText: widget.hint,
@@ -503,8 +522,12 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
           Container(
             margin: const EdgeInsets.only(top: 6),
             constraints: const BoxConstraints(maxHeight: 280),
-            decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(18)),
-            child: ListView.builder(
+            // a Material (not a coloured box) so the result rows' ink is visible
+            child: Material(
+              color: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.circular(18),
+              clipBehavior: Clip.antiAlias,
+              child: ListView.builder(
               shrinkWrap: true,
               padding: const EdgeInsets.symmetric(vertical: 6),
               itemCount: _results.length,
@@ -519,6 +542,7 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
                   FocusScope.of(context).unfocus();
                 },
               ),
+            ),
             ),
           ),
       ],

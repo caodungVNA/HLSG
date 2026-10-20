@@ -1643,7 +1643,7 @@ textarea {
   border-radius: var(--radius);
   padding: 10px;
   overflow: auto;
-  max-height: calc(100vh - 170px);
+  max-height: calc(100dvh - 170px);
 }
 .review__list ul {
   list-style: none;
@@ -2005,14 +2005,14 @@ textarea {
     overflow: hidden;
   }
   .panel.is-open {
-    max-height: min(74vh, calc(100% - 140px)) !important;
+    max-height: min(74dvh, calc(100% - 140px)) !important;
     overflow-y: auto;
   }
   .mode-directions .panel:not(.is-open) {
     max-height: 210px !important;
   }
   .panel--editor.is-open {
-    max-height: 58vh !important;
+    max-height: 58dvh !important;
   }
   .fabs {
     right: 10px;
@@ -2094,7 +2094,7 @@ textarea {
   }
   .sheet {
     width: 100%;
-    max-height: 92vh;
+    max-height: 92dvh;
     border-radius: 22px 22px 0 0;
     padding-bottom: var(--safe-b);
   }
@@ -3147,7 +3147,7 @@ body {
 .popover--layers {
   top: auto;
   bottom: 0;
-  max-height: calc(100vh - 140px);
+  max-height: calc(100dvh - 140px);
   overflow-y: auto;
 }
 /* desktop legend sits under the top bar, clear of the credit chip and the controls */
@@ -3750,7 +3750,7 @@ body {
 .search__list--inline {
   position: static;
   margin: 0;
-  max-height: min(50vh, 440px);
+  max-height: min(50dvh, 440px);
   overflow-y: auto;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -4395,7 +4395,7 @@ button.banner {
     width: auto;
     top: calc(78px + var(--safe-t));
     bottom: auto;
-    max-height: 42vh;
+    max-height: 42dvh;
     padding: 10px 12px 8px;
     zoom: calc(var(--ui-scale) - 0.22);
   }

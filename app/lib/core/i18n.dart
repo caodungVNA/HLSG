@@ -175,6 +175,8 @@ class S {
     'save': {'vi': 'Lưu', 'en': 'Save'},
     'geoDenied': {'vi': 'Không lấy được vị trí. Hãy cấp quyền vị trí.', 'en': 'Location unavailable. Please allow location access.'},
     'error': {'vi': 'Có lỗi xảy ra, thử lại nhé.', 'en': 'Something went wrong, please try again.'},
+    'networkError': {'vi': 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.', 'en': 'Can\'t reach the server. Check your connection and try again.'},
+    'noRoute': {'vi': 'Không tìm được đường đi giữa hai điểm này.', 'en': 'No route found between these points.'},
     'pending': {'vi': 'Đang xác minh', 'en': 'Verifying'},
     'needs_review': {'vi': 'Chờ duyệt', 'en': 'Awaiting review'},
     'active': {'vi': 'Đang hiệu lực', 'en': 'Active'},

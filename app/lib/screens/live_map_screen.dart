@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -224,20 +225,36 @@ class LiveMapScreenState extends State<LiveMapScreen> {
 
   // ---------------- routing ----------------
   Future<void> _computeRoute({bool fit = true}) async {
-    final origin = _from ?? _me;
     final dest = _to;
-    if (origin == null || dest == null) return;
+    if (dest == null) return;
     setState(() => _routing = true);
     try {
+      var origin = _from ?? _me;
+      if (origin == null) {
+        // Starting from "my location" without a fix yet: ask for it instead of silently doing nothing.
+        final loc = _services.location;
+        if (await loc.start()) origin = (await loc.firstFix())?.point;
+        if (!mounted) return;
+        if (origin == null) {
+          _locationHelp();
+          return;
+        }
+      }
       final res = await _services.api.route(origin, dest, _profile);
       if (!mounted) return;
       setState(() {
         _plan = res;
-        _selected = res.recommendedIndex;
+        _selected = res.routes.isEmpty ? 0 : res.recommendedIndex.clamp(0, res.routes.length - 1);
       });
-      if (fit && res.routes.isNotEmpty) _fitRoute(res.routes[_selected]);
+      if (res.routes.isEmpty) {
+        toast(context, _services.settings.s.t('noRoute'), error: true);
+      } else if (fit) {
+        _fitRoute(res.routes[_selected]);
+      }
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
+    } catch (_) {
+      if (mounted) toast(context, _services.settings.s.t('networkError'), error: true);
     } finally {
       if (mounted) setState(() => _routing = false);
     }
@@ -308,13 +325,18 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     }
   }
 
-  void startNav() {
-    final r = _plan?.routes[_selected];
-    if (r == null) return;
+  Future<void> startNav() async {
+    final routes = _plan?.routes ?? const <PlannedRoute>[];
+    if (routes.isEmpty) return;
+    final r = routes[_selected.clamp(0, routes.length - 1)];
     if (_me == null) {
-      toast(context, _services.settings.s.t('geoDenied'), error: true);
-      return;
+      // navigation follows the live position: get one first (asks for permission if needed)
+      final loc = _services.location;
+      if (await loc.start()) await loc.firstFix();
+      if (!mounted) return;
+      if (_me == null) return _locationHelp();
     }
+    if (_mode == MapMode.navigate) return;
     _services.realtime.startNav(r.id);
     WakelockPlus.enable();
     setState(() {
@@ -342,6 +364,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
       _tracker = null;
       _progress = null;
       _follow = false;
+      _panelOpen = true;
     });
     widget.navigating.value = false;
   }
@@ -430,6 +453,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     final cfg = services.config.value;
     final wide = MediaQuery.of(context).size.width >= 900;
     final pad = MediaQuery.of(context).padding;
+    final kb = MediaQuery.viewInsetsOf(context).bottom;
     final reports = _reports.values.toList();
 
     return Stack(
@@ -477,10 +501,13 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             left: 8,
             right: wide ? null : 8,
             top: wide ? pad.top + 84 : null,
-            bottom: wide ? null : pad.bottom + 100,
+            // above the keyboard while typing (the tab bar hides then), above the tab bar otherwise
+            bottom: wide ? null : (kb > 0 ? kb + 8 : pad.bottom + 100),
             width: wide ? 400 : null,
             child: _panel(s, wide),
           ),
+        // Phone: the map buttons step aside whenever the panel, a report card or the keyboard needs the room.
+        if (wide || _mode == MapMode.navigate || (kb == 0 && !_panelOpen && _mode == MapMode.explore && _focus == null))
         Positioned(
           right: 12,
           bottom: (_mode == MapMode.navigate ? 120 : (wide ? 110 : 330)) + pad.bottom,
@@ -553,8 +580,16 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     );
   }
 
+  void _openPanel() {
+    if (!_panelOpen && mounted) setState(() => _panelOpen = true);
+  }
+
   Widget _panel(S s, bool wide) {
-    final maxH = MediaQuery.of(context).size.height * (wide ? 0.78 : (_panelOpen ? 0.62 : 0.2));
+    final mq = MediaQuery.of(context);
+    final kb = mq.viewInsets.bottom;
+    // While typing the panel opens and takes the room left above the keyboard, so the field and its results stay visible.
+    var maxH = mq.size.height * (wide ? 0.78 : (_panelOpen || kb > 0 ? 0.62 : 0.2));
+    if (kb > 0) maxH = math.max(140.0, mq.size.height - kb - mq.padding.top - (wide ? 100 : 24));
     return Glass(
       radius: 28,
       child: AnimatedSize(
@@ -599,11 +634,13 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     }
     return [
       Row(
+        crossAxisAlignment: CrossAxisAlignment.start, // the button stays beside the field while results open below it
         children: [
           Expanded(
             child: PlaceSearchField(
               hint: s.t('search'),
               near: me,
+              onActive: _openPanel,
               onPick: (p) {
                 _map.move(p.point, 16);
                 openDirections(to: p.point, toText: p.name);
@@ -663,6 +700,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             onPressed: () => setState(() {
               _mode = MapMode.explore;
               _plan = null;
+              _panelOpen = false;
             }),
             child: Text(s.t('close')),
           ),
@@ -672,6 +710,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
         hint: s.t('from'),
         initial: _from == null ? s.t('myLocation') : _fromText,
         near: _me,
+        onActive: _openPanel,
         leading: const Icon(Icons.radio_button_checked_rounded, color: Brand.blue),
         trailing: IconButton(
           icon: const Icon(Icons.my_location_rounded),
@@ -693,6 +732,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
         hint: s.t('to'),
         initial: _toText,
         near: _me,
+        onActive: _openPanel,
         leading: const Icon(Icons.location_on_rounded, color: Brand.danger),
         onPick: (p) {
           setState(() {
@@ -900,7 +940,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: Glass(
-              radius: 999,
+              radius: 30, // a full pill clipped the first letters of the two-line text
               padding: const EdgeInsets.fromLTRB(22, 10, 10, 10),
               child: Row(
                 children: [

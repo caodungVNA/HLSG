@@ -322,7 +322,11 @@ export class TrafficState {
       const typical = this.typicalSpeed(g.segKey[seg], ts) ?? free * 0.75;
       return { level: flowLevel(obs, free, typical), live: true };
     }
-    const exp = this.expectedSpeed(g, seg, free, ts).speed / free;
+    const e = this.expectedSpeed(g, seg, free, ts);
+    const exp = e.speed / free;
+    // Learned from real trips: the full scale. Only the generic rush-hour guess: never red (it would paint every main road
+    // of the city "congested" at 8 am with no one actually reporting it) — at most "busier than usual".
+    if (!e.learned) return { level: exp < 0.7 ? 1 : 0, live: false };
     return { level: exp < 0.5 ? 2 : exp < 0.75 ? 1 : 0, live: false };
   }
 

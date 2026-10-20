@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'theme.dart';
@@ -181,7 +183,9 @@ Future<T?> showGlassSheet<T>(BuildContext context, {required String title, requi
       child: Glass(
         radius: 18,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.9),
+          // room left above the keyboard, so the field being typed in stays visible
+          constraints: BoxConstraints(
+              maxHeight: math.max(160, MediaQuery.of(ctx).size.height * 0.9 - MediaQuery.of(ctx).viewInsets.bottom)),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

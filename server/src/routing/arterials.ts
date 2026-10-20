@@ -61,8 +61,9 @@ export function predictedArterials(
     const mid = a.pts[a.pts.length >> 1];
     if (skip?.(mid[0], mid[1])) continue; // already coloured from the detailed graph
     const f = typicalFactor(a.cls, how);
-    // green too: the whole main-road network shows its state, also outside rush hours
-    const level = f < 0.5 ? 2 : f < 0.75 ? 1 : 0;
+    // green too: the whole main-road network shows its state, also outside rush hours. This is the generic rush-hour
+    // pattern, not a measurement, so it never shows red (red = someone is actually crawling there): at most yellow.
+    const level = f < 0.7 ? 1 : 0;
     out.push({ k: `w${a.id}`, l: level, v: 0, n: 0, p: a.pts });
     if (out.length >= limit) break;
   }
