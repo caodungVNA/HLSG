@@ -1516,14 +1516,17 @@ textarea {
 }
 .tools {
   display: flex;
+  flex-wrap: wrap; /* three modes + stretch buttons: the buttons drop to their own line on phones */
   align-items: center;
   gap: 8px;
 }
 .tools .seg {
-  flex: 1;
+  flex: 1 1 240px;
+  min-width: 0;
 }
 .tools__actions {
   display: flex;
+  margin-left: auto;
 }
 .bottom-tabs {
   display: none;
