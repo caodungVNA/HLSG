@@ -9,7 +9,7 @@ import { requireMod, requirePerm } from './auth/session.js';
 import { aiConfigured, config } from './config.js';
 import { bus } from './events.js';
 import { haversine, parseBbox } from './geo.js';
-import { tomtomBudgetLeft, tomtomEnabled, tomtomSpeeds } from './routing/live-sources.js';
+import { tomtomBudgetLeft, tomtomEnabled, tomtomSpeeds, tomtomStats } from './routing/live-sources.js';
 import { langOf, MSG, pick } from './i18n.js';
 import { geocode, reverseGeocode, tileProviders, trafficOverlays, vectorStyles } from './maps.js';
 import { calibration, MIN_SAMPLES } from './moderation/learning.js';
@@ -121,6 +121,7 @@ export function apiRouter() {
       store: store.kind,
       graph: graphStore.graph ? { version: graphStore.graph.version, segments: graphStore.graph.segCount, tiles: graphStore.loadedTiles } : null,
       ai: aiConfigured(),
+      tomtom: tomtomStats(),
       online: traffic.onlineCount,
       time: Date.now(),
     });
@@ -275,7 +276,9 @@ export function apiRouter() {
         // colours and the order of options reflect the road as it is right now.
         if (tomtomEnabled() && tomtomBudgetLeft() > 0) {
           const points = result.routes.flatMap((r) => traffic.samplePoints(lookupRoute(r.id)?.segKeys ?? [], 8)).slice(0, 28);
-          const speeds = await Promise.race([tomtomSpeeds(points), new Promise<Map<string, { current: number; free: number }>>((r) => setTimeout(() => r(new Map()), 5000))]);
+          // Waits at most 1.5 s: slower answers keep arriving in the background and fill the cache (next search, nearby
+          // routes), instead of holding every route request for up to 5 s.
+          const speeds = await Promise.race([tomtomSpeeds(points), new Promise<Map<string, { current: number; free: number }>>((r) => setTimeout(() => r(new Map()), 1500))]);
           if (speeds.size) {
             for (const [k, v] of speeds) traffic.injectExternal(k, v.current, v.free);
             traffic.refresh();

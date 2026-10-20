@@ -1,8 +1,15 @@
-# Builds and tests every target on each push/PR. On a tag `v*` it also publishes the Docker image
-# and attaches all installable artifacts to a GitHub Release (see docs/COMPATIBILITY.md for which file fits which OS).
+# CI tuned for a limited Actions budget (private repo):
+#  - only the parts that changed are checked and rebuilt (paths filter); docs-only pushes run nothing
+#  - a newer push cancels the older run of the same branch
+#  - the `deploy` branch is updated incrementally: unchanged parts (web, Flutter web, node_modules, road data) are
+#    reused from the previous bundle; the OpenStreetMap road data is rebuilt only weekly (schedule) or on demand
+#  - heavy builds (Android, Wear OS, Windows ×2 minutes) run only for release tags or a manual run
+#  - the Docker image is opt-in (repository variable PUBLISH_DOCKER=true); the host deploys the prebuilt bundle
+#  - after updating `deploy`, the Vibe Host site is redeployed automatically when VIBEHOST_TOKEN is set
 #
-# Repository settings → Variables:  API_URL = https://your-domain  (baked into the mobile/desktop builds)
+# Repository settings → Variables:  API_URL (default below), VIBEHOST_PROJECT (site id), PUBLISH_DOCKER (optional)
 # Repository settings → Secrets (optional):
+#   VIBEHOST_TOKEN                                                                                redeploy after a bundle update
 #   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD   signed Android / Wear OS
 #   ANTHROPIC_API_KEY                                                                           manual AI eval job
 name: ci
@@ -11,19 +18,66 @@ on:
   push:
     branches: [main, master]
     tags: ['v*']
+    paths-ignore: ['**/*.md', 'docs/**', 'dist/**', '.env.example', 'LICENSE']
   pull_request:
+    paths-ignore: ['**/*.md', 'docs/**', 'dist/**']
+  schedule:
+    - cron: '0 19 * * 0' # Sunday 02:00 Vietnam time: refresh the road data from OpenStreetMap
   workflow_dispatch:
+    inputs:
+      full:
+        description: 'Rebuild everything (incl. road data) and run the heavy builds'
+        type: boolean
+        default: true
 
 permissions:
   contents: write
   packages: write
 
+# A newer push supersedes the running one (never for release tags).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 env:
   API_URL: ${{ vars.API_URL || 'https://trackerrt.n1.tinhgon.xyz' }}
 
 jobs:
-  server:
+  changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      full: ${{ steps.mode.outputs.full }}
+      server: ${{ steps.mode.outputs.full == 'true' || steps.f.outputs.server == 'true' }}
+      seed: ${{ steps.mode.outputs.full == 'true' || steps.f.outputs.seed == 'true' }}
+      web: ${{ steps.mode.outputs.full == 'true' || steps.f.outputs.web == 'true' }}
+      app: ${{ steps.mode.outputs.full == 'true' || steps.f.outputs.app == 'true' }}
+      wear: ${{ steps.mode.outputs.full == 'true' || steps.f.outputs.wear == 'true' }}
+      bundle: ${{ steps.mode.outputs.full == 'true' || steps.f.outputs.bundle == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: mode
+        run: |
+          full=false
+          case "${{ github.event_name }}" in schedule) full=true ;; workflow_dispatch) full=${{ inputs.full }} ;; esac
+          [[ "${{ github.ref }}" == refs/tags/v* ]] && full=true
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+      - id: f
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            server: ['server/**']
+            seed: ['server/scripts/**', 'server/src/routing/osm*.ts']
+            web: ['web/**']
+            app: ['app/**']
+            wear: ['wear/**']
+            bundle: ['deploy/bundle/**', '.github/workflows/ci.yml']
+
+  server:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults: { run: { working-directory: server } }
     # Real MongoDB 7 (same major version as the production database) for the storage contract tests.
     services:
@@ -39,17 +93,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: server/package-lock.json }
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build
       - run: npm audit --omit=dev --audit-level=high
 
-  # AI moderation evaluation (calls the Claude API, so it only runs when started manually:
-  # Actions → ci → Run workflow). Requires repository secret ANTHROPIC_API_KEY.
+  # AI moderation evaluation (calls the Claude API, so it only runs when started manually).
   ai-eval:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults: { run: { working-directory: server } }
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -57,33 +110,36 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: server/package-lock.json }
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund
       - name: Evaluate AI moderation pipeline
         run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "::warning::Add the ANTHROPIC_API_KEY repository secret to run the AI eval"; exit 0; fi
+          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "::notice::Add the ANTHROPIC_API_KEY repository secret to run the AI eval"; exit 0; fi
           npm run eval:ai -- --repeat 2
       - if: always()
         run: cat eval/results/latest.md >> "$GITHUB_STEP_SUMMARY" || true
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: ai-eval-results, path: server/eval/results, if-no-files-found: ignore }
 
   web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults: { run: { working-directory: web } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run build
       - run: cd dist && zip -qr ../trackerrt-web.zip .
       - uses: actions/upload-artifact@v4
-        with: { name: web-dist, path: web/trackerrt-web.zip }
+        with: { name: web-dist, path: web/trackerrt-web.zip, retention-days: 7 }
 
   flutter-checks:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     defaults: { run: { working-directory: app } }
     steps:
       - uses: actions/checkout@v4
@@ -92,23 +148,27 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build web --release --base-href /app/ --pwa-strategy=none
-      - run: cd build/web && zip -qr ../../trackerrt-flutter-web.zip .
-      - uses: actions/upload-artifact@v4
-        with: { name: flutter-web, path: app/trackerrt-flutter-web.zip }
+      # the web build is only needed for the deploy bundle (not for pull requests)
+      - if: github.event_name != 'pull_request'
+        run: flutter build web --release --base-href /app/ --pwa-strategy=none --dart-define=API_URL=$API_URL
+      - if: github.event_name != 'pull_request'
+        run: cd build/web && zip -qr ../../trackerrt-flutter-web.zip .
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with: { name: flutter-web, path: app/trackerrt-flutter-web.zip, retention-days: 7 }
 
   android:
-    needs: flutter-checks
-    # Heavy builds (Windows minutes cost 2x) run only for releases or on demand.
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: [changes, flutter-checks]
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     defaults: { run: { working-directory: app } }
     env:
       HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
+        with: { distribution: temurin, java-version: 21, cache: gradle }
       - uses: subosito/flutter-action@v2
         with: { channel: stable, cache: true }
       - name: Release keystore (optional)
@@ -134,19 +194,20 @@ jobs:
           cp $o/flutter-apk/app-release.apk             out/TrackerRT-android-universal.apk
           cp $o/bundle/release/app-release.aab          out/TrackerRT-android-playstore.aab
       - uses: actions/upload-artifact@v4
-        with: { name: android, path: app/out/* }
+        with: { name: android, path: app/out/*, retention-days: 7 }
 
   wear-os:
-    # Heavy builds (Windows minutes cost 2x) run only for releases or on demand.
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults: { run: { working-directory: wear } }
     env:
       HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
+        with: { distribution: temurin, java-version: 21, cache: gradle }
       - name: Release keystore (optional)
         if: env.HAS_KEYSTORE == 'true'
         run: |
@@ -164,13 +225,14 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk   out/TrackerRT-wearos.apk
           cp app/build/outputs/bundle/release/app-release.aab out/TrackerRT-wearos-playstore.aab
       - uses: actions/upload-artifact@v4
-        with: { name: wear-os, path: wear/out/* }
+        with: { name: wear-os, path: wear/out/*, retention-days: 7 }
 
   windows:
-    needs: flutter-checks
-    # Heavy builds (Windows minutes cost 2x) run only for releases or on demand.
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: [changes, flutter-checks]
+    # Windows minutes count double: release tags only (or a manual full run).
+    if: needs.changes.outputs.full == 'true'
     runs-on: windows-latest
+    timeout-minutes: 45
     defaults: { run: { working-directory: app } }
     steps:
       - uses: actions/checkout@v4
@@ -186,15 +248,15 @@ jobs:
           Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath out/TrackerRT-windows-x64-portable.zip
           Copy-Item (Get-ChildItem build/windows/x64/runner/Release/*.msix | Select-Object -First 1).FullName out/TrackerRT-windows-x64.msix
       - uses: actions/upload-artifact@v4
-        with: { name: windows, path: app/out/* }
+        with: { name: windows, path: app/out/*, retention-days: 7 }
 
   docker:
-    needs: [server, web, flutter-checks]
-    # Heavy builds (Windows minutes cost 2x) run only for releases or on demand.
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: [changes, server]
+    # Opt-in: the host deploys the prebuilt bundle, so the image is only built when PUBLISH_DOCKER=true.
+    if: vars.PUBLISH_DOCKER == 'true' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
-      # Don't upload the BuildKit "*.dockerbuild" record artifact (it broke artifact downloads in the release job).
       DOCKER_BUILD_RECORD_UPLOAD: false
       DOCKER_BUILD_SUMMARY: false
     steps:
@@ -207,9 +269,8 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=ref,event=branch
             type=semver,pattern={{version}}
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=latest
       - uses: docker/build-push-action@v6
         with:
           context: .
@@ -218,44 +279,56 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # Prebuilt, ready-to-run bundle pushed to the `deploy` branch (and attached to releases). Small hosts such as
-  # MatBao Vibe Host (2 vCPU shared by every service of the plan) deploy it without running any build step:
-  # its Dockerfile only copies files, and `npm start` runs the compiled server directly.
+  # Prebuilt, ready-to-run bundle on the `deploy` branch. Built incrementally: only the parts that changed are
+  # rebuilt, everything else is taken from the previous bundle.
   deploy-bundle:
-    needs: [server, web, flutter-checks]
-    if: github.event_name != 'pull_request'
+    needs: [changes, server, web, flutter-checks]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) &&
+      (needs.changes.outputs.server == 'true' || needs.changes.outputs.web == 'true' || needs.changes.outputs.app == 'true' ||
+       needs.changes.outputs.seed == 'true' || needs.changes.outputs.bundle == 'true')
     runs-on: ubuntu-latest
-    # Back-to-back pushes must not race on the deploy branch: run one at a time, newest wins.
+    timeout-minutes: 40
     concurrency: { group: deploy-branch, cancel-in-progress: false }
+    env:
+      B: ${{ github.workspace }}/.bundle
     steps:
       - uses: actions/checkout@v4
+      - name: Previous bundle
+        run: |
+          git clone -q --depth 1 --branch deploy "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" "$B" \
+            || mkdir -p "$B"
+          rm -rf "$B/.git"
+          mkdir -p "$B/server" "$B/web" "$B/app/build"
       - uses: actions/setup-node@v4
+        if: needs.changes.outputs.server == 'true' || needs.changes.outputs.seed == 'true' || !hashFiles('.bundle/server/dist/index.js')
         with: { node-version: 24, cache: npm, cache-dependency-path: server/package-lock.json }
-      - uses: actions/download-artifact@v4
-        with: { name: web-dist, path: artifacts }
-      - uses: actions/download-artifact@v4
-        with: { name: flutter-web, path: artifacts }
-      # Road graph for the whole service area, built from the official OSM extract (Geofabrik refreshes it daily).
-      # Shipping it means a fresh server routes immediately instead of waiting minutes on public Overpass servers.
+      - name: Server
+        if: needs.changes.outputs.server == 'true' || needs.changes.outputs.seed == 'true' || !hashFiles('.bundle/server/dist/index.js')
+        run: |
+          set -e
+          cd server && npm ci --no-audit --no-fund && npm run build
+      # Road data for the service area from the official OSM extract: weekly / on demand / when its scripts change.
       - id: day
-        run: echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+        if: needs.changes.outputs.seed == 'true' || !hashFiles('.bundle/server/graph-seed/places.json.gz')
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
-        with: { path: osm, key: 'osm-vietnam-${{ steps.day.outputs.date }}', restore-keys: osm-vietnam- }
-      - name: Build road graph seed
+        if: steps.day.outputs.week != ''
+        with: { path: osm, key: 'osm-vietnam-${{ steps.day.outputs.week }}', restore-keys: osm-vietnam- }
+      - name: Road graph, places, main roads, cameras
+        if: steps.day.outputs.week != ''
         run: |
           set -e
           sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
           mkdir -p osm
-          if [ ! -s osm/vietnam.osm.pbf ] || [ -n "$(find osm/vietnam.osm.pbf -mmin +1380)" ]; then
-            curl -sSfL -o osm/vietnam.osm.pbf https://download.geofabrik.de/asia/vietnam-latest.osm.pbf
-          fi
-          (cd server && npm ci --no-audit --no-fund)
+          [ -s osm/vietnam.osm.pbf ] || curl -sSfL -o osm/vietnam.osm.pbf https://download.geofabrik.de/asia/vietnam-latest.osm.pbf
+          [ -d server/node_modules ] || (cd server && npm ci --no-audit --no-fund)
           BBOX=$(cd server && npm run -s graph:seed -- --bbox)
           osmium extract -b "$BBOX" -s complete_ways --overwrite osm/vietnam.osm.pbf -o osm/hcm.osm.pbf
           osmium tags-filter --overwrite osm/hcm.osm.pbf w/highway -o osm/hw.osm.pbf
           osmium add-locations-to-ways --overwrite osm/hw.osm.pbf -f opl,add_metadata=false -o osm/hw.opl
           (cd server && npm run -s graph:seed -- ../osm/hw.opl graph-seed)
-          # Offline place search: schools, hospitals, markets, stations, parks, offices, neighbourhoods...
           osmium tags-filter --overwrite osm/hcm.osm.pbf nwr/amenity nwr/tourism nwr/historic \
             nwr/leisure=park,stadium,sports_centre,water_park nwr/shop=mall,supermarket,department_store,marketplace \
             nwr/office=government nwr/public_transport=station nwr/railway=station,halt nwr/aeroway=aerodrome,terminal \
@@ -263,47 +336,77 @@ jobs:
             -o osm/poi.osm.pbf
           osmium export --overwrite osm/poi.osm.pbf -f geojsonseq -o osm/poi.geojsonseq
           (cd server && npm run -s places -- ../osm/poi.geojsonseq graph-seed)
-          # city-wide main roads for zoomed-out traffic colours (a few hundred KB)
           (cd server && npm run -s build:arterials -- graph-seed)
-          # traffic cameras (speed / red light / surveillance) from OpenStreetMap
           osmium tags-filter --overwrite osm/hcm.osm.pbf n/highway=speed_camera n/man_made=surveillance n/enforcement -o osm/cams.osm.pbf
           osmium export --overwrite osm/cams.osm.pbf -f geojsonseq -o osm/cams.geojsonseq
           (cd server && npm run -s build:cameras -- ../osm/cams.geojsonseq graph-seed)
-          du -sh server/graph-seed
-      - name: Assemble bundle
+          rm -rf "$B/server/graph-seed" && cp -r server/graph-seed "$B/server/graph-seed"
+      - name: Server files into the bundle
+        if: needs.changes.outputs.server == 'true' || needs.changes.outputs.seed == 'true' || !hashFiles('.bundle/server/dist/index.js')
         run: |
           set -e
-          B=$RUNNER_TEMP/bundle
-          (cd server && npm run build && npm prune --omit=dev)
-          mkdir -p $B/server $B/web/dist $B/app/build/web
-          cp -r server/dist server/node_modules server/package.json server/graph-seed $B/server/
-          unzip -q artifacts/trackerrt-web.zip -d $B/web/dist
-          unzip -q artifacts/trackerrt-flutter-web.zip -d $B/app/build/web
-          cp deploy/bundle/Dockerfile deploy/bundle/package.json deploy/bundle/README.md deploy/bundle/.dockerignore $B/
-          echo "${GITHUB_SHA}" > $B/BUILD_COMMIT
-          du -sh $B
-          (cd $RUNNER_TEMP && tar -czf trackerrt-server-bundle.tar.gz -C bundle .)
-      - uses: actions/upload-artifact@v4
-        with: { name: server-bundle, path: '${{ runner.temp }}/trackerrt-server-bundle.tar.gz' }
-      - name: Publish to the deploy branch
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+          cd server && npm prune --omit=dev
+          rm -rf "$B/server/dist" "$B/server/node_modules"
+          cp -r dist node_modules package.json "$B/server/"
+      - uses: actions/download-artifact@v4
+        if: needs.changes.outputs.web == 'true'
+        with: { name: web-dist, path: artifacts }
+      - name: Web into the bundle
+        if: needs.changes.outputs.web == 'true'
+        run: rm -rf "$B/web/dist" && mkdir -p "$B/web/dist" && unzip -q artifacts/trackerrt-web.zip -d "$B/web/dist"
+      - uses: actions/download-artifact@v4
+        if: needs.changes.outputs.app == 'true'
+        with: { name: flutter-web, path: artifacts }
+      - name: Flutter web into the bundle
+        if: needs.changes.outputs.app == 'true'
+        run: rm -rf "$B/app/build/web" && mkdir -p "$B/app/build/web" && unzip -q artifacts/trackerrt-flutter-web.zip -d "$B/app/build/web"
+      - name: Check and publish to the deploy branch
         run: |
           set -e
-          cd $RUNNER_TEMP/bundle
+          cp deploy/bundle/Dockerfile deploy/bundle/package.json deploy/bundle/README.md deploy/bundle/.dockerignore "$B/"
+          for f in server/dist/index.js server/node_modules server/graph-seed/places.json.gz web/dist/index.html app/build/web/index.html; do
+            [ -e "$B/$f" ] || { echo "::error::bundle is missing $f – run the workflow manually with 'full' ticked"; exit 1; }
+          done
+          echo "${GITHUB_SHA}" > "$B/BUILD_COMMIT"
+          du -sh "$B"
+          cd "$B"
           git init -q -b deploy
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A -f
           git commit -q -m "Prebuilt bundle for ${GITHUB_SHA::7}"
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" deploy
+      - name: Server bundle archive (release only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: tar -czf "$RUNNER_TEMP/trackerrt-server-bundle.tar.gz" -C "$B" --exclude=.git .
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
+        with: { name: server-bundle, path: '${{ runner.temp }}/trackerrt-server-bundle.tar.gz', retention-days: 7 }
+      # The host does not redeploy on its own when `deploy` changes: ask it to (Vibe Host agent API).
+      - name: Redeploy the site
+        env:
+          VH_TOKEN: ${{ secrets.VIBEHOST_TOKEN }}
+          VH_PROJECT: ${{ vars.VIBEHOST_PROJECT }}
+        run: |
+          if [ -z "$VH_TOKEN" ] || [ -z "$VH_PROJECT" ]; then echo "::notice::Set VIBEHOST_TOKEN (secret) and VIBEHOST_PROJECT (variable) to redeploy automatically"; exit 0; fi
+          U=https://v2.tinhgon.xyz/api/agent/mcp
+          H=(-H "Authorization: Bearer $VH_TOKEN" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream')
+          SID=$(curl -s -D - -o /dev/null "${H[@]}" "$U" -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' | grep -i '^mcp-session-id' | awk '{print $2}' | tr -d '\r')
+          curl -s -o /dev/null "${H[@]}" -H "Mcp-Session-Id: $SID" "$U" -d '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+          for i in 1 2 3 4 5 6; do
+            R=$(curl -s "${H[@]}" -H "Mcp-Session-Id: $SID" "$U" -d "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"redeploy_project\",\"arguments\":{\"projectId\":\"$VH_PROJECT\"}}}")
+            echo "$R" | grep -q 'COOLDOWN\|IN_PROGRESS' || break
+            sleep 30
+          done
+          echo "$R" | grep -o 'jobId[^,]*' || echo "$R" | head -c 300
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [android, wear-os, windows, web, flutter-checks, docker, deploy-bundle]
+    if: startsWith(github.ref, 'refs/tags/v') && !cancelled() && !contains(needs.*.result, 'failure')
+    needs: [android, wear-os, windows, web, flutter-checks, deploy-bundle]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      # Download only our own artifacts, by name (never the BuildKit record).
       - uses: actions/download-artifact@v4
         with: { name: android, path: dist }
       - uses: actions/download-artifact@v4
