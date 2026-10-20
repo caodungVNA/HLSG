@@ -23,7 +23,8 @@ test('scrypt password hashing verifies and rejects', async () => {
 });
 
 test('weak passwords are refused', () => {
-  assert.ok(weakPasswordReason('short1A!', 'bob'));
+  assert.ok(weakPasswordReason('sh0rt!', 'bob'), 'under 8 characters');
+  assert.equal(weakPasswordReason('short1A!', 'bob'), null, '8 characters, mixed: a fine temporary password');
   assert.ok(weakPasswordReason('alllowercaseletters', 'bob'));
   assert.ok(weakPasswordReason('Bob-is-the-best-123', 'bob'), 'contains username');
   assert.equal(weakPasswordReason('Metro-Line-2-2026', 'admin'), null);

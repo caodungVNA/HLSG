@@ -180,6 +180,15 @@ export interface Store {
     /** Total bytes used by all avatars, and per user. */
     usage(): Promise<{ total: number; byUser: Record<string, number> }>;
   };
+  /**
+   * Durable copy of report photos (MongoDB GridFS). The upload folder is only a fast local cache: on hosts whose disk
+   * is wiped at every redeploy, photos still load from here. Absent on SQLite (its upload folder is the store).
+   */
+  photos?: {
+    put(name: string, mime: string, data: Buffer): Promise<void>;
+    get(name: string): Promise<{ mime: string; data: Buffer } | null>;
+    has(name: string): Promise<boolean>;
+  };
   /** Small site-wide settings (e.g. maintenance mode), stored as JSON. */
   settings: {
     get(key: string): Promise<unknown | null>;

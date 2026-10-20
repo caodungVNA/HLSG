@@ -4411,3 +4411,27 @@ button.banner {
 .leaflet-gl-layer {
   pointer-events: none;
 }
+
+/* moderator action error: inline under the buttons, not a popup */
+.rd__err {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--danger, #dc2626) 14%, transparent);
+  color: var(--danger, #dc2626);
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+/* quick report: "draw a whole stretch instead" link */
+.form a.link {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--primary);
+  font-weight: 600;
+  font-size: 13.5px;
+  text-decoration: none;
+}
+.form a.link:hover {
+  text-decoration: underline;
+}

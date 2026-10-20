@@ -89,11 +89,15 @@ export interface TypeCalibration {
   rejectThreshold: number;
   autoApprove: boolean;
   autoReject: boolean;
+  /** Enough moderator-checked approvals and the AI was right on (nearly) all of them. */
+  proven: boolean;
 }
 
 export const MIN_SAMPLES = 15;
 const TARGET_PRECISION = 0.98;
 const DISABLE_BELOW = 0.9;
+/** Earned trust: a type whose AI approvals moderators keep confirming gets a lower bar (more auto-approvals). */
+const PROVEN_APPROVE_THRESHOLD = 0.85;
 
 /** Pure calibration rule (unit-tested): tighten thresholds when measured precision misses the target. */
 export function calibrate(stats: { approvals: number; approvalsCorrect: number; rejections: number; rejectionsCorrect: number }) {
@@ -101,17 +105,22 @@ export function calibrate(stats: { approvals: number; approvalsCorrect: number; 
   let rejectThreshold = AUTO_REJECT_CONFIDENCE;
   let autoApprove = true;
   let autoReject = true;
+  let proven = false;
   const ap = stats.approvals ? stats.approvalsCorrect / stats.approvals : null;
   const rp = stats.rejections ? stats.rejectionsCorrect / stats.rejections : null;
   if (ap !== null && stats.approvals >= MIN_SAMPLES) {
     if (ap < DISABLE_BELOW) autoApprove = false;
     else if (ap < TARGET_PRECISION) approveThreshold = Math.min(0.98, AUTO_APPROVE_CONFIDENCE + (TARGET_PRECISION - ap) * 1.5);
+    else {
+      approveThreshold = PROVEN_APPROVE_THRESHOLD;
+      proven = true;
+    }
   }
   if (rp !== null && stats.rejections >= MIN_SAMPLES) {
     if (rp < DISABLE_BELOW) autoReject = false;
     else if (rp < TARGET_PRECISION) rejectThreshold = Math.min(0.99, AUTO_REJECT_CONFIDENCE + (TARGET_PRECISION - rp) * 1.5);
   }
-  return { approvePrecision: ap, rejectPrecision: rp, approveThreshold, rejectThreshold, autoApprove, autoReject };
+  return { approvePrecision: ap, rejectPrecision: rp, approveThreshold, rejectThreshold, autoApprove, autoReject, proven };
 }
 
 let calibrationCache: { at: number; data: Map<ReportType, TypeCalibration> } | null = null;

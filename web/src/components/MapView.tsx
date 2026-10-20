@@ -65,7 +65,11 @@ interface GlMap {
   once(event: string, cb: () => void): void;
 }
 
-/** MapLibre GL (vector maps) is a large library: fetched only when a vector map is shown. */
+/**
+ * MapLibre GL (vector maps) is a large library kept out of the main bundle. The default map is a vector one, so
+ * the download starts right at page load (preloadVectorMap) in parallel with the app instead of after the first render.
+ */
+export const preloadVectorMap = () => void loadVector();
 let vectorLoader: Promise<(style: string, attribution: string) => L.Layer> | null = null;
 function loadVector() {
   vectorLoader ??= Promise.all([import('maplibre-gl'), import('@maplibre/maplibre-gl-leaflet'), import('maplibre-gl/dist/maplibre-gl.css')]).then(

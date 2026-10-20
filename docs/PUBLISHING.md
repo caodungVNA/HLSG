@@ -40,27 +40,12 @@ Trên CI: lưu keystore dạng base64 vào secret `ANDROID_KEYSTORE_BASE64` cùn
 2. Cùng ứng dụng trên Play Console → *Release → Advanced settings → Form factors → Wear OS* → thêm track Wear OS và tải AAB.
 3. Ảnh chụp màn hình đồng hồ tròn 384×384, đánh dấu ứng dụng **standalone** (đã khai báo trong manifest).
 
-## App Store (iPhone, iPad, Mac)
-
-1. Tài khoản Apple Developer. App Store Connect → *My Apps → +* với Bundle ID của bạn.
-2. Xcode: mở `app/ios/Runner.xcworkspace` → Signing → *Product → Archive → Distribute App → App Store Connect*.
-   Hoặc: `flutter build ipa --release --dart-define=API_URL=https://<domain>` rồi tải bằng **Transporter**.
-3. iPad: app đã hỗ trợ mọi hướng xoay và bố cục rộng; chụp ảnh màn hình iPad 13".
-4. macOS: `flutter build macos`, mở `app/macos/Runner.xcworkspace` → Archive → Distribute (Mac App Store hoặc Developer ID + notarize).
-5. *App Privacy*: Location (App Functionality, không liên kết danh tính), Photos.
-
 ## Microsoft Store (Windows)
 
 1. Partner Center → *Reserve app name*. Lấy *Package/Identity/Name* và *Publisher* điền vào `msix_config` trong
    `app/pubspec.yaml` (`identity_name`, `publisher`, thêm `store: true`).
 2. `flutter build windows --release --dart-define=API_URL=https://<domain> && dart run msix:create`
 3. Tải file `.msix` lên Partner Center. (Phát hành ngoài store: ký `.msix` bằng chứng chỉ code-signing.)
-
-## Ubuntu / Linux
-
-- **Snap Store**: `cd app && snapcraft && snapcraft upload --release=stable trackerrt_*.snap`
-  (cần `snapcraft login`; tên `trackerrt` phải đăng ký trước bằng `snapcraft register trackerrt`).
-- Phát hành trực tiếp: file `trackerrt-linux-x64.tar.gz` do CI đính kèm trong GitHub Release.
 
 ## Website
 
@@ -73,11 +58,10 @@ Deploy server Docker là website và app web (`/app/`) cùng lên. Mỗi lần d
 git tag v1.0.4 && git push --tags
 ```
 
-GitHub Actions build toàn bộ (APK/AAB, Wear OS, MSIX, Linux, macOS, iOS chưa ký, web), đẩy Docker image lên GHCR
-và tạo GitHub Release đính kèm file. Push thường lên `main` **không** chạy các bản build nặng này (tiết kiệm phút: macOS
-tính ×10, Windows ×2). Store vẫn cần tải lên thủ công lần đầu (hoặc dùng fastlane cho các lần sau).
+GitHub Actions build toàn bộ (APK/AAB, Wear OS, MSIX, web), đẩy Docker image lên GHCR
+và tạo GitHub Release đính kèm file. Push thường lên `main` **không** chạy các bản build nặng này (tiết kiệm phút:
+Windows tính ×2). Store vẫn cần tải lên thủ công lần đầu (hoặc dùng fastlane cho các lần sau).
 
 **Khi GitHub Actions không chạy được** (hết phút / lỗi thanh toán: *"The job was not started because recent account
 payments have failed or your spending limit needs to be increased"*): build trên máy với
-`--dart-define=API_URL=https://trackerrt.n2.tinhgon.xyz` (Android, Wear OS; Windows cần bật *Developer Mode*; macOS/iOS cần
-máy Mac), tạo `SHA256SUMS.txt` rồi tạo Release thủ công trên GitHub.
+`--dart-define=API_URL=https://trackerrt.n2.tinhgon.xyz` (Android, Wear OS; Windows cần bật *Developer Mode*), tạo `SHA256SUMS.txt` rồi tạo Release thủ công trên GitHub.

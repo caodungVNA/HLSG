@@ -6,7 +6,7 @@ Yêu cầu chung: **Node.js 24**, **Flutter (stable, ≥ 3.27)**, **JDK 17** (An
 (người dùng vẫn đổi được trong *Cài đặt → Máy chủ*). Không truyền thì: Web dùng chính domain đang mở, Android emulator
 dùng `http://10.0.2.2:8080`, còn lại `http://localhost:8080`.
 
-> Thư mục nền tảng (`app/android`, `app/ios`, …) đã được tạo sẵn và vá quyền (vị trí, camera, ảnh, mạng).
+> Thư mục nền tảng (`app/android`, `app/windows`, `app/web`) đã được tạo sẵn và vá quyền (vị trí, camera, ảnh, mạng).
 > Nếu bạn chạy lại `flutter create .`, hãy chạy tiếp `dart run tool/patch_platforms.dart` để vá lại.
 
 ## Android (điện thoại, máy tính bảng) – Android Studio
@@ -39,28 +39,6 @@ cd wear
 Đồng hồ chạy **độc lập** (không cần điện thoại ghép đôi): kết nối thẳng tới server qua Wi-Fi/LTE,
 nhận cảnh báo realtime qua websocket và **rung** khi có cảnh báo mới trong bán kính 500 m.
 
-## iOS & iPadOS – Xcode (cần máy Mac)
-
-1. Cài **Xcode** (App Store) + `sudo gem install cocoapods` (hoặc `brew install cocoapods`).
-2. `cd app && flutter pub get && cd ios && pod install`
-3. Mở **`TrackerRT/app/ios/Runner.xcworkspace`** (không phải `.xcodeproj`) trong Xcode.
-4. *Runner → Signing & Capabilities*: chọn Team, đổi *Bundle Identifier* (mặc định `vn.trackerrt.trackerrt`).
-5. Chọn iPhone/iPad hoặc simulator → ▶. Giao diện tự co giãn: iPad dùng bố cục 2 cột (panel bên trái), iPhone dùng bottom sheet.
-6. Xuất bản: *Product → Archive → Distribute App* (App Store Connect / Ad Hoc). Dòng lệnh:
-
-```bash
-flutter build ipa --release --dart-define=API_URL=https://map.example.com   # build/ios/ipa/*.ipa
-```
-
-## macOS – Xcode
-
-```bash
-cd app && flutter build macos --release --dart-define=API_URL=https://map.example.com
-# Ứng dụng: build/macos/Build/Products/Release/trackerrt.app
-```
-
-Mở bằng Xcode: **`TrackerRT/app/macos/Runner.xcworkspace`**. Entitlements đã bật mạng, vị trí, camera.
-
 ## Windows 10/11 – Visual Studio 2022
 
 1. Cài **Visual Studio 2022** với workload **"Desktop development with C++"**.
@@ -75,20 +53,6 @@ dart run msix:create --build-windows false                                      
 ```
 
 Mở bằng Visual Studio: sau khi build một lần, mở `app\build\windows\x64\trackerrt.sln`.
-
-## Linux (Ubuntu 22.04/24.04) – VS Code / CLion
-
-```bash
-sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
-# Vị trí trên Linux dùng GeoClue: sudo apt-get install -y geoclue-2.0
-cd app
-flutter run -d linux
-flutter build linux --release --dart-define=API_URL=https://map.example.com   # build/linux/x64/release/bundle/
-tar -czf trackerrt-linux-x64.tar.gz -C build/linux/x64/release/bundle .
-snapcraft                                                                       # gói .snap (app/snap/snapcraft.yaml)
-```
-
-Mở bằng IDE: thư mục `app/` trong **VS Code** (extension Flutter) hoặc `app/linux/CMakeLists.txt` trong **CLion**.
 
 ## Web
 
@@ -118,9 +82,6 @@ npm start           # production
 |---|---|---|
 | Android | `flutter build apk` / `appbundle` | `.apk` / `.aab` |
 | Wear OS | `./gradlew :app:assembleRelease` / `bundleRelease` | `.apk` / `.aab` |
-| iOS/iPadOS | `flutter build ipa` | `.ipa` |
-| macOS | `flutter build macos` | `.app` (zip/dmg) |
 | Windows | `flutter build windows` + `dart run msix:create` | `.exe` + `.msix` |
-| Linux | `flutter build linux` / `snapcraft` | bundle `.tar.gz` / `.snap` |
 | Web | `npm run build` / `flutter build web` | thư mục tĩnh |
 | Server | `docker build .` | Docker image |

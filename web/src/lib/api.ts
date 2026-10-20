@@ -249,7 +249,7 @@ export interface AvatarQuota {
 
 export const avatarUrl = (id: string) => `${API_BASE}/api/team/avatar/${encodeURIComponent(id)}`;
 
-export type AuthStep ={ next: 'totp' } | { next: 'enroll'; otpauth: string; secret: string };
+export type AuthStep = { next: 'totp' } | { next: 'enroll'; otpauth: string; secret: string } | { next: 'done'; user: ModUser };
 
 export interface TypeQuality {
   type: ReportType;
@@ -410,7 +410,7 @@ export const api = {
     stats: () => request<Record<string, number>>('/api/mod/stats'),
     reports: (status: string) => request<{ reports: ModReport[] }>(`/api/mod/reports?status=${status}`),
     decide: (id: string, decision: 'approve' | 'reject', note?: string, patch?: Record<string, unknown>) =>
-      request<{ report: Report }>(`/api/mod/reports/${id}/decision`, { method: 'POST', body: json({ decision, note, patch }) }),
+      request<{ report: Report }>(`/api/mod/reports/${id}/decision?d=${decision}`, { method: 'POST', body: json({ decision, note, patch }) }),
     reanalyze: (id: string) => request<{ report: Report }>(`/api/mod/reports/${id}/reanalyze`, { method: 'POST' }),
     remove: (id: string) => request<{ ok: boolean }>(`/api/mod/reports/${id}`, { method: 'DELETE' }),
     publish: (data: Record<string, unknown>, photos: File[]) => {

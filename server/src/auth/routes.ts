@@ -10,9 +10,6 @@ import { store, type User } from '../store/index.js';
 import {
   getDummyHash,
   hashPassword,
-  newTotpSecret,
-  otpauthUri,
-  seal,
   unseal,
   verifyPassword,
   verifyTotp,
@@ -62,7 +59,7 @@ export async function prepareFirstRunSetup() {
     } else {
       await createUser({ username: config.ownerUsername, role: 'owner', passwordHash: hash, mustChangePassword: false });
       await store.audit.log('system', 'auth.owner_bootstrapped', config.ownerUsername);
-      console.log(`[auth] Owner "${config.ownerUsername}" created from environment. 2FA enrolment happens at first sign-in on /mod.`);
+      console.log(`[auth] Owner "${config.ownerUsername}" created from environment. Sign in on /mod.`);
       return;
     }
   }
@@ -117,6 +114,14 @@ export async function createUser(input: {
 
 const avatarUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 5 } });
 
+/** Password accepted and no second step: full session straight away. */
+async function finishLogin(req: Request, res: Response, user: User) {
+  await store.users.update(user.id, { failedLogins: 0, lockedUntil: 0, lastLoginAt: Date.now() });
+  await startSession(req, res, user.id, 'full');
+  await store.audit.log(user.username, 'auth.login', user.id, undefined, req.ip);
+  res.json({ next: 'done', user: publicUser((await store.users.get(user.id))!) });
+}
+
 export function authRouter() {
   const r = express.Router();
   const ipLimiter = rateLimit({
@@ -157,7 +162,7 @@ export function authRouter() {
     const user = await createUser({ username: b.data.username, role: 'owner', password: b.data.password, mustChangePassword: false });
     setupCode = null;
     await store.audit.log(user.username, 'auth.setup_owner', user.id, undefined, req.ip);
-    await beginEnrollment(req, res, user);
+    await finishLogin(req, res, user);
   });
 
   r.post('/login', ipLimiter, async (req, res) => {
@@ -182,7 +187,8 @@ export function authRouter() {
       await store.audit.log(user.username, lockedUntil ? 'auth.locked' : 'auth.login_failed', user.id, { fails }, req.ip);
       return fail(req, res, 401, 'Sai tên đăng nhập hoặc mật khẩu.', 'Wrong username or password.');
     }
-    if (!user.totpEnabled) return beginEnrollment(req, res, user);
+    // Two-step verification is optional: accounts that turned it on are asked for the code, the others are signed in.
+    if (!user.totpEnabled) return finishLogin(req, res, user);
     await startSession(req, res, user.id, 'totp');
     res.json({ next: 'totp' });
   });
@@ -306,14 +312,6 @@ async function quota() {
   return { quotaUsed: total, quotaTotal: config.avatarQuotaBytes, maxBytes: config.avatarMaxBytes, keepPerUser: config.avatarKeepPerUser };
 }
 
-async function beginEnrollment(req: Request, res: Response, user: User) {
-  const secret = newTotpSecret();
-  await store.users.update(user.id, { totpSecretEnc: seal(secret), totpEnabled: false, totpLastStep: 0 });
-  await startSession(req, res, user.id, 'enroll');
-  // The secret is shown exactly once, during enrollment, to put it in an authenticator app.
-  res.json({ next: 'enroll', otpauth: otpauthUri(secret, user.username), secret });
-}
-
 /** Team area: everyone signed in can see the team; only the owner manages it. */
 export function teamRouter() {
   const r = express.Router();
@@ -346,13 +344,19 @@ export function teamRouter() {
     const b = z
       .object({
         username: USERNAME,
-        displayName: z.string().max(60).optional(),
+        displayName: z.string().trim().max(60).nullish(),
         password: z.string().max(256),
         permissions: z.array(z.enum(PERMISSIONS)).optional(),
       })
-      .strict()
       .safeParse(req.body);
-    if (!b.success) return fail(req, res, 400, 'Tên đăng nhập 3–40 ký tự (chữ, số, . _ -).', 'Username: 3–40 chars (letters, digits, . _ -).');
+    if (!b.success) {
+      // say which field is wrong instead of always blaming the username
+      const field = String(b.error.issues[0]?.path[0] ?? '');
+      if (field === 'displayName') return fail(req, res, 400, 'Tên hiển thị tối đa 60 ký tự.', 'Display name: at most 60 characters.');
+      if (field === 'password') return fail(req, res, 400, 'Cần nhập mật khẩu.', 'A password is required.');
+      if (field === 'permissions') return fail(req, res, 400, 'Quyền không hợp lệ, tải lại trang rồi thử lại.', 'Unknown permission, reload the page and retry.');
+      return fail(req, res, 400, 'Tên đăng nhập 3–40 ký tự, không dấu, không khoảng trắng (chữ, số, . _ -).', 'Username: 3–40 chars, no spaces or accents (letters, digits, . _ -).');
+    }
     const mods = (await store.users.list()).filter((u) => normalizeRole(u.role) === 'mod');
     if (mods.length >= config.maxModerators) {
       return fail(req, res, 409, `Nhóm đã đủ ${config.maxModerators} moderator.`, `The team already has ${config.maxModerators} moderators.`, 'TEAM_FULL');
@@ -360,8 +364,8 @@ export function teamRouter() {
     if (await store.users.byUsername(b.data.username)) return fail(req, res, 409, 'Tên đăng nhập đã tồn tại.', 'Username already exists.');
     const weak = weakPasswordReason(b.data.password, b.data.username);
     if (weak) return res.status(400).json({ error: langOf(req) === 'en' ? weak.en : weak.vi, code: 'WEAK_PASSWORD' });
-    // Moderators always start with a temporary password: they must change it and enrol 2FA at first sign-in.
-    const user = await createUser({ ...b.data, role: 'mod', mustChangePassword: true });
+    // Moderators start with a temporary password and choose their own at first sign-in.
+    const user = await createUser({ ...b.data, displayName: b.data.displayName || undefined, role: 'mod', mustChangePassword: true });
     await store.audit.log(req.user!.username, 'team.member_created', user.id, { username: user.username, permissions: user.permissions }, req.ip);
     res.status(201).json({ member: publicUser(user) });
   });

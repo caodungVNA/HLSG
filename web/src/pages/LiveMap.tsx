@@ -16,7 +16,6 @@ import {
   IconPlus,
   IconRoute,
   IconSwap,
-  IconUser,
   IconVolume,
   ManeuverIcon,
   ReportGlyph,
@@ -126,7 +125,6 @@ export default function LiveMap() {
   const [reportAt, setReportAt] = useState<LatLng | null>(null);
   const [showReport, setShowReport] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
-  const [showMine, setShowMine] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<{
     p: LatLng;
     x: number;
@@ -452,7 +450,7 @@ export default function LiveMap() {
                 <button className="btn btn--primary btn--icon" onClick={() => openDirections()} aria-label={t('directions')} title={t('directions')}>
                   <IconRoute size={20} />
                 </button>
-                <AppMenu onMine={() => setShowMine(true)} onFeedback={() => setShowFeedback(true)} />
+                <AppMenu onFeedback={() => setShowFeedback(true)} />
               </div>
               <div className="panel__results" ref={setSearchHost} />
               {!narrow && (
@@ -693,6 +691,7 @@ export default function LiveMap() {
             line={[]}
             reporterPos={me}
             allowedTypes={['construction', 'metro_works', 'closure', 'jam', 'accident', 'flood', 'hazard', 'police', 'speed_camera']}
+            stretchLink
             onDone={() => setShowReport(false)}
           />
         </Sheet>
@@ -702,7 +701,6 @@ export default function LiveMap() {
           <FeedbackForm at={me} onDone={() => setShowFeedback(false)} />
         </Sheet>
       )}
-      {showMine && <MyContributions onClose={() => setShowMine(false)} />}
     </div>
   );
 }
@@ -878,7 +876,7 @@ function TrafficBar({ runs }: { runs: NonNullable<PlanResult['routes'][number]['
 }
 
 /** One menu for everything that is not the map: contribute, my reports, feedback, language, theme, settings. */
-function AppMenu({ onMine, onFeedback }: { onMine: () => void; onFeedback: () => void }) {
+function AppMenu({ onFeedback }: { onFeedback: () => void }) {
   const { t, lang } = useI18n();
   const { theme, setTheme } = useApp();
   const [open, setOpen] = useState(false);
@@ -916,9 +914,6 @@ function AppMenu({ onMine, onFeedback }: { onMine: () => void; onFeedback: () =>
             <a className="menu__item" href="/editor" role="menuitem">
               <IconPen size={18} /> {t('editor')}
             </a>
-            <button className="menu__item" role="menuitem" onClick={pick(onMine)}>
-              <IconUser size={18} /> {t('myContrib')}
-            </button>
             <button className="menu__item" role="menuitem" onClick={pick(onFeedback)}>
               <IconChat size={18} /> {t('feedback')}
             </button>
@@ -1036,47 +1031,6 @@ function TrafficLegend({ live, predicted }: { live: number; predicted: number })
   );
 }
 
-function MyContributions({ onClose }: { onClose: () => void }) {
-  const { t, lang } = useI18n();
-  const [data, setData] = useState<Awaited<ReturnType<typeof api.me>> | null>(null);
-  useEffect(() => {
-    api
-      .me()
-      .then(setData)
-      .catch(() => {});
-  }, []);
-  return (
-    <Sheet title={t('myContrib')} onClose={onClose}>
-      {!data ? (
-        <Spinner size={22} />
-      ) : (
-        <div className="mine">
-          <div className="trust">
-            <span>{t('trust')}</span>
-            <div className="meter">
-              <i style={{ width: `${Math.round(data.device.trust * 100)}%` }} />
-            </div>
-            <b>{Math.round(data.device.trust * 100)}%</b>
-          </div>
-          <ul className="alert-list">
-            {data.reports.map((r) => (
-              <li key={r.id} className="alert-row alert-row--static" style={{ ['--c' as string]: TYPE_COLOR[r.type] }}>
-                <span className="alert-row__icon">
-                  <ReportGlyph type={r.type} size={18} />
-                </span>
-                <span className="alert-row__text">
-                  <b>{r.title}</b>
-                  <small>{fmtAgo(r.createdAt, lang)}</small>
-                </span>
-                <span className={`chip chip--${r.status}`}>{t(`status_${r.status}` as 'status_active')}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </Sheet>
-  );
-}
 
 export function BootScreen() {
   const { configError } = useApp();

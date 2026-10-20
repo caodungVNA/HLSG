@@ -39,12 +39,12 @@ const COMMON = new Set(['password', '123456789012', 'qwertyuiopas', 'trackerrt',
 
 /** Returns a reason the password is too weak, or null. */
 export function weakPasswordReason(pw: string, username: string): { vi: string; en: string } | null {
-  if (pw.length < 12) return { vi: 'Mật khẩu cần tối thiểu 12 ký tự.', en: 'Password must be at least 12 characters.' };
+  if (pw.length < 8) return { vi: 'Mật khẩu cần tối thiểu 8 ký tự.', en: 'Password must be at least 8 characters.' };
   if (pw.length > 256) return { vi: 'Mật khẩu quá dài.', en: 'Password is too long.' };
   const lower = pw.toLowerCase();
   if (COMMON.has(lower) || lower.includes(username.toLowerCase())) return { vi: 'Mật khẩu quá dễ đoán.', en: 'Password is too easy to guess.' };
   const classes = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((re) => re.test(pw)).length;
-  if (classes < 3) return { vi: 'Dùng ít nhất 3 loại: chữ thường, chữ hoa, số, ký tự đặc biệt.', en: 'Use at least 3 of: lowercase, uppercase, digits, symbols.' };
+  if (classes < 2) return { vi: 'Dùng ít nhất 2 loại: chữ, số hoặc ký tự đặc biệt.', en: 'Mix at least 2 of: letters, digits, symbols.' };
   return null;
 }
 

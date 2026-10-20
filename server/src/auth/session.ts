@@ -78,14 +78,48 @@ export async function startSession(req: Request, res: Response, userId: string, 
 }
 
 /** Resolve the session from a cookie header (HTTP or websocket handshake). */
+/**
+ * A moderator page fires several requests at once; each used to cost two database round trips (session + user) before
+ * any work. Signed-in lookups are kept for a few seconds, and dropped the moment any session or account changes
+ * (sign-out, password change, disable, revoke…), so revocation still takes effect immediately.
+ */
+const AUTH_CACHE_MS = 5_000;
+const authCache = new Map<string, { at: number; session: Session; user: User }>();
+let hookedStore: unknown = null;
+function hookStoreWrites() {
+  if (hookedStore === store) return;
+  hookedStore = store;
+  authCache.clear();
+  const wrap = <T extends object>(obj: T, names: string[]) => {
+    for (const n of names) {
+      const fn = (obj as Record<string, unknown>)[n];
+      if (typeof fn !== 'function') continue;
+      (obj as Record<string, unknown>)[n] = (...args: unknown[]) => {
+        authCache.clear();
+        return (fn as (...a: unknown[]) => unknown).apply(obj, args);
+      };
+    }
+  };
+  wrap(store.sessions, ['delete', 'deleteForUser']);
+  wrap(store.users, ['update', 'delete', 'insert']);
+}
+
 export async function sessionFromCookie(cookieHeader: string | undefined): Promise<{ session: Session; user: User } | null> {
   const id = readSessionId(cookieHeader);
   if (!id) return null;
-  const session = await store.sessions.get(sha256(id));
+  hookStoreWrites();
+  const key = sha256(id);
   const now = Date.now();
+  const hit = authCache.get(key);
+  if (hit && now - hit.at < AUTH_CACHE_MS && hit.session.expiresAt >= now && hit.session.absoluteExpiresAt >= now) {
+    return { session: hit.session, user: hit.user };
+  }
+  const session = await store.sessions.get(key);
   if (!session || session.expiresAt < now || session.absoluteExpiresAt < now) return null;
   const user = await store.users.get(session.userId);
   if (!user || user.disabled) return null;
+  if (authCache.size > 500) authCache.clear();
+  authCache.set(key, { at: now, session, user });
   return { session, user };
 }
 
@@ -130,6 +164,7 @@ export function requireMod(opts: { allowPasswordChange?: boolean; perm?: Permiss
       if (now - session.lastSeen > 60_000) {
         const expiresAt = Math.min(session.absoluteExpiresAt, now + config.sessionIdleMinutes * 60_000);
         await store.sessions.update(session.idHash, { lastSeen: now, expiresAt });
+        Object.assign(session, { lastSeen: now, expiresAt }); // keep the cached copy in step
       }
       req.user = user;
       req.session = session;

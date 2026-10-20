@@ -22,7 +22,7 @@ export interface DecisionInput {
   photoReusedFromRejected: boolean;
   communityScore: number;
   /** Learned per-type calibration (see learning.ts). Defaults to the static thresholds. */
-  calibration?: { approveThreshold: number; rejectThreshold: number; autoApprove: boolean; autoReject: boolean };
+  calibration?: { approveThreshold: number; rejectThreshold: number; autoApprove: boolean; autoReject: boolean; proven?: boolean };
   /** Second, adversarial AI pass. undefined = not run yet. */
   verifier?: VerifierResult | null;
   corroboration?: Corroboration;
@@ -104,7 +104,9 @@ export function decide(input: DecisionInput): Decision {
     ai.confidence >= cal.approveThreshold &&
     ai.matches_reported_type &&
     ai.photo_shows_road_scene &&
-    flags.length === 0 &&
+    // Any warning sends it to a human – except a missing reporter GPS fix (web, indoor, denied permission) once the AI
+    // has proven itself on this report type: the photo, checked twice, is the evidence then.
+    flags.every((f) => cal.proven && f === 'no_reporter_gps') &&
     input.trust >= 0.3;
   if (photoCandidate) {
     if (input.verifier === undefined) return human('run_verifier');

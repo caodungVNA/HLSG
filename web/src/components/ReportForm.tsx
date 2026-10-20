@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError, type AppConfig, type LatLng, type Report, type ReportType } from '../lib/api';
 import { useI18n } from '../lib/i18n';
+import { shrinkImage } from '../lib/image';
 import { IconCamera, IconClose, ReportGlyph, TYPE_COLOR } from './Icons';
 import { Segmented, Spinner, useToast } from './ui';
 
@@ -17,9 +18,11 @@ interface Props {
   /** When provided the parent shows a map-picking UI; form shows instructions only. */
   pickHint?: boolean;
   submitOverride?: (data: Record<string, unknown>, photos: File[]) => Promise<{ merged: boolean; report: Report }>;
+  /** Quick report: offer to switch to drawing a whole road stretch (opens the contribute page on that tool). */
+  stretchLink?: boolean;
 }
 
-export function ReportForm({ config, location, line, reporterPos, initialType, allowedTypes, onDone, pickHint, submitOverride }: Props) {
+export function ReportForm({ config, location, line, reporterPos, initialType, allowedTypes, onDone, pickHint, submitOverride, stretchLink }: Props) {
   const { t, lang } = useI18n();
   const toast = useToast();
   const [type, setType] = useState<ReportType>(initialType ?? 'construction');
@@ -85,12 +88,21 @@ export function ReportForm({ config, location, line, reporterPos, initialType, a
       <div className="field">
         <label>{t('location')}</label>
         <p className={`hint ${location ? 'hint--ok' : ''}`}>
-          {location
+          {location && reporterPos && location.lat === reporterPos.lat && location.lng === reporterPos.lng && line.length < 2
+            ? lang === 'vi'
+              ? '📍 Vị trí GPS của bạn'
+              : '📍 Your GPS position'
+            : location
             ? `${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}${line.length >= 2 ? ` · ${line.length} pts` : ''}`
             : pickHint
               ? t('pickOnMap')
               : t('geoDenied')}
         </p>
+        {stretchLink && (
+          <a className="link" href="/editor?tool=line">
+            {lang === 'vi' ? 'Báo cho cả một đoạn đường? Chọn đoạn đường trên bản đồ →' : 'A whole road stretch? Draw it on the map →'}
+          </a>
+        )}
       </div>
 
       <div className="field">
@@ -138,8 +150,9 @@ export function ReportForm({ config, location, line, reporterPos, initialType, a
                 hidden
                 onChange={(e) => {
                   const files = Array.from(e.target.files ?? []).slice(0, config.maxPhotos - photos.length);
-                  setPhotos((p) => [...p, ...files]);
                   e.target.value = '';
+                  // resized on the device first: quick to send, quick for moderators and the map to load
+                  void Promise.all(files.map(shrinkImage)).then((small) => setPhotos((p) => [...p, ...small].slice(0, config.maxPhotos)));
                 }}
               />
             </label>

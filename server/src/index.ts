@@ -9,6 +9,7 @@ import { prepareFirstRunSetup } from './auth/routes.js';
 import { aiConfigured, config } from './config.js';
 import { parseBbox } from './geo.js';
 import { expireDue, reconsiderPending, retryFailedAiReviews } from './moderation/pipeline.js';
+import { backfillPhotos, loadStoredPhoto, PHOTO_NAME } from './moderation/photos.js';
 import { setupRealtime } from './realtime.js';
 import { graphStore } from './routing/store.js';
 import { loadPlaces, setCustomPlaces, type CustomPlace } from './search.js';
@@ -31,7 +32,20 @@ app.use(compression());
 if (config.corsOrigins.length) app.use(cors({ origin: config.corsOrigins, credentials: true }));
 
 app.use('/api', apiRouter());
-app.use('/uploads', express.static(config.uploadDir, { maxAge: '30d', immutable: true, fallthrough: false, dotfiles: 'deny', index: false }));
+app.use('/uploads', express.static(config.uploadDir, { maxAge: '30d', immutable: true, fallthrough: true, dotfiles: 'deny', index: false }));
+// Not on this machine's disk (fresh container after a redeploy): serve the durable copy and cache it locally.
+app.get('/uploads/:name', async (req, res) => {
+  const name = String(req.params.name);
+  if (!PHOTO_NAME.test(name)) return res.status(404).end();
+  try {
+    const p = await loadStoredPhoto(name);
+    if (!p) return res.status(404).end();
+    res.set({ 'Content-Type': p.mime, 'Cache-Control': 'public, max-age=2592000, immutable' });
+    res.end(p.data);
+  } catch {
+    res.status(404).end();
+  }
+});
 
 // Flutter web build of the cross-platform app (same features as the mobile/desktop apps) under /app/.
 if (fs.existsSync(path.join(config.flutterWebDist, 'index.html'))) {
@@ -90,6 +104,12 @@ async function main() {
   if (maintenance.on) console.log('[maintenance] ON – public site shows /maintenance until a moderator turns it off');
 
   setupRealtime(server);
+  // photos that only exist on this disk (before the durable store) are copied to it in the background
+  setTimeout(() => {
+    backfillPhotos()
+      .then((n) => n && console.log(`[photos] ${n} photo(s) copied to durable storage`))
+      .catch((err) => console.warn('[photos]', (err as Error).message));
+  }, 3000).unref();
   graphStore.onRebuild((g) => traffic.attach(g));
   traffic.setActiveReports(await store.reports.list({ statuses: ['active'], limit: 2000 }));
 

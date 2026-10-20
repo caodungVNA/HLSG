@@ -9,7 +9,7 @@ import { REPORT_TYPES, type Report, type ReportType } from '../types.js';
 import { aiReview, aiVerify } from './ai.js';
 import { COMMUNITY_EXPIRE_SCORE, decide, TRAFFIC_CHECKABLE, voteWeight, type Corroboration, type Decision, type DecisionInput } from './decide.js';
 import { calibration, formatPrecedents, precedentsFor, recordFeedback } from './learning.js';
-import { loadStoredPhoto, validateAndStore } from './photos.js';
+import { loadStoredPhoto, persistPhotos, validateAndStore } from './photos.js';
 
 export class HttpError extends Error {
   constructor(
@@ -63,6 +63,7 @@ export async function submitReport(device: Device, input: SubmitInput, files: { 
   } catch (err) {
     throw new HttpError(400, (err as { msg?: Msg }).msg ?? MSG.badData);
   }
+  await persistPhotos(photos);
 
   // Merge duplicates into an upvote instead of cluttering the map.
   if (!meta.modOnly && !input.line) {
@@ -173,7 +174,7 @@ export async function review(reportId: string): Promise<Report | null> {
     .filter((r) => r.distanceM <= 500)
     .slice(0, 5);
 
-  const photos = report.photos.map(loadStoredPhoto).filter((p): p is NonNullable<typeof p> => p !== null);
+  const photos = (await Promise.all(report.photos.map(loadStoredPhoto))).filter((p): p is NonNullable<typeof p> => p !== null);
   const ai = await aiReview(report, photos, {
     reporterTrust: input.trust,
     reporterDistanceKm: input.reporterDistanceKm,

@@ -137,3 +137,10 @@ test('jpeg EXIF (APP1) is stripped, image data preserved', () => {
   assert.ok(out.includes(app0));
   assert.ok(out.subarray(-9).equals(sos));
 });
+
+test('a proven AI may publish a verified photo without the reporter GPS fix; an unproven one may not', () => {
+  const verifier = { agree: true, confidence: 0.95, concerns: [] };
+  const noGps = { ...base, reporterDistanceKm: null, verifier };
+  assert.equal(decide({ ...noGps, ai: ai({ confidence: 0.87 }), calibration: { approveThreshold: 0.85, rejectThreshold: 0.9, autoApprove: true, autoReject: true, proven: true } }).status, 'active');
+  assert.equal(decide({ ...noGps, ai: ai({ confidence: 0.95 }) }).status, 'needs_review');
+});

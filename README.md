@@ -54,7 +54,7 @@ nhận báo cáo, tìm kiếm và GPS ngoài ranh giới; bản đồ web/app b�
 |---|---|---|
 | [`server/`](server/) | API + realtime (Socket.IO), định tuyến A\*, phân luồng, giao thông, tìm kiếm, AI duyệt, MongoDB / SQLite | Node.js 24 (Docker) |
 | [`web/`](web/) | Website: bản đồ trực tiếp `/`, trình đóng góp `/editor`, **bảng điều khiển moderator** `/mod` | Mọi trình duyệt |
-| [`app/`](app/) | Ứng dụng Flutter: bản đồ, chỉ đường từng bước, đóng góp, **mod app**, cài đặt | Android, iOS, iPadOS, Windows, Linux (Ubuntu), macOS, **Web** (`/app/`) |
+| [`app/`](app/) | Ứng dụng Flutter: bản đồ, chỉ đường từng bước, đóng góp, **mod app**, cài đặt | Android, Windows, **Web** (`/app/`) |
 | [`wear/`](wear/) | Ứng dụng đồng hồ: **bản đồ giao thông**, **chỉ đường + dẫn đường từng bước** (rung trước chỗ rẽ, tự tính lại khi lệch tuyến), cảnh báo quanh đây, báo cáo 1 chạm, Credits; bố cục tự co giãn cho mặt **tròn / vuông** mọi cỡ | **Wear OS** 3+ |
 
 ## Chạy nhanh (local)
@@ -68,53 +68,39 @@ npm run dev
 cd web && npm install && npm run dev
 
 # 3) App Flutter (cần Flutter SDK)
-cd app && flutter pub get && flutter run            # chọn thiết bị: Android/iOS/Windows/Linux/macOS/Chrome
+cd app && flutter pub get && flutter run            # chọn thiết bị: Android/Windows/Chrome
 ```
 
 - Bản đồ trực tiếp: http://localhost:5173 · Đóng góp: `/editor` · Moderator: `/mod`  
-  (nhóm 1 owner + tối đa 4 moderator, owner cấp quyền cho từng người; owner tạo từ `OWNER_USERNAME` + `OWNER_PASSWORD_HASH` hoặc **mã thiết lập** trong log; đăng nhập = tài khoản + mật khẩu + mã 2FA – xem `docs/DEPLOY.md`)
+  (nhóm 1 owner + tối đa 4 moderator, owner tạo tài khoản và cấp quyền cho từng người; đăng nhập bằng tài khoản + mật khẩu, xác thực 2 bước là tuỳ chọn)
 - Dữ liệu mẫu (gắn nhãn `[DEMO]`): `cd server && npm run seed:demo` · xoá: `npm run seed:demo -- --clear`
 - Deep link chỉ đường: `/?from=10.7725,106.698&to=10.7884,106.6907&profile=motorbike`
 
-## Triển khai (deploy)
-
-```bash
-cp .env.example .env        # điền DOMAIN, MONGODB_URI, AI_API_KEY, khoá bản đồ / TomTom (nếu có)
-docker compose up -d                          # http://<server>:8080
-docker compose --profile https up -d          # + HTTPS tự động (Caddy / Let's Encrypt) cho $DOMAIN
-docker compose --profile overpass up -d       # + Overpass tự host (dữ liệu đường Việt Nam, khuyên dùng production)
-```
-
-Một image phục vụ tất cả: API, websocket, website React và bản Flutter Web tại `/app/`.
-Bản production chạy trên **MatBao Vibe Host** từ nhánh `deploy` (đã build sẵn, kèm dữ liệu đường cả thành phố).
-Chi tiết: [docs/DEPLOY.md](docs/DEPLOY.md).
-
 ## Build & xuất file từng hệ điều hành
 
-Xem [docs/BUILD.md](docs/BUILD.md) – mở bằng **Android Studio** (Android, Wear OS), **Xcode** (iOS/iPadOS/macOS),
-**Visual Studio 2022** (Windows), **VS Code/CLion** (Linux), và lệnh xuất APK/AAB/IPA/MSIX/Snap/tar.gz.
+Xem [docs/BUILD.md](docs/BUILD.md) – mở bằng **Android Studio** (Android, Wear OS), 
+**Visual Studio 2022** (Windows), và lệnh xuất APK/AAB/MSIX.
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)):
 
-- **Push lên `main`**: kiểm tra server, web, Flutter (chỉ máy Linux, tốn ít phút) và cập nhật nhánh `deploy`.
-- **Gắn tag `v*`** (hoặc bấm *Run workflow*): build thêm Android, Wear OS, Windows, Linux, macOS, iOS, Docker và tạo
+- **Push lên `main`**: kiểm tra server, web, Flutter.
+- **Gắn tag `v*`** (hoặc bấm *Run workflow*): build thêm Android, Wear OS, Windows, Docker và tạo
   GitHub Release kèm file cài đặt.
-- Khi GitHub Actions hết phút/bị khoá billing, có thể build trên máy (xem [docs/BUILD.md](docs/BUILD.md)) và đẩy bản build
-  lên nhánh `deploy`.
+- Khi GitHub Actions không chạy được, build trên máy theo [docs/BUILD.md](docs/BUILD.md).
 
 ## Bảo mật
 
-[docs/SECURITY.md](docs/SECURITY.md): tài khoản moderator (mật khẩu scrypt + 2FA TOTP bắt buộc), phiên HttpOnly
+[docs/SECURITY.md](docs/SECURITY.md): tài khoản moderator (mật khẩu scrypt, 2FA TOTP tuỳ chọn), phiên HttpOnly
 thay cho token, CSRF, CSP/HSTS, khoá tài khoản khi dò mật khẩu, mã hoá bí mật 2FA, chống NoSQL injection, nhật ký.
 
 ## Chọn file cài đặt theo hệ điều hành
 
-[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md): file nào cho Android (theo CPU), Wear OS, iPhone/iPad, macOS, Windows, Ubuntu…
+[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md): file nào cho Android (theo CPU), Wear OS, Windows, web…
 kèm phiên bản hệ điều hành tối thiểu. Các file nằm trong trang **Releases** của repo.
 
 ## Phát hành lên store
 
-[docs/PUBLISHING.md](docs/PUBLISHING.md): Google Play (điện thoại + Wear OS), App Store (iPhone/iPad/Mac),
-Microsoft Store (MSIX), Snap Store (Ubuntu), và website.
+[docs/PUBLISHING.md](docs/PUBLISHING.md): Google Play (điện thoại + Wear OS), 
+Microsoft Store (MSIX) và website.
 
 ## Kiến trúc & thuật toán
 

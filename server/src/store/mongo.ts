@@ -46,6 +46,7 @@ export class MongoStore implements Store {
         { key: { status: 1, lat: 1, lng: 1 } },
         { key: { deviceId: 1, createdAt: -1 } },
         { key: { status: 1, expiresAt: 1 } },
+        { key: { status: 1, createdAt: -1 } }, // moderation queues: newest first per status
         { key: { createdAt: -1 } },
       ]),
       this.c('votes').createIndex({ reportId: 1 }),
@@ -364,6 +365,36 @@ export class MongoStore implements Store {
       }
       return { total, byUser };
     },
+  };
+
+  /** Report photos in GridFS (bucket "photos"), keyed by their content-hash file name. */
+  private photoBucket() {
+    return new GridFSBucket(this.db, { bucketName: 'photos' });
+  }
+
+  photos: NonNullable<Store['photos']> = {
+    put: async (name, mime, data) => {
+      if (await this.photos.has(name)) return; // same content = same name: already stored
+      await new Promise<void>((resolve, reject) => {
+        const up = this.photoBucket().openUploadStreamWithId(s(name) as unknown as ObjectId, s(name), { metadata: { mime: s(mime) } });
+        up.once('finish', () => resolve()).once('error', reject);
+        up.end(data);
+      });
+    },
+    get: async (name) => {
+      const [file] = await this.photoBucket().find({ _id: s(name) as unknown as never }).limit(1).toArray();
+      if (!file) return null;
+      const chunks: Buffer[] = [];
+      await new Promise<void>((resolve, reject) => {
+        this.photoBucket()
+          .openDownloadStream(s(name) as unknown as never)
+          .on('data', (c: Buffer) => chunks.push(c))
+          .once('end', () => resolve())
+          .once('error', reject);
+      });
+      return { mime: (file.metadata as { mime: string }).mime, data: Buffer.concat(chunks) };
+    },
+    has: async (name) => (await this.db.collection('photos.files').countDocuments({ _id: s(name) as unknown as never }, { limit: 1 })) > 0,
   };
 
   settings: Store['settings'] = {

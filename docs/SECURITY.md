@@ -11,8 +11,8 @@ TrackerRT có hai nhóm người dùng với mô hình bảo mật khác nhau:
 
 | Lớp | Cách làm |
 |---|---|
-| Mật khẩu | Băm bằng **scrypt** (N=2¹⁵, r=8, p=1, salt 16 byte). Mật khẩu mới phải dài ≥ 12 ký tự, có ≥ 3 loại ký tự và không chứa tên đăng nhập |
-| 2FA | **TOTP** (RFC 6238) bắt buộc cho mọi tài khoản. Mã QR được tạo ngay trên trình duyệt (không qua dịch vụ ngoài). Mỗi mã chỉ dùng được 1 lần (chặn replay) |
+| Mật khẩu | Băm bằng **scrypt** (N=2¹⁵, r=8, p=1, salt 16 byte). Mật khẩu mới phải dài ≥ 8 ký tự, có ≥ 2 loại ký tự (chữ, số, ký tự đặc biệt), không phải mật khẩu phổ biến và không chứa tên đăng nhập |
+| 2FA | **TOTP** (RFC 6238), tuỳ chọn: tài khoản đã bật thì phải nhập mã khi đăng nhập; owner tắt được cho từng thành viên. Mỗi mã chỉ dùng được 1 lần (chặn replay) |
 | Secret 2FA | Mã hoá **AES-256-GCM** bằng `SECRET_KEY` (hoặc `DATA_DIR/secret.key` tự sinh). Lộ bản dump database cũng không lấy được secret |
 | Chống dò mật khẩu | Khoá tài khoản sau 5 lần sai; thời gian khoá tăng theo cấp số nhân (15 phút → tối đa 24 giờ). Giới hạn 20 lần thử / 15 phút / IP |
 | Liệt kê tài khoản | Sai tên hay sai mật khẩu đều trả cùng một thông báo. Tên không tồn tại vẫn chạy scrypt trên một hash giả để thời gian phản hồi như nhau |

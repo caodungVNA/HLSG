@@ -5,6 +5,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../core/i18n.dart';
+import '../core/location.dart';
 import '../core/models.dart';
 import '../core/services.dart';
 import '../ui/glass.dart';
@@ -23,7 +24,9 @@ class EditorScreen extends StatefulWidget {
 class _EditorScreenState extends State<EditorScreen> {
   final _map = MapController();
   final Map<String, Report> _reports = {};
-  String _tool = 'point';
+  /// 'gps' = right where I am (follows the GPS), 'point' = a spot tapped on the map, 'line' = a road stretch
+  /// (tapped points and/or GPS positions added while moving along it).
+  String _tool = 'gps';
   LatLng? _point;
   final List<LatLng> _line = [];
   int _tab = 0;
@@ -38,15 +41,46 @@ class _EditorScreenState extends State<EditorScreen> {
     super.didChangeDependencies();
     if (_ready) return;
     _ready = true;
-    final rt = ServicesScope.of(context).realtime;
+    final services = ServicesScope.of(context);
+    _loc = services.location;
+    _loc!.fix.addListener(_onFix);
+    if (_loc!.fix.value == null) _loc!.start(); // the default "my GPS" spot needs a position (asks permission if needed)
+    final rt = services.realtime;
     _subs.addAll([
       rt.upserts.listen((r) => setState(() => _reports[r.id] = r)),
       rt.removals.listen((r) => setState(() => _reports.remove(r.id))),
     ]);
   }
 
+  LocationService? _loc;
+
+  /// The GPS spot follows the device while it is the chosen location.
+  void _onFix() {
+    if (mounted && _tool == 'gps' && _tab == 0) setState(() {});
+  }
+
+  LatLng? get _gps => _loc?.fix.value?.point;
+
+  /// Adds where I am now to the stretch (start it here, walk/drive, add again at the end).
+  Future<void> _addGpsPoint() async {
+    var p = _gps;
+    if (p == null && _loc != null && await _loc!.start()) p = (await _loc!.firstFix())?.point;
+    if (!mounted) return;
+    if (p == null) {
+      toast(context, ServicesScope.of(context).settings.s.t('geoDenied'), error: true);
+      return;
+    }
+    setState(() => _line.add(p!));
+  }
+
+  void _setTool(String t) {
+    setState(() => _tool = t);
+    if (t == 'gps' && _gps == null) _loc?.start();
+  }
+
   @override
   void dispose() {
+    _loc?.fix.removeListener(_onFix);
     for (final s in _subs) {
       s.cancel();
     }
@@ -68,7 +102,11 @@ class _EditorScreenState extends State<EditorScreen> {
     } catch (_) {}
   }
 
-  LatLng? get _location => _tool == 'line' && _line.length >= 2 ? _line[_line.length ~/ 2] : _point;
+  LatLng? get _location => switch (_tool) {
+        'gps' => _gps,
+        'line' => _line.length >= 2 ? _line[_line.length ~/ 2] : null,
+        _ => _point,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -101,33 +139,42 @@ class _EditorScreenState extends State<EditorScreen> {
               ),
               const SizedBox(height: 12),
               if (_tab == 0) ...[
-                Row(
-                  children: [
-                    Expanded(
-                      child: SegmentedButton<String>(
-                        showSelectedIcon: false,
-                        segments: [
-                          ButtonSegment(value: 'point', label: Text(s.t('point')), icon: const Icon(Icons.place_rounded)),
-                          ButtonSegment(value: 'line', label: Text(s.t('line')), icon: const Icon(Icons.timeline_rounded)),
-                        ],
-                        selected: {_tool},
-                        onSelectionChanged: (v) => setState(() => _tool = v.first),
-                      ),
-                    ),
-                    if (_tool == 'line') ...[
-                      IconButton(
-                          tooltip: s.t('undo'),
-                          onPressed: _line.isEmpty ? null : () => setState(() => _line.removeLast()),
-                          icon: const Icon(Icons.undo_rounded)),
-                      IconButton(
-                          tooltip: s.t('clear'),
-                          onPressed: _line.isEmpty ? null : () => setState(_line.clear),
-                          icon: const Icon(Icons.delete_outline_rounded)),
-                    ],
+                SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(value: 'gps', label: Text(s.t('gpsHere'), maxLines: 1), icon: const Icon(Icons.my_location_rounded)),
+                    ButtonSegment(value: 'point', label: Text(s.t('point'), maxLines: 1), icon: const Icon(Icons.place_rounded)),
+                    ButtonSegment(value: 'line', label: Text(s.t('line'), maxLines: 1), icon: const Icon(Icons.timeline_rounded)),
                   ],
+                  selected: {_tool},
+                  onSelectionChanged: (v) => _setTool(v.first),
                 ),
+                // stretch tools on their own row, so the three modes keep their full width
+                if (_tool == 'line')
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.tonalIcon(
+                            onPressed: _addGpsPoint,
+                            icon: const Icon(Icons.add_location_alt_rounded),
+                            label: Text(s.t('addGpsShort'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                          ),
+                        ),
+                        IconButton(
+                            tooltip: s.t('undo'),
+                            onPressed: _line.isEmpty ? null : () => setState(() => _line.removeLast()),
+                            icon: const Icon(Icons.undo_rounded)),
+                        IconButton(
+                            tooltip: s.t('clear'),
+                            onPressed: _line.isEmpty ? null : () => setState(_line.clear),
+                            icon: const Icon(Icons.delete_outline_rounded)),
+                      ],
+                    ),
+                  ),
                 const SizedBox(height: 6),
-                Text(_tool == 'point' ? s.t('tapMap') : s.t('drawMap'), style: TextStyle(color: Theme.of(context).hintColor)),
+                Text(_tool == 'gps' ? (_gps == null ? s.t('waitingGps') : s.t('gpsHint')) : _tool == 'point' ? s.t('tapMap') : s.t('drawMapGps'), style: TextStyle(color: Theme.of(context).hintColor)),
                 const SizedBox(height: 10),
                 ReportForm(
                   key: ValueKey(_formKey),
@@ -170,7 +217,7 @@ class _EditorScreenState extends State<EditorScreen> {
             reports: active,
             pending: pending,
             user: services.location.fix.value,
-            draftPoint: _tool == 'point' ? _point : null,
+            draftPoint: _tool == 'point' ? _point : (_tool == 'gps' ? _gps : null),
             draftLine: _tool == 'line' ? _line : const [],
             onMoved: (b) {
               _bbox = b;
@@ -180,7 +227,15 @@ class _EditorScreenState extends State<EditorScreen> {
             onReportTap: (r) => setState(() => _focus = r),
             onTap: (p) {
               if (_tab != 0) return;
-              setState(() => _tool == 'point' ? _point = p : _line.add(p));
+              // in GPS mode a tap means "no, over there": switch to a tapped point
+              setState(() {
+                if (_tool == 'line') {
+                  _line.add(p);
+                } else {
+                  _tool = 'point';
+                  _point = p;
+                }
+              });
             },
           ),
         ),

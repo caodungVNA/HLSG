@@ -196,7 +196,11 @@ class Api {
   }
 
   Future<Report> modDecide(String id, String decision, {String? note, Map<String, dynamic>? patch}) async {
-    final j = await post('/api/mod/reports/$id/decision', {'decision': decision, 'note': note, 'patch': patch}) as Map<String, dynamic>;
+    final j = await post('/api/mod/reports/$id/decision?d=$decision', {
+      'decision': decision,
+      if (note != null) 'note': note,
+      if (patch != null) 'patch': patch,
+    }) as Map<String, dynamic>;
     return Report.fromJson(j['report'] as Map<String, dynamic>);
   }
 

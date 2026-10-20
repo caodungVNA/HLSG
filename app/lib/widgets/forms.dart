@@ -57,8 +57,9 @@ class _ReportFormState extends State<ReportForm> {
     try {
       final picker = ImagePicker();
       final files = src == ImageSource.gallery
-          ? await picker.pickMultiImage(imageQuality: 85, maxWidth: 2400)
-          : [if (await picker.pickImage(source: src, imageQuality: 85, maxWidth: 2400) case final XFile f) f];
+          // 1600 px / 80 %: a few hundred KB instead of several MB – quick to upload on mobile data and to load for everyone
+          ? await picker.pickMultiImage(imageQuality: 80, maxWidth: 1600, maxHeight: 1600)
+          : [if (await picker.pickImage(source: src, imageQuality: 80, maxWidth: 1600, maxHeight: 1600) case final XFile f) f];
       for (final f in files) {
         if (_photos.length >= 4) break;
         _photos.add(PhotoUpload(await f.readAsBytes(), f.name));
@@ -375,7 +376,9 @@ class _ReportCardState extends State<ReportCard> {
                   borderRadius: BorderRadius.circular(14),
                   child: Image.network(services.api.photoUrl(r.photos[i]),
                       height: 120,
+                      cacheHeight: (120 * MediaQuery.devicePixelRatioOf(context)).round(), // decoded at display size: no jank
                       fit: BoxFit.cover,
+                      loadingBuilder: (_, child, p) => p == null ? child : const SizedBox(width: 120, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
                       errorBuilder: (_, __, ___) => const SizedBox(width: 120, child: Icon(Icons.broken_image_outlined))),
                 ),
               ),

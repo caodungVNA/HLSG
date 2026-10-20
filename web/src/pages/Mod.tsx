@@ -209,6 +209,11 @@ function ModLogin({ setupRequired, onSignedIn }: { setupRequired: boolean; onSig
   const [busy, setBusy] = useState(false);
 
   const handleStep = async (s: AuthStep) => {
+    if (s.next === 'done') {
+      setPassword('');
+      onSignedIn(s.user);
+      return;
+    }
     if (s.next === 'enroll') {
       const qr = await QRCode.toDataURL(s.otpauth, { margin: 1, width: 220, errorCorrectionLevel: 'M' });
       setEnroll({ secret: s.secret, qr });
@@ -828,11 +833,23 @@ function ReviewList({ statuses }: { statuses: string }) {
   const [filter, setFilter] = useState<ReportType | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState(statuses);
 
+  const loading = useRef(false);
+  const hasItems = useRef(false);
+  hasItems.current = items !== null && items.length > 0;
   const load = useCallback(() => {
+    if (loading.current) return; // a reload is already on its way
+    loading.current = true;
     api.mod
       .reports(statusFilter)
       .then((r) => setItems(r.reports))
-      .catch((e) => toast(e.message, 'error'));
+      // keep showing the last list on a hiccup; only say something when there is nothing to show yet
+      .catch((e) => {
+        if (!hasItems.current) {
+          toast(e.message, 'error');
+          setItems([]);
+        }
+      })
+      .finally(() => (loading.current = false));
   }, [statusFilter, toast]);
 
   useEffect(load, [load]);
@@ -841,7 +858,7 @@ function ReviewList({ statuses }: { statuses: string }) {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const onChange = () => {
       if (timer) clearTimeout(timer);
-      timer = setTimeout(load, 400);
+      timer = setTimeout(load, 1200); // a burst of report events = one reload
     };
     s.on('queue:changed', onChange);
     s.on('report:upsert', onChange);
@@ -966,7 +983,9 @@ function ReviewDetail({
   const [hours, setHours] = useState('');
   const [noExpiry, setNoExpiry] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const mapRef = useRef<MapViewHandle>(null);
+  useEffect(() => setErr(null), [report.id]);
 
   const busyRef = useRef(false);
   const decide = useCallback(
@@ -981,11 +1000,15 @@ function ReviewDetail({
         if (severity !== report.severity) patch.severity = severity;
         if (noExpiry) patch.expiresInHours = null;
         else if (hours && Number(hours) > 0) patch.expiresInHours = Number(hours);
-        const res = await api.mod.decide(report.id, decision, note || undefined, Object.keys(patch).length ? patch : undefined);
+        const send = () => api.mod.decide(report.id, decision, note || undefined, Object.keys(patch).length ? patch : undefined);
+        // one quiet retry for a request lost / mangled on the way (network blip) before telling anyone
+        const res = await send().catch((e) => (e instanceof ApiError && (e.status === 0 || e.status === 400 || e.status >= 502) ? send() : Promise.reject(e)));
+        setErr(null);
         toast(`${decision === 'approve' ? t('approve') : t('reject')} ✓`, 'ok');
         onDone(res.report);
       } catch (e) {
-        toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error');
+        // shown under the buttons (stays until the next try) instead of a popup over the page
+        setErr(e instanceof ApiError ? e.message : t('errorGeneric'));
       } finally {
         busyRef.current = false;
         setBusy(false);
@@ -1004,7 +1027,7 @@ function ReviewDetail({
         {report.photos.length ? (
           report.photos.map((p) => (
             <a key={p} href={API_BASE + p} target="_blank" rel="noreferrer">
-              <img src={API_BASE + p} alt="" />
+              <img src={API_BASE + p} alt="" decoding="async" />
             </a>
           ))
         ) : (
@@ -1169,7 +1192,7 @@ function ReviewDetail({
                 const r = await api.mod.reanalyze(report.id);
                 if (r.report) onDone(r.report);
               } catch (e) {
-                toast((e as Error).message, 'error');
+                setErr((e as Error).message);
               } finally {
                 setBusy(false);
               }
@@ -1186,7 +1209,7 @@ function ReviewDetail({
                   await api.mod.remove(report.id);
                   onDone({ ...report, status: 'rejected' });
                 } catch (e) {
-                  toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error');
+                  setErr(e instanceof ApiError ? e.message : t('errorGeneric'));
                 }
               }}
             >
@@ -1194,6 +1217,11 @@ function ReviewDetail({
             </button>
           )}
         </div>
+        {err && (
+          <p className="rd__err" role="alert">
+            {err}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -1206,12 +1234,18 @@ function LiveOps() {
   useEffect(() => {
     const s = getModSocket();
     const onTraffic = (m: { cells: HeatCell[] }) => setCells(m.cells);
-    const reload = () => api.mod.reports('active').then((r) => setReports(r.reports)).catch(() => {});
-    reload();
+    const fetchAll = () => api.mod.reports('active').then((r) => setReports(r.reports)).catch(() => {});
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const reload = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(fetchAll, 1200);
+    };
+    fetchAll();
     s.on('traffic:all', onTraffic);
     s.on('report:upsert', reload);
     s.on('report:remove', reload);
     return () => {
+      if (timer) clearTimeout(timer);
       s.off('traffic:all', onTraffic);
       s.off('report:upsert', reload);
       s.off('report:remove', reload);

@@ -93,14 +93,20 @@ class GlassTabBar extends StatelessWidget {
                       children: [
                         Icon(items[i].icon, size: 25, color: i == index ? cs.primary : cs.onSurface.withValues(alpha: 0.65)),
                         const SizedBox(height: 2),
-                        Text(
-                          items[i].label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: i == index ? FontWeight.w800 : FontWeight.w600,
-                            color: i == index ? cs.primary : cs.onSurface.withValues(alpha: 0.7),
+                        // long labels ("Đóng góp/Báo cáo") shrink to fit instead of being cut off
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              items[i].label,
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: i == index ? FontWeight.w800 : FontWeight.w600,
+                                color: i == index ? cs.primary : cs.onSurface.withValues(alpha: 0.7),
+                              ),
+                            ),
                           ),
                         ),
                       ],

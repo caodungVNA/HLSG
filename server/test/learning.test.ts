@@ -64,7 +64,9 @@ test('calibrate keeps defaults with few samples and tightens / disables on low p
   assert.equal(bad.autoReject, false);
 
   const great = calibrate({ approvals: 50, approvalsCorrect: 50, rejections: 30, rejectionsCorrect: 30 });
-  assert.equal(great.approveThreshold, 0.9);
+  assert.equal(great.approveThreshold, 0.85, 'proven accurate: lower bar, more auto-approvals');
+  assert.equal(great.proven, true);
+  assert.equal(few.proven, false);
   assert.equal(great.rejectThreshold, 0.9);
 });
 

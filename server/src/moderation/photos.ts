@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { config } from '../config.js';
 import { MSG, type Msg } from '../i18n.js';
+import { store } from '../store/index.js';
 
 class PhotoError extends Error {
   constructor(public msg: Msg) {
@@ -77,11 +78,48 @@ export function validateAndStore(files: { buffer: Buffer; size: number }[]): Sto
   return out;
 }
 
-export function loadStoredPhoto(url: string): { mime: ImageMime; data: Buffer } | null {
+/** Photo file names are content hashes: anything else is refused before touching the disk or the database. */
+export const PHOTO_NAME = /^[a-f0-9]{32}\.(jpg|png|webp)$/;
+
+/** Copies new uploads to the durable store (GridFS) so a redeploy that wipes the disk never loses them. */
+export async function persistPhotos(photos: StoredPhoto[]): Promise<void> {
+  const durable = store.photos;
+  if (!durable) return;
+  await Promise.all(photos.map((p) => durable.put(path.basename(p.url), p.mime, p.data)));
+}
+
+/** A stored photo: local cache first, then the durable copy (which refills the cache). */
+export async function loadStoredPhoto(url: string): Promise<{ mime: ImageMime; data: Buffer } | null> {
   const name = path.basename(url);
+  if (!PHOTO_NAME.test(name)) return null;
   const file = path.join(config.uploadDir, name);
-  if (!fs.existsSync(file)) return null;
-  const data = fs.readFileSync(file);
-  const mime = sniffImage(data);
-  return mime ? { mime, data } : null;
+  try {
+    const data = await fs.promises.readFile(file);
+    const mime = sniffImage(data);
+    if (mime) return { mime, data };
+  } catch {
+    /* not cached on this machine */
+  }
+  const hit = await store.photos?.get(name).catch(() => null);
+  if (!hit) return null;
+  const mime = sniffImage(hit.data);
+  if (!mime) return null;
+  fs.promises.writeFile(file, hit.data).catch(() => {});
+  return { mime, data: hit.data };
+}
+
+/** Photos left only on this machine's disk (e.g. uploaded before the durable store existed) are copied to it. */
+export async function backfillPhotos(): Promise<number> {
+  const durable = store.photos;
+  if (!durable) return 0;
+  let n = 0;
+  for (const name of await fs.promises.readdir(config.uploadDir).catch(() => [] as string[])) {
+    if (!PHOTO_NAME.test(name) || (await durable.has(name))) continue;
+    const data = await fs.promises.readFile(path.join(config.uploadDir, name));
+    const mime = sniffImage(data);
+    if (!mime) continue;
+    await durable.put(name, mime, data);
+    n++;
+  }
+  return n;
 }

@@ -5,9 +5,13 @@ import { ToastProvider } from './components/ui';
 import { UpdateBanner } from './components/UpdateBanner';
 import { AppProvider } from './lib/app';
 import { I18nProvider } from './lib/i18n';
+import { preloadVectorMap } from './components/MapView';
 import LiveMap, { BootScreen } from './pages/LiveMap';
 import MaintenancePage, { MaintenanceGate } from './pages/Maintenance';
 import './styles.css';
+
+// the map library downloads while React starts (not after the first map render)
+if (!location.pathname.startsWith('/maintenance')) preloadVectorMap();
 
 const Editor = lazy(() => import('./pages/Editor'));
 const Mod = lazy(() => import('./pages/Mod'));

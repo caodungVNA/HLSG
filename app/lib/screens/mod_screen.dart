@@ -82,6 +82,15 @@ class _ModScreenState extends State<ModScreen> {
   Future<void> _login() => _run(() async {
         final r = await ServicesScope.of(context).api.login(_user$.text.trim(), _pass.text);
         _pass.clear();
+        if (r['next'] == 'done') {
+          // no two-step verification on this account: signed in
+          final u = r['user'] as Map<String, dynamic>;
+          setState(() {
+            _user = u;
+            _step = u['mustChangePassword'] == true ? 'change' : 'password';
+          });
+          return;
+        }
         setState(() {
           _step = r['next'] == 'enroll' ? 'enroll' : 'totp';
           _otpauth = r['otpauth'] as String?;
@@ -635,7 +644,9 @@ class _ReviewDetailState extends State<_ReviewDetail> {
                   itemBuilder: (_, i) => ClipRRect(
                     borderRadius: BorderRadius.circular(16),
                     child: Image.network(services.api.photoUrl(r.photos[i]),
+                        cacheHeight: (260 * MediaQuery.devicePixelRatioOf(context)).round(), // decoded at display size
                         fit: BoxFit.cover,
+                        loadingBuilder: (_, child, p) => p == null ? child : const SizedBox(width: 200, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
                         errorBuilder: (_, __, ___) => const SizedBox(width: 200, child: Icon(Icons.broken_image_outlined))),
                   ),
                 ),

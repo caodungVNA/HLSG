@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { IconTrash, IconUndo, ReportGlyph, TYPE_COLOR } from '../components/Icons';
+import { IconLocate, IconTrash, IconUndo, ReportGlyph, TYPE_COLOR } from '../components/Icons';
 import { MapView, type MapViewHandle } from '../components/MapView';
 import { ReportDetail } from '../components/ReportDetail';
 import { ReportForm } from '../components/ReportForm';
@@ -19,7 +19,11 @@ export default function Editor() {
   const narrow = useMediaQuery('(max-width: 899px)');
   const mapRef = useRef<MapViewHandle>(null);
   const [bbox, setBbox] = useState<string | null>(null);
-  const [tool, setTool] = useState<'point' | 'line'>('point');
+  // 'gps' = right where I am, 'point' = a tapped spot, 'line' = a road stretch (tapped points and/or GPS positions).
+  // ?tool=line opens straight on the stretch tool (link from the quick report form).
+  const [tool, setTool] = useState<'gps' | 'point' | 'line'>(() =>
+    new URLSearchParams(location.search).get('tool') === 'line' ? 'line' : 'gps',
+  );
   const [point, setPoint] = useState<LatLng | null>(null);
   const [line, setLine] = useState<[number, number][]>([]);
   const [focus, setFocus] = useState<Report | null>(null);
@@ -34,7 +38,9 @@ export default function Editor() {
 
   if (!config) return <BootScreen />;
 
-  const location = tool === 'line' && line.length >= 2 ? { lat: line[Math.floor(line.length / 2)][0], lng: line[Math.floor(line.length / 2)][1] } : point;
+  const where =
+    tool === 'gps' ? me : tool === 'line' ? (line.length >= 2 ? { lat: line[Math.floor(line.length / 2)][0], lng: line[Math.floor(line.length / 2)][1] } : null) : point;
+  const addGps = () => me && setLine((l) => [...l, [me.lat, me.lng]]);
 
   return (
     <div className="screen screen--editor">
@@ -45,14 +51,18 @@ export default function Editor() {
         reports={active}
         pendingReports={pending}
         user={fix ? { lat: fix.lat, lng: fix.lng, heading: fix.heading, accuracy: fix.accuracy } : null}
-        draft={{ point: tool === 'point' ? point : null, line: tool === 'line' ? line : [] }}
+        draft={{ point: tool === 'point' ? point : tool === 'gps' ? me : null, line: tool === 'line' ? line : [] }}
         focusReportId={focus?.id}
         onMoveEnd={(b) => setBbox(b)}
         onReportClick={(r) => setFocus(r)}
         onMapClick={(p) => {
           if (panel !== 'new') return;
-          if (tool === 'point') setPoint(p);
-          else setLine((l) => [...l, [p.lat, p.lng]]);
+          if (tool === 'line') setLine((l) => [...l, [p.lat, p.lng]]);
+          else {
+            // in GPS mode a tap means "no, over there"
+            setTool('point');
+            setPoint(p);
+          }
         }}
       />
       <header className="topbar">
@@ -81,12 +91,22 @@ export default function Editor() {
                 value={tool}
                 onChange={(v) => setTool(v)}
                 options={[
+                  { value: 'gps', label: lang === 'vi' ? 'Vị trí GPS' : 'My GPS' },
                   { value: 'point', label: lang === 'vi' ? 'Điểm' : 'Point' },
                   { value: 'line', label: lang === 'vi' ? 'Đoạn đường' : 'Road stretch' },
                 ]}
               />
               {tool === 'line' && (
                 <div className="tools__actions">
+                  <button
+                    className="icon-btn"
+                    disabled={!me}
+                    onClick={addGps}
+                    title={lang === 'vi' ? 'Thêm vị trí GPS hiện tại vào đoạn đường' : 'Add my current GPS position to the stretch'}
+                    aria-label={lang === 'vi' ? 'Thêm vị trí GPS' : 'Add GPS position'}
+                  >
+                    <IconLocate size={18} />
+                  </button>
                   <button className="icon-btn" disabled={!line.length} onClick={() => setLine((l) => l.slice(0, -1))} title={t('undo')} aria-label={t('undo')}>
                     <IconUndo size={18} />
                   </button>
@@ -96,11 +116,25 @@ export default function Editor() {
                 </div>
               )}
             </div>
-            <p className="hint">{tool === 'point' ? t('pickOnMap') : t('drawOnMap')}</p>
+            <p className="hint">
+              {tool === 'gps'
+                ? me
+                  ? lang === 'vi'
+                    ? 'Báo cáo đúng chỗ bạn đang đứng (theo GPS). Bấm vào bản đồ để chọn chỗ khác.'
+                    : 'Reports exactly where you are (GPS). Click the map to pick another spot.'
+                  : lang === 'vi'
+                    ? 'Đang lấy vị trí GPS… (cho phép quyền vị trí nếu trình duyệt hỏi)'
+                    : 'Getting your GPS position… (allow location if the browser asks)'
+                : tool === 'point'
+                  ? t('pickOnMap')
+                  : lang === 'vi'
+                    ? 'Bấm lên bản đồ để vẽ đoạn đường, hoặc bấm nút định vị để thêm vị trí GPS hiện tại (ở đầu đoạn, đi tới cuối đoạn rồi bấm lại).'
+                    : 'Click the map to draw the stretch, or press the locate button to add your current GPS position (at the start, then again at the end).'}
+            </p>
             <ReportForm
               key={formKey}
               config={config}
-              location={location}
+              location={where}
               line={tool === 'line' ? line : []}
               reporterPos={me}
               pickHint

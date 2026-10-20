@@ -425,13 +425,18 @@ export function apiRouter() {
   // ---------------- Moderator API (password + 2FA session) ----------------
   const mod = express.Router();
   mod.use(requireMod());
+  let statsCache: { at: number; data: Awaited<ReturnType<typeof store.stats>> } | null = null;
   const actor = (req: Request) => req.user!.username;
 
   mod.get('/whoami', (req, res) => res.json({ name: req.user!.displayName, username: req.user!.username, role: normalizeRole(req.user!.role), permissions: effectivePermissions(req.user!) }));
   mod.get(
     '/stats',
     requirePerm('live.view'),
-    wrap(async (_req, res) => res.json({ ...(await store.stats()), online: traffic.onlineCount, navigating: traffic.sessions.size })),
+    wrap(async (_req, res) => {
+      // seven counts over the whole database: computed at most every 10 s, however many moderators have the page open
+      if (!statsCache || Date.now() - statsCache.at > 10_000) statsCache = { at: Date.now(), data: await store.stats() };
+      res.json({ ...statsCache.data, online: traffic.onlineCount, navigating: traffic.sessions.size });
+    }),
   );
 
   mod.get(
@@ -447,9 +452,11 @@ export function apiRouter() {
         const disputed = (await store.reports.list({ statuses: ['active'], limit: 300 })).filter((x) => x.flags.includes('community_disputed'));
         list = [...disputed, ...list];
       }
+      // one lookup per reporter (not per report): a 300-report queue from a few devices was 300 database round trips
+      const devs = new Map(await Promise.all([...new Set(list.map((x) => x.deviceId))].map(async (id) => [id, await store.devices.get(id)] as const)));
       const reports = await Promise.all(
         list.map(async (rep) => {
-          const d = await store.devices.get(rep.deviceId);
+          const d = devs.get(rep.deviceId);
           return {
             ...toPublic(rep),
             reporter: d ? { id: d.id.slice(0, 8), trust: d.trust, ok: d.reportsOk, bad: d.reportsBad, banned: d.banned } : null,
@@ -467,6 +474,14 @@ export function apiRouter() {
     '/reports/:id/decision',
     requirePerm('reports.review'),
     wrap(async (req, res) => {
+      // The decision also rides in the URL (?d=approve): a body dropped on the way (proxy, flaky mobile network) no longer
+      // turns a click into "invalid data (decision)". Older clients send null for empty note / patch.
+      const body = { ...(req.body && typeof req.body === 'object' ? req.body : {}) } as Record<string, unknown>;
+      const qd = typeof req.query.d === 'string' ? req.query.d.toLowerCase() : undefined;
+      if (typeof body.decision === 'string') body.decision = body.decision.toLowerCase();
+      else if (qd) body.decision = qd;
+      if (body.note === null) delete body.note;
+      if (body.patch === null) delete body.patch;
       const b = z
         .object({
           decision: z.enum(['approve', 'reject']),
@@ -486,7 +501,7 @@ export function apiRouter() {
             .optional(),
         })
         .strict()
-        .parse(req.body);
+        .parse(body);
       const rep = await modDecision(idParam(req), actor(req), b.decision, b.note, b.patch as Parameters<typeof modDecision>[4], req.ip);
       res.json({ report: toPublic(rep) });
     }),

@@ -9,7 +9,7 @@ class S {
   static const Map<String, Map<String, String>> _dict = {
     'appTagline': {'vi': 'Giao thông thời gian thực', 'en': 'Live traffic'},
     'liveMap': {'vi': 'Bản đồ', 'en': 'Map'},
-    'editor': {'vi': 'Đóng góp', 'en': 'Contribute'},
+    'editor': {'vi': 'Đóng góp/Báo cáo', 'en': 'Contribute/Report'},
     'moderator': {'vi': 'Kiểm duyệt', 'en': 'Moderation'},
     'settings': {'vi': 'Cài đặt', 'en': 'Settings'},
     'search': {'vi': 'Tìm địa điểm, đường…', 'en': 'Search places, streets…'},
@@ -175,6 +175,12 @@ class S {
     'save': {'vi': 'Lưu', 'en': 'Save'},
     'geoDenied': {'vi': 'Không lấy được vị trí. Hãy cấp quyền vị trí.', 'en': 'Location unavailable. Please allow location access.'},
     'error': {'vi': 'Có lỗi xảy ra, thử lại nhé.', 'en': 'Something went wrong, please try again.'},
+    'gpsHere': {'vi': 'GPS', 'en': 'GPS'},
+    'addGpsShort': {'vi': 'Thêm vị trí GPS', 'en': 'Add my GPS spot'},
+    'gpsHint': {'vi': 'Báo cáo đúng chỗ bạn đang đứng (theo GPS). Chạm bản đồ để chọn chỗ khác.', 'en': 'Reports exactly where you are (GPS). Tap the map to pick another spot.'},
+    'waitingGps': {'vi': 'Đang lấy vị trí GPS…', 'en': 'Getting your GPS position…'},
+    'addGpsPoint': {'vi': 'Thêm vị trí GPS hiện tại vào đoạn đường', 'en': 'Add my current GPS position to the stretch'},
+    'drawMapGps': {'vi': 'Chạm bản đồ để vẽ đoạn đường, hoặc bấm “Thêm vị trí GPS” (đầu đoạn, đi tới cuối đoạn rồi bấm lại).', 'en': 'Tap the map to draw the stretch, or press “Add my GPS spot” (at the start, then again at the end).'},
     'networkError': {'vi': 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.', 'en': 'Can\'t reach the server. Check your connection and try again.'},
     'noRoute': {'vi': 'Không tìm được đường đi giữa hai điểm này.', 'en': 'No route found between these points.'},
     'pending': {'vi': 'Đang xác minh', 'en': 'Verifying'},
@@ -208,8 +214,8 @@ class S {
     'currentPassword': {'vi': 'Mật khẩu hiện tại', 'en': 'Current password'},
     'newPassword': {'vi': 'Mật khẩu mới', 'en': 'New password'},
     'passwordRules': {
-      'vi': 'Tối thiểu 12 ký tự, gồm ít nhất 3 loại: chữ thường, chữ hoa, số, ký tự đặc biệt.',
-      'en': 'At least 12 characters with 3 of: lowercase, uppercase, digits, symbols.'
+      'vi': 'Tối thiểu 8 ký tự, có ít nhất 2 loại: chữ, số hoặc ký tự đặc biệt.',
+      'en': 'At least 8 characters mixing 2 of: letters, digits, symbols.'
     },
     'signIn': {'vi': 'Vào bảng điều khiển', 'en': 'Open dashboard'},
     'signOut': {'vi': 'Thoát', 'en': 'Sign out'},

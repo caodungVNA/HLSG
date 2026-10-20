@@ -63,7 +63,7 @@ export function ReportDetail({
         <div className="detail__photos">
           {report.photos.map((p) => (
             <a key={p} href={API_BASE + p} target="_blank" rel="noreferrer">
-              <img src={API_BASE + p} alt="" loading="lazy" />
+              <img src={API_BASE + p} alt="" loading="lazy" decoding="async" />
             </a>
           ))}
         </div>
