@@ -4450,6 +4450,10 @@ button.banner {
   .bottom-tabs .tabs {
     width: 100%;
   }
+  /* the 96 px kept free for the round report button: the contribute page has no such button */
+  .screen--editor .bottom-tabs {
+    padding-right: 8px;
+  }
   .bottom-tabs .tab > span {
     max-width: 100%;
     overflow: hidden;
