@@ -1,7 +1,7 @@
 import { config } from './config.js';
 import { REGION } from './region.js';
 import { tomtomBudgetLeft, tomtomEnabled, tomtomSpend } from './routing/live-sources.js';
-import { areaName, cleanAddress, expandAcronyms, learnedSnapshot, learnPlaces, searchPlacesInfo, setLearnedPlaces, type LearnedPlace } from './search.js';
+import { areaName, cleanQuery, expandAcronyms, normalize, learnedSnapshot, learnPlaces, searchPlacesInfo, setLearnedPlaces, type LearnedPlace } from './search.js';
 
 export interface TileProvider {
   id: string;
@@ -427,7 +427,7 @@ async function timed(name: string, run: () => Promise<Place[]>): Promise<Place[]
  */
 function queryVariants(q: string): string[] {
   const expanded = expandAcronyms(q);
-  const out = [expanded && cleanAddress(expanded), expanded, cleanAddress(q), q].filter((x): x is string => !!x && x.trim().length >= 2);
+  const out = [expanded && cleanQuery(expanded), expanded, cleanQuery(q), q].filter((x): x is string => !!x && x.trim().length >= 2);
   return [...new Set(out.map((x) => x.trim()))].slice(0, 3);
 }
 
@@ -452,6 +452,22 @@ async function onlineSearch(q: string, lat?: number, lng?: number): Promise<Plac
   for (const r of done) for (const p of r ?? []) if (!out.some((m) => near(m, p, 0.0004) && m.name.toLowerCase() === p.name.toLowerCase())) out.push(p);
   // exact addresses (with a house number) first
   return [...out.filter(isExact), ...out.filter((p) => !isExact(p))];
+}
+
+/** Online answers re-ordered by how many of the typed words they contain (TomTom ranks by distance first). */
+function rankByWords(list: Place[], q: string): Place[] {
+  const words = normalize(expandAcronyms(q) ?? q)
+    .split(' ')
+    .filter((w) => w.length > 1 && !['duong', 'pho', 'so', 'phuong', 'xa'].includes(w));
+  if (!words.length) return list;
+  const score = (p: Place) => {
+    const hay = ` ${normalize(`${p.name} ${p.address}`)} `;
+    return words.filter((w) => hay.includes(` ${w} `)).length;
+  };
+  return list
+    .map((p, i) => ({ p, i, s: score(p) }))
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .map((x) => x.p);
 }
 
 const near = (a: Place, b: Place, m: number) => Math.abs(a.lat - b.lat) < m && Math.abs(a.lng - b.lng) < m;
@@ -482,8 +498,16 @@ export async function geocode(q: string, lat?: number, lng?: number): Promise<Pl
     const guessedHouses = local.filter((p) => p.source === 'osm-house');
     const loose = local.slice(guessedHouses.length + info.solid);
     // exact addresses first, then places that match every word, then the online finds, then guesses and loose matches
-    const exact = online.filter(isExact);
-    const onlineRest = online.filter((p) => !isExact(p));
+    // An "exact" answer only counts when it is on the street that was typed ("522 Hưng Phú" is not "522 Dương Bá Trạc")
+    // and only for a house-number query (otherwise addresses just mention a typed word).
+    // "duong" (đường = street) is dropped on both sides – and "Dương" folds to the same letters, so it goes too
+    const bare = (s: string) => ` ${s} `.replace(/ duong /g, ' ').replace(/\s+/g, ' ').trim();
+    const onStreet = (p: Place) => !!info.street && bare(normalize(p.name)).includes(bare(info.street));
+    const exact = info.house ? online.filter((p) => isExact(p) && onStreet(p)) : [];
+    const onlineRest = rankByWords(
+      online.filter((p) => !exact.includes(p)),
+      q,
+    );
     // with the exact address known, one guessed spot on the street is enough
     const guesses = exact.length ? guessedHouses.slice(0, 1) : guessedHouses;
     // A house number was typed: the number on the right street beats bare street names ("Dương Bá Trạc" ×5)

@@ -1,7 +1,7 @@
 import './setup.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cleanAddress, expandAcronyms, indexForTests, learnPlaces, normalize, parseHouseNumber, searchPlaces, searchPlacesInfo } from '../src/search.ts';
+import { cleanAddress, cleanQuery, expandAcronyms, indexForTests, learnPlaces, normalize, parseHouseNumber, searchPlaces, searchPlacesInfo } from '../src/search.ts';
 
 indexForTests([
   { name: 'Trường Đại học Sư phạm Thành phố Hồ Chí Minh', alt: ['Ho Chi Minh City University of Education'], kind: 'university', lat: 10.7616, lng: 106.6827 },
@@ -129,4 +129,16 @@ test('a ward written after the street picks the right stretch and is shown as ty
     assert.match(r[0]!.address, /Phường Chánh Hưng/, q);
     assert.ok(Math.abs(r[0]!.lat - 10.7493) < 0.001, `${q}: the Chánh Hưng stretch`);
   }
+});
+
+test('spelling variants and query clean-up: sĩ = sỹ, "huyện" inside a name stays, numbered districts go', () => {
+  indexForTests([
+    { name: 'Nhà thờ Huyện Sỹ', kind: 'place_of_worship', lat: 10.768, lng: 106.687 },
+    { name: 'Nhà thờ Đức Bà Sài Gòn', kind: 'place_of_worship', lat: 10.7798, lng: 106.699 },
+  ]);
+  assert.equal(searchPlaces('nhà thờ huyện sĩ')[0]?.name, 'Nhà thờ Huyện Sỹ');
+  assert.equal(searchPlaces('nha tho huyen sy')[0]?.name, 'Nhà thờ Huyện Sỹ');
+  assert.equal(cleanQuery('12 Lê Lợi Quận 1'), '12 Lê Lợi');
+  assert.equal(cleanQuery('chợ Bình Điền, Huyện Bình Chánh'), 'chợ Bình Điền');
+  assert.equal(cleanQuery('nhà thờ huyện sĩ'), 'nhà thờ huyện sĩ');
 });

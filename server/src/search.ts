@@ -20,7 +20,24 @@ export function normalize(s: string): string {
     .replace(/[̀-ͯ]/g, '')
     .replace(/['’]/g, '') // "4P's" -> "4ps"
     .replace(/[^a-z0-9]+/g, ' ')
+    // "Huyện Sỹ" = "Huyện Sĩ", "Lý" = "Lí", "Kỹ" = "Kĩ": a final y after a consonant is written either way
+    .replace(/\b([bcdghklmnpqrstvx]{1,2})y\b/g, '$1i')
     .trim();
+}
+
+/**
+ * Query clean-up: abolished numbered districts / wards and the city name go ("12 Lê Lợi Quận 1" -> "12 Lê Lợi"); a
+ * "Huyện X" only after a comma (in "Nhà thờ Huyện Sĩ" it is part of the name).
+ */
+export function cleanQuery(q: string): string {
+  return q
+    .replace(/(?<![\p{L}\d])(quận|q\.?)\s*\d+\b/giu, '')
+    .replace(/(?<![\p{L}\d])(phường|p\.?)\s*\d+\b/giu, '')
+    .replace(/,\s*(quận|huyện|thị xã)\s+[^,]+/giu, '')
+    .replace(/,?\s*(tp\.?\s*hcm|tp\.?\s*hồ chí minh|thành phố hồ chí minh|ho chi minh city)\s*$/iu, '')
+    .replace(/\s*,\s*,/g, ',')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[,\s]+|[,\s]+$/g, '');
 }
 
 /** Abbreviation -> words (applied to whole query tokens). */
@@ -224,7 +241,7 @@ function add(name: string, alt: string[], kind: string, lat: number, lng: number
       words.add(w);
       // "TP.HCM", "ĐHSP" written in a name also match the spelled-out query ("thanh pho ho chi minh")
       const full = ABBREVIATIONS[w] ?? ALIASES[w];
-      if (full) full.split(' ').forEach((x) => words.add(x));
+      if (full) normalize(full).split(' ').forEach((x) => words.add(x));
     });
     const ini = initials(ws);
     if (ini.length >= 3) words.add(ini);
@@ -328,8 +345,8 @@ export function setCustomPlaces(list: CustomPlace[]) {
 export function queryTerms(q: string): string[][] {
   const out: string[][] = [];
   for (const tok of normalize(q).split(' ').filter(Boolean)) {
-    if (ALIASES[tok]) for (const w of ALIASES[tok].split(' ')) out.push([w]);
-    else if (ABBREVIATIONS[tok]) for (const w of ABBREVIATIONS[tok].split(' ')) out.push([w, tok]);
+    if (ALIASES[tok]) for (const w of normalize(ALIASES[tok]).split(' ')) out.push([w]);
+    else if (ABBREVIATIONS[tok]) for (const w of normalize(ABBREVIATIONS[tok]).split(' ')) out.push([w, tok]);
     else out.push([tok]);
   }
   return out;
@@ -571,9 +588,13 @@ export function searchPlaces(q: string, near?: { lat: number; lng: number }, lim
  * Offline search, plus how much to trust it: `solid` = results matching every word of the query (not the lenient
  * "most words" pass), `house` = the query starts with a house number (only an online geocoder knows the exact spot).
  */
-export function searchPlacesInfo(q: string, near?: { lat: number; lng: number }, limit = 8): { places: Place[]; solid: number; house: boolean; phrase?: boolean } {
+export function searchPlacesInfo(
+  q: string,
+  near?: { lat: number; lng: number },
+  limit = 8,
+): { places: Place[]; solid: number; house: boolean; phrase?: boolean; street?: string } {
   loadPlaces();
-  const cleaned = cleanAddress(q);
+  const cleaned = cleanQuery(q);
   if (cleaned.length >= 2) q = cleaned;
   const asDate = dateStreet(q);
   // "3/2" -> "3 tháng 2": a street name, so no house number is read from it
@@ -625,7 +646,8 @@ export function searchPlacesInfo(q: string, near?: { lat: number; lng: number },
   }
   const local = out.length - houses.length;
   // phrase: the best answer has the typed words side by side ("Chợ Bến Thành"): a confident offline answer
-  return { places: out, solid: lenient ? 0 : local, house: !!house, phrase: anyTogether && firstKept >= 0 && together(firstKept) };
+  const street = house?.rest ? normalize(splitWard(house.rest).street) : undefined;
+  return { places: out, solid: lenient ? 0 : local, house: !!house, street, phrase: anyTogether && firstKept >= 0 && together(firstKept) };
 }
 
 /** Test hook: index the given places instead of the bundled files. */
