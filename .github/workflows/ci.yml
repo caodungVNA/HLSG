@@ -47,31 +47,55 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     outputs:
-      full: ${{ steps.mode.outputs.full }}
-      server: ${{ steps.mode.outputs.full == 'true' || steps.f.outputs.server == 'true' }}
-      seed: ${{ steps.mode.outputs.full == 'true' || steps.f.outputs.seed == 'true' }}
-      web: ${{ steps.mode.outputs.full == 'true' || steps.f.outputs.web == 'true' }}
-      app: ${{ steps.mode.outputs.full == 'true' || steps.f.outputs.app == 'true' }}
-      wear: ${{ steps.mode.outputs.full == 'true' || steps.f.outputs.wear == 'true' }}
-      bundle: ${{ steps.mode.outputs.full == 'true' || steps.f.outputs.bundle == 'true' }}
+      full: ${{ steps.c.outputs.full }}
+      server: ${{ steps.c.outputs.server }}
+      seed: ${{ steps.c.outputs.seed }}
+      web: ${{ steps.c.outputs.web }}
+      app: ${{ steps.c.outputs.app }}
+      wear: ${{ steps.c.outputs.wear }}
+      bundle: ${{ steps.c.outputs.bundle }}
     steps:
       - uses: actions/checkout@v5
-      - id: mode
+        with: { fetch-depth: 0 }
+      # Each part is compared with the commit it was last built from (BUILD_PARTS in the deploy bundle), so a change is
+      # never skipped – even when an earlier run failed before updating the bundle. Pull requests compare with their base.
+      - id: c
         run: |
           full=false
-          case "${{ github.event_name }}" in schedule) full=true ;; workflow_dispatch) full=${{ inputs.full }} ;; esac
+          case "${{ github.event_name }}" in schedule) full=true ;; workflow_dispatch) full=${{ inputs.full || false }} ;; esac
           [[ "${{ github.ref }}" == refs/tags/v* ]] && full=true
+          git fetch -q --depth 1 origin deploy 2>/dev/null || true
+          parts=$(git show origin/deploy:BUILD_PARTS 2>/dev/null || true)
+          pr_base=""
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            git fetch -q origin "${{ github.base_ref }}"
+            pr_base=$(git merge-base "origin/${{ github.base_ref }}" HEAD)
+          fi
+          changed() { # <part> <path regex>
+            local since="$pr_base"
+            [ -z "$since" ] && since=$(echo "$parts" | awk -v p="$1" '$1==p {print $2}')
+            if [ -z "$since" ] || ! git cat-file -e "$since^{commit}" 2>/dev/null; then echo true; return; fi
+            git diff --name-only "$since" HEAD | grep -qE "$2" && echo true || echo false
+          }
+          if [ "$full" = true ]; then
+            for p in server seed web app wear bundle; do echo "$p=true" >> "$GITHUB_OUTPUT"; done
+          else
+            echo "server=$(changed server '^server/')" >> "$GITHUB_OUTPUT"
+            # road data: only when its build scripts change (or it was never built); otherwise weekly via schedule
+            if ! git show origin/deploy:server/graph-seed/places.json.gz > /dev/null 2>&1 && [ -z "$pr_base" ]; then
+              echo "seed=true" >> "$GITHUB_OUTPUT"   # never built
+            elif [ -z "$pr_base" ] && ! echo "$parts" | grep -q '^seed '; then
+              echo "seed=false" >> "$GITHUB_OUTPUT"  # built before this tracking existed: keep it until the weekly refresh
+            else
+              echo "seed=$(changed seed '^server/(scripts/|src/routing/osm)')" >> "$GITHUB_OUTPUT"
+            fi
+            echo "web=$(changed web '^web/')" >> "$GITHUB_OUTPUT"
+            echo "app=$(changed app '^app/')" >> "$GITHUB_OUTPUT"
+            echo "wear=$(changed wear '^wear/')" >> "$GITHUB_OUTPUT"
+            echo "bundle=$(changed bundle '^(deploy/bundle/|\.github/workflows/ci\.yml)')" >> "$GITHUB_OUTPUT"
+          fi
           echo "full=$full" >> "$GITHUB_OUTPUT"
-      - id: f
-        uses: dorny/paths-filter@v3
-        with:
-          filters: |
-            server: ['server/**']
-            seed: ['server/scripts/**', 'server/src/routing/osm*.ts']
-            web: ['web/**']
-            app: ['app/**']
-            wear: ['wear/**']
-            bundle: ['deploy/bundle/**', '.github/workflows/ci.yml']
+          cat "$GITHUB_OUTPUT"
 
   server:
     needs: changes
@@ -309,6 +333,7 @@ jobs:
         run: |
           set -e
           cd server && npm ci --no-audit --no-fund && npm run build
+          echo "SERVER_BUILT=true" >> "$GITHUB_ENV"
       # Road data for the service area from the official OSM extract: weekly / on demand / when its scripts change.
       - id: day
         if: needs.changes.outputs.seed == 'true' || !hashFiles('.bundle/server/graph-seed/places.json.gz')
@@ -341,6 +366,7 @@ jobs:
           osmium export --overwrite osm/cams.osm.pbf -f geojsonseq -o osm/cams.geojsonseq
           (cd server && npm run -s build:cameras -- ../osm/cams.geojsonseq graph-seed)
           rm -rf "$B/server/graph-seed" && cp -r server/graph-seed "$B/server/graph-seed"
+          echo "SEED_BUILT=true" >> "$GITHUB_ENV"
       - name: Server files into the bundle
         if: needs.changes.outputs.server == 'true' || needs.changes.outputs.seed == 'true' || !hashFiles('.bundle/server/dist/index.js')
         run: |
@@ -368,6 +394,20 @@ jobs:
             [ -e "$B/$f" ] || { echo "::error::bundle is missing $f – run the workflow manually with 'full' ticked"; exit 1; }
           done
           echo "${GITHUB_SHA}" > "$B/BUILD_COMMIT"
+          # which commit each part was built from (read by the changes job of the next run)
+          old=$(cat "$B/BUILD_PARTS" 2>/dev/null || true)
+          keep() { echo "$old" | awk -v p="$1" '$1==p {print $2}'; }
+          {
+            for p in server seed web app wear bundle; do
+              case "$p" in
+                server) rebuilt="$SERVER_BUILT" ;; seed) rebuilt="$SEED_BUILT" ;; web) rebuilt="${{ needs.changes.outputs.web }}" ;;
+                app) rebuilt="${{ needs.changes.outputs.app }}" ;; *) rebuilt=true ;;
+              esac
+              if [ "$rebuilt" = true ] || [ -z "$(keep $p)" ]; then echo "$p ${GITHUB_SHA}"; else echo "$p $(keep $p)"; fi
+            done
+          } > "$B/BUILD_PARTS.new"
+          mv "$B/BUILD_PARTS.new" "$B/BUILD_PARTS"
+          cat "$B/BUILD_PARTS"
           du -sh "$B"
           cd "$B"
           git init -q -b deploy
