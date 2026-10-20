@@ -114,3 +114,19 @@ test('acronyms: known ones are spelled out, guessed ones need two places to agre
   assert.ok(searchPlaces('chung cu hagl').some((p) => p.name.startsWith('Chung cư Hoàng Anh Gia Lai')), 'acronym finds the places offline');
   assert.equal(searchPlaces('12 Lê Lợi, Phường 4, Quận 1')[0]?.name, '12 Lê Lợi', 'abolished ward/district words do not block the match');
 });
+
+test('a ward written after the street picks the right stretch and is shown as typed', () => {
+  indexForTests([
+    { name: 'Chánh Hưng', kind: 'suburb', lat: 10.7495, lng: 106.6875 },
+    { name: 'Vĩnh Hội', kind: 'suburb', lat: 10.7535, lng: 106.6985 },
+    { name: 'Phú Mỹ', kind: 'suburb', lat: 10.71, lng: 106.73 },
+    { name: 'Dương Bá Trạc', kind: 'street', lat: 10.7493, lng: 106.6881 },
+    { name: 'Dương Bá Trạc', kind: 'street', lat: 10.712, lng: 106.731 },
+  ]);
+  for (const q of ['522 dương bá trạc chánh hưng', '522 Dương Bá Trạc, P. Chánh Hưng', '522 duong ba trac phuong chanh hung']) {
+    const r = searchPlaces(q);
+    assert.equal(r[0]?.name, '522 Dương Bá Trạc', q);
+    assert.match(r[0]!.address, /Phường Chánh Hưng/, q);
+    assert.ok(Math.abs(r[0]!.lat - 10.7493) < 0.001, `${q}: the Chánh Hưng stretch`);
+  }
+});

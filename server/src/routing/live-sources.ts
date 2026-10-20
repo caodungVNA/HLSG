@@ -53,6 +53,12 @@ const today = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 
 let authBlockedUntil = 0;
 export const tomtomEnabled = () => Boolean(config.tomtomKey) && Date.now() >= authBlockedUntil;
 
+/** Counts calls of other TomTom APIs (search) against the same daily budget. */
+export function tomtomSpend(n = 1) {
+  tomtomBudgetLeft();
+  used += n;
+}
+
 export function tomtomBudgetLeft() {
   if (day !== today()) {
     day = today();

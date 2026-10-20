@@ -472,7 +472,44 @@ export function parseHouseNumber(q: string): { number: string; rest: string } | 
   return { number: m[1].replace(/s+/g, ''), rest };
 }
 
+/**
+ * "dương bá trạc chánh hưng" / "Dương Bá Trạc, P. Chánh Hưng" -> street "dương bá trạc" + the ward Chánh Hưng
+ * (a street name runs through many wards: the ward picks the right stretch).
+ */
+function splitWard(rest: string): { street: string; ward: Entry | null } {
+  const n = ` ${normalize(rest)}`;
+  let best: { ward: Entry; len: number } | null = null;
+  for (const i of areas) {
+    const a = entries[i];
+    const wn = normalize(a.name.replace(/^(phường|xã|đặc khu)\s+/i, ''));
+    if (wn.length < 3) continue;
+    for (const pre of ['phuong ', 'p ', 'xa ', '']) {
+      const tail = ` ${pre}${wn}`;
+      if (n.endsWith(tail) && n.length > tail.length + 2 && (!best || tail.length > best.len)) best = { ward: a, len: tail.length };
+    }
+  }
+  if (!best) return { street: rest, ward: null };
+  // cut the same number of words off the original text (keeps its diacritics)
+  const words = rest.replace(/[,]+/g, ' ').trim().split(/\s+/);
+  const cut = n.length - best.len; // length of the street part (normalized, with its leading space)
+  let acc = '';
+  let keep = words.length;
+  for (let k = 0; k < words.length; k++) {
+    acc += ' ' + normalize(words[k]);
+    if (acc.length >= cut) {
+      keep = k + 1;
+      break;
+    }
+  }
+  return { street: words.slice(0, keep).join(' '), ward: best.ward };
+}
+
 function housePlaces(num: string, rest: string, near: { lat: number; lng: number } | undefined, limit: number): Place[] {
+  const hint = rest ? splitWard(rest) : { street: rest, ward: null };
+  if (hint.ward) {
+    rest = hint.street;
+    near = { lat: hint.ward.lat, lng: hint.ward.lng }; // the street closest to that ward comes first
+  }
   let streets: number[];
   if (rest) {
     // the street part, trying the text before the first comma when the full text (with ward / district) has no match
@@ -494,6 +531,11 @@ function housePlaces(num: string, rest: string, near: { lat: number; lng: number
       .sort((a, b) => a.d - b.d)
       .map((x) => x.i);
   } else return [];
+  if (hint.ward) {
+    const w = hint.ward;
+    const inWard = streets.filter((i) => haversine(w.lat, w.lng, entries[i].lat, entries[i].lng) < 2500);
+    if (inWard.length) streets = inWard;
+  }
   // Same spelling as typed (with diacritics: "Cừ" not "Cự") and main streets before alleys ("Hẻm 52 …").
   const typed = rest.split(',')[0].trim().toLowerCase();
   const alley = /^(hẻm|hem|kiệt|ngõ|ngách)\s/i;
@@ -504,10 +546,12 @@ function housePlaces(num: string, rest: string, near: { lat: number; lng: number
   for (const i of streets) {
     const e = entries[i];
     const area = areaName(e.lat, e.lng);
-    const key = `${normalize(e.name)}|${area ?? e.lat.toFixed(2)}`;
+    const key = `${normalize(e.name)}|${hint.ward ? hint.ward.name : (area ?? e.lat.toFixed(2))}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ name: `${num} ${e.name}`, address: `Số nhà dự kiến${area ? ` · ${area}` : ''}`, lat: e.lat, lng: e.lng, source: 'osm-house' });
+    // the ward the user named, when given (the nearest ward label can be the neighbouring one)
+    const shown = hint.ward ? (/^(phường|xã|đặc khu)\s/i.test(hint.ward.name) ? hint.ward.name : `Phường ${hint.ward.name}`) : area;
+    out.push({ name: `${num} ${e.name}`, address: `Số nhà dự kiến${shown ? ` · ${shown}` : ''}`, lat: e.lat, lng: e.lng, source: 'osm-house' });
     if (out.length >= limit) break;
   }
   return out;

@@ -1,6 +1,7 @@
 import { config } from './config.js';
 import { REGION } from './region.js';
-import { cleanAddress, expandAcronyms, learnedSnapshot, learnPlaces, searchPlacesInfo, setLearnedPlaces, type LearnedPlace } from './search.js';
+import { tomtomBudgetLeft, tomtomEnabled, tomtomSpend } from './routing/live-sources.js';
+import { areaName, cleanAddress, expandAcronyms, learnedSnapshot, learnPlaces, searchPlacesInfo, setLearnedPlaces, type LearnedPlace } from './search.js';
 
 export interface TileProvider {
   id: string;
@@ -350,6 +351,46 @@ async function photonSearch(q: string, lat?: number, lng?: number): Promise<Plac
   return out;
 }
 
+/**
+ * TomTom Search (same key and free daily budget as the live traffic speeds): places, shops, apartment blocks and exact
+ * house numbers across Vietnam – including many that OpenStreetMap lacks. A part of the budget is always kept for
+ * live traffic.
+ */
+interface TomTomResult {
+  type: string;
+  poi?: { name?: string };
+  address?: { streetNumber?: string; streetName?: string; municipalitySubdivision?: string; freeformAddress?: string };
+  position?: { lat: number; lon: number };
+}
+async function tomtomSearch(q: string, lat?: number, lng?: number): Promise<Place[]> {
+  if (!tomtomEnabled() || tomtomBudgetLeft() < 300) return [];
+  tomtomSpend();
+  const b = REGION.bbox;
+  const bias = lat !== undefined && lng !== undefined ? `&lat=${lat}&lon=${lng}` : '';
+  const j = await getJson<{ results?: TomTomResult[] }>(
+    `https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${encodeURIComponent(config.tomtomKey)}&countrySet=VN&language=vi-VN&limit=8&topLeft=${b.n},${b.w}&btmRight=${b.s},${b.e}${bias}`,
+    {},
+    2500,
+  );
+  const out: Place[] = [];
+  for (const r of j.results ?? []) {
+    if (!r.position) continue;
+    const a = r.address ?? {};
+    const street = [a.streetNumber, a.streetName].filter(Boolean).join(' ');
+    const isAddress = r.type === 'Point Address' || r.type === 'Address Range';
+    const name = r.poi?.name || (isAddress ? street : a.streetName || a.freeformAddress?.split(',')[0]) || '';
+    if (!name) continue;
+    // the ward of the 2025 city map (TomTom may still use the abolished districts)
+    const ward = areaName(r.position.lat, r.position.lon);
+    const address = [street !== name ? street : '', ward ?? ''].filter(Boolean).join(' · ');
+    out.push({ name, address, lat: r.position.lat, lng: r.position.lon, source: isAddress ? 'tomtom-address' : 'tomtom' });
+  }
+  return out;
+}
+
+/** An answer at an exact house number (any geocoder). */
+const isExact = (p: Place) => p.source.endsWith('-address');
+
 /** Online answers, fastest useful first; never waits more than a few seconds in total. */
 /** Per online geocoder: how it is doing (shown in /api/health). */
 export const geocoderStats: Record<
@@ -400,6 +441,7 @@ async function onlineSearch(q: string, lat?: number, lng?: number): Promise<Plac
   if (config.goongApiKey) jobs.push(timed('goong', () => goongSearch(variants[0], lat, lng)));
   if (config.mapboxToken) jobs.push(timed('mapbox', () => mapboxSearch(variants[0], lat, lng)));
   if (config.googleMapsKey) jobs.push(timed('google', () => googleSearch(variants[0], lat, lng)));
+  if (tomtomEnabled() && geocoderUp('tomtom')) jobs.push(timed('tomtom', () => tomtomSearch(variants[0], lat, lng)));
   if (config.photonUrl && geocoderUp('photon')) for (const v of variants) jobs.push(timed('photon', () => photonSearch(v, lat, lng)));
   // public Nominatim allows one request per second: only the best wording
   if (geocoderUp('nominatim') || !jobs.length) jobs.push(timed('nominatim', () => nominatimSearch(variants[0], lat, lng)));
@@ -409,7 +451,7 @@ async function onlineSearch(q: string, lat?: number, lng?: number): Promise<Plac
   const out: Place[] = [];
   for (const r of done) for (const p of r ?? []) if (!out.some((m) => near(m, p, 0.0004) && m.name.toLowerCase() === p.name.toLowerCase())) out.push(p);
   // exact addresses (with a house number) first
-  return [...out.filter((p) => p.source === 'osm-address'), ...out.filter((p) => p.source !== 'osm-address')];
+  return [...out.filter(isExact), ...out.filter((p) => !isExact(p))];
 }
 
 const near = (a: Place, b: Place, m: number) => Math.abs(a.lat - b.lat) < m && Math.abs(a.lng - b.lng) < m;
@@ -440,13 +482,17 @@ export async function geocode(q: string, lat?: number, lng?: number): Promise<Pl
     const guessedHouses = local.filter((p) => p.source === 'osm-house');
     const loose = local.slice(guessedHouses.length + info.solid);
     // exact addresses first, then places that match every word, then the online finds, then guesses and loose matches
-    const exact = online.filter((p) => p.source === 'osm-address');
-    const merged: Place[] = [];
+    const exact = online.filter(isExact);
+    const onlineRest = online.filter((p) => !isExact(p));
     // with the exact address known, one guessed spot on the street is enough
     const guesses = exact.length ? guessedHouses.slice(0, 1) : guessedHouses;
-    for (const p of [...exact, ...solid, ...online, ...guesses, ...loose]) {
-      // the same place from two sources (same name, a few metres apart) is listed once
-      if (merged.some((m) => (near(m, p, 0.0008) && m.name.toLowerCase() === p.name.toLowerCase()) || near(m, p, 0.00008))) continue;
+    // A house number was typed: the number on the right street beats bare street names ("Dương Bá Trạc" ×5)
+    const order = info.house ? [...exact, ...guesses, ...solid, ...onlineRest, ...loose] : [...exact, ...solid, ...onlineRest, ...guesses, ...loose];
+    const merged: Place[] = [];
+    const same = (m: Place, p: Place) => m.name.toLowerCase() === p.name.toLowerCase();
+    for (const p of order) {
+      // the same place twice (two sources, or a street split into pieces with the same name and ward) is listed once
+      if (merged.some((m) => (same(m, p) && (near(m, p, 0.0008) || m.address === p.address)) || near(m, p, 0.00008))) continue;
       merged.push(p);
     }
     return merged.slice(0, 8);

@@ -5,13 +5,8 @@ Không cần tài khoản để dùng bản đồ, chỉ đường và báo cáo
 
 | Hệ điều hành / OS | File | Yêu cầu tối thiểu / Minimum | CPU | Ghi chú / Notes |
 |---|---|---|---|---|
-| Android điện thoại, máy tính bảng | `TrackerRT-android-arm64-v8a.apk` | Android 7.0 (API 24) | ARM 64-bit | **Chọn file này** cho hầu hết máy từ 2017 trở lại đây |
-| Android máy cũ 32-bit | `TrackerRT-android-armeabi-v7a.apk` | Android 7.0 (API 24) | ARM 32-bit | Máy giá rẻ / đời cũ |
-| Android emulator, Chromebook x86 | `TrackerRT-android-x86_64.apk` | Android 7.0 (API 24) | x86-64 | Android Studio emulator |
-| Android (không rõ CPU) | `TrackerRT-android-universal.apk` | Android 7.0 (API 24) | Tất cả | Lớn hơn nhưng chạy mọi máy |
-| Google Play | `TrackerRT-android-playstore.aab` | Android 7.0 (API 24), target API 36 | Tất cả | Tải lên Play Console, không cài trực tiếp |
+| **Android** (điện thoại, máy tính bảng) | `TrackerRT-android-universal.apk` | Android 7.0 (API 24) | Mọi CPU (ARM 32/64-bit, x86-64) | Một file cho mọi máy; cài trực tiếp (cho phép *Cài ứng dụng không rõ nguồn gốc*) |
 | **Wear OS** (đồng hồ) | `TrackerRT-wearos.apk` | Wear OS 3 (API 30) | ARM / x86 | Chạy độc lập, không cần điện thoại; mặt tròn và vuông; cài qua `adb install` (gỡ bản cũ trước nếu báo xung đột chữ ký) |
-| Wear OS – Google Play | `TrackerRT-wearos-playstore.aab` | Wear OS 3 (API 30) | Tất cả | Track Wear OS trên Play Console |
 | Trình duyệt | `trackerrt-web.zip` / `trackerrt-flutter-web.zip` | Chrome / Edge / Safari / Firefox 2 năm gần nhất | — | Bản web do server phục vụ sẵn tại `/` và `/app/` |
 | Server | `ghcr.io/caodungVNA/trackerrt` (Docker) | Linux x86-64, Node 24 trong image | x86-64 | Xem docs/DEPLOY.md (MongoDB MatBao / SQLite) |
 
