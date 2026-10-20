@@ -138,9 +138,10 @@ class Api {
     return PlanResult.fromJson(j);
   }
 
-  Future<List<Place>> geocode(String q, LatLng? near) async {
+  /// [fast]: the offline index only (instant); otherwise the server also asks online geocoders (up to ~2.5 s).
+  Future<List<Place>> geocode(String q, LatLng? near, {bool fast = false}) async {
     final n = near == null ? '' : '&lat=${near.latitude}&lng=${near.longitude}';
-    final j = await get('/api/geocode?q=${Uri.encodeQueryComponent(q)}$n') as Map<String, dynamic>;
+    final j = await get('/api/geocode?q=${Uri.encodeQueryComponent(q)}$n${fast ? '&fast=1' : ''}') as Map<String, dynamic>;
     return (j['results'] as List).map((p) => Place.fromJson(p as Map<String, dynamic>)).toList();
   }
 

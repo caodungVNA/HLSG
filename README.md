@@ -54,7 +54,7 @@ nhận báo cáo, tìm kiếm và GPS ngoài ranh giới; bản đồ web/app b�
 |---|---|---|
 | [`server/`](server/) | API + realtime (Socket.IO), định tuyến A\*, phân luồng, giao thông, tìm kiếm, AI duyệt, MongoDB / SQLite | Node.js 24 (Docker) |
 | [`web/`](web/) | Website: bản đồ trực tiếp `/`, trình đóng góp `/editor`, **bảng điều khiển moderator** `/mod` | Mọi trình duyệt |
-| [`app/`](app/) | Ứng dụng Flutter: bản đồ, chỉ đường từng bước, đóng góp, **mod app**, cài đặt | Android, Windows, **Web** (`/app/`) |
+| [`app/`](app/) | Ứng dụng Flutter: bản đồ, chỉ đường từng bước, đóng góp, **mod app**, cài đặt | Android, **Web** (`/app/`) |
 | [`wear/`](wear/) | Ứng dụng đồng hồ: **bản đồ giao thông**, **chỉ đường + dẫn đường từng bước** (rung trước chỗ rẽ, tự tính lại khi lệch tuyến), cảnh báo quanh đây, báo cáo 1 chạm, Credits; bố cục tự co giãn cho mặt **tròn / vuông** mọi cỡ | **Wear OS** 3+ |
 
 ## Chạy nhanh (local)
@@ -68,7 +68,7 @@ npm run dev
 cd web && npm install && npm run dev
 
 # 3) App Flutter (cần Flutter SDK)
-cd app && flutter pub get && flutter run            # chọn thiết bị: Android/Windows/Chrome
+cd app && flutter pub get && flutter run            # chọn thiết bị: Android / Chrome
 ```
 
 - Bản đồ trực tiếp: http://localhost:5173 · Đóng góp: `/editor` · Moderator: `/mod`  
@@ -78,12 +78,11 @@ cd app && flutter pub get && flutter run            # chọn thiết bị: Andro
 
 ## Build & xuất file từng hệ điều hành
 
-Xem [docs/BUILD.md](docs/BUILD.md) – mở bằng **Android Studio** (Android, Wear OS), 
-**Visual Studio 2022** (Windows), và lệnh xuất APK/AAB/MSIX.
+Xem [docs/BUILD.md](docs/BUILD.md) – mở bằng **Android Studio** (Android, Wear OS) và lệnh xuất APK/AAB.
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)):
 
 - **Push lên `main`**: kiểm tra server, web, Flutter.
-- **Gắn tag `v*`** (hoặc bấm *Run workflow*): build thêm Android, Wear OS, Windows, Docker và tạo
+- **Gắn tag `v*`** (hoặc bấm *Run workflow*): build thêm Android, Wear OS và tạo
   GitHub Release kèm file cài đặt.
 - Khi GitHub Actions không chạy được, build trên máy theo [docs/BUILD.md](docs/BUILD.md).
 
@@ -94,13 +93,12 @@ thay cho token, CSRF, CSP/HSTS, khoá tài khoản khi dò mật khẩu, mã ho�
 
 ## Chọn file cài đặt theo hệ điều hành
 
-[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md): file nào cho Android (theo CPU), Wear OS, Windows, web…
+[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md): file nào cho Android (theo CPU), Wear OS, web…
 kèm phiên bản hệ điều hành tối thiểu. Các file nằm trong trang **Releases** của repo.
 
 ## Phát hành lên store
 
-[docs/PUBLISHING.md](docs/PUBLISHING.md): Google Play (điện thoại + Wear OS), 
-Microsoft Store (MSIX) và website.
+[docs/PUBLISHING.md](docs/PUBLISHING.md): Google Play (điện thoại + Wear OS) và website.
 
 ## Kiến trúc & thuật toán
 

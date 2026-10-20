@@ -1,7 +1,7 @@
 name: trackerrt
 description: "TrackerRT – live traffic map, metro-works alerts, A* routing with crowd balancing, community reports and moderation."
 publish_to: "none"
-version: 1.0.10+11
+version: 1.0.11+12
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -29,7 +29,6 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^5.0.0
   flutter_launcher_icons: ^0.14.1
-  msix: ^3.18.0
 
 flutter:
   uses-material-design: true
@@ -46,19 +45,3 @@ flutter_launcher_icons:
     image_path: "assets/icon.png"
     background_color: "#0B1220"
     theme_color: "#0B1220"
-  windows:
-    generate: true
-    image_path: "assets/icon.png"
-
-# Windows installer / Microsoft Store package: `dart run msix:create`
-# For Store submission replace publisher/identity_name with values from Partner Center and add `store: true`.
-msix_config:
-  display_name: TrackerRT
-  publisher_display_name: TrackerRT
-  identity_name: vn.trackerrt.app
-  msix_version: 1.0.10.0
-  logo_path: assets/icon.png
-  capabilities: internetClient, location, webcam
-  languages: vi-vn, en-us
-  # Non-interactive builds (CI): never prompt to install the self-signed test certificate.
-  install_certificate: false

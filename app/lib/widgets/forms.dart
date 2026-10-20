@@ -455,6 +455,7 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
   Timer? _debounce;
   List<Place> _results = [];
   bool _loading = false;
+  int _seq = 0; // newest search wins (older answers arriving late are ignored)
 
   @override
   void initState() {
@@ -478,16 +479,26 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
         return;
       }
       setState(() => _loading = true);
+      final api = ServicesScope.of(context).api;
+      final seq = ++_seq;
+      var full = false;
+      // the offline answer shows at once; the full one (with online geocoders) replaces it when it arrives
+      api.geocode(q.trim(), widget.near, fast: true).then((r) {
+        if (!mounted || full || seq != _seq || r.isEmpty) return;
+        setState(() => _results = r);
+        widget.onActive?.call();
+      }).catchError((_) {});
       try {
-        final r = await ServicesScope.of(context).api.geocode(q.trim(), widget.near);
-        if (mounted) {
+        final r = await api.geocode(q.trim(), widget.near);
+        full = true;
+        if (mounted && seq == _seq) {
           setState(() => _results = r);
           if (r.isNotEmpty) widget.onActive?.call();
         }
       } catch (_) {
         // ignore transient search errors
       } finally {
-        if (mounted) setState(() => _loading = false);
+        if (mounted && seq == _seq) setState(() => _loading = false);
       }
     });
   }

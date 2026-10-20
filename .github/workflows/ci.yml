@@ -3,7 +3,7 @@
 #  - a newer push cancels the older run of the same branch
 #  - the `deploy` branch is updated incrementally: unchanged parts (web, Flutter web, node_modules, road data) are
 #    reused from the previous bundle; the OpenStreetMap road data is rebuilt only weekly (schedule) or on demand
-#  - heavy builds (Android, Wear OS, Windows ×2 minutes) run only for release tags or a manual run
+#  - heavy builds (Android, Wear OS) run only for release tags or a manual run
 #  - the Docker image is opt-in (repository variable PUBLISH_DOCKER=true); the host deploys the prebuilt bundle
 #  - after updating `deploy`, the Vibe Host site is redeployed automatically when VIBEHOST_TOKEN is set
 #
@@ -78,7 +78,9 @@ jobs:
             git diff --name-only "$since" HEAD | grep -qE "$2" && echo true || echo false
           }
           if [ "$full" = true ]; then
-            for p in server seed web app wear bundle; do echo "$p=true" >> "$GITHUB_OUTPUT"; done
+            for p in server web app wear bundle; do echo "$p=true" >> "$GITHUB_OUTPUT"; done
+            # road data: weekly schedule or a manual full run only (a release tag reuses the current data)
+            case "${{ github.event_name }}" in schedule|workflow_dispatch) echo "seed=true" >> "$GITHUB_OUTPUT" ;; *) echo "seed=false" >> "$GITHUB_OUTPUT" ;; esac
           else
             echo "server=$(changed server '^server/')" >> "$GITHUB_OUTPUT"
             # road data: only when its build scripts change (or it was never built); otherwise weekly via schedule
@@ -251,29 +253,6 @@ jobs:
       - uses: actions/upload-artifact@v5
         with: { name: wear-os, path: wear/out/*, retention-days: 7 }
 
-  windows:
-    needs: [changes, flutter-checks]
-    # Windows minutes count double: release tags only (or a manual full run).
-    if: needs.changes.outputs.full == 'true'
-    runs-on: windows-latest
-    timeout-minutes: 45
-    defaults: { run: { working-directory: app } }
-    steps:
-      - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
-        with: { channel: stable, cache: true }
-      - run: flutter pub get
-      - run: flutter build windows --release --dart-define=API_URL=${{ env.API_URL }}
-      - run: dart run msix:create --build-windows false
-      - name: Package
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force out | Out-Null
-          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath out/TrackerRT-windows-x64-portable.zip
-          Copy-Item (Get-ChildItem build/windows/x64/runner/Release/*.msix | Select-Object -First 1).FullName out/TrackerRT-windows-x64.msix
-      - uses: actions/upload-artifact@v5
-        with: { name: windows, path: app/out/*, retention-days: 7 }
-
   docker:
     needs: [changes, server]
     # Opt-in: the host deploys the prebuilt bundle, so the image is only built when PUBLISH_DOCKER=true.
@@ -442,7 +421,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v') && !cancelled() && !contains(needs.*.result, 'failure')
-    needs: [android, wear-os, windows, web, flutter-checks, deploy-bundle]
+    needs: [android, wear-os, web, flutter-checks, deploy-bundle]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -452,15 +431,17 @@ jobs:
       - uses: actions/download-artifact@v5
         with: { name: wear-os, path: dist }
       - uses: actions/download-artifact@v5
-        with: { name: windows, path: dist }
-      - uses: actions/download-artifact@v5
         with: { name: web-dist, path: dist }
       - uses: actions/download-artifact@v5
         with: { name: flutter-web, path: dist }
       - uses: actions/download-artifact@v5
         with: { name: server-bundle, path: dist }
       - run: cd dist && sha256sum * > SHA256SUMS.txt && ls -la
+      # release notes for this tag (docs/release-notes/<tag>.md) followed by the which-file-for-which-device table
+      - run: |
+          n=docs/release-notes/${{ github.ref_name }}.md
+          { if [ -f "$n" ]; then cat "$n"; echo; echo '---'; echo; fi; cat docs/COMPATIBILITY.md; } > "$RUNNER_TEMP/body.md"
       - uses: softprops/action-gh-release@v2
         with:
-          body_path: docs/COMPATIBILITY.md
+          body_path: ${{ runner.temp }}/body.md
           files: dist/*

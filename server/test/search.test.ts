@@ -1,7 +1,7 @@
 import './setup.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cleanAddress, indexForTests, learnPlaces, normalize, parseHouseNumber, searchPlaces, searchPlacesInfo } from '../src/search.ts';
+import { cleanAddress, expandAcronyms, indexForTests, learnPlaces, normalize, parseHouseNumber, searchPlaces, searchPlacesInfo } from '../src/search.ts';
 
 indexForTests([
   { name: 'Trường Đại học Sư phạm Thành phố Hồ Chí Minh', alt: ['Ho Chi Minh City University of Education'], kind: 'university', lat: 10.7616, lng: 106.6827 },
@@ -98,4 +98,19 @@ test('words side by side beat the same words scattered far away; date streets; p
   assert.equal(learnPlaces([{ name: "Pizza 4P's Bến Thành", address: '8 Thủ Khoa Huân', lat: 10.7735, lng: 106.6985 }]), true);
   assert.equal(searchPlaces('pizza 4ps')[0]?.name, "Pizza 4P's Bến Thành", 'found online once, then offline');
   assert.equal(learnPlaces([{ name: "Pizza 4P's Bến Thành", address: '', lat: 10.7736, lng: 106.6986 }]), false, 'not stored twice');
+});
+
+test('acronyms: known ones are spelled out, guessed ones need two places to agree, old districts are ignored', () => {
+  indexForTests([
+    { name: 'Chung cư Hoàng Anh Gia Lai 1', kind: 'building', lat: 10.745, lng: 106.705 },
+    { name: 'Chung cư Hoàng Anh Gia Lai 3', kind: 'building', lat: 10.74, lng: 106.7 },
+    { name: 'Hummus And Grill Lebanese', kind: 'restaurant', lat: 10.77, lng: 106.69 },
+    { name: 'Siêu thị Mini Ngọc Sương', kind: 'shop', lat: 10.76, lng: 106.68 },
+    { name: 'Lê Lợi', kind: 'street', lat: 10.7733, lng: 106.6989 },
+  ]);
+  assert.equal(expandAcronyms('chung cư hagl 2'), 'chung cư hoang anh gia lai 2', 'curated acronym');
+  assert.equal(expandAcronyms('cc pmh'), 'chung cu phu my hung');
+  assert.equal(expandAcronyms('stmns'), null, 'a single place with those initials is not a reliable spelling');
+  assert.ok(searchPlaces('chung cu hagl').some((p) => p.name.startsWith('Chung cư Hoàng Anh Gia Lai')), 'acronym finds the places offline');
+  assert.equal(searchPlaces('12 Lê Lợi, Phường 4, Quận 1')[0]?.name, '12 Lê Lợi', 'abolished ward/district words do not block the match');
 });

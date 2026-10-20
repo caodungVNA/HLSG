@@ -125,6 +125,19 @@ const ALIASES: Record<string, string> = {
   ntt: 'dai hoc nguyen tat thanh',
   gdu: 'dai hoc gia dinh',
   uah2: 'dai hoc kien truc',
+  // apartments, districts, brands
+  hagl: 'hoang anh gia lai',
+  pmh: 'phu my hung',
+  vhcp: 'vinhomes central park',
+  vhgp: 'vinhomes grand park',
+  vhbr: 'vinhomes ba son',
+  bxmd: 'ben xe mien dong',
+  bxmt: 'ben xe mien tay',
+  hcmc: 'thanh pho ho chi minh',
+  sjc: 'sjc',
+  bhx: 'bach hoa xanh',
+  tgdd: 'the gioi di dong',
+  dmx: 'dien may xanh',
 };
 
 interface Entry {
@@ -136,6 +149,8 @@ interface Entry {
   words: string[];
   rank: number;
   kind: string;
+  /** first letter of every word of the name, for acronyms typed by users ("hagl" = Hoàng Anh Gia Lai) */
+  inits: string;
 }
 
 let entries: Entry[] = [];
@@ -216,7 +231,13 @@ function add(name: string, alt: string[], kind: string, lat: number, lng: number
   }
   if (AREA_LIKE.has(kind) && OBSOLETE_AREA.test(name.trim())) return; // abolished district / numbered ward
   const i = entries.length;
-  entries.push({ name, address: cleanAddress(address), lat, lng, words: [...words], rank: KIND_RANK[kind] ?? 1, kind });
+  const inits = normalize(name)
+    .split(' ')
+    .filter(Boolean)
+    .map((w) => w[0])
+    .join('');
+  entries.push({ name, address: cleanAddress(address), lat, lng, words: [...words], rank: KIND_RANK[kind] ?? 1, kind, inits });
+  acronymCache.clear();
   if (AREA_KINDS.has(kind)) areas.push(i);
   for (const w of words) {
     let list = byWord.get(w);
@@ -321,7 +342,58 @@ function idsFor(term: string[], prefix: boolean, minPrefix = 2): Set<number> {
     if (exact) exact.forEach((i) => ids.add(i));
     if (prefix && t.length >= minPrefix) for (const [w, list] of byWord) if (w.length > t.length && w.startsWith(t)) list.forEach((i) => ids.add(i));
   }
+  // A word nobody's name contains may be an acronym of consecutive words: "hagl" -> Hoàng Anh Gia Lai
+  if (!ids.size && term.length === 1) acronymLookup(term[0])?.ids.forEach((i) => ids.add(i));
   return ids;
+}
+
+/** Acronym -> places whose name has those initials in a row, and the most common spelled-out form. */
+const acronymCache = new Map<string, { ids: Set<number>; expansion: string | null } | null>();
+function acronymLookup(tok: string): { ids: Set<number>; expansion: string | null } | null {
+  if (!/^[a-z]{3,6}$/.test(tok)) return null;
+  if (acronymCache.has(tok)) return acronymCache.get(tok)!;
+  const ids = new Set<number>();
+  const counts = new Map<string, number>();
+  for (let i = 0; i < entries.length; i++) {
+    const k = entries[i].inits.indexOf(tok);
+    if (k < 0) continue;
+    ids.add(i);
+    // the same words in their original spelling (with diacritics)
+    const raw = entries[i].name.replace(/['’]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    if (raw.length === entries[i].inits.length) {
+      const exp = raw.slice(k, k + tok.length).join(' ');
+      counts.set(exp, (counts.get(exp) ?? 0) + 1);
+    }
+  }
+  const best = [...counts].sort((a, b) => b[1] - a[1])[0];
+  const hit = ids.size ? { ids, expansion: best && best[1] >= 2 ? best[0] : null } : null;
+  if (acronymCache.size > 500) acronymCache.clear();
+  acronymCache.set(tok, hit);
+  return hit;
+}
+
+/** "chung cư hagl 2" -> "chung cư Hoàng Anh Gia Lai 2" (for online geocoders, which don't know local acronyms). */
+export function expandAcronyms(q: string): string | null {
+  loadPlaces();
+  let changed = false;
+  const out = q
+    .trim()
+    .split(/\s+/)
+    .map((w) => {
+      const n = normalize(w);
+      const known = ALIASES[n] ?? (n.length >= 2 ? ABBREVIATIONS[n] : undefined);
+      if (known && known !== n && !['q', 'p', 'tp', 'tx'].includes(n)) {
+        changed = true;
+        return known;
+      }
+      if (!/^[a-z]{3,6}$/.test(n) || byWord.has(n)) return w;
+      const exp = acronymLookup(n)?.expansion;
+      if (!exp) return w;
+      changed = true;
+      return exp;
+    })
+    .join(' ');
+  return changed ? out : null;
 }
 
 /** Entries matching the query: every term (last one as a prefix); when nothing matches, most of the terms. */
@@ -457,6 +529,8 @@ export function searchPlaces(q: string, near?: { lat: number; lng: number }, lim
  */
 export function searchPlacesInfo(q: string, near?: { lat: number; lng: number }, limit = 8): { places: Place[]; solid: number; house: boolean; phrase?: boolean } {
   loadPlaces();
+  const cleaned = cleanAddress(q);
+  if (cleaned.length >= 2) q = cleaned;
   const asDate = dateStreet(q);
   // "3/2" -> "3 tháng 2": a street name, so no house number is read from it
   const house = asDate === q ? parseHouseNumber(q) : null;
@@ -513,6 +587,7 @@ export function searchPlacesInfo(q: string, near?: { lat: number; lng: number },
 /** Test hook: index the given places instead of the bundled files. */
 export function indexForTests(list: { name: string; alt?: string[]; kind: string; lat: number; lng: number; address?: string }[]) {
   loaded = true;
+  acronymCache.clear();
   entries = [];
   byWord = new Map();
   areas = [];

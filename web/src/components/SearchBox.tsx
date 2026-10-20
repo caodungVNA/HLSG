@@ -29,23 +29,39 @@ export function SearchBox({ value, placeholder, near, onChange, onPick, onUseMyL
   const listId = useId();
   const userTyped = useRef(false);
 
+  // ~1 km is plenty to rank nearby results: a moving GPS fix must not restart the search every second
+  const nearLat = near ? Math.round(near.lat * 100) / 100 : undefined;
+  const nearLng = near ? Math.round(near.lng * 100) / 100 : undefined;
+
   useEffect(() => {
     if (!userTyped.current || q.trim().length < 2) {
       setResults([]);
       return;
     }
     const ctrl = new AbortController();
+    const at = nearLat !== undefined && nearLng !== undefined ? { lat: nearLat, lng: nearLng } : undefined;
+    let full = false;
     setLoading(true);
+    // the offline answer shows at once; the full one (with online geocoders) replaces it when it arrives
     api
-      .geocode(q.trim(), near ?? undefined, ctrl.signal)
+      .geocode(q.trim(), at, ctrl.signal, true)
       .then((r) => {
+        if (full || !r.results.length) return;
+        setResults(r.results);
+        setActive(0);
+      })
+      .catch(() => {});
+    api
+      .geocode(q.trim(), at, ctrl.signal)
+      .then((r) => {
+        full = true;
         setResults(r.results);
         setActive(0);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
     return () => ctrl.abort();
-  }, [q, near?.lat, near?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q, nearLat, nearLng]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pick = (p: Place) => {
     userTyped.current = false;

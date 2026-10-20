@@ -12,8 +12,6 @@ Không cần tài khoản để dùng bản đồ, chỉ đường và báo cáo
 | Google Play | `TrackerRT-android-playstore.aab` | Android 7.0 (API 24), target API 36 | Tất cả | Tải lên Play Console, không cài trực tiếp |
 | **Wear OS** (đồng hồ) | `TrackerRT-wearos.apk` | Wear OS 3 (API 30) | ARM / x86 | Chạy độc lập, không cần điện thoại; mặt tròn và vuông; cài qua `adb install` (gỡ bản cũ trước nếu báo xung đột chữ ký) |
 | Wear OS – Google Play | `TrackerRT-wearos-playstore.aab` | Wear OS 3 (API 30) | Tất cả | Track Wear OS trên Play Console |
-| Windows 10 / 11 | `TrackerRT-windows-x64.msix` | Windows 10 1809+ / Windows 11 | x64 (chạy được trên ARM64 qua giả lập) | Gói cài đặt; bản test cần tin cậy chứng chỉ, bản Store thì không |
-| Windows (không cài đặt) | `TrackerRT-windows-x64-portable.zip` | Windows 10 / 11 | x64 | Giải nén và chạy `trackerrt.exe` |
 | Trình duyệt | `trackerrt-web.zip` / `trackerrt-flutter-web.zip` | Chrome / Edge / Safari / Firefox 2 năm gần nhất | — | Bản web do server phục vụ sẵn tại `/` và `/app/` |
 | Server | `ghcr.io/caodungVNA/trackerrt` (Docker) | Linux x86-64, Node 24 trong image | x86-64 | Xem docs/DEPLOY.md (MongoDB MatBao / SQLite) |
 

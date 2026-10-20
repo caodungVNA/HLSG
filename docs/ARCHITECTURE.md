@@ -1,7 +1,7 @@
 # Kiến trúc & thuật toán
 
 ```
- Android / Windows / Web (Flutter)      Wear OS (Kotlin)      Website React (/ , /editor, /mod)
+ Android / Web (Flutter)      Wear OS (Kotlin)      Website React (/ , /editor, /mod)
                  │  REST (X-Device-Id ẩn danh)  +  Socket.IO (websocket)                          │
                  └──────────────────────────────────┬─────────────────────────────────────────────┘
                                                     ▼

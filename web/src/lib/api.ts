@@ -339,8 +339,12 @@ export const api = {
     request<{ reports: Report[] }>(`/api/reports?bbox=${bbox}&status=${status}`),
   route: (from: LatLng, to: LatLng, profile: Profile, signal?: AbortSignal) =>
     request<PlanResult>('/api/route', { method: 'POST', body: json({ from, to, profile, alternatives: 3 }), signal }),
-  geocode: (q: string, near?: LatLng, signal?: AbortSignal) =>
-    request<{ results: Place[] }>(`/api/geocode?q=${encodeURIComponent(q)}${near ? `&lat=${near.lat}&lng=${near.lng}` : ''}`, { signal }),
+  /** fast: the offline index only (instant); without it the server also asks online geocoders (up to ~2.5 s). */
+  geocode: (q: string, near?: LatLng, signal?: AbortSignal, fast = false) =>
+    request<{ results: Place[] }>(
+      `/api/geocode?q=${encodeURIComponent(q)}${near ? `&lat=${near.lat}&lng=${near.lng}` : ''}${fast ? '&fast=1' : ''}`,
+      { signal },
+    ),
   traffic: (bbox: string) => request<{ segments: FlowSegment[]; predicted?: FlowSegment[]; at: number }>(`/api/traffic?bbox=${bbox}`),
   reverse: (p: LatLng) => request<{ result: Place | null }>(`/api/reverse?lat=${p.lat}&lng=${p.lng}`),
   submitReport: (data: Record<string, unknown>, photos: File[]) => {

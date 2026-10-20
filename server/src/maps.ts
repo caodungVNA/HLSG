@@ -1,6 +1,6 @@
 import { config } from './config.js';
 import { REGION } from './region.js';
-import { learnedSnapshot, learnPlaces, searchPlacesInfo, setLearnedPlaces, type LearnedPlace } from './search.js';
+import { cleanAddress, expandAcronyms, learnedSnapshot, learnPlaces, searchPlacesInfo, setLearnedPlaces, type LearnedPlace } from './search.js';
 
 export interface TileProvider {
   id: string;
@@ -306,13 +306,20 @@ async function nominatimSearch(q: string, lat?: number, lng?: number): Promise<P
   const j = await getJson<{ display_name: string; name?: string; lat: string; lon: string }[]>(
     `${config.nominatimUrl}/search?format=jsonv2&q=${encodeURIComponent(q)}&countrycodes=vn&accept-language=vi&limit=6${vb}`,
   );
-  return j.map((r) => ({
-    name: r.name || r.display_name.split(',')[0],
-    address: r.display_name,
-    lat: Number(r.lat),
-    lng: Number(r.lon),
-    source: 'osm',
-  }));
+  return j.map((r) => {
+    const name = r.name || r.display_name.split(',')[0];
+    return { name, address: shortAddress(r.display_name, name), lat: Number(r.lat), lng: Number(r.lon), source: 'osm' };
+  });
+}
+
+/** "X, 12 Lê Lợi, Khu phố 4, Phường Bến Thành, Thành phố Hồ Chí Minh, 70000, Việt Nam" -> "12 Lê Lợi · Phường Bến Thành" */
+function shortAddress(display: string, name: string): string {
+  const parts = display
+    .split(',')
+    .map((x) => x.trim())
+    .filter((x, i) => x && !(i === 0 && x === name))
+    .filter((x) => !/^(việt nam|vietnam|thành phố hồ chí minh|ho chi minh city|\d{5,6})$/i.test(x) && !/^(khu phố|kp\.?|tổ)\s*\d+/i.test(x));
+  return parts.slice(0, 3).join(' · ');
 }
 
 /**
@@ -324,7 +331,7 @@ async function photonSearch(q: string, lat?: number, lng?: number): Promise<Plac
   const bias = lat !== undefined && lng !== undefined ? `&lat=${lat}&lon=${lng}` : '';
   const j = await getJson<{
     features?: { geometry: { coordinates: [number, number] }; properties: Record<string, string | undefined> }[];
-  }>(`${config.photonUrl}/api?q=${encodeURIComponent(q)}&limit=8&bbox=${b.w},${b.s},${b.e},${b.n}${bias}`, {}, 4000);
+  }>(`${config.photonUrl}/api?q=${encodeURIComponent(q)}&limit=8&bbox=${b.w},${b.s},${b.e},${b.n}${bias}`, {}, 2500);
   const out: Place[] = [];
   for (const f of j.features ?? []) {
     const p = f.properties;
@@ -344,22 +351,55 @@ async function photonSearch(q: string, lat?: number, lng?: number): Promise<Plac
 }
 
 /** Online answers, fastest useful first; never waits more than a few seconds in total. */
-async function onlineSearch(q: string, lat?: number, lng?: number): Promise<Place[]> {
-  const chain: (() => Promise<Place[]>)[] = [];
-  if (config.goongApiKey) chain.push(() => goongSearch(q, lat, lng));
-  if (config.mapboxToken) chain.push(() => mapboxSearch(q, lat, lng));
-  if (config.googleMapsKey) chain.push(() => googleSearch(q, lat, lng));
-  if (config.photonUrl) chain.push(() => photonSearch(q, lat, lng));
-  chain.push(() => nominatimSearch(q, lat, lng));
-  for (const fn of chain) {
-    try {
-      const r = await fn();
-      if (r.length) return r;
-    } catch (err) {
-      console.warn('[geocode]', (err as Error).message);
-    }
+/** Per online geocoder: how it is doing (shown in /api/health). */
+export const geocoderStats: Record<string, { ok: number; empty: number; failed: number; lastMs: number; lastError: string }> = {};
+async function timed(name: string, run: () => Promise<Place[]>): Promise<Place[]> {
+  const st = (geocoderStats[name] ??= { ok: 0, empty: 0, failed: 0, lastMs: 0, lastError: '' });
+  const t0 = Date.now();
+  try {
+    const r = await run();
+    st.lastMs = Date.now() - t0;
+    if (r.length) st.ok++;
+    else st.empty++;
+    return r;
+  } catch (err) {
+    st.lastMs = Date.now() - t0;
+    st.failed++;
+    st.lastError = (err as Error).name === 'TimeoutError' ? 'timeout' : (err as Error).message.slice(0, 80);
+    return [];
   }
-  return [];
+}
+
+/**
+ * Ways of writing the query for online geocoders, best first: acronyms spelled out ("hagl" -> Hoàng Anh Gia Lai) and
+ * abolished districts / numbered wards removed ("…, Phường 2, Quận 5" – OpenStreetMap uses the 2025 wards).
+ */
+function queryVariants(q: string): string[] {
+  const expanded = expandAcronyms(q);
+  const out = [expanded && cleanAddress(expanded), expanded, cleanAddress(q), q].filter((x): x is string => !!x && x.trim().length >= 2);
+  return [...new Set(out.map((x) => x.trim()))].slice(0, 3);
+}
+
+/**
+ * Online answers. All sources run at once (one slow or blocked geocoder no longer adds its timeout to the next one)
+ * and the search waits at most 2.5 s, keeping whatever has arrived by then; later answers are dropped.
+ */
+async function onlineSearch(q: string, lat?: number, lng?: number): Promise<Place[]> {
+  const variants = queryVariants(q);
+  const jobs: Promise<Place[]>[] = [];
+  if (config.goongApiKey) jobs.push(timed('goong', () => goongSearch(variants[0], lat, lng)));
+  if (config.mapboxToken) jobs.push(timed('mapbox', () => mapboxSearch(variants[0], lat, lng)));
+  if (config.googleMapsKey) jobs.push(timed('google', () => googleSearch(variants[0], lat, lng)));
+  if (config.photonUrl) for (const v of variants) jobs.push(timed('photon', () => photonSearch(v, lat, lng)));
+  // public Nominatim allows one request per second: only the best wording
+  jobs.push(timed('nominatim', () => nominatimSearch(variants[0], lat, lng)));
+  const done: (Place[] | undefined)[] = jobs.map(() => undefined);
+  jobs.forEach((j, i) => void j.then((r) => (done[i] = r)));
+  await Promise.race([Promise.all(jobs), new Promise((r) => setTimeout(r, 2500))]);
+  const out: Place[] = [];
+  for (const r of done) for (const p of r ?? []) if (!out.some((m) => near(m, p, 0.0004) && m.name.toLowerCase() === p.name.toLowerCase())) out.push(p);
+  // exact addresses (with a house number) first
+  return [...out.filter((p) => p.source === 'osm-address'), ...out.filter((p) => p.source !== 'osm-address')];
 }
 
 const near = (a: Place, b: Place, m: number) => Math.abs(a.lat - b.lat) < m && Math.abs(a.lng - b.lng) < m;

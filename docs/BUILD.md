@@ -6,7 +6,7 @@ Yêu cầu chung: **Node.js 24**, **Flutter (stable, ≥ 3.27)**, **JDK 17** (An
 (người dùng vẫn đổi được trong *Cài đặt → Máy chủ*). Không truyền thì: Web dùng chính domain đang mở, Android emulator
 dùng `http://10.0.2.2:8080`, còn lại `http://localhost:8080`.
 
-> Thư mục nền tảng (`app/android`, `app/windows`, `app/web`) đã được tạo sẵn và vá quyền (vị trí, camera, ảnh, mạng).
+> Thư mục nền tảng (`app/android`, `app/web`) đã được tạo sẵn và vá quyền (vị trí, camera, ảnh, mạng).
 > Nếu bạn chạy lại `flutter create .`, hãy chạy tiếp `dart run tool/patch_platforms.dart` để vá lại.
 
 ## Android (điện thoại, máy tính bảng) – Android Studio
@@ -39,21 +39,6 @@ cd wear
 Đồng hồ chạy **độc lập** (không cần điện thoại ghép đôi): kết nối thẳng tới server qua Wi-Fi/LTE,
 nhận cảnh báo realtime qua websocket và **rung** khi có cảnh báo mới trong bán kính 500 m.
 
-## Windows 10/11 – Visual Studio 2022
-
-1. Cài **Visual Studio 2022** với workload **"Desktop development with C++"**.
-2. Bật **Developer Mode** của Windows (*Settings → System → For developers*) – Flutter cần symlink cho plugin.
-3. Chạy / build:
-
-```bash
-cd app
-flutter run -d windows
-flutter build windows --release --dart-define=API_URL=https://map.example.com   # build\windows\x64\runner\Release\trackerrt.exe (+ DLL)
-dart run msix:create --build-windows false                                        # gói cài đặt .msix (Microsoft Store / sideload)
-```
-
-Mở bằng Visual Studio: sau khi build một lần, mở `app\build\windows\x64\trackerrt.sln`.
-
 ## Web
 
 ```bash
@@ -82,6 +67,5 @@ npm start           # production
 |---|---|---|
 | Android | `flutter build apk` / `appbundle` | `.apk` / `.aab` |
 | Wear OS | `./gradlew :app:assembleRelease` / `bundleRelease` | `.apk` / `.aab` |
-| Windows | `flutter build windows` + `dart run msix:create` | `.exe` + `.msix` |
 | Web | `npm run build` / `flutter build web` | thư mục tĩnh |
 | Server | `docker build .` | Docker image |

@@ -11,14 +11,14 @@ import { bus } from './events.js';
 import { haversine, parseBbox } from './geo.js';
 import { tomtomBudgetLeft, tomtomEnabled, tomtomSpeeds, tomtomStats } from './routing/live-sources.js';
 import { langOf, MSG, pick } from './i18n.js';
-import { geocode, reverseGeocode, tileProviders, trafficOverlays, vectorStyles } from './maps.js';
+import { geocode, geocoderStats, reverseGeocode, tileProviders, trafficOverlays, vectorStyles } from './maps.js';
 import { calibration, MIN_SAMPLES } from './moderation/learning.js';
 import { aiRetryQueue, HttpError, modDecision, review, submitReport, vote } from './moderation/pipeline.js';
 import { aiKeyCheck, aiStatus } from './moderation/ai-compat.js';
 import { maintenance } from './maintenance.js';
 import { siteSettings } from './site-settings.js';
 import { inRegion, regionForClients } from './region.js';
-import { setCustomPlaces, type CustomPlace } from './search.js';
+import { searchPlaces, setCustomPlaces, type CustomPlace } from './search.js';
 import { bboxForTrip, lookupRoute, planRoutes, RouteError } from './routing/router.js';
 import { camerasAlong, camerasIn, setCustomCameras, type Camera } from './cameras.js';
 import { predictedArterials } from './routing/arterials.js';
@@ -122,6 +122,7 @@ export function apiRouter() {
       graph: graphStore.graph ? { version: graphStore.graph.version, segments: graphStore.graph.segCount, tiles: graphStore.loadedTiles } : null,
       ai: aiConfigured(),
       aiKey: aiKeyCheck,
+      geocoders: geocoderStats,
       tomtom: tomtomStats(),
       online: traffic.onlineCount,
       time: Date.now(),
@@ -211,8 +212,10 @@ export function apiRouter() {
       if (q.length < 2) return res.json({ results: [] });
       const lat = req.query.lat ? Number(req.query.lat) : undefined;
       const lng = req.query.lng ? Number(req.query.lng) : undefined;
+      // fast=1: the offline index only (a few ms) – clients show it at once, then the full answer replaces it.
+      const results = req.query.fast === '1' ? searchPlaces(q.slice(0, 200), lat !== undefined && lng !== undefined ? { lat, lng } : undefined) : await geocode(q.slice(0, 200), lat, lng);
       // Only places inside the service area are offered.
-      res.json({ results: (await geocode(q.slice(0, 200), lat, lng)).filter((p) => inRegion(p.lat, p.lng)) });
+      res.json({ results: results.filter((p) => inRegion(p.lat, p.lng)) });
     }),
   );
 
