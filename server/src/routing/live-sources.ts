@@ -38,6 +38,8 @@ export async function checkTomtomKey(): Promise<void> {
 
 export const tomtomStats = () => ({
   keyCheck,
+  // TomTom keys are 32 letters/digits; says only whether the stored value has that shape (nothing of the key itself)
+  keyFormat: config.tomtomKey ? (/^[A-Za-z0-9]{32}$/.test(config.tomtomKey) ? 'ok' : 'unexpected') : 'missing',
   enabled: tomtomEnabled(),
   keySet: Boolean(config.tomtomKey),
   pausedUntil: authBlockedUntil > Date.now() ? new Date(authBlockedUntil).toISOString() : null,

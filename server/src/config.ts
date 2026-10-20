@@ -18,7 +18,8 @@ for (const candidate of [path.join(SERVER_ROOT, '.env'), path.resolve(SERVER_ROO
 
 /** Empty values in .env (e.g. `OVERPASS_URLS=`) fall back to the default instead of overriding it. */
 const env = (k: string, d = '') => {
-  const v = process.env[k]?.trim();
+  // values pasted into a hosting panel sometimes keep their quotes: "abc" -> abc
+  const v = process.env[k]?.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
   return v ? v : d;
 };
 const num = (k: string, d: number) => {
