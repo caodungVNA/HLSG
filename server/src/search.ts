@@ -468,7 +468,8 @@ export function areaName(lat: number, lng: number): string | null {
 /** "201B Nguyễn Chí Thanh · Phường Chợ Lớn": the street address (if any) and the new ward. */
 function addressOf(e: Entry): string {
   if (e.kind === 'suburb') return 'Phường / xã (từ 1/7/2025)';
-  const ward = areaName(e.lat, e.lng);
+  // places learned online already carry their ward: don't add a second one
+  const ward = /(^|·\s*)(phường|xã|đặc khu)\s/i.test(e.address) ? null : areaName(e.lat, e.lng);
   const parts = [e.address, ward].filter((x): x is string => !!x && x.length > 0);
   return [...new Set(parts)].join(' · ');
 }
