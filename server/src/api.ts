@@ -24,7 +24,7 @@ import { camerasAlong, camerasIn, setCustomCameras, type Camera } from './camera
 import { predictedArterials } from './routing/arterials.js';
 import { segPoints, snap } from './routing/graph.js';
 import { graphStore } from './routing/store.js';
-import { traffic } from './routing/traffic.js';
+import { hourOfWeek, traffic } from './routing/traffic.js';
 import { store, type Device } from './store/index.js';
 import { REPORT_TYPE_KEYS, REPORT_TYPES, toPublic, type ReportStatus } from './types.js';
 
@@ -60,6 +60,9 @@ function idParam(req: Request) {
 const wrap =
   (fn: (req: Request, res: Response) => Promise<unknown> | unknown) => (req: Request, res: Response, next: NextFunction) =>
     Promise.resolve(fn(req, res)).catch(next);
+
+/** Usual-for-this-hour traffic colours per snapped view (see /traffic). */
+const predictedCache = new Map<string, { at: number; json: string }>();
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -177,15 +180,24 @@ export function apiRouter() {
       // main-road layer for wider views (the graph only holds the tiles around current trips).
       // the detailed graph only for neighbourhood views (it holds just the tiles around current trips)
       const local = bbox.n - bbox.s < 0.12 && bbox.e - bbox.w < 0.12;
-      const predicted = local ? traffic.predictedSegments(bbox) : [];
-      // parts of the view outside the loaded tiles still get colours (never just one coloured patch)
-      const rest = predictedArterials(bbox, Date.now(), local ? (la, lo) => graphStore.hasTileAt(la, lo) : undefined);
-      res.json({
-        segments: traffic.flowSegments(bbox),
-        predicted: [...predicted, ...rest],
-        cells: traffic.heatmap(),
-        at: Date.now(),
-      });
+      // The usual-for-this-hour colours only change with the hour (and the road graph), yet every map pan asked for
+      // them again – a scan of ~200 000 road segments plus ~100 KB of JSON each time, the main CPU cost on a small
+      // plan. The view is snapped out to a 0.02° grid (nearby pans share one answer) and kept for 2 minutes.
+      const g = 0.02;
+      const snapped = { s: Math.floor(bbox.s / g) * g, w: Math.floor(bbox.w / g) * g, n: Math.ceil(bbox.n / g) * g, e: Math.ceil(bbox.e / g) * g };
+      const key = `${snapped.s.toFixed(2)},${snapped.w.toFixed(2)},${snapped.n.toFixed(2)},${snapped.e.toFixed(2)}|${local}|${hourOfWeek()}|${graphStore.graph?.version ?? 0}`;
+      let hit = predictedCache.get(key);
+      if (!hit || Date.now() - hit.at > 120_000) {
+        const predicted = local ? traffic.predictedSegments(snapped) : [];
+        // parts of the view outside the loaded tiles still get colours (never just one coloured patch)
+        const rest = predictedArterials(snapped, Date.now(), local ? (la, lo) => graphStore.hasTileAt(la, lo) : undefined);
+        hit = { at: Date.now(), json: JSON.stringify([...predicted, ...rest]) };
+        predictedCache.set(key, hit);
+        if (predictedCache.size > 300) predictedCache.delete(predictedCache.keys().next().value!);
+      }
+      res
+        .type('json')
+        .send(`{"segments":${JSON.stringify(traffic.flowSegments(bbox))},"predicted":${hit.json},"cells":${JSON.stringify(traffic.heatmap())},"at":${Date.now()}}`);
     }),
   );
 
