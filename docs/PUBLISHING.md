@@ -64,4 +64,4 @@ Windows tính ×2). Store vẫn cần tải lên thủ công lần đầu (hoặ
 
 **Khi GitHub Actions không chạy được** (hết phút / lỗi thanh toán: *"The job was not started because recent account
 payments have failed or your spending limit needs to be increased"*): build trên máy với
-`--dart-define=API_URL=https://trackerrt.n2.tinhgon.xyz` (Android, Wear OS; Windows cần bật *Developer Mode*), tạo `SHA256SUMS.txt` rồi tạo Release thủ công trên GitHub.
+`--dart-define=API_URL=https://trackerrt.n1.tinhgon.xyz` (Android, Wear OS; Windows cần bật *Developer Mode*), tạo `SHA256SUMS.txt` rồi tạo Release thủ công trên GitHub.

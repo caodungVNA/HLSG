@@ -79,7 +79,7 @@ lên bản đồ để chọn vị trí → *Thêm địa điểm*. Dùng cho n�
 tối đa `AVATAR_MAX_KB` (300 KB) mỗi ảnh, giữ `AVATAR_KEEP` (3) ảnh gần nhất mỗi người để dùng lại, cả nhóm tối đa
 `AVATAR_QUOTA_MB` (20 MB). Chưa có ảnh thì hiện chữ cái đầu của tên, căn giữa khung tròn.
 
-## 1b. MatBao Vibe Host – https://trackerrt.n2.tinhgon.xyz
+## 1b. MatBao Vibe Host – https://trackerrt.n1.tinhgon.xyz
 
 Bảng điều khiển MatBao (*Quản lý dự án → Website / Cơ sở dữ liệu*) có sẵn **MongoDB 7.0** với *Host nội bộ* dạng
 `vays-db-dbeaf7fa-mongodb-27017:27017`. Host nội bộ chỉ truy cập được từ các dịch vụ cùng dự án, nên website TrackerRT phải
@@ -133,13 +133,13 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
    hiển thị thêm giao thông trực tiếp của họ (Waze không có API công khai nên không được dùng).
 
    Mật khẩu có ký tự đặc biệt phải URL-encode (`@` → `%40`, `:` → `%3A`, `/` → `%2F`).
-4. **Tên miền**: Vibe Host cấp sẵn `https://trackerrt.n2.tinhgon.xyz` (HTTPS). Muốn dùng tên miền riêng thì gắn vào website và bật **SSL/HTTPS** của MatBao (Let's Encrypt). Nếu proxy của MatBao không gửi
+4. **Tên miền**: Vibe Host cấp sẵn `https://trackerrt.n1.tinhgon.xyz` (HTTPS). Muốn dùng tên miền riêng thì gắn vào website và bật **SSL/HTTPS** của MatBao (Let's Encrypt). Nếu proxy của MatBao không gửi
    `X-Forwarded-Proto`, đặt `FORCE_HTTPS=true` để cookie luôn `Secure` và có HSTS.
-5. Khởi động lại website → log có dòng `[auth] Owner "<tên>" created from environment` → đăng nhập `https://trackerrt.n2.tinhgon.xyz/mod`
+5. Khởi động lại website → log có dòng `[auth] Owner "<tên>" created from environment` → đăng nhập `https://trackerrt.n1.tinhgon.xyz/mod`
    và bật 2FA. (Nếu không đặt `OWNER_*`: lấy **mã thiết lập** trong log.)
-6. Kiểm tra: `https://trackerrt.n2.tinhgon.xyz/api/health` phải trả `"ok":true` (`"store":"mongodb"` nếu có MongoDB, `"sqlite"` nếu không – SQLite nằm trên ổ bền `/srv/trackerrt`).
+6. Kiểm tra: `https://trackerrt.n1.tinhgon.xyz/api/health` phải trả `"ok":true` (`"store":"mongodb"` nếu có MongoDB, `"sqlite"` nếu không – SQLite nằm trên ổ bền `/srv/trackerrt`).
 
-Các bản app trong GitHub Release đã được build với `API_URL=https://trackerrt.n2.tinhgon.xyz` (biến `API_URL` trong CI).
+Các bản app trong GitHub Release đã được build với `API_URL=https://trackerrt.n1.tinhgon.xyz` (biến `API_URL` trong CI).
 
 ## 2. Không dùng Docker
 

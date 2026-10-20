@@ -24,12 +24,16 @@ class AppSettings extends ChangeNotifier {
 
   String get deviceId => _prefs.getString('deviceId')!;
 
+  /// Servers that no longer exist (the site moved): a saved or built-in value pointing there is ignored.
+  static const _retired = {'https://trackerrt.n2.tinhgon.xyz'};
+  static const _current = 'https://trackerrt.n1.tinhgon.xyz';
+
   String get apiUrl {
     final saved = _prefs.getString('apiUrl');
-    if (saved != null && saved.isNotEmpty) return saved;
-    if (kDefaultApiUrl.isNotEmpty) return kDefaultApiUrl;
-    // Web builds are served by the backend itself.
+    if (saved != null && saved.isNotEmpty && !_retired.contains(saved)) return saved;
+    // The web build is served by the backend itself: talk to the server the page came from.
     if (kIsWeb) return Uri.base.origin;
+    if (kDefaultApiUrl.isNotEmpty) return _retired.contains(kDefaultApiUrl) ? _current : kDefaultApiUrl;
     // Android emulator reaches the host machine via 10.0.2.2.
     if (defaultTargetPlatform == TargetPlatform.android) return 'http://10.0.2.2:8080';
     return 'http://localhost:8080';

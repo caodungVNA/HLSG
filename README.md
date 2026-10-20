@@ -5,7 +5,7 @@ metro, nên ứng dụng **cảnh báo các tuyến đang thi công**, **tự t�
 đang đi cùng tuyến** để đưa ra phương án khác nhằm **chia tách đám đông**. Cộng đồng đóng góp báo cáo kèm ảnh, **AI duyệt** trước (Google Gemini miễn phí), moderator xác nhận các ca chưa chắc chắn.
 Không cần đăng nhập. Hỗ trợ **Tiếng Việt & English**, nền **sáng/tối**.
 
-Bản đang chạy: **https://trackerrt.n2.tinhgon.xyz** (phiên bản hiện tại: `/api/version`).
+Bản đang chạy: **https://trackerrt.n1.tinhgon.xyz** (phiên bản hiện tại: `/api/version`).
 
 *Waze-style live traffic map for Vietnamese cities: metro-construction alerts, A\* routing with crowd balancing,
 AI-moderated community reports, bilingual (VI/EN), no sign-in.*

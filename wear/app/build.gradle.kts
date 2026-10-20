@@ -9,7 +9,7 @@ plugins {
 // A malformed value (e.g. an unexpanded shell variable like "$u") stops the build instead of shipping a broken app.
 val apiUrl: String = ((project.findProperty("apiUrl") as String?)?.takeIf { it.isNotBlank() }
     ?: System.getenv("API_URL")?.takeIf { it.isNotBlank() }
-    ?: "https://trackerrt.n2.tinhgon.xyz").trim().trimEnd('/')
+    ?: "https://trackerrt.n1.tinhgon.xyz").trim().trimEnd('/')
 if (!Regex("""^https?://([A-Za-z0-9.-]+\.[A-Za-z]{2,}|\d{1,3}(\.\d{1,3}){3})(:\d+)?(/.*)?$""").matches(apiUrl)) {
     throw GradleException("apiUrl is not a valid http(s) URL: '$apiUrl'")
 }
@@ -29,8 +29,8 @@ android {
         applicationId = "vn.trackerrt.trackerrt"
         minSdk = 30
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.0.8"
+        versionCode = 10
+        versionName = "1.0.10"
         buildConfigField("String", "API_URL", "\"$apiUrl\"")
     }
 

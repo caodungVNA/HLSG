@@ -106,7 +106,7 @@ class SettingsScreen extends StatelessWidget {
                   TextField(
                     controller: serverCtrl,
                     keyboardType: TextInputType.url,
-                    decoration: const InputDecoration(hintText: 'https://trackerrt.n2.tinhgon.xyz'),
+                    decoration: const InputDecoration(hintText: 'https://trackerrt.n1.tinhgon.xyz'),
                     onSubmitted: (v) async {
                       st.apiUrl = v;
                       await services.loadConfig();
