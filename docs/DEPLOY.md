@@ -90,7 +90,7 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
 2. **Website → Tạo mới** trong cùng dự án. Gói **Vibe Host Basic** chỉ có **2 core / 4 GB cho mọi dịch vụ** và việc
    build trên hosting (npm + Vite + Flutter + TypeScript) vượt quota CPU. Vì vậy **không build trên MatBao**: CI build sẵn và
    đẩy lên nhánh **`deploy`** (server đã biên dịch + node_modules production + web + Flutter web).
-   - **Nguồn**: repo `caodungGDSC/TrackerRT`, **nhánh `deploy`** (không phải `main`).
+   - **Nguồn**: repo `caodungVNA/TrackerRT`, **nhánh `deploy`** (không phải `main`).
    - Nếu MatBao build bằng **Dockerfile**: Dockerfile của nhánh `deploy` chỉ copy file (vài giây CPU).
    - Nếu chọn kiểu **Node.js**: *Build command* để trống (hoặc `npm run build` – không làm gì), *Start command* `npm start`,
      Node **24**.

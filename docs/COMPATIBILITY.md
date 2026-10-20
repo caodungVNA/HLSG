@@ -15,7 +15,7 @@ Không cần tài khoản để dùng bản đồ, chỉ đường và báo cáo
 | Windows 10 / 11 | `TrackerRT-windows-x64.msix` | Windows 10 1809+ / Windows 11 | x64 (chạy được trên ARM64 qua giả lập) | Gói cài đặt; bản test cần tin cậy chứng chỉ, bản Store thì không |
 | Windows (không cài đặt) | `TrackerRT-windows-x64-portable.zip` | Windows 10 / 11 | x64 | Giải nén và chạy `trackerrt.exe` |
 | Trình duyệt | `trackerrt-web.zip` / `trackerrt-flutter-web.zip` | Chrome / Edge / Safari / Firefox 2 năm gần nhất | — | Bản web do server phục vụ sẵn tại `/` và `/app/` |
-| Server | `ghcr.io/caodungGDSC/trackerrt` (Docker) | Linux x86-64, Node 24 trong image | x86-64 | Xem docs/DEPLOY.md (MongoDB MatBao / SQLite) |
+| Server | `ghcr.io/caodungVNA/trackerrt` (Docker) | Linux x86-64, Node 24 trong image | x86-64 | Xem docs/DEPLOY.md (MongoDB MatBao / SQLite) |
 
 **Kiểm tra file tải về / Verify downloads:** `SHA256SUMS.txt` chứa mã băm SHA-256 của mọi file.
 
