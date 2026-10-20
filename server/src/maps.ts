@@ -352,13 +352,19 @@ async function photonSearch(q: string, lat?: number, lng?: number): Promise<Plac
 
 /** Online answers, fastest useful first; never waits more than a few seconds in total. */
 /** Per online geocoder: how it is doing (shown in /api/health). */
-export const geocoderStats: Record<string, { ok: number; empty: number; failed: number; lastMs: number; lastError: string }> = {};
+export const geocoderStats: Record<
+  string,
+  { ok: number; empty: number; failed: number; lastMs: number; lastError: string; streak: number; pausedUntil: number }
+> = {};
+/** A geocoder failing 3 times in a row is skipped for 10 minutes: every search would otherwise wait for its timeout. */
+const geocoderUp = (name: string) => (geocoderStats[name]?.pausedUntil ?? 0) <= Date.now();
 async function timed(name: string, run: () => Promise<Place[]>): Promise<Place[]> {
-  const st = (geocoderStats[name] ??= { ok: 0, empty: 0, failed: 0, lastMs: 0, lastError: '' });
+  const st = (geocoderStats[name] ??= { ok: 0, empty: 0, failed: 0, lastMs: 0, lastError: '', streak: 0, pausedUntil: 0 });
   const t0 = Date.now();
   try {
     const r = await run();
     st.lastMs = Date.now() - t0;
+    st.streak = 0;
     if (r.length) st.ok++;
     else st.empty++;
     return r;
@@ -366,6 +372,10 @@ async function timed(name: string, run: () => Promise<Place[]>): Promise<Place[]
     st.lastMs = Date.now() - t0;
     st.failed++;
     st.lastError = (err as Error).name === 'TimeoutError' ? 'timeout' : (err as Error).message.slice(0, 80);
+    if (++st.streak >= 3) {
+      st.pausedUntil = Date.now() + 10 * 60_000;
+      st.streak = 0;
+    }
     return [];
   }
 }
@@ -390,9 +400,9 @@ async function onlineSearch(q: string, lat?: number, lng?: number): Promise<Plac
   if (config.goongApiKey) jobs.push(timed('goong', () => goongSearch(variants[0], lat, lng)));
   if (config.mapboxToken) jobs.push(timed('mapbox', () => mapboxSearch(variants[0], lat, lng)));
   if (config.googleMapsKey) jobs.push(timed('google', () => googleSearch(variants[0], lat, lng)));
-  if (config.photonUrl) for (const v of variants) jobs.push(timed('photon', () => photonSearch(v, lat, lng)));
+  if (config.photonUrl && geocoderUp('photon')) for (const v of variants) jobs.push(timed('photon', () => photonSearch(v, lat, lng)));
   // public Nominatim allows one request per second: only the best wording
-  jobs.push(timed('nominatim', () => nominatimSearch(variants[0], lat, lng)));
+  if (geocoderUp('nominatim') || !jobs.length) jobs.push(timed('nominatim', () => nominatimSearch(variants[0], lat, lng)));
   const done: (Place[] | undefined)[] = jobs.map(() => undefined);
   jobs.forEach((j, i) => void j.then((r) => (done[i] = r)));
   await Promise.race([Promise.all(jobs), new Promise((r) => setTimeout(r, 2500))]);
