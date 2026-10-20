@@ -12,11 +12,19 @@ let day = '';
 let used = 0;
 /** For /api/health: is the key working? (no key or URL in here) */
 const stats = { ok: 0, failed: 0, lastStatus: 0 as number, lastError: null as string | null };
-export const tomtomStats = () => ({ enabled: tomtomEnabled(), usedToday: used, ...stats });
+export const tomtomStats = () => ({
+  enabled: tomtomEnabled(),
+  keySet: Boolean(config.tomtomKey),
+  pausedUntil: authBlockedUntil > Date.now() ? new Date(authBlockedUntil).toISOString() : null,
+  usedToday: used,
+  ...stats,
+});
 
 const today = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10); // Vietnam date
 
-export const tomtomEnabled = () => Boolean(config.tomtomKey);
+/** A rejected key (401/403) pauses TomTom for an hour: no wasted calls, no added wait on every route. */
+let authBlockedUntil = 0;
+export const tomtomEnabled = () => Boolean(config.tomtomKey) && Date.now() >= authBlockedUntil;
 
 export function tomtomBudgetLeft() {
   if (day !== today()) {
@@ -52,6 +60,7 @@ export async function tomtomSpeeds(points: { key: string; lat: number; lng: numb
         if (!res.ok) {
           stats.failed++;
           stats.lastError = 'HTTP ' + res.status;
+          if (res.status === 401 || res.status === 403) authBlockedUntil = Date.now() + 3_600_000;
           cache.set(p.key, null);
           return;
         }
