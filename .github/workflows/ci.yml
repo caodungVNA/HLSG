@@ -55,7 +55,7 @@ jobs:
       wear: ${{ steps.mode.outputs.full == 'true' || steps.f.outputs.wear == 'true' }}
       bundle: ${{ steps.mode.outputs.full == 'true' || steps.f.outputs.bundle == 'true' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - id: mode
         run: |
           full=false
@@ -90,8 +90,8 @@ jobs:
     env:
       TEST_MONGODB_URI: mongodb://localhost:27017
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm, cache-dependency-path: server/package-lock.json }
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
@@ -107,8 +107,8 @@ jobs:
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm, cache-dependency-path: server/package-lock.json }
       - run: npm ci --no-audit --no-fund
       - name: Evaluate AI moderation pipeline
@@ -125,14 +125,14 @@ jobs:
     timeout-minutes: 10
     defaults: { run: { working-directory: web } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
       - run: npm ci --no-audit --no-fund
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run build
       - run: cd dist && zip -qr ../trackerrt-web.zip .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with: { name: web-dist, path: web/trackerrt-web.zip, retention-days: 7 }
 
   flutter-checks:
@@ -142,7 +142,7 @@ jobs:
     timeout-minutes: 25
     defaults: { run: { working-directory: app } }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
         with: { channel: stable, cache: true }
       - run: flutter pub get
@@ -154,7 +154,7 @@ jobs:
       - if: github.event_name != 'pull_request'
         run: cd build/web && zip -qr ../../trackerrt-flutter-web.zip .
       - if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with: { name: flutter-web, path: app/trackerrt-flutter-web.zip, retention-days: 7 }
 
   android:
@@ -166,8 +166,8 @@ jobs:
     env:
       HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - uses: subosito/flutter-action@v2
         with: { channel: stable, cache: true }
@@ -193,7 +193,7 @@ jobs:
           cp $o/flutter-apk/app-x86_64-release.apk      out/TrackerRT-android-x86_64.apk
           cp $o/flutter-apk/app-release.apk             out/TrackerRT-android-universal.apk
           cp $o/bundle/release/app-release.aab          out/TrackerRT-android-playstore.aab
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with: { name: android, path: app/out/*, retention-days: 7 }
 
   wear-os:
@@ -205,8 +205,8 @@ jobs:
     env:
       HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - name: Release keystore (optional)
         if: env.HAS_KEYSTORE == 'true'
@@ -224,7 +224,7 @@ jobs:
           mkdir -p out
           cp app/build/outputs/apk/release/app-release.apk   out/TrackerRT-wearos.apk
           cp app/build/outputs/bundle/release/app-release.aab out/TrackerRT-wearos-playstore.aab
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with: { name: wear-os, path: wear/out/*, retention-days: 7 }
 
   windows:
@@ -235,7 +235,7 @@ jobs:
     timeout-minutes: 45
     defaults: { run: { working-directory: app } }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
         with: { channel: stable, cache: true }
       - run: flutter pub get
@@ -247,7 +247,7 @@ jobs:
           New-Item -ItemType Directory -Force out | Out-Null
           Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath out/TrackerRT-windows-x64-portable.zip
           Copy-Item (Get-ChildItem build/windows/x64/runner/Release/*.msix | Select-Object -First 1).FullName out/TrackerRT-windows-x64.msix
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with: { name: windows, path: app/out/*, retention-days: 7 }
 
   docker:
@@ -260,7 +260,7 @@ jobs:
       DOCKER_BUILD_RECORD_UPLOAD: false
       DOCKER_BUILD_SUMMARY: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with: { registry: ghcr.io, username: '${{ github.actor }}', password: '${{ secrets.GITHUB_TOKEN }}' }
@@ -294,14 +294,14 @@ jobs:
     env:
       B: ${{ github.workspace }}/.bundle
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Previous bundle
         run: |
           git clone -q --depth 1 --branch deploy "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" "$B" \
             || mkdir -p "$B"
           rm -rf "$B/.git"
           mkdir -p "$B/server" "$B/web" "$B/app/build"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         if: needs.changes.outputs.server == 'true' || needs.changes.outputs.seed == 'true' || !hashFiles('.bundle/server/dist/index.js')
         with: { node-version: 24, cache: npm, cache-dependency-path: server/package-lock.json }
       - name: Server
@@ -348,13 +348,13 @@ jobs:
           cd server && npm prune --omit=dev
           rm -rf "$B/server/dist" "$B/server/node_modules"
           cp -r dist node_modules package.json "$B/server/"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         if: needs.changes.outputs.web == 'true'
         with: { name: web-dist, path: artifacts }
       - name: Web into the bundle
         if: needs.changes.outputs.web == 'true'
         run: rm -rf "$B/web/dist" && mkdir -p "$B/web/dist" && unzip -q artifacts/trackerrt-web.zip -d "$B/web/dist"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         if: needs.changes.outputs.app == 'true'
         with: { name: flutter-web, path: artifacts }
       - name: Flutter web into the bundle
@@ -379,7 +379,7 @@ jobs:
       - name: Server bundle archive (release only)
         if: startsWith(github.ref, 'refs/tags/v')
         run: tar -czf "$RUNNER_TEMP/trackerrt-server-bundle.tar.gz" -C "$B" --exclude=.git .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: startsWith(github.ref, 'refs/tags/v')
         with: { name: server-bundle, path: '${{ runner.temp }}/trackerrt-server-bundle.tar.gz', retention-days: 7 }
       # The host does not redeploy on its own when `deploy` changes: ask it to (Vibe Host agent API).
@@ -406,18 +406,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
         with: { name: android, path: dist }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with: { name: wear-os, path: dist }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with: { name: windows, path: dist }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with: { name: web-dist, path: dist }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with: { name: flutter-web, path: dist }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with: { name: server-bundle, path: dist }
       - run: cd dist && sha256sum * > SHA256SUMS.txt && ls -la
       - uses: softprops/action-gh-release@v2

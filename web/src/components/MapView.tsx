@@ -72,8 +72,15 @@ interface GlMap {
 export const preloadVectorMap = () => void loadVector();
 let vectorLoader: Promise<(style: string, attribution: string) => L.Layer> | null = null;
 function loadVector() {
-  vectorLoader ??= Promise.all([import('maplibre-gl'), import('@maplibre/maplibre-gl-leaflet'), import('maplibre-gl/dist/maplibre-gl.css')]).then(
-    () => (style: string, attribution: string) =>
+  vectorLoader ??= Promise.all([
+    import('maplibre-gl'),
+    // MapLibre 6 runs its tile work in a separate module worker: bundled by Vite and handed over explicitly
+    import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'),
+    import('@maplibre/maplibre-gl-leaflet'),
+    import('maplibre-gl/dist/maplibre-gl.css'),
+  ]).then(([gl, worker]) => {
+    gl.setWorkerUrl(worker.default);
+    return (style: string, attribution: string) =>
       (L as unknown as { maplibreGL: (o: Record<string, unknown>) => L.Layer }).maplibreGL({
         style,
         attribution,
@@ -81,8 +88,8 @@ function loadVector() {
         // keep labels crisp while the Leaflet map animates
         updateInterval: 16,
         padding: 0.15,
-      }),
-  );
+      });
+  });
   return vectorLoader;
 }
 

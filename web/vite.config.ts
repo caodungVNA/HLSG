@@ -26,6 +26,8 @@ export default defineConfig({
       '/socket.io': { target, ws: true },
     },
   },
+  // MapLibre's worker is an ES module that imports the shared map code
+  worker: { format: 'es' },
   build: {
     target: 'es2020',
     sourcemap: false,
