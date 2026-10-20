@@ -4447,6 +4447,9 @@ button.banner {
     white-space: nowrap;
     min-width: 0;
   }
+  .bottom-tabs .tabs {
+    width: 100%;
+  }
   .bottom-tabs .tab > span {
     max-width: 100%;
     overflow: hidden;
