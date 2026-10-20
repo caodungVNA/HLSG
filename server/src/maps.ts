@@ -1,6 +1,6 @@
 import { config } from './config.js';
 import { REGION } from './region.js';
-import { searchPlaces } from './search.js';
+import { learnedSnapshot, learnPlaces, searchPlacesInfo, setLearnedPlaces, type LearnedPlace } from './search.js';
 
 export interface TileProvider {
   id: string;
@@ -232,7 +232,7 @@ export interface Place {
 }
 
 const geoCache = new Map<string, { at: number; data: Place[] }>();
-const GEO_TTL = 10 * 60_000;
+const GEO_TTL = 60 * 60_000; // places don't move: an hour of cache keeps repeated searches instant
 let lastNominatim = 0;
 
 async function cached(key: string, fn: () => Promise<Place[]>): Promise<Place[]> {
@@ -244,8 +244,8 @@ async function cached(key: string, fn: () => Promise<Place[]>): Promise<Place[]>
   return data;
 }
 
-async function getJson<T>(url: string, headers: Record<string, string> = {}): Promise<T> {
-  const res = await fetch(url, { headers: { 'User-Agent': config.userAgent, ...headers }, signal: AbortSignal.timeout(8000) });
+async function getJson<T>(url: string, headers: Record<string, string> = {}, timeoutMs = 8000): Promise<T> {
+  const res = await fetch(url, { headers: { 'User-Agent': config.userAgent, ...headers }, signal: AbortSignal.timeout(timeoutMs) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return (await res.json()) as T;
 }
@@ -315,32 +315,115 @@ async function nominatimSearch(q: string, lat?: number, lng?: number): Promise<P
   }));
 }
 
+/**
+ * Photon (komoot, OpenStreetMap data): free, no key, tolerant of missing diacritics and abbreviations, knows exact
+ * house numbers and shops the offline index lacks, and already uses the new (2025) ward names.
+ */
+async function photonSearch(q: string, lat?: number, lng?: number): Promise<Place[]> {
+  const b = REGION.bbox;
+  const bias = lat !== undefined && lng !== undefined ? `&lat=${lat}&lon=${lng}` : '';
+  const j = await getJson<{
+    features?: { geometry: { coordinates: [number, number] }; properties: Record<string, string | undefined> }[];
+  }>(`${config.photonUrl}/api?q=${encodeURIComponent(q)}&limit=8&bbox=${b.w},${b.s},${b.e},${b.n}${bias}`, {}, 4000);
+  const out: Place[] = [];
+  for (const f of j.features ?? []) {
+    const p = f.properties;
+    const [lo, la] = f.geometry.coordinates;
+    if (la < b.s || la > b.n || lo < b.w || lo > b.e) continue;
+    const street = [p.housenumber, p.street].filter(Boolean).join(' ');
+    const name = p.name || street;
+    if (!name) continue;
+    // "227 Nguyễn Văn Cừ · Phường Chợ Quán" (the street part is left out when it is the name itself)
+    const ward = p.district || p.locality || p.city;
+    const address = [street !== name ? street : '', ward && ward !== name ? (/^(phường|xã|đặc khu)\s/i.test(ward) ? ward : `Phường ${ward}`) : '']
+      .filter(Boolean)
+      .join(' · ');
+    out.push({ name, address, lat: la, lng: lo, source: p.housenumber ? 'osm-address' : 'osm' });
+  }
+  return out;
+}
+
+/** Online answers, fastest useful first; never waits more than a few seconds in total. */
+async function onlineSearch(q: string, lat?: number, lng?: number): Promise<Place[]> {
+  const chain: (() => Promise<Place[]>)[] = [];
+  if (config.goongApiKey) chain.push(() => goongSearch(q, lat, lng));
+  if (config.mapboxToken) chain.push(() => mapboxSearch(q, lat, lng));
+  if (config.googleMapsKey) chain.push(() => googleSearch(q, lat, lng));
+  if (config.photonUrl) chain.push(() => photonSearch(q, lat, lng));
+  chain.push(() => nominatimSearch(q, lat, lng));
+  for (const fn of chain) {
+    try {
+      const r = await fn();
+      if (r.length) return r;
+    } catch (err) {
+      console.warn('[geocode]', (err as Error).message);
+    }
+  }
+  return [];
+}
+
+const near = (a: Place, b: Place, m: number) => Math.abs(a.lat - b.lat) < m && Math.abs(a.lng - b.lng) < m;
+
 export async function geocode(q: string, lat?: number, lng?: number): Promise<Place[]> {
   const key = `${q.toLowerCase()}|${lat?.toFixed(2)}|${lng?.toFixed(2)}`;
   return cached(key, async () => {
     // 1) Offline index of the city (abbreviations, acronyms, no diacritics needed; instant, no rate limits).
-    const local = searchPlaces(q, lat !== undefined && lng !== undefined ? { lat, lng } : undefined);
-    if (local.length >= 3) return local;
-    // 2) Online providers fill in (house numbers, brand-new places).
-    const chain: (() => Promise<Place[]>)[] = [];
-    if (config.goongApiKey) chain.push(() => goongSearch(q, lat, lng));
-    if (config.mapboxToken) chain.push(() => mapboxSearch(q, lat, lng));
-    if (config.googleMapsKey) chain.push(() => googleSearch(q, lat, lng));
-    chain.push(() => nominatimSearch(q, lat, lng));
-    for (const fn of chain) {
-      try {
-        const r = await fn();
-        if (r.length) {
-          const merged = [...local];
-          for (const p of r) if (!merged.some((m) => Math.abs(m.lat - p.lat) < 0.0008 && Math.abs(m.lng - p.lng) < 0.0008)) merged.push(p);
-          return merged.slice(0, 8);
-        }
-      } catch (err) {
-        console.warn('[geocode]', (err as Error).message);
-      }
+    const info = searchPlacesInfo(q, lat !== undefined && lng !== undefined ? { lat, lng } : undefined);
+    const local = info.places;
+    // Enough results that contain every typed word: answer right away.
+    if (!info.house && (info.solid >= 3 || (info.phrase && info.solid >= 1))) {
+      // Confident offline answer: reply now. With few hits, look online in the background anyway, only to learn
+      // places the offline index lacks (the next search for them is then instant).
+      if (info.solid < 3) void onlineSearch(q, lat, lng).then(learnFromOnline).catch(() => {});
+      return local;
     }
-    return local;
+    // 2) Otherwise (a specific shop / building, an exact house number, a loose match) ask the online geocoder too.
+    let online: Place[] = [];
+    try {
+      online = await Promise.race([onlineSearch(q, lat, lng), new Promise<Place[]>((r) => setTimeout(() => r([]), 6000))]);
+    } catch {
+      /* offline answer only */
+    }
+    if (!online.length) return local;
+    learnFromOnline(online);
+    const solid = local.filter((p) => p.source !== 'osm-house').slice(0, info.solid);
+    const guessedHouses = local.filter((p) => p.source === 'osm-house');
+    const loose = local.slice(guessedHouses.length + info.solid);
+    // exact addresses first, then places that match every word, then the online finds, then guesses and loose matches
+    const exact = online.filter((p) => p.source === 'osm-address');
+    const merged: Place[] = [];
+    // with the exact address known, one guessed spot on the street is enough
+    const guesses = exact.length ? guessedHouses.slice(0, 1) : guessedHouses;
+    for (const p of [...exact, ...solid, ...online, ...guesses, ...loose]) {
+      // the same place from two sources (same name, a few metres apart) is listed once
+      if (merged.some((m) => (near(m, p, 0.0008) && m.name.toLowerCase() === p.name.toLowerCase()) || near(m, p, 0.00008))) continue;
+      merged.push(p);
+    }
+    return merged.slice(0, 8);
   });
+}
+
+// ---------------- places learned from the online geocoder ----------------
+let learnedDirty = false;
+let learnedSave: (() => Promise<void>) | null = null;
+
+function learnFromOnline(list: Place[]) {
+  // shops, buildings and exact addresses alike: next time they are found offline
+  const fresh = list.filter((p) => p.name.trim().length >= 2);
+  if (learnPlaces(fresh.map((p) => ({ name: p.name, address: p.address, lat: p.lat, lng: p.lng })))) learnedDirty = true;
+}
+
+/** Loads the learned places and saves new ones every minute (they survive restarts and redeploys). */
+export function initLearnedPlaces(load: () => Promise<unknown>, save: (list: unknown) => Promise<void>) {
+  void load()
+    .then((v) => Array.isArray(v) && setLearnedPlaces(v as LearnedPlace[]))
+    .catch(() => {});
+  learnedSave = async () => {
+    if (!learnedDirty) return;
+    learnedDirty = false;
+    await save(learnedSnapshot()).catch(() => (learnedDirty = true));
+  };
+  setInterval(() => void learnedSave?.(), 60_000).unref();
 }
 
 export async function reverseGeocode(lat: number, lng: number): Promise<Place | null> {

@@ -18,6 +18,7 @@ export function normalize(s: string): string {
     .replace(/đ/g, 'd')
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
+    .replace(/['’]/g, '') // "4P's" -> "4ps"
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
@@ -58,6 +59,31 @@ const ABBREVIATIONS: Record<string, string> = {
   pn: 'phu nhuan',
   tb: 'tan binh',
   td: 'thu duc',
+  bvdk: 'benh vien da khoa',
+  ttyt: 'trung tam y te',
+  pk: 'phong kham',
+  tt: 'trung tam',
+  cty: 'cong ty',
+  nh: 'ngan hang',
+  ks: 'khach san',
+  cc: 'chung cu',
+  kdt: 'khu do thi',
+  nvh: 'nha van hoa',
+  ttvh: 'trung tam van hoa',
+  sg: 'sai gon',
+  sgn: 'tan son nhat',
+  cmt8: 'cach mang thang 8',
+  ntmk: 'nguyen thi minh khai',
+  dbp: 'dien bien phu',
+  nkkn: 'nam ky khoi nghia',
+  vvk: 'vo van kiet',
+  pvd: 'pham van dong',
+  xvnt: 'xo viet nghe tinh',
+  hbt: 'hai ba trung',
+  ltt: 'ly thuong kiet',
+  ngt: 'nguyen gia tri',
+  kp: 'khu pho',
+  hxh: 'hem xe hoi',
 };
 
 /** Well-known English acronyms / nicknames -> words that appear in the official Vietnamese name. */
@@ -144,8 +170,32 @@ export function cleanAddress(a: string): string {
 /** Rough importance of a place kind, so a university beats a café with a similar name. */
 const KIND_RANK: Record<string, number> = {
   university: 3, college: 2.5, hospital: 3, school: 2, aerodrome: 3, station: 2.5, marketplace: 2, mall: 2, park: 2,
-  stadium: 2, townhall: 2, place_of_worship: 1.5, museum: 2, attraction: 2, bus_station: 2, street: 1.2, custom: 3.5, suburb: 2,
+  stadium: 2, townhall: 2, place_of_worship: 1.5, museum: 2, attraction: 2, bus_station: 2, street: 1.2, custom: 3.5, suburb: 2, learned: 2,
 };
+
+/** Landmarks everyone means when typing their name (beats a smaller namesake nearby). */
+const LANDMARKS = [
+  'nha tho duc ba sai gon',
+  'cho ben thanh',
+  'dinh doc lap',
+  'buu dien trung tam sai gon',
+  'landmark 81',
+  'ben nha rong',
+  'pho di bo nguyen hue',
+  'cho binh tay',
+  'san bay quoc te tan son nhat',
+  'ga sai gon',
+  'thao cam vien sai gon',
+  'bitexco',
+  'nha hat thanh pho',
+  'ben xe mien dong',
+  'ben xe mien tay',
+  'cong vien tao dan',
+  'cong vien 23 thang 9',
+  'chua ngoc hoang',
+  'bao tang chung tich chien tranh',
+];
+const isLandmark = (nn: string) => LANDMARKS.some((l) => nn.startsWith(l));
 
 function initials(words: string[]) {
   return words.length >= 2 ? words.map((w) => w[0]).join('') : '';
@@ -194,6 +244,7 @@ export function loadPlaces() {
   for (const [name, alt, kind, lat, lng, addr] of read(path.join(config.graphSeedDir, 'streets.json.gz'))) add(name, alt ? alt.split('|') : [], kind, lat, lng, addr);
   // Places added or corrected by moderators (campuses missing from OpenStreetMap, new buildings…): ranked first.
   for (const p of customPlaces) add(p.name, p.alt ?? [], 'custom', p.lat, p.lng, p.address ?? '');
+  for (const p of learnedPlaces) add(p.name, [], 'learned', p.lat, p.lng, p.address);
   if (entries.length) console.log(`[search] ${entries.length} places and streets indexed`);
 }
 
@@ -206,6 +257,44 @@ export interface CustomPlace {
   lng: number;
 }
 let customPlaces: CustomPlace[] = [];
+
+/**
+ * Places the offline index did not know, found once through the online geocoder (a shop, a new building, an exact
+ * house number): kept and indexed, so the next search finds them instantly and without the network.
+ */
+export interface LearnedPlace {
+  name: string;
+  address: string;
+  lat: number;
+  lng: number;
+}
+let learnedPlaces: LearnedPlace[] = [];
+const LEARNED_MAX = 20000;
+
+export function setLearnedPlaces(list: LearnedPlace[]) {
+  learnedPlaces = list.slice(-LEARNED_MAX);
+  loaded = false;
+  loadPlaces();
+}
+
+/** Adds new places to the index (skipping ones already known nearby); returns true when something was added. */
+export function learnPlaces(list: LearnedPlace[]): boolean {
+  loadPlaces();
+  let added = false;
+  for (const p of list) {
+    const nn = normalize(p.name);
+    if (nn.length < 2) continue;
+    const ids = byWord.get(nn.split(' ')[0]) ?? [];
+    if (ids.some((i) => normalize(entries[i].name) === nn && haversine(entries[i].lat, entries[i].lng, p.lat, p.lng) < 150)) continue;
+    learnedPlaces.push(p);
+    add(p.name, [], 'learned', p.lat, p.lng, p.address);
+    added = true;
+  }
+  if (learnedPlaces.length > LEARNED_MAX) learnedPlaces = learnedPlaces.slice(-LEARNED_MAX);
+  return added;
+}
+
+export const learnedSnapshot = () => learnedPlaces;
 
 /** Replaces the moderator-added places and rebuilds the index. */
 export function setCustomPlaces(list: CustomPlace[]) {
@@ -236,7 +325,7 @@ function idsFor(term: string[], prefix: boolean, minPrefix = 2): Set<number> {
 }
 
 /** Entries matching the query: every term (last one as a prefix); when nothing matches, most of the terms. */
-function match(terms: string[][], strict = false): { ids: number[]; missed: Map<number, number> } {
+function match(terms: string[][], strict = false): { ids: number[]; missed: Map<number, number>; lenient?: boolean } {
   const sets = terms.map((term, i) => idsFor(term, i === terms.length - 1, terms.length > 1 ? 1 : 2));
   let all = sets[0] ?? new Set<number>();
   for (const set of sets.slice(1)) all = new Set([...all].filter((x) => set.has(x)));
@@ -248,18 +337,23 @@ function match(terms: string[][], strict = false): { ids: number[]; missed: Map<
   const ids = [...count].filter(([, c]) => c >= need).map(([x]) => x);
   // Missing a rare word ("rẫy") costs more than missing a common one ("quận", "5").
   const idf = sets.map((set) => Math.log(1 + entries.length / (1 + set.size)));
-  return { ids, missed: new Map(ids.map((x) => [x, sets.reduce((sum, set, k) => (set.has(x) ? sum : sum + idf[k]), 0)])) };
+  return { ids, lenient: true, missed: new Map(ids.map((x) => [x, sets.reduce((sum, set, k) => (set.has(x) ? sum : sum + idf[k]), 0)])) };
 }
 
 function rank(ids: number[], q: string, near?: { lat: number; lng: number }, missed = new Map<number, number>()) {
   const qn = normalize(q);
+  const phrase = queryTerms(q)
+    .map((t) => t[0])
+    .join(' ');
   return ids
     .map((i) => {
       const e = entries[i];
       const nn = normalize(e.name);
-      let score = e.rank - (missed.get(i) ?? 0) * 0.4;
-      if (nn === qn) score += 4;
-      else if (nn.startsWith(qn)) score += 2;
+      let score = e.rank - (missed.get(i) ?? 0) * 0.4 + (isLandmark(nn) ? 1.5 : 0);
+      if (nn === qn || nn === phrase) score += 4;
+      else if (nn.startsWith(qn) || nn.startsWith(phrase)) score += 2.5;
+      // "cho ben thanh" -> "Chợ Bến Thành" (words side by side), not "Chợ Thanh … Bến Súc" (scattered)
+      else if (` ${nn} `.includes(` ${phrase} `) || ` ${nn} `.includes(` ${qn} `)) score += 2;
       score -= e.words.length * 0.02; // prefer tighter matches
       if (near) score -= Math.log10(1 + haversine(near.lat, near.lng, e.lat, e.lng) / 1000) * 0.8;
       return { i, score };
@@ -347,16 +441,33 @@ function housePlaces(num: string, rest: string, near: { lat: number; lng: number
   return out;
 }
 
+/** "3/2", "đường 30/4": streets named after a date, not house number 3 of street 2. */
+function dateStreet(q: string): string {
+  const m = q.trim().match(/^(?:đường|duong)?\s*(\d{1,2})\s*[/-]\s*(\d{1,2})$/i);
+  return m && Number(m[1]) <= 31 && Number(m[2]) <= 12 ? `${m[1]} tháng ${m[2]}` : q;
+}
+
 export function searchPlaces(q: string, near?: { lat: number; lng: number }, limit = 8): Place[] {
+  return searchPlacesInfo(q, near, limit).places;
+}
+
+/**
+ * Offline search, plus how much to trust it: `solid` = results matching every word of the query (not the lenient
+ * "most words" pass), `house` = the query starts with a house number (only an online geocoder knows the exact spot).
+ */
+export function searchPlacesInfo(q: string, near?: { lat: number; lng: number }, limit = 8): { places: Place[]; solid: number; house: boolean; phrase?: boolean } {
   loadPlaces();
-  if (!entries.length) return [];
-  const house = parseHouseNumber(q);
+  const asDate = dateStreet(q);
+  // "3/2" -> "3 tháng 2": a street name, so no house number is read from it
+  const house = asDate === q ? parseHouseNumber(q) : null;
+  q = asDate;
+  if (!entries.length) return { places: [], solid: 0, house: !!house };
   // An address like "227 Nguyễn Văn Cừ": predicted house-number results on matching streets come first.
   const houses = house ? housePlaces(house.number, house.rest, near, Math.min(5, limit)) : [];
   const terms = queryTerms(q);
   // An official acronym ("HCMUE") names one school: no lenient matching that would add look-alikes.
   const acronym = normalize(q).split(' ').some((t) => ALIASES[t]);
-  const { ids, missed } = terms.length ? match(terms, acronym) : { ids: [], missed: new Map<number, number>() };
+  const { ids, missed, lenient } = terms.length ? match(terms, acronym) : { ids: [], missed: new Map<number, number>(), lenient: false };
   const seen = new Set<string>(houses.map((h) => normalize(h.name)));
   const out: Place[] = [...houses];
   const ranked = rank(ids, q, near, missed);
@@ -371,8 +482,17 @@ export function searchPlaces(q: string, near?: { lat: number; lng: number }, lim
     group.sort((a, b) => isBranch(a) - isBranch(b));
     ranked.splice(0, ranked.length, ...group, ...rest);
   }
+  const phrase = ` ${terms.map((t) => t[0]).join(' ')} `;
+  const together = (i: number) => ` ${normalize(entries[i].name)} `.includes(phrase);
+  const anyTogether = terms.length >= 2 && ranked.some(together);
   const kept: Entry[] = [];
+  let firstKept = -1;
   for (const i of ranked) {
+    if (anyTogether && !together(i)) {
+      const e = entries[i];
+      const far = near ? haversine(near.lat, near.lng, e.lat, e.lng) > 15000 : true;
+      if (far) continue; // "Chợ Bến Thành" asked: not "… Bến Súc … Chợ … Thanh Tuyền" 60 km away
+    }
     if (out.length >= limit) break;
     const e = entries[i];
     if (houses.length && e.kind === 'street') continue; // already listed with the house number
@@ -382,9 +502,12 @@ export function searchPlaces(q: string, near?: { lat: number; lng: number }, lim
     if (seen.has(nn) && e.kind === 'street') continue;
     seen.add(nn);
     kept.push(e);
+    if (firstKept < 0) firstKept = i;
     out.push({ name: e.name, address: addressOf(e), lat: e.lat, lng: e.lng, source: e.kind === 'custom' ? 'trackerrt' : 'osm-local' });
   }
-  return out;
+  const local = out.length - houses.length;
+  // phrase: the best answer has the typed words side by side ("Chợ Bến Thành"): a confident offline answer
+  return { places: out, solid: lenient ? 0 : local, house: !!house, phrase: anyTogether && firstKept >= 0 && together(firstKept) };
 }
 
 /** Test hook: index the given places instead of the bundled files. */

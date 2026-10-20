@@ -1,7 +1,7 @@
 import './setup.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cleanAddress, indexForTests, normalize, parseHouseNumber, searchPlaces } from '../src/search.ts';
+import { cleanAddress, indexForTests, learnPlaces, normalize, parseHouseNumber, searchPlaces, searchPlacesInfo } from '../src/search.ts';
 
 indexForTests([
   { name: 'Trường Đại học Sư phạm Thành phố Hồ Chí Minh', alt: ['Ho Chi Minh City University of Education'], kind: 'university', lat: 10.7616, lng: 106.6827 },
@@ -77,4 +77,25 @@ test('campuses of one school are listed together, main campus first', () => {
   ]);
   const names = searchPlaces('dai hoc kinh te', { lat: 10.7626, lng: 106.6822 }).map((p) => p.name);
   assert.deepEqual(names.slice(0, 3), ['Trường Đại học Kinh tế', 'Trường Đại học Kinh tế - cơ sở B', 'Trường Đại học Kinh tế (cơ sở 2)']);
+});
+
+test('words side by side beat the same words scattered far away; date streets; places learned online', () => {
+  const near = { lat: 10.7626, lng: 106.6822 };
+  indexForTests([
+    { name: 'Chợ Bến Thành', kind: 'marketplace', lat: 10.7725, lng: 106.698 },
+    { name: 'Quán cà phê Bến Súc - Chợ - Thanh Tuyền', kind: 'cafe', lat: 11.25, lng: 106.45 },
+    { name: 'Đường 3 Tháng 2', kind: 'street', lat: 10.765, lng: 106.68 },
+    { name: 'Bệnh viện Đa khoa Sài Gòn', kind: 'hospital', lat: 10.772, lng: 106.697 },
+  ]);
+  const ben = searchPlacesInfo('cho ben thanh', near);
+  assert.deepEqual(ben.places.map((p) => p.name), ['Chợ Bến Thành'], 'the scattered match 60 km away is dropped');
+  assert.equal(ben.phrase, true, 'a side-by-side match is a confident offline answer');
+  assert.equal(searchPlaces('3/2', near)[0]?.name, 'Đường 3 Tháng 2', '"3/2" is the street, not house number 3');
+  assert.equal(searchPlaces('bvdk sai gon', near)[0]?.name, 'Bệnh viện Đa khoa Sài Gòn');
+  assert.equal(searchPlacesInfo('227 Nguyễn Văn Cừ').house, true);
+
+  assert.equal(searchPlaces('pizza 4ps').length, 0);
+  assert.equal(learnPlaces([{ name: "Pizza 4P's Bến Thành", address: '8 Thủ Khoa Huân', lat: 10.7735, lng: 106.6985 }]), true);
+  assert.equal(searchPlaces('pizza 4ps')[0]?.name, "Pizza 4P's Bến Thành", 'found online once, then offline');
+  assert.equal(learnPlaces([{ name: "Pizza 4P's Bến Thành", address: '', lat: 10.7736, lng: 106.6986 }]), false, 'not stored twice');
 });

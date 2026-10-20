@@ -13,6 +13,7 @@ import { backfillPhotos, loadStoredPhoto, PHOTO_NAME } from './moderation/photos
 import { setupRealtime } from './realtime.js';
 import { graphStore } from './routing/store.js';
 import { loadPlaces, setCustomPlaces, type CustomPlace } from './search.js';
+import { initLearnedPlaces } from './maps.js';
 import { syncOfficialFeed } from './official.js';
 import { setCommunityCamera, setCustomCameras, syncCameraFeed, type Camera } from './cameras.js';
 import { bus } from './events.js';
@@ -187,7 +188,14 @@ async function main() {
       store.settings
         .get('customPlaces')
         .then((v) => setCustomPlaces(Array.isArray(v) ? (v as CustomPlace[]) : []))
-        .catch(() => loadPlaces());
+        .catch(() => loadPlaces())
+        // places found online once (shops, buildings, exact addresses) are searchable offline afterwards
+        .finally(() =>
+          initLearnedPlaces(
+            () => store.settings.get('learnedPlaces'),
+            (list) => store.settings.set('learnedPlaces', list),
+          ),
+        );
     }, 500).unref();
     const pre = parseBbox(config.preloadBbox);
     if (pre && process.env.NODE_ENV !== 'test') {
