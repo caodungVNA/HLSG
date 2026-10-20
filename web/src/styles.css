@@ -4438,3 +4438,18 @@ button.banner {
 .form a.link:hover {
   text-decoration: underline;
 }
+
+/* phone bottom tabs: icon over a one-line label ("Đóng góp/Báo cáo" must not break into two lines) */
+@media (max-width: 899px) {
+  .bottom-tabs .tab {
+    align-items: center;
+    text-align: center;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .bottom-tabs .tab > span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
