@@ -1635,7 +1635,30 @@ function PlacesView() {
     }
   };
   /** "lat, lng, kind, maxspeed, name" per line (kind and the rest optional) */
-  const parseBulk = (text: string) =>
+  const parseBulk = (text: string) => (text.trim().startsWith('{') ? parseGeoJson(text) : parseLines(text));
+  /** a GeoJSON FeatureCollection of points (properties: kind / maxspeed / name) */
+  const parseGeoJson = (text: string) => {
+    try {
+      const fc = JSON.parse(text) as { features?: { geometry?: { type?: string; coordinates?: number[] }; properties?: Record<string, unknown> }[] };
+      return (fc.features ?? [])
+        .filter((f) => f.geometry?.type === 'Point' && f.geometry.coordinates?.length === 2)
+        .map((f) => {
+          const p = f.properties ?? {};
+          const kind = String(p.kind ?? p.type ?? '');
+          const max = Number(p.maxspeed);
+          return {
+            lat: f.geometry!.coordinates![1],
+            lng: f.geometry!.coordinates![0],
+            kind: (['speed', 'red_light', 'traffic'].includes(kind) ? kind : 'traffic') as Camera['kind'],
+            maxspeed: Number.isFinite(max) && max > 0 ? Math.round(max) : null,
+            name: typeof p.name === 'string' ? p.name.slice(0, 120) : undefined,
+          };
+        });
+    } catch {
+      return [];
+    }
+  };
+  const parseLines = (text: string) =>
     text
       .split(/\r?\n/)
       .map((l) => l.split(/[,;\t]/).map((x) => x.trim()))

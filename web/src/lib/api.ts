@@ -195,6 +195,15 @@ export interface TransitLine {
   to: string | null;
   segs: [number, number][][];
 }
+/** Posted speed limit shown as a road sign (OSM maxspeed). */
+export interface SpeedSign {
+  lat: number;
+  lng: number;
+  limit: number;
+  road: string | null;
+  way: string;
+}
+
 export interface TransitStop {
   id: string;
   name: string;
@@ -370,6 +379,8 @@ export const api = {
   road: (p: LatLng, radiusM: number) => request<{ road: RoadInfo | null }>(`/api/road?lat=${p.lat}&lng=${p.lng}&r=${Math.round(radiusM)}`),
   cameras: (bbox: string) => request<{ cameras: Camera[] }>(`/api/cameras?bbox=${bbox}`),
   camera: (id: string) => request<{ camera: Camera }>(`/api/cameras/${encodeURIComponent(id)}`),
+  transitStops: (bbox: string) => request<{ stops: TransitStop[] }>(`/api/transit/stops?bbox=${bbox}`),
+  speedSigns: (bbox: string) => request<{ signs: SpeedSign[] }>(`/api/speed-limits?bbox=${bbox}`),
   transit: (modes: TransitMode[]) => request<{ lines: TransitLine[]; stops: TransitStop[] }>(`/api/transit?modes=${modes.join(',')}`),
   reports: (bbox: string, status: 'active' | 'community' = 'active') =>
     request<{ reports: Report[] }>(`/api/reports?bbox=${bbox}&status=${status}`),

@@ -4525,3 +4525,76 @@ button.banner {
 .cam-card__roads small {
   color: var(--muted);
 }
+
+/* Map popups (bus / metro lines, stops, speed signs): theme colours, big readable text. */
+.mpop-wrap .leaflet-popup-content-wrapper,
+.mpop-wrap .leaflet-popup-tip {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+}
+.mpop-wrap .leaflet-popup-content {
+  margin: 10px 14px;
+  min-width: 160px;
+}
+.mpop {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.mpop b {
+  font-size: 15px;
+}
+.mpop .muted {
+  color: var(--muted);
+}
+.mpop__ref {
+  justify-self: start;
+  min-width: 28px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--c);
+  color: #fff;
+  text-align: center;
+}
+.mpop__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.mpop__chip {
+  font-style: normal;
+  font-weight: 700;
+  font-size: 12.5px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: #0284c7;
+  color: #fff;
+}
+/* Speed-limit sign */
+.sign {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #dc2626;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.sign b {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #111827;
+  line-height: 1;
+}
+.sign--lg {
+  width: 40px;
+  height: 40px;
+  border-width: 4px;
+}
+.sign--lg b {
+  font-size: 15px;
+}

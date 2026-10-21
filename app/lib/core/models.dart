@@ -140,6 +140,8 @@ class CameraStatus {
 class TransitLine {
   TransitLine.fromJson(Map<String, dynamic> j)
       : mode = j['mode'] as String? ?? 'bus',
+        from = j['from'] as String?,
+        to = j['to'] as String?,
         ref = j['ref'] as String? ?? '',
         name = j['name'] as String? ?? '',
         colour = _hex(j['colour'] as String?),
@@ -147,6 +149,8 @@ class TransitLine {
             .map((s) => (s as List).map((p) => LatLng(((p as List)[0] as num).toDouble(), (p[1] as num).toDouble())).toList(growable: false))
             .toList(growable: false);
   final String mode;
+  final String? from;
+  final String? to;
   final String ref;
   final String name;
   final Color? colour;
@@ -158,11 +162,24 @@ class TransitLine {
   }
 }
 
+/// Posted speed limit shown as a road sign (OSM maxspeed).
+class SpeedSign {
+  SpeedSign.fromJson(Map<String, dynamic> j)
+      : point = LatLng(_d(j['lat']), _d(j['lng'])),
+        limit = (j['limit'] as num?)?.toInt() ?? 0,
+        road = j['road'] as String?;
+  final LatLng point;
+  final int limit;
+  final String? road;
+}
+
 class TransitStop {
   TransitStop.fromJson(Map<String, dynamic> j)
-      : name = j['name'] as String? ?? '',
+      : mode = j['mode'] as String? ?? 'bus',
+        name = j['name'] as String? ?? '',
         point = LatLng(_d(j['lat']), _d(j['lng'])),
         lines = ((j['lines'] as List?) ?? const []).map((x) => '$x').toList(growable: false);
+  final String mode;
   final String name;
   final LatLng point;
   final List<String> lines;

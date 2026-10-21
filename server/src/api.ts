@@ -23,7 +23,8 @@ import { bboxForTrip, lookupRoute, planRoutes, RouteError } from './routing/rout
 import { cameraById, camerasAlong, publicCamera, camerasIn, setCameraSnapshots, setCustomCameras, snapshotUrlOf, type Camera } from './cameras.js';
 import { assertPublicUrl, cameraFrame } from './camera-live.js';
 import { analyzeCamera, cameraAiEnabled, cameraAiStats } from './camera-ai.js';
-import { transitIn, type TransitMode } from './transit.js';
+import { transitIn, transitStopsIn, type TransitMode } from './transit.js';
+import { speedSignsIn } from './speed-limits.js';
 import { predictedArterials } from './routing/arterials.js';
 import { segPoints, snap } from './routing/graph.js';
 import { graphStore } from './routing/store.js';
@@ -388,6 +389,34 @@ export function apiRouter() {
         .filter((m): m is TransitMode => (all as string[]).includes(m));
       res.set('Cache-Control', 'public, max-age=3600');
       res.json(transitIn(bbox, modes.length ? modes : ['metro', 'rail']));
+    }),
+  );
+
+  /** Bus stops and stations in a small box (street zoom), with the lines calling there. */
+  r.get(
+    '/transit/stops',
+    limiter(60_000, 120),
+    wrap(async (req, res) => {
+      const bbox = parseBbox(req.query.bbox);
+      if (!bbox || bbox.n - bbox.s > 0.08 || bbox.e - bbox.w > 0.08) return res.status(400).json({ error: 'bbox=w,s,e,n (street zoom) required' });
+      res.set('Cache-Control', 'public, max-age=3600');
+      res.json({ stops: transitStopsIn(bbox) });
+    }),
+  );
+
+  /** Posted speed limits (OSM maxspeed) as map signs, for a small box (street zoom). */
+  r.get(
+    '/speed-limits',
+    limiter(60_000, 120),
+    wrap(async (req, res) => {
+      const bbox = parseBbox(req.query.bbox);
+      if (!bbox || bbox.n - bbox.s > 0.08 || bbox.e - bbox.w > 0.08) return res.status(400).json({ error: 'bbox=w,s,e,n (street zoom) required' });
+      // only the road tiles already loaded or quick to load: a sign layer must never keep the map waiting
+      const g = await Promise.race([graphStore.ensure(bbox).catch(() => graphStore.graph), new Promise<null>((r2) => setTimeout(() => r2(null), 3000))]);
+      const graph = g ?? graphStore.graph;
+      const signs = graph ? speedSignsIn(graph, bbox) : [];
+      res.set('Cache-Control', signs.length ? 'public, max-age=1800' : 'no-store');
+      res.json({ signs });
     }),
   );
 

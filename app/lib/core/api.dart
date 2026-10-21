@@ -123,6 +123,18 @@ class Api {
   /// Latest still frame of a live camera; the 30 s bucket in the URL lets every viewer share one cached frame.
   String cameraFrameUrl(String id) => '$base/api/cameras/${Uri.encodeComponent(id)}/snapshot?t=${DateTime.now().millisecondsSinceEpoch ~/ 30000}';
 
+  /// Bus stops in a small box (street zoom).
+  Future<List<TransitStop>> transitStops(String bbox) async {
+    final res = await get('/api/transit/stops?bbox=$bbox') as Map;
+    return ((res['stops'] as List?) ?? const []).map((x) => TransitStop.fromJson(Map<String, dynamic>.from(x as Map))).toList(growable: false);
+  }
+
+  /// Speed-limit signs in a small box (street zoom).
+  Future<List<SpeedSign>> speedSigns(String bbox) async {
+    final res = await get('/api/speed-limits?bbox=$bbox') as Map;
+    return ((res['signs'] as List?) ?? const []).map((x) => SpeedSign.fromJson(Map<String, dynamic>.from(x as Map))).toList(growable: false);
+  }
+
   /// Metro / rail / bus lines of the city (and metro stations).
   Future<({List<TransitLine> lines, List<TransitStop> stops})> transit(List<String> modes) async {
     final res = await get('/api/transit?modes=${modes.join(',')}') as Map;

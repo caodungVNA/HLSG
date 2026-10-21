@@ -171,6 +171,76 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     _loadReports();
     _predictedDebounce?.cancel();
     _predictedDebounce = Timer(const Duration(milliseconds: 600), _loadPredicted);
+    _streetDebounce?.cancel();
+    _streetDebounce = Timer(const Duration(milliseconds: 400), _loadStreetLayers);
+  }
+
+  // Street zoom: bus stops (when buses are on) and speed-limit signs of the area in view.
+  Timer? _streetDebounce;
+  List<TransitStop> _busStops = const [];
+  List<SpeedSign> _signs = const [];
+  Future<void> _loadStreetLayers() async {
+    final b = _bbox;
+    final st = _services.settings;
+    final street = b != null && _map.camera.zoom >= 15 && _mode != MapMode.navigate;
+    if (!street || !st.showBus) {
+      if (_busStops.isNotEmpty) setState(() => _busStops = const []);
+    } else {
+      _services.api.transitStops(b).then((r) {
+        if (mounted && b == _bbox) setState(() => _busStops = r);
+      }).catchError((_) {});
+    }
+    if (!street || !st.showSigns) {
+      if (_signs.isNotEmpty) setState(() => _signs = const []);
+    } else {
+      _services.api.speedSigns(b).then((r) {
+        if (mounted && b == _bbox) setState(() => _signs = r);
+      }).catchError((_) {});
+    }
+  }
+
+  Future<void> _infoSheet(String title, List<Widget> children) => showGlassSheet<void>(
+        context,
+        title: title,
+        builder: (_) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: children),
+      );
+
+  void _openLine(TransitLine l) {
+    final s = _services.settings.s;
+    _infoSheet('${s.t('transitLine')} ${l.ref.isNotEmpty ? l.ref : ''}'.trim(), [
+      Text(l.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+      if (l.from != null || l.to != null)
+        Padding(padding: const EdgeInsets.only(top: 6), child: Text('${l.from ?? '?'} → ${l.to ?? '?'}', style: const TextStyle(fontSize: 15))),
+    ]);
+  }
+
+  void _openStop(TransitStop st) {
+    final s = _services.settings.s;
+    _infoSheet(st.name.isNotEmpty ? st.name : '—', [
+      Text(st.mode == 'bus' ? s.t('transitStop') : s.t('transitStation'), style: TextStyle(color: Theme.of(context).hintColor)),
+      const SizedBox(height: 8),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final l in st.lines)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(color: st.mode == 'bus' ? const Color(0xFF0284C7) : const Color(0xFFE11D48), borderRadius: BorderRadius.circular(6)),
+            child: Text(l, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+          ),
+      ]),
+    ]);
+  }
+
+  void _openSign(SpeedSign sg) {
+    final s = _services.settings.s;
+    _infoSheet(s.t('signLimit').replaceAll('{n}', '${sg.limit}'), [
+      Row(children: [
+        SpeedSignBadge(limit: sg.limit, size: 48),
+        const SizedBox(width: 12),
+        Expanded(child: Text(sg.road ?? '', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+      ]),
+      const SizedBox(height: 8),
+      Text(s.t('signSource'), style: TextStyle(color: Theme.of(context).hintColor)),
+    ]);
   }
 
   /// Usual-for-this-hour colours (live colours come over the socket every few seconds).
@@ -501,6 +571,11 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             onCameraTap: _mode == MapMode.navigate ? null : _openCamera,
             transitLines: _mode == MapMode.navigate ? const [] : _transitLines,
             transitStops: _mode == MapMode.navigate ? const [] : _transitStops,
+            busStops: _mode == MapMode.navigate ? const [] : _busStops,
+            speedSigns: _mode == MapMode.navigate ? const [] : _signs,
+            onLineTap: _mode == MapMode.navigate ? null : _openLine,
+            onStopTap: _mode == MapMode.navigate ? null : _openStop,
+            onSignTap: _mode == MapMode.navigate ? null : _openSign,
             overlays: [
               for (final o in cfg?.trafficLayers ?? const <TrafficOverlayInfo>[])
                 if (services.settings.trafficOverlayOn(o.id)) o,
@@ -1084,6 +1159,19 @@ class LiveMapScreenState extends State<LiveMapScreen> {
               onChanged: (v) {
                 services.settings.showBus = v;
                 _loadTransit();
+                _loadStreetLayers();
+                setLocal(() {});
+                setState(() {});
+              },
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: services.settings.showSigns,
+              title: Text('⛔ ${s.t('signsLayer')}'),
+              subtitle: Text(s.t('signsLayerHint')),
+              onChanged: (v) {
+                services.settings.showSigns = v;
+                _loadStreetLayers();
                 setLocal(() {});
                 setState(() {});
               },

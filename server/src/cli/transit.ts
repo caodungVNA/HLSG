@@ -93,7 +93,8 @@ async function main() {
     const stops: number[] = [];
     for (const m of it.members ?? []) {
       if (m.type === 'way' && !/platform/.test(m.role)) ways.push(m.id);
-      else if (m.type === 'node' && /stop|station/.test(m.role || 'stop')) stops.push(m.id);
+      // bus stops are usually mapped as the "platform" node (highway=bus_stop with the name)
+      else if (m.type === 'node' && /stop|station|platform/.test(m.role || 'stop')) stops.push(m.id);
     }
     if (!ways.length) return;
     rels.push({ id: it.id, tags: it.tags, ways, stops });
@@ -162,23 +163,33 @@ async function main() {
     }
     if (!g.line.segs.length) continue;
     lines.push(g.line);
-    // stations of metro / rail lines (bus stops would be thousands of points)
-    if (g.line.mode !== 'bus') {
-      for (const s of g.stops) {
-        const c = coord.get(s);
-        if (!c) continue;
-        const st = stops.get(s) ?? { id: String(s), name: stopName.get(s) ?? '', lat: c[0], lng: c[1], mode: g.line.mode, lines: [] };
-        if (!st.lines.includes(g.line.ref || g.line.name)) st.lines.push(g.line.ref || g.line.name);
-        stops.set(s, st);
-      }
+    // stations / stops with the lines calling there (bus stops are served by box only, see transitStopsIn)
+    for (const s of g.stops) {
+      const c = coord.get(s);
+      if (!c) continue;
+      const st = stops.get(s) ?? { id: String(s), name: stopName.get(s) ?? '', lat: c[0], lng: c[1], mode: g.line.mode, lines: [] };
+      if (st.mode === 'bus' && g.line.mode !== 'bus') st.mode = g.line.mode; // a metro station also served by buses
+      if (!st.lines.includes(g.line.ref || g.line.name)) st.lines.push(g.line.ref || g.line.name);
+      stops.set(s, st);
     }
   }
-  // stations with the same name a few metres apart (one per direction / platform) -> one
+  // stations with the same name a few metres apart (one per direction / platform) -> one; bus stops: same name within ~60 m
   const merged: TransitStop[] = [];
+  const cell = new Map<string, TransitStop[]>();
+  const ck = (la: number, lo: number) => `${Math.floor(la / 0.002)}:${Math.floor(lo / 0.002)}`;
   for (const s of stops.values()) {
-    const same = merged.find((m) => m.name && m.name === s.name && Math.abs(m.lat - s.lat) < 0.002 && Math.abs(m.lng - s.lng) < 0.002);
+    const tol = s.mode === 'bus' ? 0.0006 : 0.002;
+    const [cy, cx] = ck(s.lat, s.lng).split(':').map(Number);
+    let same: TransitStop | undefined;
+    for (let dy = -1; dy <= 1 && !same; dy++)
+      for (let dx = -1; dx <= 1 && !same; dx++)
+        same = cell.get(`${cy + dy}:${cx + dx}`)?.find((m) => m.name && m.name === s.name && (m.mode === 'bus') === (s.mode === 'bus') && Math.abs(m.lat - s.lat) < tol && Math.abs(m.lng - s.lng) < tol);
     if (same) s.lines.forEach((l) => same.lines.includes(l) || same.lines.push(l));
-    else merged.push(s);
+    else {
+      merged.push(s);
+      const k = ck(s.lat, s.lng);
+      cell.set(k, [...(cell.get(k) ?? []), s]);
+    }
   }
   const data: TransitData = { builtAt: Date.now(), bbox: REGION.bbox, lines, stops: merged };
   fs.mkdirSync(outDir, { recursive: true });

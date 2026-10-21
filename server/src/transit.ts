@@ -66,8 +66,21 @@ export function transitIn(bbox: { s: number; w: number; n: number; e: number } |
   const hit = (b: { s: number; w: number; n: number; e: number }) => !bbox || !(b.n < bbox.s || b.s > bbox.n || b.e < bbox.w || b.w > bbox.e);
   return {
     lines: d.lines.filter((l) => modes.includes(l.mode) && hit(d.box.get(l.id)!)),
-    stops: d.stops.filter((s) => modes.includes(s.mode) && (!bbox || (s.lat >= bbox.s && s.lat <= bbox.n && s.lng >= bbox.w && s.lng <= bbox.e))),
+    // bus stops (thousands) only for a box: see transitStopsIn
+    stops: d.stops.filter((s) => s.mode !== 'bus' && modes.includes(s.mode) && (!bbox || (s.lat >= bbox.s && s.lat <= bbox.n && s.lng >= bbox.w && s.lng <= bbox.e))),
   };
+}
+
+/** Bus stops (and stations) in a box, at most [max]. */
+export function transitStopsIn(bbox: { s: number; w: number; n: number; e: number }, max = 600) {
+  return load()
+    .stops.filter((s) => s.lat >= bbox.s && s.lat <= bbox.n && s.lng >= bbox.w && s.lng <= bbox.e)
+    .slice(0, max);
+}
+
+/** One line by id (the popup of a tapped bus route). */
+export function transitLine(id: string) {
+  return load().lines.find((l) => l.id === id) ?? null;
 }
 
 export function transitLoaded() {

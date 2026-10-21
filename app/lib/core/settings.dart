@@ -116,6 +116,12 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool get showSigns => _prefs.getBool('signs') ?? true;
+  set showSigns(bool v) {
+    _prefs.setBool('signs', v);
+    notifyListeners();
+  }
+
   bool get showBus => _prefs.getBool('bus') ?? false;
   set showBus(bool v) {
     _prefs.setBool('bus', v);

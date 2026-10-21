@@ -24,6 +24,11 @@ class TrtMap extends StatelessWidget {
     this.transitLines = const [],
     this.transitStops = const [],
     this.onCameraTap,
+    this.busStops = const [],
+    this.speedSigns = const [],
+    this.onLineTap,
+    this.onStopTap,
+    this.onSignTap,
     this.highlight = const [],
     this.overlays = const [],
     this.routes = const [],
@@ -65,6 +70,13 @@ class TrtMap extends StatelessWidget {
   final List<TransitStop> transitStops;
   final void Function(Camera)? onCameraTap;
 
+  /// Street zoom: bus stops and speed-limit signs in view; taps open their info.
+  final List<TransitStop> busStops;
+  final List<SpeedSign> speedSigns;
+  final void Function(TransitLine)? onLineTap;
+  final void Function(TransitStop)? onStopTap;
+  final void Function(SpeedSign)? onSignTap;
+
   /// Usual traffic for this hour where nothing is measured live: thinner and lighter than live colours.
   final ValueListenable<List<FlowSegment>>? predicted;
 
@@ -92,6 +104,37 @@ class TrtMap extends StatelessWidget {
   static String bboxOf(MapCamera c) {
     final b = c.visibleBounds;
     return [b.west, b.south, b.east, b.north].map((v) => v.toStringAsFixed(5)).join(',');
+  }
+
+  /// Bus lines thin, metro thick with a white casing; a tap picks the line under the finger.
+  Widget _transitLayer() {
+    final hit = ValueNotifier<LayerHitResult<TransitLine>?>(null);
+    return GestureDetector(
+      onTap: () {
+        final r = hit.value;
+        if (r != null && r.hitValues.isNotEmpty) onLineTap?.call(r.hitValues.first);
+      },
+      child: PolylineLayer<TransitLine>(
+        hitNotifier: hit,
+        minimumHitbox: 12,
+        polylines: [
+          for (final l in transitLines)
+            if (l.mode == 'bus')
+              for (final seg in l.segs) Polyline(points: seg, strokeWidth: 2.5, color: const Color(0x730284C7), hitValue: l),
+          for (final l in transitLines)
+            if (l.mode != 'bus')
+              for (final seg in l.segs)
+                Polyline(
+                  points: seg,
+                  strokeWidth: 5,
+                  color: l.colour ?? (l.mode == 'rail' ? const Color(0xFF64748B) : const Color(0xFFE11D48)),
+                  borderStrokeWidth: 2,
+                  borderColor: Colors.white,
+                  hitValue: l,
+                ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -185,36 +228,35 @@ class TrtMap extends StatelessWidget {
                 ),
             ],
           ),
-        if (transitLines.isNotEmpty)
-          PolylineLayer(
-            polylines: [
-              for (final l in transitLines)
-                if (l.mode == 'bus')
-                  for (final seg in l.segs) Polyline(points: seg, strokeWidth: 2.5, color: const Color(0x730284C7)),
-              for (final l in transitLines)
-                if (l.mode != 'bus')
-                  for (final seg in l.segs)
-                    Polyline(
-                      points: seg,
-                      strokeWidth: 5,
-                      color: l.colour ?? (l.mode == 'rail' ? const Color(0xFF64748B) : const Color(0xFFE11D48)),
-                      borderStrokeWidth: 2,
-                      borderColor: Colors.white,
-                    ),
-            ],
-          ),
-        if (transitStops.isNotEmpty)
+        if (transitLines.isNotEmpty) _transitLayer(),
+        if (transitStops.isNotEmpty || busStops.isNotEmpty)
           MarkerLayer(markers: [
             for (final st in transitStops)
               Marker(
                 point: st.point,
                 width: 14,
                 height: 14,
-                child: Tooltip(
-                  message: st.name,
-                  triggerMode: TooltipTriggerMode.tap,
+                child: GestureDetector(
+                  onTap: onStopTap == null ? null : () => onStopTap!(st),
                   child: Container(
                     decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: const Color(0xFFE11D48), width: 3)),
+                  ),
+                ),
+              ),
+            for (final st in busStops)
+              Marker(
+                point: st.point,
+                width: 22,
+                height: 22,
+                child: GestureDetector(
+                  onTap: onStopTap == null ? null : () => onStopTap!(st),
+                  // 22 px touch target around an 11 px dot
+                  child: Center(
+                    child: Container(
+                      width: 11,
+                      height: 11,
+                      decoration: BoxDecoration(color: const Color(0xFF0284C7), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+                    ),
                   ),
                 ),
               ),
@@ -285,6 +327,19 @@ class TrtMap extends StatelessWidget {
           PolylineLayer(polylines: [
             Polyline(points: highlight, strokeWidth: 13, color: const Color(0x8C0B1220)),
             Polyline(points: highlight, strokeWidth: 7, color: const Color(0xFF38BDF8)),
+          ]),
+        if (speedSigns.isNotEmpty)
+          MarkerLayer(markers: [
+            for (final sg in speedSigns)
+              Marker(
+                point: sg.point,
+                width: 26,
+                height: 26,
+                child: GestureDetector(
+                  onTap: onSignTap == null ? null : () => onSignTap!(sg),
+                  child: SpeedSignBadge(limit: sg.limit, size: 24),
+                ),
+              ),
           ]),
         if (cameras.isNotEmpty)
           MarkerLayer(markers: [
@@ -505,4 +560,25 @@ class _UserDot extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Round speed-limit sign: white disc, red ring, the number.
+class SpeedSignBadge extends StatelessWidget {
+  const SpeedSignBadge({super.key, required this.limit, this.size = 24});
+  final int limit;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          border: Border.all(color: const Color(0xFFDC2626), width: size / 8),
+          boxShadow: const [BoxShadow(color: Color(0x59000000), blurRadius: 4, offset: Offset(0, 1))],
+        ),
+        child: Text('$limit', style: TextStyle(fontSize: size * 0.42, fontWeight: FontWeight.w800, color: const Color(0xFF111827), height: 1)),
+      );
 }

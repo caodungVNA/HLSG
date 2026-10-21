@@ -2,7 +2,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { forwardRef, memo, useEffect, useImperativeHandle, useRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { Camera, TransitLine, TransitStop, FlowSegment, LatLng, PlannedRoute, Report, ReportType, TileProvider, TrafficOverlay } from '../lib/api';
+import type { Camera, SpeedSign, TransitLine, TransitStop, FlowSegment, LatLng, PlannedRoute, Report, ReportType, TileProvider, TrafficOverlay } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useI18n } from '../lib/i18n';
 import { ReportGlyph, TYPE_COLOR } from './Icons';
@@ -38,6 +38,12 @@ interface Props {
   cameras?: Camera[];
   /** metro / bus lines and metro stations to draw */
   transit?: { lines: TransitLine[]; stops: TransitStop[] } | null;
+  /** bus stops in view (street zoom) */
+  busStops?: TransitStop[];
+  /** speed-limit signs in view (street zoom) */
+  speedSigns?: SpeedSign[];
+  /** texts for the popups (the map has no i18n of its own) */
+  labels?: { line: string; stop: string; limit: string; source: string; from: string; to: string };
   /** main roads usually busy at this hour (drawn lighter and dashed: a prediction, not a measurement) */
   predicted?: FlowSegment[];
   /** third-party live traffic overlays to draw (Google, TomTom) */
@@ -105,6 +111,19 @@ const glyph = (type: ReportType, size = 16) => {
 };
 
 const esc = (v: string) => v.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+
+const signCache = new Map<number, L.DivIcon>();
+/** Speed-limit sign: white disc, red ring, the number. */
+function signIcon(limit: number) {
+  let icon = signCache.get(limit);
+  if (!icon) signCache.set(limit, (icon = L.divIcon({ className: '', html: `<span class="sign"><b>${limit}</b></span>`, iconSize: [24, 24], iconAnchor: [12, 12] })));
+  return icon;
+}
+
+function stopPopup(st: TransitStop, title: string) {
+  const lines = st.lines.slice(0, 24).map((l) => `<i class="mpop__chip">${esc(l)}</i>`).join('');
+  return `<div class="mpop"><small class="muted">${esc(title)}</small><b>${esc(st.name || '—')}</b>${lines ? `<span class="mpop__chips">${lines}</span>` : ''}</div>`;
+}
 
 /** Camera marker: a small round badge; speed cameras show the limit like a road sign. */
 function cameraIcon(c: Camera) {
@@ -182,6 +201,8 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
     endpoints: L.layerGroup(),
     cameras: L.layerGroup(),
     transit: L.layerGroup(),
+    stops: L.layerGroup(),
+    signs: L.layerGroup(),
     predicted: L.layerGroup(),
     highlight: L.layerGroup(),
     draft: L.layerGroup(),
@@ -392,29 +413,78 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
   }, [props.cameras]);
 
   // Public transport: bus routes thin and light (many overlap), metro thick with a white casing, stations as rings.
+  // Click (not hover) opens a popup: hover hit-testing 170 canvas lines on every mouse move was a source of lag.
+  const picked = useRef<L.Polyline | null>(null);
   useEffect(() => {
     const g = layers.current.transit;
     g.clearLayers();
+    picked.current = null;
     const tr = props.transit;
     if (!tr) return;
-    const label = (l: TransitLine) => `<b>${esc(l.ref || l.name)}</b>${l.ref && l.name !== l.ref ? `<br>${esc(l.name)}` : ''}`;
+    const lb = cb.current.labels;
+    const info = (l: TransitLine) =>
+      `<div class="mpop"><b class="mpop__ref" style="--c:${esc(l.colour || (l.mode === 'bus' ? '#0284c7' : '#e11d48'))}">${esc(l.ref || '•')}</b>` +
+      `<b>${esc(l.name)}</b>` +
+      (l.from || l.to ? `<small>${esc(l.from ?? '?')} → ${esc(l.to ?? '?')}</small>` : '') +
+      `<small class="muted">${esc(lb?.line ?? '')}</small></div>`;
+    const select = (line: L.Polyline, l: TransitLine, at: L.LatLng) => {
+      picked.current?.setStyle({ weight: 2.5, opacity: 0.45 });
+      if (l.mode === 'bus') {
+        line.setStyle({ weight: 5, opacity: 0.95 });
+        line.bringToFront();
+        picked.current = line;
+      }
+      L.popup({ autoPanPadding: [24, 24], className: 'mpop-wrap' })
+        .setLatLng(at)
+        .setContent(info(l))
+        .on('remove', () => {
+          if (picked.current !== line) return;
+          line.setStyle({ weight: 2.5, opacity: 0.45 });
+          picked.current = null;
+        })
+        .openOn(map.current!);
+    };
     for (const l of tr.lines.filter((x) => x.mode === 'bus')) {
-      L.polyline(l.segs, { color: '#0284c7', weight: 2.5, opacity: 0.45, smoothFactor: 1.5, pane: 'transit' })
-        .bindTooltip(label(l), { sticky: true })
-        .addTo(g);
+      const line = L.polyline(l.segs, { color: '#0284c7', weight: 2.5, opacity: 0.45, smoothFactor: 1.5, pane: 'transit', bubblingMouseEvents: false });
+      line.on('click', (e) => select(line, l, (e as L.LeafletMouseEvent).latlng)).addTo(g);
     }
     for (const l of tr.lines.filter((x) => x.mode !== 'bus')) {
       L.polyline(l.segs, { color: '#ffffff', weight: 9, opacity: 0.9, interactive: false, pane: 'transit' }).addTo(g);
-      L.polyline(l.segs, { color: l.colour || (l.mode === 'rail' ? '#64748b' : '#e11d48'), weight: 5, opacity: 1, pane: 'transit' })
-        .bindTooltip(label(l), { sticky: true })
-        .addTo(g);
+      const line = L.polyline(l.segs, { color: l.colour || (l.mode === 'rail' ? '#64748b' : '#e11d48'), weight: 5, opacity: 1, pane: 'transit', bubblingMouseEvents: false });
+      line.on('click', (e) => select(line, l, (e as L.LeafletMouseEvent).latlng)).addTo(g);
     }
     for (const st of tr.stops) {
-      L.circleMarker([st.lat, st.lng], { radius: 5, color: '#e11d48', weight: 3, fillColor: '#ffffff', fillOpacity: 1, pane: 'transit' })
-        .bindTooltip(`<b>${esc(st.name)}</b>${st.lines.length ? `<br>${esc(st.lines.join(', '))}` : ''}`)
+      L.circleMarker([st.lat, st.lng], { radius: 5, color: '#e11d48', weight: 3, fillColor: '#ffffff', fillOpacity: 1, pane: 'transit', bubblingMouseEvents: false })
+        .bindPopup(stopPopup(st, lb?.stop ?? ''), { className: 'mpop-wrap' })
         .addTo(g);
     }
   }, [props.transit]);
+
+  // Bus stops in view: small blue discs (canvas, cheap), popup with the routes calling there.
+  useEffect(() => {
+    const g = layers.current.stops;
+    g.clearLayers();
+    for (const st of props.busStops ?? []) {
+      if (st.mode !== 'bus') continue;
+      L.circleMarker([st.lat, st.lng], { radius: 4.5, color: '#ffffff', weight: 2, fillColor: '#0284c7', fillOpacity: 1, pane: 'transit', bubblingMouseEvents: false })
+        .bindPopup(() => stopPopup(st, cb.current.labels?.stop ?? ''), { className: 'mpop-wrap' })
+        .addTo(g);
+    }
+  }, [props.busStops]);
+
+  // Speed-limit signs (street zoom): a red-ringed sign with the number, popup with the road.
+  useEffect(() => {
+    const g = layers.current.signs;
+    g.clearLayers();
+    for (const s of props.speedSigns ?? []) {
+      L.marker([s.lat, s.lng], { icon: signIcon(s.limit), keyboard: false, bubblingMouseEvents: false })
+        .bindPopup(() => {
+          const lb = cb.current.labels;
+          return `<div class="mpop"><span class="sign sign--lg"><b>${s.limit}</b></span><b>${esc((lb?.limit ?? '{n} km/h').replace('{n}', String(s.limit)))}</b>${s.road ? `<span>${esc(s.road)}</span>` : ''}<small class="muted">${esc(lb?.source ?? '')}</small></div>`;
+        }, { className: 'mpop-wrap' })
+        .addTo(g);
+    }
+  }, [props.speedSigns]);
 
     // Live traffic density
   useEffect(() => {

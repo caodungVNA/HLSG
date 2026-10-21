@@ -29,7 +29,7 @@ import { SearchBox } from '../components/SearchBox';
 import { Brand, SiteFooter } from '../components/TopBar';
 import { LanguageSheet, LANGUAGES, SettingsSheet } from '../components/Settings';
 import { Segmented, Sheet, Spinner, useMediaQuery, useToast } from '../components/ui';
-import { api, ApiError, type LatLng, type PlanResult, type Profile, type Report, type TrafficOverlay, type Camera, type RoadInfo, type TransitLine, type TransitStop } from '../lib/api';
+import { api, ApiError, type LatLng, type PlanResult, type Profile, type Report, type TrafficOverlay, type Camera, type RoadInfo, type TransitLine, type TransitStop, type SpeedSign } from '../lib/api';
 import { useApp } from '../lib/app';
 import { fmtAgo, fmtClock, fmtDistance, fmtDuration, haversine } from '../lib/format';
 import { getOnce, useGeolocation, useGeoPermission, type GeoProblem } from '../lib/geo';
@@ -50,6 +50,7 @@ export default function LiveMap() {
   const mapRef = useRef<MapViewHandle>(null);
 
   const [bbox, setBbox] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(0);
   const [mode, setMode] = useState<Mode>('explore');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [follow, setFollow] = useState(false);
@@ -135,6 +136,25 @@ export default function LiveMap() {
     if (showMetro && !transitData.metro) api.transit(['metro', 'rail']).then((r) => setTransitData((d) => ({ ...d, metro: r }))).catch(() => {});
     if (showBus && !transitData.bus) api.transit(['bus']).then((r) => setTransitData((d) => ({ ...d, bus: r }))).catch(() => {});
   }, [showMetro, showBus, transitData.metro, transitData.bus]);
+  const [showSigns, setShowSigns] = useState(() => readFlag('trt.signs', true));
+  // Street zoom only: bus stops (when buses are on) and speed-limit signs of the area in view.
+  const [busStops, setBusStops] = useState<TransitStop[]>([]);
+  const [signs, setSigns] = useState<SpeedSign[]>([]);
+  const street = zoom >= 15 && mode !== 'navigate';
+  useEffect(() => {
+    if (!bbox || !street || !showBus) return setBusStops([]);
+    const tm = setTimeout(() => api.transitStops(bbox).then((r) => setBusStops(r.stops)).catch(() => {}), 350);
+    return () => clearTimeout(tm);
+  }, [bbox, street, showBus]);
+  useEffect(() => {
+    if (!bbox || !street || !showSigns) return setSigns([]);
+    const tm = setTimeout(() => api.speedSigns(bbox).then((r) => setSigns(r.signs)).catch(() => {}), 350);
+    return () => clearTimeout(tm);
+  }, [bbox, street, showSigns]);
+  const mapLabels = useMemo(
+    () => ({ line: t('transitLineHint'), stop: t('transitStop'), limit: t('signLimit'), source: t('signSource'), from: '', to: '' }),
+    [t],
+  );
   const transit = useMemo(() => {
     const parts = [showBus && transitData.bus, showMetro && transitData.metro].filter((x): x is { lines: TransitLine[]; stops: TransitStop[] } => !!x);
     return parts.length ? { lines: parts.flatMap((p) => p.lines), stops: parts.flatMap((p) => p.stops) } : null;
@@ -441,7 +461,10 @@ export default function LiveMap() {
         from={mode === 'directions' ? fromPos : null}
         to={mode !== 'explore' ? to.pos : null}
         focusReportId={focus?.id}
-        onMoveEnd={(b) => setBbox(b)}
+        onMoveEnd={(b, z) => {
+          setBbox(b);
+          setZoom(z);
+        }}
         onUserPan={() => setFollow(false)}
         onReportClick={(r) => setFocus(r)}
         onCameraClick={(c) => {
@@ -449,6 +472,9 @@ export default function LiveMap() {
           setCamOpen(c);
         }}
         transit={mode === 'navigate' ? null : transit}
+        busStops={busStops}
+        speedSigns={signs}
+        labels={mapLabels}
         onRouteClick={(i) => setSelected(i)}
         onMapClick={(p) => {
           setCtxMenu(null);
@@ -625,6 +651,8 @@ export default function LiveMap() {
               onShowMetro={setFlag('trt.metro', setShowMetro)}
               showBus={showBus}
               onShowBus={setFlag('trt.bus', setShowBus)}
+              showSigns={showSigns}
+              onShowSigns={setFlag('trt.signs', setShowSigns)}
             />
           )}
           <button
@@ -990,6 +1018,8 @@ function LayersPopover(props: {
   onShowMetro: (on: boolean) => void;
   showBus: boolean;
   onShowBus: (on: boolean) => void;
+  showSigns: boolean;
+  onShowSigns: (on: boolean) => void;
 }) {
   const { t, lang } = useI18n();
   const { config, provider, setProviderId, theme } = useApp();
@@ -1065,6 +1095,13 @@ function LayersPopover(props: {
         <span>
           <b>🚌 {t('transitBus')}</b>
           <small>{t('transitBusHint')}</small>
+        </span>
+      </label>
+      <label className="switch-row">
+        <input type="checkbox" checked={props.showSigns} onChange={(e) => props.onShowSigns(e.target.checked)} />
+        <span>
+          <b>⛔ {t('signsLayer')}</b>
+          <small>{t('signsLayerHint')}</small>
         </span>
       </label>
     </div>
