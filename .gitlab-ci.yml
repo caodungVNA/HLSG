@@ -1,0 +1,228 @@
+# TrackerRT CI/CD on GitLab
+#
+#   push to main      -> checks (server tests, web build, Flutter analyze/test) -> prebuilt bundle on the `deploy` branch
+#                        -> asks Vibe Host to redeploy (when VIBEHOST_TOKEN / VIBEHOST_PROJECT are set)
+#   tag v*            -> Android APK (universal) + Wear OS APK -> GitLab Release with the two files
+#   schedule / SEED=1 -> rebuilds the road graph, places (OSM + Overture), cameras and metro / bus lines from open data
+#
+# Only parts whose files changed run, to save CI minutes. CI/CD variables (Settings > CI/CD > Variables):
+#   DEPLOY_TOKEN      optional project access token (scope write_repository) to push the `deploy` branch; without it
+#                     the job token pushes (Settings > CI/CD > Job token permissions: allow Git push requests)
+#   VIBEHOST_TOKEN    Vibe Host agent token (masked) and VIBEHOST_PROJECT (site id) – optional automatic redeploy
+#   API_URL           server the apps talk to (default below)
+
+workflow:
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d/
+    - if: $CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+variables:
+  API_URL: https://trackerrt.n1.tinhgon.xyz
+  NODE_IMAGE: node:24-bookworm
+  FLUTTER_IMAGE: ghcr.io/cirruslabs/flutter:stable
+  GIT_DEPTH: "20"
+
+stages: [check, seed, build, deploy, release]
+
+default:
+  interruptible: true
+
+.server_rules: &server_rules
+  - if: $CI_COMMIT_TAG || $SEED == "1" || $CI_PIPELINE_SOURCE == "schedule"
+  - changes: [server/**/*, deploy/**/*, .gitlab-ci.yml]
+
+.web_rules: &web_rules
+  - if: $CI_COMMIT_TAG
+  - changes: [web/**/*, .gitlab-ci.yml]
+
+.app_rules: &app_rules
+  - if: $CI_COMMIT_TAG
+  - changes: [app/**/*, .gitlab-ci.yml]
+
+server:
+  stage: check
+  image: $NODE_IMAGE
+  rules: *server_rules
+  cache: { key: { files: [server/package-lock.json] }, paths: [.npm/] }
+  script:
+    - cd server
+    - npm ci --cache ../.npm --prefer-offline --no-audit --no-fund
+    - npx tsc --noEmit -p .
+    - npm test
+    - npm run build
+    - npm prune --omit=dev
+  artifacts:
+    expire_in: 3 days
+    paths: [server/dist/, server/node_modules/]
+
+web:
+  stage: check
+  image: $NODE_IMAGE
+  rules: *web_rules
+  cache: { key: { files: [web/package-lock.json] }, paths: [.npm/] }
+  script:
+    - cd web
+    - npm ci --cache ../.npm --prefer-offline --no-audit --no-fund
+    - npm audit --omit=dev --audit-level=high
+    - npm run build
+  artifacts:
+    expire_in: 3 days
+    paths: [web/dist/]
+
+flutter:
+  stage: check
+  image: $FLUTTER_IMAGE
+  rules: *app_rules
+  script:
+    - cd app
+    - flutter pub get
+    - flutter analyze
+    - flutter test
+    # the /app/ page of the website (served by the server, not released as a file)
+    - flutter build web --release --base-href /app/ --pwa-strategy=none --dart-define=API_URL=$API_URL
+  artifacts:
+    expire_in: 3 days
+    paths: [app/build/web/]
+
+# Open data for the service area: weekly schedule, a manual run with SEED=1, or when a builder changes.
+seed:
+  stage: seed
+  image: $NODE_IMAGE
+  timeout: 45m
+  rules:
+    - if: $SEED == "1" || $CI_PIPELINE_SOURCE == "schedule"
+    - changes: [server/src/cli/**/*, server/src/routing/osm*.ts, server/scripts/**/*]
+  cache: { key: osm-vietnam, paths: [osm/vietnam.osm.pbf] }
+  script:
+    - apt-get update -qq && apt-get install -y -qq osmium-tool python3-pip >/dev/null
+    - pip3 install -q --break-system-packages overturemaps
+    - mkdir -p osm
+    # a fresh extract each week (Geofabrik updates daily)
+    - find osm -name vietnam.osm.pbf -mtime +6 -delete
+    - '[ -s osm/vietnam.osm.pbf ] || curl -sSfL -o osm/vietnam.osm.pbf https://download.geofabrik.de/asia/vietnam-latest.osm.pbf'
+    - cd server && npm ci --no-audit --no-fund && cd ..
+    - BBOX=$(cd server && npm run -s graph:seed -- --bbox)
+    - osmium extract -b "$BBOX" -s complete_ways --overwrite osm/vietnam.osm.pbf -o osm/hcm.osm.pbf
+    - osmium tags-filter --overwrite osm/hcm.osm.pbf w/highway -o osm/hw.osm.pbf
+    - osmium add-locations-to-ways --overwrite osm/hw.osm.pbf -f opl,add_metadata=false -o osm/hw.opl
+    - (cd server && npm run -s graph:seed -- ../osm/hw.opl graph-seed)
+    - >
+      osmium tags-filter --overwrite osm/hcm.osm.pbf nwr/amenity nwr/tourism nwr/historic
+      nwr/leisure=park,stadium,sports_centre,water_park nwr/shop=mall,supermarket,department_store,marketplace
+      nwr/office=government nwr/public_transport=station nwr/railway=station,halt nwr/aeroway=aerodrome,terminal
+      nwr/building=university,school,hospital,college,church,temple nwr/place=suburb,quarter,neighbourhood,village,town
+      -o osm/poi.osm.pbf
+    - osmium export --overwrite osm/poi.osm.pbf -f geojsonseq -o osm/poi.geojsonseq
+    - (cd server && npm run -s places -- ../osm/poi.geojsonseq graph-seed)
+    - (cd server && npm run -s build:arterials -- graph-seed)
+    - osmium tags-filter --overwrite osm/hcm.osm.pbf n/highway=speed_camera n/man_made=surveillance n/enforcement -o osm/cams.osm.pbf
+    - (cd server && npm run -s build:cameras -- ../osm/cams.osm.pbf graph-seed)
+    - osmium tags-filter --overwrite osm/hcm.osm.pbf r/route=subway,light_rail,monorail,train,bus,trolleybus -o osm/transit.osm.pbf
+    - (cd server && npm run -s build:transit -- ../osm/transit.osm.pbf graph-seed)
+    # Overture Maps places (after places.json.gz: OSM duplicates are skipped)
+    - overturemaps download --bbox=106.35,10.3,107.2,11.2 -f geojsonseq --type=place -o osm/overture.geojsonseq
+    - (cd server && npm run -s build:overture -- ../osm/overture.geojsonseq graph-seed)
+    - ls -la server/graph-seed | tail -n 8
+  artifacts:
+    expire_in: 3 days
+    paths: [server/graph-seed/]
+
+# Prebuilt bundle on the `deploy` branch: parts not rebuilt in this pipeline are kept from the previous bundle.
+bundle:
+  stage: deploy
+  image: $NODE_IMAGE
+  resource_group: deploy-branch
+  interruptible: false
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $SEED == "1" || $CI_PIPELINE_SOURCE == "schedule"
+      changes: [server/**/*, web/**/*, app/**/*, deploy/**/*, .gitlab-ci.yml]
+    - if: $SEED == "1" || $CI_PIPELINE_SOURCE == "schedule"
+  needs:
+    - { job: server, optional: true }
+    - { job: web, optional: true }
+    - { job: flutter, optional: true }
+    - { job: seed, optional: true }
+  variables:
+    B: $CI_PROJECT_DIR/.bundle
+  script:
+    # DEPLOY_TOKEN when set, else the job token (Settings > CI/CD > Job token permissions > allow Git push)
+    - 'if [ -n "$DEPLOY_TOKEN" ]; then REMOTE="https://oauth2:${DEPLOY_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"; else REMOTE="https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"; fi'
+    - git clone -q --depth 1 --branch deploy "$REMOTE" "$B" || mkdir -p "$B"
+    - rm -rf "$B/.git" && mkdir -p "$B/server" "$B/web" "$B/app/build"
+    - '[ -d server/dist ] && { rm -rf "$B/server/dist" "$B/server/node_modules"; cp -r server/dist server/node_modules server/package.json "$B/server/"; }'
+    - '[ -d server/graph-seed ] && [ -s server/graph-seed/places.json.gz ] && { rm -rf "$B/server/graph-seed"; cp -r server/graph-seed "$B/server/graph-seed"; }'
+    - '[ -d web/dist ] && { rm -rf "$B/web/dist"; cp -r web/dist "$B/web/dist"; }'
+    - '[ -d app/build/web ] && { rm -rf "$B/app/build/web"; cp -r app/build/web "$B/app/build/web"; }'
+    - cp deploy/bundle/Dockerfile deploy/bundle/package.json deploy/bundle/README.md deploy/bundle/.dockerignore "$B/"
+    - for f in server/dist/index.js server/node_modules server/graph-seed/places.json.gz web/dist/index.html app/build/web/index.html; do [ -e "$B/$f" ] || { echo "bundle is missing $f - run a pipeline with SEED=1"; exit 1; }; done
+    - echo "$CI_COMMIT_SHA" > "$B/BUILD_COMMIT"
+    - du -sh "$B"
+    - cd "$B" && git init -q -b deploy && git config user.name "GitLab CI" && git config user.email "ci@noreply.gitlab.com"
+    - git add -A -f && git commit -q -m "Prebuilt bundle for ${CI_COMMIT_SHORT_SHA}" && git push -q -f "$REMOTE" deploy
+    # the host does not redeploy on its own: ask it to (Vibe Host agent API), when configured
+    - |
+      if [ -z "$VIBEHOST_TOKEN" ] || [ -z "$VIBEHOST_PROJECT" ]; then echo "Set VIBEHOST_TOKEN and VIBEHOST_PROJECT to redeploy automatically"; exit 0; fi
+      U=https://v2.tinhgon.xyz/api/agent/mcp
+      SID=$(curl -s -D - -o /dev/null -H "Authorization: Bearer $VIBEHOST_TOKEN" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' "$U" -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"gitlab-ci","version":"1"}}}' | grep -i '^mcp-session-id' | awk '{print $2}' | tr -d '\r')
+      curl -s -o /dev/null -H "Authorization: Bearer $VIBEHOST_TOKEN" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -H "Mcp-Session-Id: $SID" "$U" -d '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+      for i in 1 2 3 4 5 6; do
+        R=$(curl -s -H "Authorization: Bearer $VIBEHOST_TOKEN" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -H "Mcp-Session-Id: $SID" "$U" -d "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"redeploy_project\",\"arguments\":{\"projectId\":\"$VIBEHOST_PROJECT\"}}}")
+        echo "$R" | grep -q 'COOLDOWN\|IN_PROGRESS' || break
+        sleep 30
+      done
+      echo "$R" | grep -o 'jobId[^,]*' || echo "$R" | head -c 300
+
+android:
+  stage: build
+  image: $FLUTTER_IMAGE
+  timeout: 40m
+  rules: [{ if: $CI_COMMIT_TAG =~ /^v\d/ }]
+  needs: []
+  script:
+    - cd app
+    - flutter pub get
+    # one APK for every phone (all CPU types)
+    - flutter build apk --release --dart-define=API_URL=$API_URL
+    - mkdir -p ../dist && cp build/app/outputs/flutter-apk/app-release.apk ../dist/TrackerRT-android-universal.apk
+  artifacts:
+    expire_in: 7 days
+    paths: [dist/]
+
+wear:
+  stage: build
+  image: $FLUTTER_IMAGE
+  timeout: 30m
+  rules: [{ if: $CI_COMMIT_TAG =~ /^v\d/ }]
+  needs: []
+  script:
+    - cd wear && chmod +x gradlew
+    # the watch APK, installed with adb
+    - ./gradlew --no-daemon :app:assembleRelease -PapiUrl=$API_URL
+    - mkdir -p ../dist && cp app/build/outputs/apk/release/app-release.apk ../dist/TrackerRT-wearos.apk
+  artifacts:
+    expire_in: 7 days
+    paths: [dist/]
+
+# GitLab Release with the two install files (stored in the project's generic package registry).
+release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  rules: [{ if: $CI_COMMIT_TAG =~ /^v\d/ }]
+  needs: [android, wear]
+  variables:
+    PKG: ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/trackerrt/${CI_COMMIT_TAG}
+  script:
+    - apk add --no-cache curl >/dev/null
+    - cd dist && sha256sum *.apk > SHA256SUMS.txt
+    - |
+      for f in TrackerRT-android-universal.apk TrackerRT-wearos.apk SHA256SUMS.txt; do
+        curl -sSf --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file "$f" "$PKG/$f" >/dev/null
+      done
+    - cd .. && N=docs/release-notes/${CI_COMMIT_TAG}.md && { [ -f "$N" ] && cat "$N" || echo "TrackerRT ${CI_COMMIT_TAG#v}"; } > notes.md
+    - >
+      release-cli create --name "TrackerRT ${CI_COMMIT_TAG#v}" --tag-name "$CI_COMMIT_TAG" --description notes.md
+      --assets-link "{\"name\":\"TrackerRT-android-universal.apk\",\"url\":\"$PKG/TrackerRT-android-universal.apk\",\"link_type\":\"package\"}"
+      --assets-link "{\"name\":\"TrackerRT-wearos.apk\",\"url\":\"$PKG/TrackerRT-wearos.apk\",\"link_type\":\"package\"}"
+      --assets-link "{\"name\":\"SHA256SUMS.txt\",\"url\":\"$PKG/SHA256SUMS.txt\",\"link_type\":\"other\"}"

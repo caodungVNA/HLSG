@@ -105,6 +105,8 @@ export function cameraKind(t: Record<string, unknown>): CameraKind | null {
   if (t.highway === 'speed_camera' || t.enforcement === 'maxspeed' || t['surveillance:type'] === 'ALPR') return 'speed';
   if (t.enforcement === 'traffic_signals' || t.highway === 'red_light_camera') return 'red_light';
   if (t.man_made === 'surveillance' && (t['surveillance:zone'] === 'traffic' || t.surveillance === 'traffic')) return 'traffic';
+  // street cameras run by the city (surveillance=public) watch the road even when the zone is not tagged
+  if (t.man_made === 'surveillance' && t.surveillance === 'public' && (!t['surveillance:type'] || t['surveillance:type'] === 'camera') && t['surveillance:zone'] !== 'building') return 'traffic';
   if (t.kind === 'speed' || t.kind === 'red_light' || t.kind === 'traffic') return t.kind;
   return null;
 }

@@ -1,14 +1,17 @@
 # TrackerRT
 
-Bản đồ giao thông **thời gian thực** kiểu Waze cho bối cảnh đô thị Việt Nam: đường xá thay đổi liên tục do thi công
+Bản đồ giao thông **thời gian thực** cho bối cảnh đô thị Việt Nam: đường xá thay đổi liên tục do thi công
 metro, nên ứng dụng **cảnh báo các tuyến đang thi công**, **tự tính tuyến khác phù hợp hơn** (A\*), và **tính lượng xe
 đang đi cùng tuyến** để đưa ra phương án khác nhằm **chia tách đám đông**. Cộng đồng đóng góp báo cáo kèm ảnh, **AI duyệt** trước (Google Gemini miễn phí), moderator xác nhận các ca chưa chắc chắn.
 Không cần đăng nhập. Hỗ trợ **Tiếng Việt & English**, nền **sáng/tối**.
 
 Bản đang chạy: **https://trackerrt.n1.tinhgon.xyz** (phiên bản hiện tại: `/api/version`).
 
-*Waze-style live traffic map for Vietnamese cities: metro-construction alerts, A\* routing with crowd balancing,
+*Live traffic map for Ho Chi Minh City: metro-construction alerts, A\* routing with crowd balancing,
 AI-moderated community reports, bilingual (VI/EN), no sign-in.*
+
+Mã nguồn: **https://gitlab.com/cttdung2620/TrackerRT** · Tài liệu: [Wiki](https://gitlab.com/cttdung2620/TrackerRT/-/wikis/home) ·
+Thay đổi: [CHANGELOG.md](CHANGELOG.md) · Nguồn dữ liệu & tài liệu tham khảo: [source.md](source.md)
 
 ## Khu vực phục vụ
 
@@ -24,8 +27,9 @@ nhận báo cáo, tìm kiếm và GPS ngoài ranh giới; bản đồ web/app b�
   Nguồn: GPS ẩn danh của người dùng TrackerRT + **TomTom Traffic** (khi có key) + mô hình giờ cao điểm TP.HCM (nét đứt = dự đoán).
 - **Chỉ đường gần → xa** (nội thành tới Vũng Tàu, ~100 km): tối đa 5 phương án *Nhanh nhất / Ít kẹt xe nhất / Đường lớn,
   dễ đi / Ngắn nhất / Tuyến khác*, mỗi tuyến có thanh màu giao thông; dẫn đường từng bước có giọng nói.
-- **Tìm kiếm** hiểu tiếng Việt không dấu, viết tắt và tên tiếng Anh (vd `HCMUE`, `ĐH SP TP. HCM`, `HCMUS`):
-  ~53 nghìn địa điểm + tên đường lấy từ OpenStreetMap, chạy ngay trên server. Gõ **số nhà** (`227 Nguyễn Văn Cừ`,
+- **Tìm kiếm** hiểu tiếng Việt không dấu, viết tắt và tên tiếng Anh (vd `HCMUE`, `ĐH SP TP. HCM`, `HCMUS`, `hagl`):
+  địa điểm + tên đường từ OpenStreetMap và **Overture Maps** chạy ngay trên server (gợi ý ~0,15 s), cộng các nguồn trực tuyến
+  chạy song song (TomTom Search, Esri, Nominatim, Photon); địa điểm tìm thấy được học lại để lần sau ra ngay. Gõ **số nhà** (`227 Nguyễn Văn Cừ`,
   `12/3A Lê Lợi`, hay chỉ `45`) → gợi ý địa chỉ dự kiến trên từng đoạn đường trùng tên, kèm phường/khu phố để phân biệt;
   gõ thừa/sai một từ (`bv chợ rẫy quận 5`) vẫn ra kết quả.
 - **Địa giới mới (từ 1/7/2025)**: bản đồ mặc định là OpenStreetMap (đã theo phường/xã mới, không còn quận); địa chỉ trong
@@ -37,8 +41,14 @@ nhận báo cáo, tìm kiếm và GPS ngoài ranh giới; bản đồ web/app b�
 - **Thẻ thông tin đường**: bấm lên một con đường → tình trạng hiện tại, khung giờ / thứ thường kẹt nhất, biểu đồ trong ngày và
   theo thứ, trung bình 7 / 30 ngày (học từ GPS ẩn danh; chưa đủ dữ liệu thì theo mô hình giờ cao điểm).
 - **Camera giao thông**: lớp camera (tốc độ / đèn đỏ / giám sát), số camera trên mỗi phương án tuyến, cảnh báo + đọc giọng nói
-  ~300 m trước camera khi dẫn đường (web, app). Nguồn: OpenStreetMap, báo cáo **"Camera phạt nguội"** của cộng đồng (đã duyệt),
-  camera moderator thêm trong `/mod` (thêm từng cái hoặc dán danh sách), và `CAMERAS_FEED_URL` (GeoJSON chính thức) khi có.
+  ~300 m trước camera khi dẫn đường (web, app). Bấm vào camera để xem thông tin; camera có nguồn ảnh công khai hiện **hình mới
+  mỗi 30 giây**, và **AI đọc hình** để biết đường dưới camera cùng các đường nối tới (500 m) có kẹt không.
+  Nguồn: OpenStreetMap, báo cáo **"Camera phạt nguội"** của cộng đồng (đã duyệt), camera moderator thêm trong `/mod`
+  (từng cái, dán danh sách hoặc GeoJSON), và `CAMERAS_FEED_URL` (GeoJSON chính thức) khi có.
+- **Giao thông công cộng**: 2 tuyến metro + 168 tuyến xe buýt, ~4.500 trạm / ga có icon riêng; bấm tuyến hoặc trạm để xem.
+- **Biển báo tốc độ** (mức đường phố): biển tròn viền đỏ theo dữ liệu OpenStreetMap, bấm để xem đường và tốc độ tối đa.
+- **Chốt chặn, đường cấm, công trình đang diễn ra**: tự cập nhật mỗi 30 phút từ TomTom Traffic (kèm ngày dự kiến kết thúc);
+  tìm đường tự tránh, hết hạn thì tự gỡ.
 - **Lớp bản đồ**: bản đồ sáng / tối (OpenStreetMap), **ảnh vệ tinh** Esri World Imagery (Google/Mapbox khi có key),
   lớp giao thông TomTom / Google.
 - **Cảnh báo cộng đồng** (công trình, rào metro, ngập, kẹt, tai nạn, đường chặn…) + **nguồn chính thức** (`OFFICIAL_FEED_URL`).
@@ -54,7 +64,7 @@ nhận báo cáo, tìm kiếm và GPS ngoài ranh giới; bản đồ web/app b�
 |---|---|---|
 | [`server/`](server/) | API + realtime (Socket.IO), định tuyến A\*, phân luồng, giao thông, tìm kiếm, AI duyệt, MongoDB / SQLite | Node.js 24 (Docker) |
 | [`web/`](web/) | Website: bản đồ trực tiếp `/`, trình đóng góp `/editor`, **bảng điều khiển moderator** `/mod` | Mọi trình duyệt |
-| [`app/`](app/) | Ứng dụng Flutter: bản đồ, chỉ đường từng bước, đóng góp, **mod app**, cài đặt | Android, **Web** (`/app/`) |
+| [`app/`](app/) | Ứng dụng Flutter: bản đồ, chỉ đường từng bước, đóng góp, **mod app**, cài đặt | Android |
 | [`wear/`](wear/) | Ứng dụng đồng hồ: **bản đồ giao thông**, **chỉ đường + dẫn đường từng bước** (rung trước chỗ rẽ, tự tính lại khi lệch tuyến), cảnh báo quanh đây, báo cáo 1 chạm, Credits; bố cục tự co giãn cho mặt **tròn / vuông** mọi cỡ | **Wear OS** 3+ |
 
 ## Chạy nhanh (local)
@@ -78,13 +88,14 @@ cd app && flutter pub get && flutter run            # chọn thiết bị: Andro
 
 ## Build & xuất file từng hệ điều hành
 
-Xem [docs/BUILD.md](docs/BUILD.md) – mở bằng **Android Studio** (Android, Wear OS) và lệnh xuất APK/AAB.
-CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)):
+Xem [docs/BUILD.md](docs/BUILD.md) – mở bằng **Android Studio** (Android, Wear OS) và lệnh xuất APK.
+CI/CD trên GitLab ([.gitlab-ci.yml](.gitlab-ci.yml)):
 
-- **Push lên `main`**: kiểm tra server, web, Flutter.
-- **Gắn tag `v*`** (hoặc bấm *Run workflow*): build thêm Android, Wear OS và tạo
-  GitHub Release kèm file cài đặt.
-- Khi GitHub Actions không chạy được, build trên máy theo [docs/BUILD.md](docs/BUILD.md).
+- **Push lên `main`**: kiểm tra server (test), web (typecheck + build), Flutter (analyze + test), rồi đóng gói bản deploy
+  vào nhánh `deploy`.
+- **Gắn tag `v*`**: build APK Android (universal) + APK Wear OS và tạo **GitLab Release** kèm 2 file cài đặt.
+- **Lịch hằng tuần / chạy tay với `SEED=1`**: dựng lại dữ liệu đường, địa điểm, camera, metro/xe buýt từ OpenStreetMap.
+- Khi CI không chạy được, build trên máy theo [docs/BUILD.md](docs/BUILD.md).
 
 ## Bảo mật
 
@@ -93,8 +104,9 @@ thay cho token, CSRF, CSP/HSTS, khoá tài khoản khi dò mật khẩu, mã ho�
 
 ## Chọn file cài đặt theo hệ điều hành
 
-[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md): file nào cho Android (theo CPU), Wear OS, web…
-kèm phiên bản hệ điều hành tối thiểu. Các file nằm trong trang **Releases** của repo.
+[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md): phiên bản hệ điều hành tối thiểu. Mỗi bản phát hành có đúng 2 file trong trang
+[Releases](https://gitlab.com/cttdung2620/TrackerRT/-/releases): `TrackerRT-android-universal.apk` (mọi điện thoại Android)
+và `TrackerRT-wearos.apk` (đồng hồ, cài qua adb). Website dùng trực tiếp tại địa chỉ ở trên, không cần tải.
 
 ## Phát hành lên store
 
@@ -109,7 +121,7 @@ chống báo cáo sai/giả.
 ## Kiểm thử
 
 ```bash
-cd server && npm test          # 64 test: A*, phương án, tuyến xa, giao thông, tìm kiếm, AI (Gemini), quy tắc duyệt, xoá EXIF
+cd server && npm test          # 91 test: A*, phương án, tuyến xa, mạng đường bị cắt, giao thông, tìm kiếm, camera, nguồn chính thức, AI, quy tắc duyệt
 cd app && flutter test         # dẫn đường, lệch tuyến, giọng nói, định dạng VI/EN, ảnh đại diện
 ```
 

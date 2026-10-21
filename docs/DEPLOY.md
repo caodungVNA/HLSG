@@ -98,11 +98,12 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
    - **Tài nguyên**: CPU **0.5 core**, RAM **1 GB** (đo thực tế: rảnh ~0% CPU / ~70 MB; đang chỉ đường ~170 MB, mỗi lộ trình
      ~8 ms). Gói còn trống thì có thể chọn 1 core cho lúc đông người. Tối thiểu chạy được: 0.25 core / 512 MB kèm
      `NODE_OPTIONS=--max-old-space-size=320` và `MAX_LOADED_TILES=30`.
-   - Mỗi lần push lên `main`, CI cập nhật nhánh `deploy`; Vibe Host **tự deploy** khi nhánh `deploy` thay đổi.
-   - GitHub Actions hết phút / bị khoá billing: build trên máy (`server`, `web`, `flutter build web`) rồi commit bản build
-     vào nhánh `deploy` (giữ nguyên `graph-seed/` và `node_modules/`) – Vibe Host vẫn tự deploy như thường.
+   - Mỗi lần push lên `main`, GitLab CI ([.gitlab-ci.yml](../.gitlab-ci.yml)) cập nhật nhánh `deploy` (cần biến
+     `DEPLOY_TOKEN`) rồi gọi Vibe Host deploy lại (khi đặt `VIBEHOST_TOKEN` + `VIBEHOST_PROJECT`).
+   - CI không chạy được: build trên máy (`server`, `web`, `flutter build web`) rồi commit bản build vào nhánh `deploy`
+     (giữ nguyên `graph-seed/` và `node_modules/`), sau đó bấm deploy lại trên Vibe Host.
    - **Không** bấm *Compare & pull request* cho nhánh `deploy`: nhánh này chỉ chứa bản build, không bao giờ merge vào `main`.
-   - Không cần build gì: file `trackerrt-server-bundle.tar.gz` trong GitHub Release cũng chính là bản này.
+   - Nhánh `deploy` trên GitLab luôn là bản build mới nhất, không cần build gì thêm.
 3. **Biến môi trường** của website:
 
    | Biến | Giá trị |
@@ -130,7 +131,7 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
    **Màu giao thông** (xanh / vàng / đỏ) được tính từ GPS ẩn danh của người dùng TrackerRT: đỏ = kẹt (< 8 km/h hoặc
    < 40 % tốc độ thông thoáng), vàng = chậm hơn mức bình thường *của chính đoạn đường đó trong khung giờ này* (máy chủ
    tự học theo từng giờ trong tuần, lưu ở `traffic-baseline.json`), xanh = thông thoáng. Google / TomTom (khi có key)
-   hiển thị thêm giao thông trực tiếp của họ (Waze không có API công khai nên không được dùng).
+   hiển thị thêm giao thông trực tiếp của họ.
 
    Mật khẩu có ký tự đặc biệt phải URL-encode (`@` → `%40`, `:` → `%3A`, `/` → `%2F`).
 4. **Tên miền**: Vibe Host cấp sẵn `https://trackerrt.n1.tinhgon.xyz` (HTTPS). Muốn dùng tên miền riêng thì gắn vào website và bật **SSL/HTTPS** của MatBao (Let's Encrypt). Nếu proxy của MatBao không gửi
@@ -139,7 +140,7 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
    và bật 2FA. (Nếu không đặt `OWNER_*`: lấy **mã thiết lập** trong log.)
 6. Kiểm tra: `https://trackerrt.n1.tinhgon.xyz/api/health` phải trả `"ok":true` (`"store":"mongodb"` nếu có MongoDB, `"sqlite"` nếu không – SQLite nằm trên ổ bền `/srv/trackerrt`).
 
-Các bản app trong GitHub Release đã được build với `API_URL=https://trackerrt.n1.tinhgon.xyz` (biến `API_URL` trong CI).
+Các bản app trong GitLab Release đã được build với `API_URL=https://trackerrt.n1.tinhgon.xyz` (biến `API_URL` trong CI).
 
 ## 2. Không dùng Docker
 

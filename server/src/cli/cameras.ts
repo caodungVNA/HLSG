@@ -1,15 +1,15 @@
 /**
  * Builds graph-seed/cameras.json.gz from OpenStreetMap traffic cameras.
  *
- *   osmium tags-filter vietnam.osm.pbf n/highway=speed_camera n/man_made=surveillance n/enforcement -o cams.osm.pbf
- *   osmium export cams.osm.pbf -f geojsonseq -o cams.geojsonseq
- *   npm run build:cameras -- cams.geojsonseq graph-seed
+ *   npm run build:cameras -- vietnam.osm.pbf graph-seed          (reads the nodes straight from the extract)
  *
- * Also accepts a JSON array of { id, lat, lng, tags } nodes.
+ * Also accepts osmium's geojsonseq export (`osmium export --add-unique-id=type_id … -f geojsonseq`) or a JSON array of
+ * { id, lat, lng, tags } nodes.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { createRequire } from 'node:module';
 import { cameraKind, type Camera } from '../cameras.js';
 import { inRegion } from '../region.js';
 
@@ -18,8 +18,31 @@ if (!input) {
   console.error('usage: build:cameras <cams.geojsonseq | nodes.json> [graph-seed]');
   process.exit(1);
 }
-const text = fs.readFileSync(input, 'utf8');
 const nodes: { id: string; lat: number; lng: number; tags: Record<string, string> }[] = [];
+if (input.endsWith('.pbf')) {
+  const require = createRequire(import.meta.url);
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const parser = require('osm-pbf-parser') as () => NodeJS.ReadWriteStream;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const through = require('through2') as { obj: (fn: (items: { type: string; id: number; lat?: number; lon?: number; tags?: Record<string, string> }[], enc: string, next: () => void) => void) => NodeJS.ReadWriteStream };
+  await new Promise<void>((resolve, reject) =>
+    fs
+      .createReadStream(input)
+      .pipe(parser())
+      .pipe(
+        through.obj((items, _enc, next) => {
+          for (const it of items) {
+            if (it.type !== 'node' || !it.tags || it.lat === undefined || it.lon === undefined) continue;
+            if (cameraKind(it.tags)) nodes.push({ id: `n${it.id}`, lat: it.lat, lng: it.lon, tags: it.tags });
+          }
+          next();
+        }),
+      )
+      .on('finish', () => resolve())
+      .on('error', reject),
+  );
+} else {
+const text = fs.readFileSync(input, 'utf8');
 if (text.trimStart().startsWith('[')) {
   for (const n of JSON.parse(text) as { id: number | string; lat: number; lng: number; tags: Record<string, string> }[]) nodes.push({ ...n, id: String(n.id) });
 } else {
@@ -28,8 +51,9 @@ if (text.trimStart().startsWith('[')) {
     if (!l) continue;
     const f = JSON.parse(l) as { id?: string; geometry?: { type: string; coordinates: number[] }; properties?: Record<string, string> };
     if (f.geometry?.type !== 'Point') continue;
-    nodes.push({ id: String(f.id ?? f.properties?.['@id'] ?? nodes.length), lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], tags: f.properties ?? {} });
+    nodes.push({ id: String(f.id ?? f.properties?.['@id'] ?? `${f.geometry.coordinates[1].toFixed(6)},${f.geometry.coordinates[0].toFixed(6)}`), lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], tags: f.properties ?? {} });
   }
+}
 }
 const num = (v: unknown) => {
   const n = Number.parseFloat(String(v ?? ''));

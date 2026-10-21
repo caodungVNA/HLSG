@@ -326,7 +326,7 @@ export interface PlanOptions {
   profile: RouteProfile;
   alternatives?: number;
   avoidHazards?: boolean;
-  /** Probabilistic recommendation among near-equal routes to spread demand (Waze-style load balancing). */
+  /** Probabilistic recommendation among near-equal routes to spread demand (load balancing). */
   balanceCrowd?: boolean;
   random?: () => number;
   lang?: Lang;

@@ -6,6 +6,6 @@
   "engines": { "node": ">=22.13" },
   "scripts": {
     "build": "echo \"prebuilt by CI - nothing to build\"",
-    "start": "node --max-old-space-size=448 server/dist/index.js"
+    "start": "node --max-old-space-size=1200 server/dist/index.js"
   }
 }

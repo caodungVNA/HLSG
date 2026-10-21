@@ -7,7 +7,7 @@ import type { ReportType } from './types.js';
 
 /**
  * Road closures, road works and lane closures happening now, from the TomTom Traffic Incidents API (same
- * TOMTOM_API_KEY as live speeds; licensed for this use, unlike copying Google / Apple / Waze). Long closures such as
+ * TOMTOM_API_KEY as live speeds; licensed for this use, unlike copying other map apps). Long closures such as
  * metro and airport works ("closed until 2029") come with their end date. Published like the official feed:
  * straight to the map, updated in place, expired when TomTom no longer lists them.
  *

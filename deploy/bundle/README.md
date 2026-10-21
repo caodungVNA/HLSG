@@ -10,6 +10,6 @@ Persistent data lives in `/srv/trackerrt` – declare that path as the persisten
 Road data for the whole service area ships in `server/graph-seed` (built by CI from the Geofabrik OSM extract), so
 routing works immediately without public Overpass servers.
 
-Low-resource defaults (override with environment variables): `NODE_OPTIONS=--max-old-space-size=448`,
+Low-resource defaults (override with environment variables): `NODE_OPTIONS=--max-old-space-size=1200`,
 `MAX_LOADED_TILES=60`.
 Configuration (MongoDB, owner, secrets): see `docs/DEPLOY.md` on the main branch.

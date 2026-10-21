@@ -51,9 +51,8 @@ Deploy server Docker là website và app web (`/app/`) cùng lên. Mỗi lần d
 git tag v1.0.4 && git push --tags
 ```
 
-GitHub Actions build toàn bộ (APK/AAB, Wear OS, web), đẩy Docker image lên GHCR
-và tạo GitHub Release đính kèm file. Push thường lên `main` **không** chạy các bản build nặng này (tiết kiệm phút). Store vẫn cần tải lên thủ công lần đầu (hoặc dùng fastlane cho các lần sau).
+GitLab CI build APK Android (universal) + APK Wear OS và tạo GitLab Release đính kèm 2 file đó
+(website không phát hành dạng file – dùng trực tiếp trên máy chủ). Push thường lên `main` **không** chạy các bản build nặng này (tiết kiệm phút). Store vẫn cần tải lên thủ công lần đầu (hoặc dùng fastlane cho các lần sau).
 
-**Khi GitHub Actions không chạy được** (hết phút / lỗi thanh toán: *"The job was not started because recent account
-payments have failed or your spending limit needs to be increased"*): build trên máy với
-`--dart-define=API_URL=https://trackerrt.n1.tinhgon.xyz` (Android, Wear OS), tạo `SHA256SUMS.txt` rồi tạo Release thủ công trên GitHub.
+**Khi GitLab CI không chạy được** (hết phút CI miễn phí, hoặc tài khoản chưa xác minh để dùng runner chung): build trên máy với
+`--dart-define=API_URL=https://trackerrt.n1.tinhgon.xyz` (Android, Wear OS), tạo `SHA256SUMS.txt` rồi tạo Release bằng `glab release create vX.Y.Z <file…>`.

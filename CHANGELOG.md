@@ -1,0 +1,154 @@
+# Changelog
+
+Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/),
+đánh số phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/). File cài đặt của từng bản nằm ở trang
+[Releases](https://gitlab.com/cttdung2620/TrackerRT/-/releases): APK Android (universal) và APK Wear OS.
+
+## [1.0.16] – 2026-10-21
+
+### Thêm
+- **Tìm kiếm thêm ~137 nghìn địa điểm từ Overture Maps** (dữ liệu mở): cửa hàng, quán, chung cư, văn phòng, phòng khám…
+  mà OpenStreetMap còn thiếu. Ví dụ "Hoàng Anh Gia Lai 3", "Vincom Đồng Khởi", "Highlands Coffee …" giờ ra ngay, không cần mạng.
+  Tin rao vặt / số điện thoại trong tên bị lọc bỏ.
+- **Camera**: nhận thêm camera giám sát công cộng ngoài đường trên OpenStreetMap; mã camera ổn định giữa các lần cập nhật.
+- **CI/CD trên GitLab**: kiểm tra mỗi lần push, đóng gói bản deploy, build APK và tạo Release khi gắn tag.
+- Tài liệu: Wiki trên GitLab, `source.md` (nguồn dữ liệu & tài liệu tham khảo cho báo cáo), file CHANGELOG này.
+
+### Sửa
+- **"Không tìm được tuyến đường"** ở các khu như Thủ Đức: khi một vùng bản đồ tạm tách khỏi phần còn lại, điểm đi / đến
+  được gắn vào mạng đường lớn nhất có ở **cả hai đầu** chuyến đi.
+- Chốt chặn TomTom: gọi bằng ngôn ngữ TomTom hỗ trợ (en-GB), tiêu đề tiếng Việt tự đặt theo loại sự cố.
+
+### Đổi
+- Mã nguồn chuyển sang GitLab (`gitlab.com/cttdung2620/TrackerRT`).
+- Release chỉ còn APK Android + APK Wear OS (bỏ file web; website dùng trực tiếp).
+- README bỏ cách mô tả theo ứng dụng khác.
+
+## [1.0.15] – 2026-10-21
+
+### Thêm
+- Chốt chặn, đường cấm, công trình, đóng làn đang diễn ra từ **TomTom Traffic Incidents** (30 phút / lần, có ngày kết thúc);
+  tìm đường tự tránh, tự gỡ khi hết.
+- Icon trạm xe buýt (xanh) và ga metro (đỏ).
+
+### Sửa
+- "Không tìm được tuyến đường" khi điểm đi / đến bị gắn vào đường nội bộ không có lối ra (thường gặp với ô tô).
+- Biển tốc độ không còn chồng lên nhau ở đường có hai chiều tách riêng.
+
+## [1.0.14] – 2026-10-21
+
+### Thêm
+- Biển báo tốc độ trên bản đồ (mức đường phố), bấm để xem đường và tốc độ tối đa.
+- Trạm xe buýt (bật lớp Xe buýt + phóng to); bấm tuyến / trạm để xem số tuyến, điểm đầu → điểm cuối, các tuyến dừng.
+- `/mod`: dán danh sách camera dạng GeoJSON.
+
+### Đổi
+- Thông tin tuyến hiện khi bấm thay vì khi rê chuột (bản đồ mượt hơn).
+
+## [1.0.13] – 2026-10-21
+
+### Thêm
+- Lớp **metro** (2 tuyến, 14 ga) và **xe buýt** (168 tuyến) từ OpenStreetMap.
+- Bấm vào camera để xem; camera có nguồn ảnh hiện **hình mới mỗi 30 giây** (máy chủ lấy 1 lần / 30 s rồi chia cho mọi người).
+- **AI đọc hình camera**: mức thông thoáng → đứng yên, ước tính các đường nối tới trong 500 m.
+
+### Sửa
+- `/mod` không còn giật: số liệu đẩy về mỗi 5 giây chỉ vẽ lại phần số liệu, không vẽ lại danh sách và bản đồ.
+
+## [1.0.12] – 2026-10-20
+
+### Thêm
+- Nguồn tìm kiếm TomTom Search (dùng chung khoá TomTom giao thông); địa điểm tìm thấy được lưu lại.
+
+### Sửa
+- Địa chỉ cụ thể ("522 Dương Bá Trạc Chánh Hưng") ra đúng đoạn đường trong phường đã ghi; kết quả có số nhà đứng đầu.
+
+### Đổi
+- Chỉ còn một APK Android (universal) và APK Wear OS.
+
+## [1.0.11] – 2026-10-20
+
+### Thêm
+- Kết quả tìm kiếm có sẵn hiện tức thì, nguồn trực tuyến bổ sung sau (tối đa ~2,5 s).
+- Hiểu chữ viết tắt (hagl, pmh, vhcp, bxmđ…), đoán chữ viết tắt từ tên địa điểm.
+
+### Sửa
+- "Quận 1", "Phường 2"… (bỏ từ 1/7/2025) không còn làm hỏng kết quả.
+
+### Gỡ bỏ
+- Bản Windows.
+
+## [1.0.10] – 2026-10-20
+
+### Đổi
+- Máy chủ chuyển sang trackerrt.n1.tinhgon.xyz.
+- Lưu bộ đệm màu giao thông thường ngày theo khung nhìn (giảm tải CPU).
+
+### Thêm
+- Tìm kiếm trực tuyến cho địa điểm / địa chỉ cụ thể, tự học địa điểm, thêm chữ viết tắt.
+
+## [1.0.9] – 2026-10-20
+
+### Thêm
+- Ảnh báo cáo lưu bền, báo cáo theo đoạn đường + GPS, xác thực 2 bước tuỳ chọn.
+
+### Sửa
+- App: màn hình trắng khi mở, bàn phím che bảng nhập; `/mod` không lặp thông báo, phím tắt duyệt / từ chối an toàn hơn.
+
+## [1.0.8] – 2026-10-20
+
+### Thêm
+- Nhãn bản đồ theo ngôn ngữ, bấm vào đoạn đường được báo cáo, chống mở DevTools (bật trong `/mod`).
+- Wear OS: giao diện sáng / tối, đồng hồ theo màu chủ đề.
+
+### Sửa
+- AI duyệt không bỏ cuộc khi nhà cung cấp quá tải.
+
+## [1.0.7] – 2026-10-19
+
+### Thêm
+- Bản đồ vector sắc nét, thẻ thông tin đường (giờ hay kẹt), lớp camera + báo cáo "camera phạt nguội".
+- Wear OS: bản đồ + dẫn đường từng bước (1.0.6); địa giới 2025, tìm theo cơ sở trường, moderator thêm địa điểm.
+
+## [1.0.5] – 2026-10-19
+
+### Thêm
+- Chế độ bảo trì, tìm theo số nhà, hướng dẫn bật định vị, popup chọn ngôn ngữ (1.0.4).
+
+## [1.0.3] – 2026-10-19
+
+### Sửa
+- Không còn thành phần đè lên nhau ở mọi kích thước màn hình; gợi ý tìm kiếm trải rộng hết khung.
+
+## [1.0.2] – 2026-10-19
+
+### Thêm
+- Giao thông thực trên tuyến từ TomTom, chuyến xa bằng xe máy, phương án tuyến theo mục đích, dự đoán giờ cao điểm,
+  nguồn công trình chính thức.
+
+## [1.0.1] – 2026-10-19
+
+### Thêm
+- AI duyệt miễn phí (Gemini / API tương thích OpenAI), màu giao thông trực tiếp, ảnh vệ tinh, đồ thị đường dựng sẵn.
+
+## [1.0.0] – 2026-10-17
+
+### Thêm
+- Bản đầu tiên: bản đồ giao thông thời gian thực, định tuyến A\* chia tách đám đông, báo cáo cộng đồng có AI duyệt,
+  nhóm 1 owner + 4 moderator, chỉ phục vụ TP.HCM sau sáp nhập 2025.
+
+[1.0.16]: https://gitlab.com/cttdung2620/TrackerRT/-/compare/v1.0.15...v1.0.16
+[1.0.15]: https://gitlab.com/cttdung2620/TrackerRT/-/releases/v1.0.15
+[1.0.14]: https://gitlab.com/cttdung2620/TrackerRT/-/releases/v1.0.14
+[1.0.13]: https://gitlab.com/cttdung2620/TrackerRT/-/releases/v1.0.13
+[1.0.12]: https://gitlab.com/cttdung2620/TrackerRT/-/releases/v1.0.12
+[1.0.11]: https://gitlab.com/cttdung2620/TrackerRT/-/releases/v1.0.11
+[1.0.10]: https://gitlab.com/cttdung2620/TrackerRT/-/tags/v1.0.10
+[1.0.9]: https://gitlab.com/cttdung2620/TrackerRT/-/tags/v1.0.9
+[1.0.8]: https://gitlab.com/cttdung2620/TrackerRT/-/tags/v1.0.8
+[1.0.7]: https://gitlab.com/cttdung2620/TrackerRT/-/tags/v1.0.7
+[1.0.5]: https://gitlab.com/cttdung2620/TrackerRT/-/tags/v1.0.5
+[1.0.3]: https://gitlab.com/cttdung2620/TrackerRT/-/tags/v1.0.3
+[1.0.2]: https://gitlab.com/cttdung2620/TrackerRT/-/tags/v1.0.2
+[1.0.1]: https://gitlab.com/cttdung2620/TrackerRT/-/tags/v1.0.1
+[1.0.0]: https://gitlab.com/cttdung2620/TrackerRT/-/tags/v1.0.0

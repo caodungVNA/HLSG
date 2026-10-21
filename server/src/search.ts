@@ -202,7 +202,7 @@ export function cleanAddress(a: string): string {
 /** Rough importance of a place kind, so a university beats a café with a similar name. */
 const KIND_RANK: Record<string, number> = {
   university: 3, college: 2.5, hospital: 3, school: 2, aerodrome: 3, station: 2.5, marketplace: 2, mall: 2, park: 2,
-  stadium: 2, townhall: 2, place_of_worship: 1.5, museum: 2, attraction: 2, bus_station: 2, street: 1.2, custom: 3.5, suburb: 2, learned: 2,
+  stadium: 2, townhall: 2, place_of_worship: 1.5, museum: 2, attraction: 2, bus_station: 2, street: 1.2, custom: 3.5, suburb: 2, learned: 2, place: 0.6,
 };
 
 /** Landmarks everyone means when typing their name (beats a smaller namesake nearby). */
@@ -280,6 +280,8 @@ export function loadPlaces() {
   // [name, altNames joined by "|", kind, lat, lng, address]
   for (const [name, alt, kind, lat, lng, addr] of read(path.join(config.graphSeedDir, 'places.json.gz'))) add(name, alt ? alt.split('|') : [], kind, lat, lng, addr);
   for (const [name, alt, kind, lat, lng, addr] of read(path.join(config.graphSeedDir, 'streets.json.gz'))) add(name, alt ? alt.split('|') : [], kind, lat, lng, addr);
+  // Overture Maps places (shops, apartment blocks, offices… missing from OpenStreetMap), ranked just below OSM ones
+  for (const [name, alt, kind, lat, lng, addr] of read(path.join(config.graphSeedDir, 'overture.json.gz'))) add(name, alt ? alt.split('|') : [], kind, lat, lng, addr);
   // Places added or corrected by moderators (campuses missing from OpenStreetMap, new buildings…): ranked first.
   for (const p of customPlaces) add(p.name, p.alt ?? [], 'custom', p.lat, p.lng, p.address ?? '');
   for (const p of learnedPlaces) add(p.name, [], 'learned', p.lat, p.lng, p.address);

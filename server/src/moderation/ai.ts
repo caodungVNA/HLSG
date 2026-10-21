@@ -48,7 +48,7 @@ const VERDICT_JSON_SCHEMA = {
 } as const;
 
 // Kept byte-stable so the prefix can be cached across reviews.
-const SYSTEM_PROMPT = `You review crowd-sourced road reports for TrackerRT, a Waze-like live traffic map used mainly in Vietnamese cities (Ho Chi Minh City, Hanoi), where metro-line construction frequently closes or narrows streets.
+const SYSTEM_PROMPT = `You review crowd-sourced road reports for TrackerRT, a live traffic map used mainly in Vietnamese cities (Ho Chi Minh City, Hanoi), where metro-line construction frequently closes or narrows streets.
 
 Your verdict decides whether a report is published to drivers immediately, so wrong approvals send people into blocked streets and wrong rejections hide real hazards. A human moderator reviews everything you mark "uncertain", so prefer "uncertain" over guessing.
 
