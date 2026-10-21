@@ -3,9 +3,13 @@
 #   push to main      -> checks (server tests, web build, Flutter analyze/test) -> prebuilt bundle on the `deploy` branch
 #                        -> asks Vibe Host to redeploy (when VIBEHOST_TOKEN / VIBEHOST_PROJECT are set)
 #   tag v*            -> Android APK (universal) + Wear OS APK -> GitLab Release with the two files
+#   FULL=1 (manual)   -> every check + bundle, whatever changed
 #   schedule / SEED=1 -> rebuilds the road graph, places (OSM + Overture), cameras and metro / bus lines from open data
 #
-# Only parts whose files changed run, to save CI minutes. CI/CD variables (Settings > CI/CD > Variables):
+# Budget (GitLab Free: 400 compute minutes / month): only parts whose files changed run, docs-only pushes run nothing,
+# tags build only the two APKs, the weekly schedule only rebuilds open data, newer pushes cancel older pipelines, every
+# job has a short timeout and dependency caches. Typical cost: push 2–6 min, weekly data 4 min, release ~12 min.
+# CI/CD variables (Settings > CI/CD > Variables):
 #   DEPLOY_TOKEN      optional project access token (scope write_repository) to push the `deploy` branch; without it
 #                     the job token pushes (Settings > CI/CD > Job token permissions: allow Git push requests)
 #   VIBEHOST_TOKEN    Vibe Host agent token (masked) and VIBEHOST_PROJECT (site id) – optional automatic redeploy
@@ -29,22 +33,33 @@ stages: [check, seed, build, deploy, release]
 
 default:
   interruptible: true
+  timeout: 15m
 
 .server_rules: &server_rules
-  - if: $CI_COMMIT_TAG || $SEED == "1" || $CI_PIPELINE_SOURCE == "schedule"
-  - changes: [server/**/*, deploy/**/*, .gitlab-ci.yml]
+  - if: $CI_COMMIT_TAG || $CI_PIPELINE_SOURCE == "schedule"
+    when: never
+  - if: $FULL == "1"
+  - if: $CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "merge_request_event"
+    changes: [server/**/*, deploy/**/*, .gitlab-ci.yml]
 
 .web_rules: &web_rules
-  - if: $CI_COMMIT_TAG
-  - changes: [web/**/*, .gitlab-ci.yml]
+  - if: $CI_COMMIT_TAG || $CI_PIPELINE_SOURCE == "schedule"
+    when: never
+  - if: $FULL == "1"
+  - if: $CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "merge_request_event"
+    changes: [web/**/*, .gitlab-ci.yml]
 
 .app_rules: &app_rules
-  - if: $CI_COMMIT_TAG
-  - changes: [app/**/*, .gitlab-ci.yml]
+  - if: $CI_COMMIT_TAG || $CI_PIPELINE_SOURCE == "schedule"
+    when: never
+  - if: $FULL == "1"
+  - if: $CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "merge_request_event"
+    changes: [app/**/*, .gitlab-ci.yml]
 
 server:
   stage: check
   image: $NODE_IMAGE
+  timeout: 10m
   rules: *server_rules
   cache: { key: { files: [server/package-lock.json] }, paths: [.npm/] }
   script:
@@ -61,6 +76,7 @@ server:
 web:
   stage: check
   image: $NODE_IMAGE
+  timeout: 10m
   rules: *web_rules
   cache: { key: { files: [web/package-lock.json] }, paths: [.npm/] }
   script:
@@ -76,6 +92,8 @@ flutter:
   stage: check
   image: $FLUTTER_IMAGE
   rules: *app_rules
+  variables: { PUB_CACHE: $CI_PROJECT_DIR/.pub-cache }
+  cache: { key: { files: [app/pubspec.lock] }, paths: [.pub-cache/] }
   script:
     - cd app
     - flutter pub get
@@ -91,10 +109,13 @@ flutter:
 seed:
   stage: seed
   image: $NODE_IMAGE
-  timeout: 45m
+  timeout: 20m
   rules:
+    - if: $CI_COMMIT_TAG
+      when: never
     - if: $SEED == "1" || $CI_PIPELINE_SOURCE == "schedule"
-    - changes: [server/src/cli/**/*, server/src/routing/osm*.ts, server/scripts/**/*]
+    - if: $CI_PIPELINE_SOURCE == "push"
+      changes: [server/src/cli/**/*, server/src/routing/osm*.ts, server/scripts/**/*]
   cache: { key: osm-vietnam, paths: [osm/vietnam.osm.pbf] }
   script:
     - apt-get update -qq && apt-get install -y -qq osmium-tool python3-pip >/dev/null
@@ -136,10 +157,13 @@ bundle:
   image: $NODE_IMAGE
   resource_group: deploy-branch
   interruptible: false
+  timeout: 10m
   rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $SEED == "1" || $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_COMMIT_TAG
+      when: never
+    - if: $SEED == "1" || $FULL == "1" || $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
       changes: [server/**/*, web/**/*, app/**/*, deploy/**/*, .gitlab-ci.yml]
-    - if: $SEED == "1" || $CI_PIPELINE_SOURCE == "schedule"
   needs:
     - { job: server, optional: true }
     - { job: web, optional: true }
@@ -178,7 +202,9 @@ bundle:
 android:
   stage: build
   image: $FLUTTER_IMAGE
-  timeout: 40m
+  timeout: 25m
+  variables: { PUB_CACHE: $CI_PROJECT_DIR/.pub-cache, GRADLE_USER_HOME: $CI_PROJECT_DIR/.gradle-home }
+  cache: { key: android-build, paths: [.pub-cache/, .gradle-home/caches/, .gradle-home/wrapper/] }
   rules: [{ if: $CI_COMMIT_TAG =~ /^v\d/ }]
   needs: []
   before_script: &signing
@@ -197,7 +223,9 @@ android:
 wear:
   stage: build
   image: $FLUTTER_IMAGE
-  timeout: 30m
+  timeout: 20m
+  variables: { GRADLE_USER_HOME: $CI_PROJECT_DIR/.gradle-home }
+  cache: { key: wear-build, paths: [.gradle-home/caches/, .gradle-home/wrapper/] }
   rules: [{ if: $CI_COMMIT_TAG =~ /^v\d/ }]
   needs: []
   before_script: *signing
@@ -214,6 +242,7 @@ wear:
 release:
   stage: release
   image: registry.gitlab.com/gitlab-org/release-cli:latest
+  timeout: 5m
   rules: [{ if: $CI_COMMIT_TAG =~ /^v\d/ }]
   needs: [android, wear]
   variables:
