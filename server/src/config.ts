@@ -107,6 +107,8 @@ export const config = {
   nominatimUrl: env('NOMINATIM_URL', 'https://nominatim.openstreetmap.org'),
   /** Photon geocoder (free, OpenStreetMap): shops, buildings and exact house numbers missing offline. Empty = off. */
   photonUrl: env('PHOTON_URL', 'https://photon.komoot.io'),
+  /** Esri World Geocoding (commercial POI data, anonymous use allowed without storing results). Empty = off. */
+  esriGeocodeUrl: env('ESRI_GEOCODE_URL', 'https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer'),
   userAgent: env('USER_AGENT', 'TrackerRT/1.0 (self-hosted; contact admin)'),
 
   /** Preload graph for this bbox (w,s,e,n). Default: central Ho Chi Minh City. */

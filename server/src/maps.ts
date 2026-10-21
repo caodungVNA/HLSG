@@ -388,6 +388,45 @@ async function tomtomSearch(q: string, lat?: number, lng?: number): Promise<Plac
   return out;
 }
 
+/**
+ * Esri World Geocoding: no key needed; strong on named places (towers, malls, apartment blocks, chains) where the open
+ * data is thin. Anonymous use must not store results, so its answers are never kept as learned places.
+ */
+async function esriSearch(q: string, lat?: number, lng?: number): Promise<Place[]> {
+  const b = REGION.bbox;
+  const loc = lat !== undefined && lng !== undefined ? `&location=${lng},${lat}` : '';
+  const j = await getJson<{
+    candidates?: { score: number; location: { x: number; y: number }; attributes: Record<string, string | undefined> }[];
+  }>(
+    `${config.esriGeocodeUrl}/findAddressCandidates?f=json&SingleLine=${encodeURIComponent(q)}&maxLocations=8&countryCode=VNM&langCode=VI&outFields=PlaceName,Place_addr,Addr_type,StAddr&searchExtent=${b.w},${b.s},${b.e},${b.n}${loc}`,
+    {},
+    2500,
+  );
+  const out: Place[] = [];
+  for (const c of j.candidates ?? []) {
+    if (c.score < 75) continue;
+    const { x: lo, y: la } = c.location;
+    if (la < b.s || la > b.n || lo < b.w || lo > b.e) continue;
+    const a = c.attributes;
+    const type = a.Addr_type ?? '';
+    const name = a.PlaceName || a.StAddr || (a.Place_addr ?? '').split(',')[0];
+    if (!name) continue;
+    const street = (a.Place_addr ?? '')
+      .split(',')
+      .map((x) => x.trim())
+      .filter((x) => x && x !== name && !/^(hồ chí minh|thành phố hồ chí minh|việt nam|\d{5,6})$/i.test(x))[0];
+    const ward = areaName(la, lo);
+    out.push({
+      name,
+      address: [street, ward].filter(Boolean).join(' · '),
+      lat: la,
+      lng: lo,
+      source: type === 'PointAddress' || type === 'Subaddress' ? 'esri-address' : 'esri',
+    });
+  }
+  return out;
+}
+
 /** An answer at an exact house number (any geocoder). */
 const isExact = (p: Place) => p.source.endsWith('-address');
 
@@ -442,6 +481,7 @@ async function onlineSearch(q: string, lat?: number, lng?: number): Promise<Plac
   if (config.mapboxToken) jobs.push(timed('mapbox', () => mapboxSearch(variants[0], lat, lng)));
   if (config.googleMapsKey) jobs.push(timed('google', () => googleSearch(variants[0], lat, lng)));
   if (tomtomEnabled() && geocoderUp('tomtom')) jobs.push(timed('tomtom', () => tomtomSearch(variants[0], lat, lng)));
+  if (config.esriGeocodeUrl && geocoderUp('esri')) jobs.push(timed('esri', () => esriSearch(variants[0], lat, lng)));
   if (config.photonUrl && geocoderUp('photon')) for (const v of variants) jobs.push(timed('photon', () => photonSearch(v, lat, lng)));
   // public Nominatim allows one request per second: only the best wording
   if (geocoderUp('nominatim') || !jobs.length) jobs.push(timed('nominatim', () => nominatimSearch(variants[0], lat, lng)));
@@ -529,7 +569,8 @@ let learnedSave: (() => Promise<void>) | null = null;
 
 function learnFromOnline(list: Place[]) {
   // shops, buildings and exact addresses alike: next time they are found offline
-  const fresh = list.filter((p) => p.name.trim().length >= 2);
+  // (not Esri's: its anonymous terms forbid storing results)
+  const fresh = list.filter((p) => p.name.trim().length >= 2 && !p.source.startsWith('esri'));
   if (learnPlaces(fresh.map((p) => ({ name: p.name, address: p.address, lat: p.lat, lng: p.lng })))) learnedDirty = true;
 }
 
