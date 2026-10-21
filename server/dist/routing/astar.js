@@ -1,0 +1,147 @@
+import { haversine } from '../geo.js';
+/** Binary min-heap keyed by float priority, storing int32 ids. Lazy deletion is handled by the caller. */
+export class MinHeap {
+    keys;
+    vals;
+    size = 0;
+    constructor(capacity = 1024) {
+        this.keys = new Float64Array(capacity);
+        this.vals = new Int32Array(capacity);
+    }
+    push(key, val) {
+        if (this.size === this.keys.length) {
+            const k = new Float64Array(this.size * 2);
+            k.set(this.keys);
+            this.keys = k;
+            const v = new Int32Array(this.size * 2);
+            v.set(this.vals);
+            this.vals = v;
+        }
+        let i = this.size++;
+        const keys = this.keys;
+        const vals = this.vals;
+        while (i > 0) {
+            const p = (i - 1) >> 1;
+            if (keys[p] <= key)
+                break;
+            keys[i] = keys[p];
+            vals[i] = vals[p];
+            i = p;
+        }
+        keys[i] = key;
+        vals[i] = val;
+    }
+    peekKey() {
+        return this.keys[0];
+    }
+    pop() {
+        const keys = this.keys;
+        const vals = this.vals;
+        const top = vals[0];
+        const lastK = keys[--this.size];
+        const lastV = vals[this.size];
+        let i = 0;
+        const n = this.size;
+        while (true) {
+            let c = 2 * i + 1;
+            if (c >= n)
+                break;
+            if (c + 1 < n && keys[c + 1] < keys[c])
+                c++;
+            if (keys[c] >= lastK)
+                break;
+            keys[i] = keys[c];
+            vals[i] = vals[c];
+            i = c;
+        }
+        keys[i] = lastK;
+        vals[i] = lastV;
+        return top;
+    }
+}
+/**
+ * A* search (Dijkstra's uniform-cost expansion guided by a greedy, admissible distance heuristic):
+ *   f(n) = g(n) + h(n),  h(n) = straightLineDistance(n, target) / vmax
+ *
+ * Multiple seeds and goals let the search start/end in the middle of a road segment:
+ * a virtual goal node (index = nodeCount) is reached from every goal node with its extra cost.
+ */
+export function astar(g, seeds, goals, edgeCost, target, vmaxMs, maxExpanded = 2_000_000) {
+    const N = g.nodeCount;
+    const GOAL = N;
+    const gScore = new Float64Array(N + 1).fill(Infinity);
+    const closed = new Uint8Array(N + 1);
+    const prevNode = new Int32Array(N + 1).fill(-1);
+    const prevSeg = new Int32Array(N + 1).fill(-1);
+    const prevDir = new Uint8Array(N + 1);
+    const goalCost = new Float64Array(N).fill(Infinity);
+    for (const gl of goals)
+        if (gl.cost < goalCost[gl.node])
+            goalCost[gl.node] = gl.cost;
+    const invV = 1 / vmaxMs;
+    const h = (n) => (n === GOAL ? 0 : haversine(g.lat[n], g.lng[n], target.lat, target.lng) * invV);
+    const heap = new MinHeap(4096);
+    for (const s of seeds) {
+        if (s.cost < gScore[s.node]) {
+            gScore[s.node] = s.cost;
+            heap.push(s.cost + h(s.node), s.node);
+        }
+    }
+    let expanded = 0;
+    while (heap.size > 0) {
+        const u = heap.pop();
+        if (closed[u])
+            continue;
+        closed[u] = 1;
+        if (u === GOAL)
+            break;
+        if (++expanded > maxExpanded)
+            return null;
+        const gu = gScore[u];
+        const gc = goalCost[u];
+        if (gc < Infinity && gu + gc < gScore[GOAL]) {
+            gScore[GOAL] = gu + gc;
+            prevNode[GOAL] = u;
+            prevSeg[GOAL] = -1;
+            heap.push(gScore[GOAL], GOAL);
+        }
+        for (let p = g.adjStart[u], end = g.adjStart[u + 1]; p < end; p++) {
+            const seg = g.adjSeg[p];
+            const dir = g.adjDir[p];
+            const v = dir === 1 ? g.segB[seg] : g.segA[seg];
+            if (closed[v])
+                continue;
+            const c = edgeCost(seg, dir);
+            if (!(c < Infinity))
+                continue;
+            const ng = gu + c;
+            if (ng < gScore[v]) {
+                gScore[v] = ng;
+                prevNode[v] = u;
+                prevSeg[v] = seg;
+                prevDir[v] = dir;
+                heap.push(ng + h(v), v);
+            }
+        }
+    }
+    if (!(gScore[GOAL] < Infinity))
+        return null;
+    const goalNode = prevNode[GOAL];
+    const nodes = [];
+    const segs = [];
+    const dirs = [];
+    let cur = goalNode;
+    while (cur !== -1) {
+        nodes.push(cur);
+        if (prevSeg[cur] === -1)
+            break;
+        segs.push(prevSeg[cur]);
+        dirs.push(prevDir[cur]);
+        cur = prevNode[cur];
+    }
+    nodes.reverse();
+    segs.reverse();
+    dirs.reverse();
+    return { cost: gScore[GOAL], nodes, segs, dirs, startNode: nodes[0], goalNode, expanded };
+}
+//# sourceMappingURL=astar.js.map

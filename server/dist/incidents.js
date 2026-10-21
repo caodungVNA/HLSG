@@ -1,0 +1,97 @@
+import crypto from 'node:crypto';
+import { config } from './config.js';
+import { publishFeedItems } from './official.js';
+import { inRegion } from './region.js';
+import { tomtomBudgetLeft, tomtomEnabled, tomtomSpend } from './routing/live-sources.js';
+/**
+ * Road closures, road works and lane closures happening now, from the TomTom Traffic Incidents API (same
+ * TOMTOM_API_KEY as live speeds; licensed for this use, unlike copying Google / Apple / Waze). Long closures such as
+ * metro and airport works ("closed until 2029") come with their end date. Published like the official feed:
+ * straight to the map, updated in place, expired when TomTom no longer lists them.
+ *
+ * Budget: 2 calls (north / south half of the urban area, each under TomTom's 10,000 km² box limit) every 30 minutes.
+ */
+const BOXES = [
+    { s: 10.3, n: 10.75, w: 106.35, e: 107.2 },
+    { s: 10.75, n: 11.2, w: 106.35, e: 107.2 },
+];
+const FIELDS = '{incidents{type,geometry{type,coordinates},properties{id,iconCategory,magnitudeOfDelay,events{description,code,iconCategory},startTime,endTime,from,to,length,roadNumbers}}}';
+/** TomTom icon category -> our report type (jams are left to the live speed colours). */
+const TYPES = {
+    1: { type: 'accident', severity: 'high', title: 'Tai nạn' },
+    7: { type: 'construction', severity: 'medium', title: 'Đóng bớt làn đường' },
+    8: { type: 'closure', severity: 'high', title: 'Đường cấm' },
+    9: { type: 'construction', severity: 'medium', title: 'Công trình trên đường' },
+    11: { type: 'flood', severity: 'high', title: 'Ngập nước' },
+    14: { type: 'hazard', severity: 'medium', title: 'Xe hỏng trên đường' },
+};
+export const incidentStats = { ok: 0, failed: 0, items: 0, lastAt: 0, lastError: '' };
+const fmtDate = (ts) => new Date(ts + 7 * 3_600_000).toISOString().slice(0, 10).split('-').reverse().join('/');
+/** TomTom incidentDetails JSON -> feed items inside the city. */
+export function parseTomtomIncidents(json) {
+    const list = json?.incidents ?? [];
+    const out = [];
+    for (const inc of list) {
+        const p = inc.properties ?? {};
+        const kind = TYPES[p.iconCategory ?? -1];
+        if (!kind || !p.id)
+            continue;
+        let line = null;
+        let lat;
+        let lng;
+        if (inc.geometry?.type === 'LineString' && Array.isArray(inc.geometry.coordinates)) {
+            line = inc.geometry.coordinates.filter((c) => c.length >= 2).map(([x, y]) => [y, x]);
+            if (line.length < 2)
+                continue;
+            [lat, lng] = line[Math.floor(line.length / 2)];
+        }
+        else if (inc.geometry?.type === 'Point' && Array.isArray(inc.geometry.coordinates)) {
+            [lng, lat] = inc.geometry.coordinates;
+        }
+        else
+            continue;
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inRegion(lat, lng))
+            continue;
+        const end = p.endTime ? Date.parse(p.endTime) : NaN;
+        // TomTom has no Vietnamese texts: our own title, its English event text kept as detail
+        const what = (p.events ?? []).map((e) => e.description).filter(Boolean).join(' · ');
+        const road = p.from && p.to ? `${p.from} → ${p.to}` : p.from || p.to || (p.roadNumbers ?? []).join(', ');
+        const title = (road ? `${kind.title}: ${p.from || p.to || road}` : kind.title).slice(0, 120);
+        out.push({
+            id: `tomtom-${crypto.createHash('sha256').update(p.id).digest('hex').slice(0, 24)}`,
+            type: kind.type,
+            lat,
+            lng,
+            line,
+            title,
+            description: [road, Number.isFinite(end) ? `Dự kiến đến ${fmtDate(end)}` : '', what ? `(${what})` : '', 'Nguồn: TomTom Traffic'].filter(Boolean).join('\n').slice(0, 2000),
+            severity: kind.severity,
+            expiresAt: Number.isFinite(end) ? end : null,
+        });
+    }
+    return out;
+}
+/** Fetches current incidents for the city and publishes them; returns how many are on the map. */
+export async function syncTomtomIncidents() {
+    if (!tomtomEnabled() || tomtomBudgetLeft() < 400)
+        return 0; // live speeds keep priority on the daily budget
+    const items = [];
+    for (const b of BOXES) {
+        const url = `https://api.tomtom.com/traffic/services/5/incidentDetails?key=${encodeURIComponent(config.tomtomKey)}` +
+            `&bbox=${b.w},${b.s},${b.e},${b.n}&fields=${encodeURIComponent(FIELDS)}&language=en-GB&timeValidityFilter=present&categoryFilter=1,7,8,9,11,14`;
+        tomtomSpend();
+        const res = await fetch(url, { headers: { 'User-Agent': config.userAgent }, signal: AbortSignal.timeout(20_000) });
+        if (!res.ok) {
+            incidentStats.failed++;
+            // the key is in the URL: report only the status and TomTom's short error text
+            const detail = (await res.text().catch(() => '')).replace(/key=[^&\s"]+/gi, 'key=…').slice(0, 160);
+            incidentStats.lastError = `HTTP ${res.status} ${detail}`;
+            throw new Error(`TomTom incidents HTTP ${res.status}`);
+        }
+        items.push(...parseTomtomIncidents(await res.json()));
+    }
+    await publishFeedItems(items, 'tomtom-', 'TomTom Traffic');
+    Object.assign(incidentStats, { ok: incidentStats.ok + 1, items: items.length, lastAt: Date.now(), lastError: '' });
+    return items.length;
+}
+//# sourceMappingURL=incidents.js.map

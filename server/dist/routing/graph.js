@@ -1,0 +1,466 @@
+import { haversine, pointToSegment } from '../geo.js';
+/** Road classes we load from OSM, in a stable index order. */
+export const HW_CLASSES = [
+    'motorway',
+    'motorway_link',
+    'trunk',
+    'trunk_link',
+    'primary',
+    'primary_link',
+    'secondary',
+    'secondary_link',
+    'tertiary',
+    'tertiary_link',
+    'unclassified',
+    'residential',
+    'living_street',
+    'service',
+    'road',
+    'pedestrian',
+    'track',
+];
+export const HW_INDEX = new Map(HW_CLASSES.map((c, i) => [c, i]));
+/** motorway … tertiary_link: the roads long trips use between their start and end areas. */
+export const MAJOR_MAX_HW = HW_INDEX.get('tertiary_link');
+/** Typical urban free-flow speeds (km/h) for Vietnamese cities. 0 = not allowed. */
+const SPEEDS = {
+    //            mw  mwl trk trkl pri pril sec secl ter terl unc res liv ser road ped trk
+    car: [80, 50, 50, 40, 35, 30, 30, 25, 27, 22, 22, 18, 10, 12, 20, 0, 10],
+    motorbike: [0, 0, 45, 35, 35, 30, 32, 27, 28, 24, 25, 22, 12, 15, 22, 0, 12],
+    bicycle: [0, 0, 15, 15, 15, 15, 15, 15, 15, 15, 15, 14, 12, 12, 14, 8, 10],
+    foot: [0, 0, 4.5, 4.5, 4.5, 4.5, 4.5, 4.5, 4.5, 4.5, 4.5, 4.5, 4.5, 4.5, 4.5, 5, 4.5],
+};
+/** Max speed per profile used by the A* heuristic (must be >= any edge speed to stay admissible). */
+export const PROFILE_VMAX_MS = {
+    car: 130 / 3.6,
+    motorbike: 70 / 3.6,
+    bicycle: 25 / 3.6,
+    foot: 6 / 3.6,
+};
+/** Rough per-direction capacity (vehicles in a ~100 m stretch) used by the BPR congestion function. */
+export const CLASS_CAPACITY = [120, 40, 100, 35, 80, 30, 60, 25, 45, 20, 25, 15, 6, 8, 15, 5, 5];
+export const ACCESS_NO_CAR = 1;
+export const ACCESS_NO_MOTORBIKE = 2;
+export const ACCESS_NO_BICYCLE = 4;
+export const ACCESS_NO_FOOT = 8;
+const PROFILE_ACCESS_BIT = {
+    car: ACCESS_NO_CAR,
+    motorbike: ACCESS_NO_MOTORBIKE,
+    bicycle: ACCESS_NO_BICYCLE,
+    foot: ACCESS_NO_FOOT,
+};
+export const GRID_DEG = 0.005;
+const gridKey = (y, x) => (y + 20000) * 80000 + (x + 40000);
+let graphVersion = 0;
+export function parseMaxspeed(v) {
+    if (!v)
+        return 0;
+    const m = /^(\d+)/.exec(v.trim());
+    if (!m)
+        return 0;
+    let n = Number(m[1]);
+    if (/mph/i.test(v))
+        n *= 1.609;
+    return Math.min(255, Math.round(n));
+}
+export function accessFromTags(hw, tags) {
+    let bits = 0;
+    if (hw === 'motorway' || hw === 'motorway_link')
+        bits |= ACCESS_NO_MOTORBIKE | ACCESS_NO_BICYCLE | ACCESS_NO_FOOT;
+    if (hw === 'pedestrian')
+        bits |= ACCESS_NO_CAR | ACCESS_NO_MOTORBIKE;
+    const no = (v) => v === 'no' || v === 'private' || v === 'agricultural' || v === 'forestry';
+    const yes = (v) => v === 'yes' || v === 'designated' || v === 'permissive' || v === 'destination';
+    if (no(tags.access))
+        bits |= ACCESS_NO_CAR | ACCESS_NO_MOTORBIKE | ACCESS_NO_BICYCLE | ACCESS_NO_FOOT;
+    if (no(tags.vehicle))
+        bits |= ACCESS_NO_CAR | ACCESS_NO_MOTORBIKE | ACCESS_NO_BICYCLE;
+    if (no(tags.motor_vehicle))
+        bits |= ACCESS_NO_CAR | ACCESS_NO_MOTORBIKE;
+    if (no(tags.motorcar))
+        bits |= ACCESS_NO_CAR;
+    if (no(tags.motorcycle))
+        bits |= ACCESS_NO_MOTORBIKE;
+    if (no(tags.bicycle))
+        bits |= ACCESS_NO_BICYCLE;
+    if (no(tags.foot))
+        bits |= ACCESS_NO_FOOT;
+    if (yes(tags.motor_vehicle))
+        bits &= ~(ACCESS_NO_CAR | ACCESS_NO_MOTORBIKE);
+    if (yes(tags.motorcar))
+        bits &= ~ACCESS_NO_CAR;
+    if (yes(tags.motorcycle))
+        bits &= ~ACCESS_NO_MOTORBIKE;
+    if (yes(tags.bicycle))
+        bits &= ~ACCESS_NO_BICYCLE;
+    if (yes(tags.foot))
+        bits &= ~ACCESS_NO_FOOT;
+    return bits;
+}
+export function onewayFromTags(tags, hw) {
+    const o = tags.oneway;
+    if (o === 'yes' || o === '1' || o === 'true')
+        return 1;
+    if (o === '-1' || o === 'reverse')
+        return -1;
+    if (o === 'no')
+        return 0;
+    if (tags.junction === 'roundabout' || tags.junction === 'circular')
+        return 1;
+    if (hw === 'motorway')
+        return 1;
+    return 0;
+}
+/** Build a compact junction graph: only intersections/endpoints become nodes; shape points live in segment geometry. */
+export function buildGraph(ways) {
+    const wayList = [...ways];
+    const usage = new Map();
+    for (const w of wayList) {
+        for (let i = 0; i < w.nodes.length; i++) {
+            const id = w.nodes[i];
+            const isEnd = i === 0 || i === w.nodes.length - 1;
+            usage.set(id, (usage.get(id) ?? 0) + (isEnd ? 2 : 1));
+        }
+    }
+    const nodeIndex = new Map();
+    const nLat = [];
+    const nLng = [];
+    const nOsm = [];
+    const getNode = (osm, lat, lng) => {
+        let idx = nodeIndex.get(osm);
+        if (idx === undefined) {
+            idx = nLat.length;
+            nodeIndex.set(osm, idx);
+            nLat.push(lat);
+            nLng.push(lng);
+            nOsm.push(osm);
+        }
+        return idx;
+    };
+    const sA = [];
+    const sB = [];
+    const sLen = [];
+    const sClass = [];
+    const sMax = [];
+    const sOne = [];
+    const sAcc = [];
+    const sName = [];
+    const sKey = [];
+    const geomOff = [0];
+    const geom = [];
+    const names = [''];
+    const nameIdx = new Map([['', 0]]);
+    for (const w of wayList) {
+        if (w.nodes.length < 2)
+            continue;
+        let ni = nameIdx.get(w.name);
+        if (ni === undefined) {
+            ni = names.length;
+            names.push(w.name);
+            nameIdx.set(w.name, ni);
+        }
+        let startI = 0;
+        let len = 0;
+        const pts = [w.coords[0], w.coords[1]];
+        for (let i = 1; i < w.nodes.length; i++) {
+            const lat = w.coords[i * 2];
+            const lng = w.coords[i * 2 + 1];
+            len += haversine(w.coords[(i - 1) * 2], w.coords[(i - 1) * 2 + 1], lat, lng);
+            pts.push(lat, lng);
+            const isJunction = (usage.get(w.nodes[i]) ?? 0) > 1 || i === w.nodes.length - 1;
+            if (!isJunction)
+                continue;
+            const a = getNode(w.nodes[startI], w.coords[startI * 2], w.coords[startI * 2 + 1]);
+            const b = getNode(w.nodes[i], lat, lng);
+            if (a !== b && len > 0.5) {
+                sA.push(a);
+                sB.push(b);
+                sLen.push(len);
+                sClass.push(w.hw);
+                sMax.push(w.maxspeed);
+                sOne.push(w.oneway);
+                sAcc.push(w.access);
+                sName.push(ni);
+                sKey.push(`${w.id}:${w.nodes[startI]}`);
+                for (const v of pts)
+                    geom.push(v);
+                geomOff.push(geom.length / 2);
+            }
+            startI = i;
+            len = 0;
+            pts.length = 0;
+            pts.push(lat, lng);
+        }
+    }
+    const nodeCount = nLat.length;
+    const segCount = sA.length;
+    // CSR adjacency (directed half-edges; oneway/access filtering happens at query time per profile)
+    const deg = new Int32Array(nodeCount + 1);
+    for (let s = 0; s < segCount; s++) {
+        deg[sA[s]]++;
+        deg[sB[s]]++;
+    }
+    const adjStart = new Int32Array(nodeCount + 1);
+    for (let i = 0; i < nodeCount; i++)
+        adjStart[i + 1] = adjStart[i] + deg[i];
+    const fill = adjStart.slice(0, nodeCount);
+    const adjSeg = new Int32Array(segCount * 2);
+    const adjDir = new Uint8Array(segCount * 2);
+    for (let s = 0; s < segCount; s++) {
+        let p = fill[sA[s]]++;
+        adjSeg[p] = s;
+        adjDir[p] = 1;
+        p = fill[sB[s]]++;
+        adjSeg[p] = s;
+        adjDir[p] = 0;
+    }
+    // Spatial grid over segment geometry for snapping and report-to-road matching
+    const grid = new Map();
+    let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+    for (let seg = 0; seg < segCount; seg++) {
+        const seen = new Set();
+        for (let p = geomOff[seg]; p < geomOff[seg + 1]; p++) {
+            const lat = geom[p * 2];
+            const lng = geom[p * 2 + 1];
+            if (lat < s)
+                s = lat;
+            if (lat > n)
+                n = lat;
+            if (lng < w)
+                w = lng;
+            if (lng > e)
+                e = lng;
+            if (p + 1 < geomOff[seg + 1]) {
+                const lat2 = geom[p * 2 + 2];
+                const lng2 = geom[p * 2 + 3];
+                const y0 = Math.floor(Math.min(lat, lat2) / GRID_DEG);
+                const y1 = Math.floor(Math.max(lat, lat2) / GRID_DEG);
+                const x0 = Math.floor(Math.min(lng, lng2) / GRID_DEG);
+                const x1 = Math.floor(Math.max(lng, lng2) / GRID_DEG);
+                for (let y = y0; y <= y1; y++)
+                    for (let x = x0; x <= x1; x++) {
+                        const k = gridKey(y, x);
+                        if (seen.has(k))
+                            continue;
+                        seen.add(k);
+                        let arr = grid.get(k);
+                        if (!arr)
+                            grid.set(k, (arr = []));
+                        arr.push(seg);
+                    }
+            }
+        }
+    }
+    return {
+        version: ++graphVersion,
+        nodeCount,
+        lat: Float64Array.from(nLat),
+        lng: Float64Array.from(nLng),
+        osmId: Float64Array.from(nOsm),
+        segCount,
+        segA: Int32Array.from(sA),
+        segB: Int32Array.from(sB),
+        segLen: Float32Array.from(sLen),
+        segClass: Uint8Array.from(sClass),
+        segMaxspeed: Uint8Array.from(sMax),
+        segOneway: Int8Array.from(sOne),
+        segAccess: Uint8Array.from(sAcc),
+        segName: Int32Array.from(sName),
+        segGeomOff: Int32Array.from(geomOff),
+        geom: Float64Array.from(geom),
+        segKey: sKey,
+        names,
+        adjStart,
+        adjSeg,
+        adjDir,
+        grid,
+        bbox: { w, s, e, n },
+    };
+}
+export function segAllowed(g, seg, profile) {
+    if (g.segAccess[seg] & PROFILE_ACCESS_BIT[profile])
+        return false;
+    return SPEEDS[profile][g.segClass[seg]] > 0;
+}
+const mainNets = new WeakMap();
+/**
+ * Segments of the largest connected road network usable by the profile (1 = in it). A point snapped to a road outside
+ * it (a compound's internal road, a piece cut off by car-free alleys or the edge of the loaded area) has no way out,
+ * so routing snaps to the nearest road of this network instead. Undirected union-find, computed once per graph.
+ */
+export function mainNetwork(g, profile) {
+    let byProfile = mainNets.get(g);
+    if (!byProfile)
+        mainNets.set(g, (byProfile = new Map()));
+    const hit = byProfile.get(profile);
+    if (hit)
+        return hit;
+    const parent = new Int32Array(g.nodeCount);
+    for (let i = 0; i < parent.length; i++)
+        parent[i] = i;
+    const find = (x) => {
+        while (parent[x] !== x)
+            x = parent[x] = parent[parent[x]];
+        return x;
+    };
+    for (let seg = 0; seg < g.segCount; seg++) {
+        if (!segAllowed(g, seg, profile))
+            continue;
+        const a = find(g.segA[seg]);
+        const b = find(g.segB[seg]);
+        if (a !== b)
+            parent[a] = b;
+    }
+    const size = new Int32Array(g.nodeCount);
+    let root = 0;
+    for (let seg = 0; seg < g.segCount; seg++) {
+        if (!segAllowed(g, seg, profile))
+            continue;
+        const r = find(g.segA[seg]);
+        if (++size[r] > size[root])
+            root = r;
+    }
+    const out = new Uint8Array(g.segCount);
+    for (let seg = 0; seg < g.segCount; seg++)
+        if (segAllowed(g, seg, profile) && find(g.segA[seg]) === root)
+            out[seg] = 1;
+    byProfile.set(profile, out);
+    return out;
+}
+/** Can this profile travel the segment in the given direction (1 = A->B)? */
+export function dirAllowed(g, seg, dir, profile) {
+    if (profile === 'foot')
+        return true;
+    const o = g.segOneway[seg];
+    if (o === 0)
+        return true;
+    return o === 1 ? dir === 1 : dir === 0;
+}
+export function baseSpeedKmh(g, seg, profile) {
+    const cls = SPEEDS[profile][g.segClass[seg]];
+    if (cls <= 0)
+        return 0;
+    const max = g.segMaxspeed[seg];
+    if (max > 0 && (profile === 'car' || profile === 'motorbike')) {
+        // Urban traffic rarely reaches the legal limit; cap at ~75% of it but never above 1.4x the class speed.
+        return Math.max(5, Math.min(max * 0.75, cls * 1.4));
+    }
+    return cls;
+}
+export function segPoints(g, seg) {
+    const out = [];
+    for (let p = g.segGeomOff[seg]; p < g.segGeomOff[seg + 1]; p++)
+        out.push([g.geom[p * 2], g.geom[p * 2 + 1]]);
+    return out;
+}
+/** Points of a segment between two along-distances (meters from A). Reversed when from > to. */
+export function sliceSeg(g, seg, from, to) {
+    const pts = segPoints(g, seg);
+    const lo = Math.min(from, to);
+    const hi = Math.max(from, to);
+    const out = [];
+    let acc = 0;
+    for (let i = 0; i + 1 < pts.length; i++) {
+        const d = haversine(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
+        const segStart = acc;
+        const segEnd = acc + d;
+        if (segEnd >= lo && segStart <= hi && d > 0) {
+            const t0 = Math.max(0, (lo - segStart) / d);
+            const t1 = Math.min(1, (hi - segStart) / d);
+            const p0 = [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t0, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t0];
+            const p1 = [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t1, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t1];
+            if (out.length === 0)
+                out.push(p0);
+            out.push(p1);
+        }
+        acc = segEnd;
+    }
+    if (out.length === 0 && pts.length)
+        out.push(pts[0]);
+    return from > to ? out.reverse() : out;
+}
+/** Find the closest road segment usable by the profile (searches up to ~maxDistM). */
+export function snap(g, lat, lng, profile, maxDistM = 800, accept) {
+    const cy = Math.floor(lat / GRID_DEG);
+    const cx = Math.floor(lng / GRID_DEG);
+    const maxRing = Math.max(1, Math.ceil(maxDistM / (GRID_DEG * 111_000)) + 1);
+    let best = null;
+    const tested = new Set();
+    for (let ring = 0; ring <= maxRing; ring++) {
+        for (let y = cy - ring; y <= cy + ring; y++) {
+            for (let x = cx - ring; x <= cx + ring; x++) {
+                if (Math.max(Math.abs(y - cy), Math.abs(x - cx)) !== ring)
+                    continue;
+                const segs = g.grid.get(gridKey(y, x));
+                if (!segs)
+                    continue;
+                for (const seg of segs) {
+                    if (tested.has(seg))
+                        continue;
+                    tested.add(seg);
+                    if (profile && !segAllowed(g, seg, profile))
+                        continue;
+                    if (accept && !accept(seg))
+                        continue;
+                    let acc = 0;
+                    const o0 = g.segGeomOff[seg];
+                    const o1 = g.segGeomOff[seg + 1];
+                    for (let p = o0; p + 1 < o1; p++) {
+                        const alat = g.geom[p * 2];
+                        const alng = g.geom[p * 2 + 1];
+                        const blat = g.geom[p * 2 + 2];
+                        const blng = g.geom[p * 2 + 3];
+                        const d = haversine(alat, alng, blat, blng);
+                        const r = pointToSegment(lat, lng, alat, alng, blat, blng);
+                        if (!best || r.dist < best.dist) {
+                            best = {
+                                seg,
+                                along: Math.min(g.segLen[seg], acc + d * r.t),
+                                dist: r.dist,
+                                lat: alat + (blat - alat) * r.t,
+                                lng: alng + (blng - alng) * r.t,
+                            };
+                        }
+                        acc += d;
+                    }
+                }
+            }
+        }
+        // Stop once the best hit is closer than the next ring could possibly be
+        const found = best;
+        if (found && found.dist < ring * GRID_DEG * 111_000 * Math.cos((lat * Math.PI) / 180))
+            break;
+    }
+    const result = best;
+    return result && result.dist <= maxDistM ? result : null;
+}
+/** Segments whose geometry passes within radiusM of a point (coarse grid prefilter + exact test). */
+export function segmentsNear(g, lat, lng, radiusM) {
+    const rDeg = radiusM / 111_000 / Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+    const y0 = Math.floor((lat - rDeg) / GRID_DEG);
+    const y1 = Math.floor((lat + rDeg) / GRID_DEG);
+    const x0 = Math.floor((lng - rDeg) / GRID_DEG);
+    const x1 = Math.floor((lng + rDeg) / GRID_DEG);
+    const out = [];
+    const tested = new Set();
+    for (let y = y0; y <= y1; y++)
+        for (let x = x0; x <= x1; x++) {
+            const segs = g.grid.get(gridKey(y, x));
+            if (!segs)
+                continue;
+            for (const seg of segs) {
+                if (tested.has(seg))
+                    continue;
+                tested.add(seg);
+                for (let p = g.segGeomOff[seg]; p + 1 < g.segGeomOff[seg + 1]; p++) {
+                    const r = pointToSegment(lat, lng, g.geom[p * 2], g.geom[p * 2 + 1], g.geom[p * 2 + 2], g.geom[p * 2 + 3]);
+                    if (r.dist <= radiusM) {
+                        out.push(seg);
+                        break;
+                    }
+                }
+            }
+        }
+    return out;
+}
+//# sourceMappingURL=graph.js.map

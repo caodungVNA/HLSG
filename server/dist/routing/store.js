@@ -1,0 +1,328 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { config } from '../config.js';
+import { accessFromTags, buildGraph, HW_CLASSES, HW_INDEX, MAJOR_MAX_HW, onewayFromTags, parseMaxspeed } from './graph.js';
+const TILE = config.graphTileDeg;
+const CACHE_TTL_MS = Math.max(1, config.graphRefreshHours) * 3_600_000;
+export const tileKey = (ty, tx) => `${ty}_${tx}`;
+export function tilesForBbox(b) {
+    const keys = [];
+    for (let y = Math.floor(b.s / TILE); y <= Math.floor(b.n / TILE); y++)
+        for (let x = Math.floor(b.w / TILE); x <= Math.floor(b.e / TILE); x++)
+            keys.push(tileKey(y, x));
+    return keys;
+}
+function tileBbox(key) {
+    const [y, x] = key.split('_').map(Number);
+    return { s: y * TILE, w: x * TILE, n: (y + 1) * TILE, e: (x + 1) * TILE };
+}
+export function overpassToWays(json) {
+    const out = [];
+    for (const el of json.elements ?? []) {
+        if (el.type !== 'way' || !el.geometry || !el.tags)
+            continue;
+        const hw = el.tags.highway;
+        const hwIdx = HW_INDEX.get(hw);
+        if (hwIdx === undefined)
+            continue;
+        if (el.tags.area === 'yes')
+            continue;
+        const coords = [];
+        const nodes = [];
+        for (let i = 0; i < el.geometry.length; i++) {
+            const p = el.geometry[i];
+            if (!p || el.nodes[i] === undefined)
+                continue;
+            coords.push(p.lat, p.lon);
+            nodes.push(el.nodes[i]);
+        }
+        if (nodes.length < 2)
+            continue;
+        out.push({
+            id: el.id,
+            nodes,
+            coords,
+            hw: hwIdx,
+            oneway: onewayFromTags(el.tags, hw),
+            maxspeed: parseMaxspeed(el.tags.maxspeed),
+            name: el.tags.name ?? el.tags['name:vi'] ?? el.tags.ref ?? '',
+            access: accessFromTags(hw, el.tags),
+        });
+    }
+    return out;
+}
+/**
+ * Fetch a bbox; if every endpoint fails (public Overpass servers reject heavy queries with 5xx),
+ * split it into quadrants and retry recursively. Ways spanning quadrants are deduplicated later by id.
+ */
+async function fetchOverpass(b, depth = 0) {
+    try {
+        return await fetchOverpassOnce(b);
+    }
+    catch (err) {
+        if (depth >= 2)
+            throw err;
+        const midLat = (b.s + b.n) / 2;
+        const midLng = (b.w + b.e) / 2;
+        const quads = [
+            { s: b.s, w: b.w, n: midLat, e: midLng },
+            { s: b.s, w: midLng, n: midLat, e: b.e },
+            { s: midLat, w: b.w, n: b.n, e: midLng },
+            { s: midLat, w: midLng, n: b.n, e: b.e },
+        ];
+        console.warn(`[graph] splitting bbox (depth ${depth + 1})`);
+        const out = [];
+        for (const q of quads)
+            out.push(...(await fetchOverpass(q, depth + 1)));
+        return out;
+    }
+}
+async function fetchOverpassOnce(b) {
+    const query = `[out:json][timeout:90];
+way["highway"~"^(${HW_CLASSES.join('|')})$"](${b.s},${b.w},${b.n},${b.e});
+out body geom qt;`;
+    let lastErr;
+    // Two rounds over all endpoints with backoff: public servers answer 429/502/504 when busy.
+    for (let round = 0; round < 2; round++) {
+        for (const url of config.overpassUrls) {
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': config.userAgent },
+                    body: 'data=' + encodeURIComponent(query),
+                    signal: AbortSignal.timeout(150_000),
+                });
+                if (!res.ok)
+                    throw new Error(`Overpass ${url} HTTP ${res.status}`);
+                return overpassToWays((await res.json()));
+            }
+            catch (err) {
+                lastErr = err;
+                console.warn(`[graph] overpass failed at ${url}:`, err.message);
+                await sleep(1500 + round * 4000);
+            }
+        }
+    }
+    throw lastErr ?? new Error('No Overpass endpoint configured');
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const boxHit = (a, b) => a.s <= b.n && a.n >= b.s && a.w <= b.e && a.e >= b.w;
+/**
+ * Loads road data in fixed-size tiles (disk-cached for 14 days) and keeps one merged junction graph in memory.
+ * Rebuilds are serialized; readers always see a complete, immutable Graph instance.
+ */
+export class GraphStore {
+    tiles = new Map();
+    inflight = new Map();
+    rebuildChain = Promise.resolve();
+    graph = null;
+    listeners = [];
+    onRebuild(fn) {
+        this.listeners.push(fn);
+    }
+    /** For tests / offline use: inject ways directly. */
+    loadWays(key, ways) {
+        this.tiles.set(key, { ways, lastUsed: Date.now() });
+        this.rebuildNow();
+    }
+    cacheFile(key) {
+        return path.join(config.graphCacheDir, `tile_${key}_${TILE}.json`);
+    }
+    seedFile(key) {
+        return path.join(config.graphSeedDir, `tile_${key}_${TILE}.json.gz`);
+    }
+    /** Bundled seed metadata: build time (tiles count as fetched then) and the area it covers. */
+    seedMeta;
+    async seed() {
+        if (this.seedMeta)
+            return this.seedMeta;
+        try {
+            const meta = JSON.parse(await fs.promises.readFile(path.join(config.graphSeedDir, 'SEED.json'), 'utf8'));
+            this.seedMeta = { builtAt: Date.parse(meta.builtAt) || null, cover: meta.cover ?? null };
+        }
+        catch {
+            this.seedMeta = { builtAt: null, cover: null };
+        }
+        return this.seedMeta;
+    }
+    /** Overpass back-off per tile: public servers fail often; don't hammer them (and our CPU) every hour. */
+    retryAfter = new Map();
+    async loadTile(key, level = 'full') {
+        const have = this.tiles.get(key);
+        if (have && (have.level ?? 'full') === 'full')
+            return;
+        if (have && level === 'major')
+            return;
+        const flightKey = `${key}:${level}`;
+        let p = this.inflight.get(flightKey);
+        if (p)
+            return p;
+        p = (async () => {
+            const file = this.cacheFile(key);
+            let ways = null;
+            let fetchedAt = 0;
+            let source = 'cache';
+            // 1) our own cache (fresh downloads), 2) the bundled seed, 3) Overpass.
+            try {
+                const st = await fs.promises.stat(file);
+                ways = JSON.parse(await fs.promises.readFile(file, 'utf8'));
+                fetchedAt = st.mtimeMs;
+            }
+            catch {
+                /* not cached */
+            }
+            if (!ways) {
+                const meta = await this.seed();
+                try {
+                    const gz = await fs.promises.readFile(this.seedFile(key));
+                    ways = JSON.parse(zlib.gunzipSync(gz).toString('utf8'));
+                    fetchedAt = meta.builtAt ?? Date.now();
+                    source = 'seed';
+                }
+                catch {
+                    // Inside the seed's coverage but no file: the tile has no roads (sea, forest). Never ask Overpass for it.
+                    if (meta.cover && boxHit(tileBbox(key), meta.cover)) {
+                        const t = tileBbox(key);
+                        const eps = 1e-9; // tile edges are k * 0.05 in floating point
+                        const inside = t.s >= meta.cover.s - eps && t.n <= meta.cover.n + eps && t.w >= meta.cover.w - eps && t.e <= meta.cover.e + eps;
+                        if (inside) {
+                            ways = [];
+                            fetchedAt = meta.builtAt ?? Date.now();
+                            source = 'seed';
+                        }
+                    }
+                }
+            }
+            if (!ways) {
+                const t0 = Date.now();
+                ways = await fetchOverpass(tileBbox(key));
+                await fs.promises.writeFile(file, JSON.stringify(ways));
+                fetchedAt = Date.now();
+                source = 'overpass';
+                console.log(`[graph] tile ${key}: ${ways.length} ways fetched in ${Date.now() - t0} ms`);
+            }
+            // Main-roads-only tiles keep ~10-20 % of the ways: long trips stay fast and light on memory.
+            const kept = level === 'major' ? ways.filter((w) => w.hw <= MAJOR_MAX_HW) : ways;
+            this.tiles.set(key, { ways: kept, lastUsed: Date.now(), fetchedAt, level, source });
+        })().finally(() => this.inflight.delete(flightKey));
+        this.inflight.set(flightKey, p);
+        return p;
+    }
+    rebuildNow() {
+        const t0 = Date.now();
+        const seen = new Set();
+        const ways = [];
+        for (const t of this.tiles.values())
+            for (const w of t.ways) {
+                if (seen.has(w.id))
+                    continue;
+                seen.add(w.id);
+                ways.push(w);
+            }
+        const g = buildGraph(ways);
+        this.graph = g;
+        console.log(`[graph] v${g.version}: ${this.tiles.size} tiles, ${g.nodeCount} junctions, ${g.segCount} segments (${Date.now() - t0} ms)`);
+        for (const fn of this.listeners)
+            fn(g);
+    }
+    scheduleRebuild() {
+        this.rebuildChain = this.rebuildChain
+            .then(() => this.rebuildNow())
+            .catch((err) => console.error('[graph] rebuild failed', err));
+        return this.rebuildChain;
+    }
+    /**
+     * Ensure all tiles covering bbox are loaded; returns the (possibly rebuilt) graph.
+     * With `detail`, only tiles touching those boxes (the start and end areas) get every street; the rest of a long
+     * trip's corridor loads main roads only – like the road hierarchy navigation apps use.
+     */
+    async ensure(b, detail) {
+        const keys = tilesForBbox(b);
+        const levelOf = (k) => (!detail || detail.some((d) => boxHit(tileBbox(k), d)) ? 'full' : 'major');
+        const missing = keys.filter((k) => {
+            const t = this.tiles.get(k);
+            return !t || ((t.level ?? 'full') === 'major' && levelOf(k) === 'full');
+        });
+        const now = Date.now();
+        for (const k of keys) {
+            const t = this.tiles.get(k);
+            if (t)
+                t.lastUsed = now;
+        }
+        if (missing.length) {
+            // Sequential fetches are friendlier to public Overpass servers and fail less often than parallel ones.
+            const failed = [];
+            for (const k of missing) {
+                try {
+                    await this.loadTile(k, levelOf(k));
+                }
+                catch (err) {
+                    failed.push(k);
+                    console.warn(`[graph] tile ${k} unavailable: ${err.message}`);
+                }
+            }
+            this.evict(new Set(keys));
+            if (failed.length === missing.length && !this.graph)
+                throw new Error('Overpass unavailable: no road data loaded');
+            await this.scheduleRebuild();
+        }
+        else if (!this.graph) {
+            await this.scheduleRebuild();
+        }
+        else {
+            await this.rebuildChain;
+        }
+        return this.graph;
+    }
+    evict(keep) {
+        if (this.tiles.size <= config.maxLoadedTiles)
+            return;
+        const sorted = [...this.tiles.entries()].filter(([k]) => !keep.has(k)).sort((a, b) => a[1].lastUsed - b[1].lastUsed);
+        while (this.tiles.size > config.maxLoadedTiles && sorted.length)
+            this.tiles.delete(sorted.shift()[0]);
+    }
+    /** Is the road tile around this point part of the current routing graph? */
+    hasTileAt(lat, lng) {
+        const key = tilesForBbox({ s: lat, n: lat, w: lng, e: lng })[0];
+        return !!key && this.tiles.has(key);
+    }
+    get loadedTiles() {
+        return this.tiles.size;
+    }
+    /**
+     * Keep road data current: re-download loaded tiles whose cache file is older than GRAPH_REFRESH_HOURS,
+     * one at a time, then rebuild once. Runs in the background; routing keeps using the previous graph meanwhile.
+     */
+    async refreshStale() {
+        let refreshed = 0;
+        const now = Date.now();
+        for (const [key, entry] of [...this.tiles.entries()]) {
+            if (entry.source === 'seed')
+                continue; // refreshed by the next deploy, which rebuilds the seed from OSM
+            if (now - (entry.fetchedAt ?? 0) < CACHE_TTL_MS)
+                continue;
+            if ((this.retryAfter.get(key) ?? 0) > now)
+                continue;
+            const file = this.cacheFile(key);
+            try {
+                const ways = await fetchOverpass(tileBbox(key));
+                await fs.promises.writeFile(file, JSON.stringify(ways));
+                const prev = this.tiles.get(key);
+                const kept = prev?.level === 'major' ? ways.filter((w) => w.hw <= MAJOR_MAX_HW) : ways;
+                this.tiles.set(key, { ways: kept, lastUsed: prev?.lastUsed ?? Date.now(), fetchedAt: Date.now(), level: prev?.level, source: 'overpass' });
+                this.retryAfter.delete(key);
+                refreshed++;
+            }
+            catch (err) {
+                this.retryAfter.set(key, Date.now() + 6 * 3_600_000);
+                console.warn(`[graph] refresh of ${key} failed, keeping current data (retry in 6 h): ${err.message}`);
+            }
+        }
+        if (refreshed)
+            await this.scheduleRebuild();
+        return refreshed;
+    }
+}
+export const graphStore = new GraphStore();
+//# sourceMappingURL=store.js.map

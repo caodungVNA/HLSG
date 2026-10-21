@@ -1,0 +1,11 @@
+{
+  "name": "trackerrt-deploy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Prebuilt TrackerRT bundle: run with `npm start`, no build or install step needed.",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "build": "echo \"prebuilt by CI - nothing to build\"",
+    "start": "node --max-old-space-size=448 server/dist/index.js"
+  }
+}
