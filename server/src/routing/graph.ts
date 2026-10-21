@@ -313,6 +313,43 @@ export function segAllowed(g: Graph, seg: number, profile: RouteProfile): boolea
   return SPEEDS[profile][g.segClass[seg]] > 0;
 }
 
+const mainNets = new WeakMap<Graph, Map<RouteProfile, Uint8Array>>();
+
+/**
+ * Segments of the largest connected road network usable by the profile (1 = in it). A point snapped to a road outside
+ * it (a compound's internal road, a piece cut off by car-free alleys or the edge of the loaded area) has no way out,
+ * so routing snaps to the nearest road of this network instead. Undirected union-find, computed once per graph.
+ */
+export function mainNetwork(g: Graph, profile: RouteProfile): Uint8Array {
+  let byProfile = mainNets.get(g);
+  if (!byProfile) mainNets.set(g, (byProfile = new Map()));
+  const hit = byProfile.get(profile);
+  if (hit) return hit;
+  const parent = new Int32Array(g.nodeCount);
+  for (let i = 0; i < parent.length; i++) parent[i] = i;
+  const find = (x: number) => {
+    while (parent[x] !== x) x = parent[x] = parent[parent[x]];
+    return x;
+  };
+  for (let seg = 0; seg < g.segCount; seg++) {
+    if (!segAllowed(g, seg, profile)) continue;
+    const a = find(g.segA[seg]);
+    const b = find(g.segB[seg]);
+    if (a !== b) parent[a] = b;
+  }
+  const size = new Int32Array(g.nodeCount);
+  let root = 0;
+  for (let seg = 0; seg < g.segCount; seg++) {
+    if (!segAllowed(g, seg, profile)) continue;
+    const r = find(g.segA[seg]);
+    if (++size[r] > size[root]) root = r;
+  }
+  const out = new Uint8Array(g.segCount);
+  for (let seg = 0; seg < g.segCount; seg++) if (segAllowed(g, seg, profile) && find(g.segA[seg]) === root) out[seg] = 1;
+  byProfile.set(profile, out);
+  return out;
+}
+
 /** Can this profile travel the segment in the given direction (1 = A->B)? */
 export function dirAllowed(g: Graph, seg: number, dir: number, profile: RouteProfile): boolean {
   if (profile === 'foot') return true;
@@ -372,7 +409,7 @@ export interface Snap {
 }
 
 /** Find the closest road segment usable by the profile (searches up to ~maxDistM). */
-export function snap(g: Graph, lat: number, lng: number, profile: RouteProfile | null, maxDistM = 800): Snap | null {
+export function snap(g: Graph, lat: number, lng: number, profile: RouteProfile | null, maxDistM = 800, accept?: (seg: number) => boolean): Snap | null {
   const cy = Math.floor(lat / GRID_DEG);
   const cx = Math.floor(lng / GRID_DEG);
   const maxRing = Math.max(1, Math.ceil(maxDistM / (GRID_DEG * 111_000)) + 1);
@@ -388,6 +425,7 @@ export function snap(g: Graph, lat: number, lng: number, profile: RouteProfile |
           if (tested.has(seg)) continue;
           tested.add(seg);
           if (profile && !segAllowed(g, seg, profile)) continue;
+          if (accept && !accept(seg)) continue;
           let acc = 0;
           const o0 = g.segGeomOff[seg];
           const o1 = g.segGeomOff[seg + 1];

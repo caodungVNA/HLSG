@@ -260,3 +260,26 @@ test('TomTom live speeds: fetched per road point, cached, and shown as live red/
     Object.assign(config, { tomtomKey: '' });
   }
 });
+
+test('a start next to an isolated road (compound, cut-off piece) still routes: it snaps onto the connected network', () => {
+  const ways = gridWays(4);
+  // a short service road 15 m from the query point, not connected to anything
+  ways.push({
+    id: 999,
+    nodes: [900001, 900002],
+    coords: [BASE_LAT - 0.0006, BASE_LNG + 0.0005, BASE_LAT - 0.0006, BASE_LNG + 0.0025],
+    hw: HW_INDEX.get('service')!,
+    oneway: 0,
+    maxspeed: 0,
+    name: 'Isolated',
+    access: 0,
+  });
+  const g = buildGraph(ways);
+  const t = new TrafficState();
+  t.attach(g);
+  const from = { lat: BASE_LAT - 0.00075, lng: BASE_LNG + 0.0015 };
+  const nearest = snap(g, from.lat, from.lng, 'car', 1500)!;
+  assert.equal(g.names[g.segName[nearest.seg]], 'Isolated', 'the plain nearest road is the cut-off one');
+  const res = planRoutes(g, t, from, P(3, 3), { profile: 'car' });
+  assert.ok(res.routes.length >= 1);
+});

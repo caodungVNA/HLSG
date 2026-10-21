@@ -85,11 +85,23 @@ export async function syncOfficialFeed(): Promise<number> {
   const res = await fetch(config.officialFeedUrl, { headers: { 'User-Agent': config.userAgent }, signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`official feed HTTP ${res.status}`);
   const items = parseOfficialFeed(await res.json());
+  await publishFeedItems(items, 'official-', 'Nguồn chính thức');
+  return items.length;
+}
+
+/**
+ * Publishes the items of one trusted feed (ids start with [prefix]) straight to the map, updating them in place;
+ * items of that feed that are no longer listed are finished and expire.
+ */
+export async function publishFeedItems(items: OfficialItem[], prefix: string, reviewer: string) {
   const now = Date.now();
   const seen = new Set<string>();
   for (const it of items) {
     seen.add(it.id);
     const prev = await store.reports.get(it.id);
+    const status = it.expiresAt !== null && it.expiresAt < now ? 'expired' : 'active';
+    // unchanged and still active: nothing to write or broadcast (feeds are polled every 30 minutes)
+    if (prev && prev.status === status && prev.title === it.title && prev.description === it.description && prev.expiresAt === it.expiresAt) continue;
     const report: Report = {
       ...(prev ?? {
         deviceId: 'official-feed',
@@ -105,9 +117,9 @@ export async function syncOfficialFeed(): Promise<number> {
         createdAt: now,
       }),
       ...it,
-      status: it.expiresAt !== null && it.expiresAt < now ? 'expired' : 'active',
+      status,
       verifiedBy: 'mod',
-      reviewedBy: 'Nguồn chính thức',
+      reviewedBy: reviewer,
       reviewNote: null,
       source: 'official',
       updatedAt: now,
@@ -116,13 +128,12 @@ export async function syncOfficialFeed(): Promise<number> {
     else await store.reports.insert(report);
     bus.emit(report.status === 'active' ? 'report:upsert' : 'report:remove', report);
   }
-  // Works that disappeared from the feed are finished.
-  for (const r of await store.reports.list({ statuses: ['active'], limit: 2000 })) {
-    if (r.source === 'official' && !seen.has(r.id)) {
+  // Items that disappeared from the feed are finished.
+  for (const r of await store.reports.list({ statuses: ['active'], limit: 5000 })) {
+    if (r.source === 'official' && r.id.startsWith(prefix) && !seen.has(r.id)) {
       const done = { ...r, status: 'expired' as const, updatedAt: now };
       await store.reports.save(done);
       bus.emit('report:remove', done);
     }
   }
-  return items.length;
 }

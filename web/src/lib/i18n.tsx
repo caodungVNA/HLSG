@@ -229,6 +229,7 @@ const dict = {
   transitBusHint: { vi: 'Tuyến xe buýt và trạm (phóng to để thấy trạm); bấm vào tuyến / trạm để xem', en: 'Bus routes and stops (zoom in for stops); tap a route or stop' },
   transitLineHint: { vi: 'Bấm chỗ khác trên bản đồ để bỏ chọn', en: 'Tap elsewhere on the map to clear' },
   transitStop: { vi: 'Trạm xe buýt · các tuyến dừng', en: 'Bus stop · routes calling' },
+  transitStationTitle: { vi: 'Ga metro · các tuyến', en: 'Metro station · lines' },
   signsLayer: { vi: 'Biển báo tốc độ', en: 'Speed-limit signs' },
   signsLayerHint: { vi: 'Hiện khi phóng to tới mức đường phố', en: 'Shown at street zoom' },
   signLimit: { vi: 'Tốc độ tối đa {n} km/h', en: 'Speed limit {n} km/h' },

@@ -25,6 +25,7 @@ import { assertPublicUrl, cameraFrame } from './camera-live.js';
 import { analyzeCamera, cameraAiEnabled, cameraAiStats } from './camera-ai.js';
 import { transitIn, transitStopsIn, type TransitMode } from './transit.js';
 import { speedSignsIn } from './speed-limits.js';
+import { incidentStats } from './incidents.js';
 import { predictedArterials } from './routing/arterials.js';
 import { segPoints, snap } from './routing/graph.js';
 import { graphStore } from './routing/store.js';
@@ -127,6 +128,7 @@ export function apiRouter() {
       ai: aiConfigured(),
       aiKey: aiKeyCheck,
       geocoders: geocoderStats,
+      incidents: incidentStats,
       cameraAi: { enabled: cameraAiEnabled(), used: cameraAiStats.used, ok: cameraAiStats.ok, failed: cameraAiStats.failed },
       tomtom: tomtomStats(),
       online: traffic.onlineCount,

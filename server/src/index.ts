@@ -19,6 +19,7 @@ import { checkTomtomKey } from './routing/live-sources.js';
 import { syncOfficialFeed } from './official.js';
 import { setCameraSnapshots, setCommunityCamera, setCustomCameras, syncCameraFeed, type Camera } from './cameras.js';
 import { startCameraAi } from './camera-ai.js';
+import { syncTomtomIncidents } from './incidents.js';
 import { bus } from './events.js';
 import { maintenance } from './maintenance.js';
 import { siteSettings } from './site-settings.js';
@@ -151,6 +152,16 @@ async function main() {
         .catch((err) => console.warn('[official]', (err as Error).message));
     setTimeout(sync, 5000).unref();
     setInterval(sync, 30 * 60_000).unref();
+  }
+
+  // Road closures / road works / lane closures happening now (TomTom Traffic Incidents): on start and every 30 minutes.
+  if (config.tomtomKey) {
+    const syncInc = () =>
+      syncTomtomIncidents()
+        .then((n) => n && console.log(`[incidents] ${n} closure(s) / road work(s) from TomTom`))
+        .catch((err) => console.warn('[incidents]', (err as Error).message));
+    setTimeout(syncInc, 20_000).unref();
+    setInterval(syncInc, 30 * 60_000).unref();
   }
 
   let sweeping = false;

@@ -234,32 +234,24 @@ class TrtMap extends StatelessWidget {
             for (final st in transitStops)
               Marker(
                 point: st.point,
-                width: 14,
-                height: 14,
+                width: 28,
+                height: 28,
                 child: GestureDetector(
                   onTap: onStopTap == null ? null : () => onStopTap!(st),
-                  child: Container(
-                    decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: const Color(0xFFE11D48), width: 3)),
-                  ),
+                  child: const _StopBadge(metro: true),
                 ),
               ),
             for (final st in busStops)
-              Marker(
-                point: st.point,
-                width: 22,
-                height: 22,
-                child: GestureDetector(
-                  onTap: onStopTap == null ? null : () => onStopTap!(st),
-                  // 22 px touch target around an 11 px dot
-                  child: Center(
-                    child: Container(
-                      width: 11,
-                      height: 11,
-                      decoration: BoxDecoration(color: const Color(0xFF0284C7), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
-                    ),
+              if (st.mode == 'bus')
+                Marker(
+                  point: st.point,
+                  width: 24,
+                  height: 24,
+                  child: GestureDetector(
+                    onTap: onStopTap == null ? null : () => onStopTap!(st),
+                    child: const Center(child: _StopBadge(metro: false)),
                   ),
                 ),
-              ),
           ]),
         if (predicted != null)
           ValueListenableBuilder<List<FlowSegment>>(
@@ -581,4 +573,27 @@ class SpeedSignBadge extends StatelessWidget {
         ),
         child: Text('$limit', style: TextStyle(fontSize: size * 0.42, fontWeight: FontWeight.w800, color: const Color(0xFF111827), height: 1)),
       );
+}
+
+/// Bus stop (blue, bus) or metro station (red, train) badge.
+class _StopBadge extends StatelessWidget {
+  const _StopBadge({required this.metro});
+  final bool metro;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = metro ? 26.0 : 20.0;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: metro ? const Color(0xFFE11D48) : const Color(0xFF0284C7),
+        borderRadius: BorderRadius.circular(metro ? 8 : 6),
+        border: Border.all(color: Colors.white, width: 2),
+        boxShadow: const [BoxShadow(color: Color(0x59000000), blurRadius: 4, offset: Offset(0, 1))],
+      ),
+      alignment: Alignment.center,
+      child: Icon(metro ? Icons.subway_rounded : Icons.directions_bus_rounded, size: size * 0.62, color: Colors.white),
+    );
+  }
 }

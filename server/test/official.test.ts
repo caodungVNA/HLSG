@@ -21,3 +21,24 @@ test('official works feed: GeoJSON points and lines inside the city become map i
   assert.deepEqual(items[1].line?.[0], [10.76, 106.66], 'GeoJSON lng,lat converted to lat,lng');
   assert.equal(parseOfficialFeed({ features: [{ geometry: { type: 'Point', coordinates: [106.7009, 10.7769] }, properties: { id: 'ga-ben-thanh' } }] })[0].id, items[0].id, 'stable ids: re-syncs update in place');
 });
+
+test('TomTom incidents: closures and road works inside the city become map items with their end date; jams are skipped', async () => {
+  const { parseTomtomIncidents } = await import('../src/incidents.ts');
+  const items = parseTomtomIncidents({
+    incidents: [
+      {
+        type: 'Feature',
+        geometry: { type: 'LineString', coordinates: [[106.6533, 10.8016], [106.6541, 10.8031], [106.6549, 10.8046]] },
+        properties: { id: 'abc', iconCategory: 8, events: [{ description: 'Đường bị đóng', iconCategory: 8 }], endTime: '2029-12-31T00:00:00Z', from: 'Cộng Hòa', to: 'Phạm Văn Bạch' },
+      },
+      { geometry: { type: 'Point', coordinates: [106.7, 10.77] }, properties: { id: 'jam', iconCategory: 6 } },
+      { geometry: { type: 'Point', coordinates: [105.85, 21.03] }, properties: { id: 'hanoi', iconCategory: 9 } },
+    ],
+  });
+  assert.equal(items.length, 1);
+  assert.equal(items[0].type, 'closure');
+  assert.match(items[0].id, /^tomtom-[0-9a-f]{24}$/);
+  assert.equal(items[0].line?.length, 3);
+  assert.equal(items[0].expiresAt, Date.parse('2029-12-31T00:00:00Z'));
+  assert.match(items[0].description, /Cộng Hòa → Phạm Văn Bạch/);
+});

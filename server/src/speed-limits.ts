@@ -4,7 +4,7 @@ import { GRID_DEG, type Graph } from './routing/graph.js';
 /**
  * Speed-limit signs for the map: one sign per road stretch with a posted limit (OSM maxspeed), placed in the middle of
  * the stretch. Signs of the same road and limit closer than 300 m are merged so a long avenue split into many OSM
- * ways shows a sign every few hundred metres, not one per block.
+ * ways shows a sign every few hundred metres, not one per block; the two carriageways of a divided road share one.
  */
 export interface SpeedSign {
   lat: number;
@@ -17,6 +17,8 @@ export interface SpeedSign {
 }
 
 const MERGE_M = 300;
+const CARRIAGEWAY_M = 120;
+const OVERLAP_M = 40;
 
 export function speedSignsIn(g: Graph, b: { s: number; w: number; n: number; e: number }, max = 250): SpeedSign[] {
   // segments of the box with a limit, grouped by OSM way
@@ -48,7 +50,15 @@ export function speedSignsIn(g: Graph, b: { s: number; w: number; n: number; e: 
     if (lat < b.s || lat > b.n || lng < b.w || lng > b.e) continue;
     const limit = g.segMaxspeed[mid];
     const road = g.names[g.segName[mid]] || null;
-    if (out.some((x) => x.limit === limit && x.road === road && haversine(x.lat, x.lng, lat, lng) < MERGE_M)) continue;
+    // same road and limit nearby, the other carriageway of a divided road (same limit, ~20–60 m apart, often named
+    // differently in OSM), or any sign so close the two would overlap on screen
+    if (
+      out.some((x) => {
+        const d = haversine(x.lat, x.lng, lat, lng);
+        return d < OVERLAP_M || (x.limit === limit && (d < CARRIAGEWAY_M || (x.road === road && d < MERGE_M)));
+      })
+    )
+      continue;
     out.push({ lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6, limit, road, way });
     if (out.length >= max) break;
   }

@@ -152,7 +152,7 @@ export default function LiveMap() {
     return () => clearTimeout(tm);
   }, [bbox, street, showSigns]);
   const mapLabels = useMemo(
-    () => ({ line: t('transitLineHint'), stop: t('transitStop'), limit: t('signLimit'), source: t('signSource'), from: '', to: '' }),
+    () => ({ line: t('transitLineHint'), stop: t('transitStop'), station: t('transitStationTitle'), limit: t('signLimit'), source: t('signSource'), from: '', to: '' }),
     [t],
   );
   const transit = useMemo(() => {

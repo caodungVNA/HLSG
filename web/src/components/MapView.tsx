@@ -43,7 +43,7 @@ interface Props {
   /** speed-limit signs in view (street zoom) */
   speedSigns?: SpeedSign[];
   /** texts for the popups (the map has no i18n of its own) */
-  labels?: { line: string; stop: string; limit: string; source: string; from: string; to: string };
+  labels?: { line: string; stop: string; station: string; limit: string; source: string; from: string; to: string };
   /** main roads usually busy at this hour (drawn lighter and dashed: a prediction, not a measurement) */
   predicted?: FlowSegment[];
   /** third-party live traffic overlays to draw (Google, TomTom) */
@@ -117,6 +117,28 @@ const signCache = new Map<number, L.DivIcon>();
 function signIcon(limit: number) {
   let icon = signCache.get(limit);
   if (!icon) signCache.set(limit, (icon = L.divIcon({ className: '', html: `<span class="sign"><b>${limit}</b></span>`, iconSize: [24, 24], iconAnchor: [12, 12] })));
+  return icon;
+}
+
+const BUS_SVG =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3h12a2 2 0 0 1 2 2v11a2 2 0 0 1-1 1.7V20a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-2.3A2 2 0 0 1 4 16V5a2 2 0 0 1 2-2Zm0 3v5h12V6H6Zm1.5 7.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm9 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z"/></svg>';
+const METRO_SVG =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 2h8a4 4 0 0 1 4 4v9a3 3 0 0 1-2.4 2.9L19 20h-2.2l-1.3-2h-7l-1.3 2H5l1.4-2.1A3 3 0 0 1 4 15V6a4 4 0 0 1 4-4Zm-2 5v4h12V7H6Zm2 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm8 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z"/></svg>';
+const stopIcons = new Map<string, L.DivIcon>();
+/** Bus stop: small blue badge with a bus; metro station: larger red badge with a train (one shared icon each). */
+function stopIcon(mode: TransitStop['mode']) {
+  let icon = stopIcons.get(mode);
+  if (!icon) {
+    const metro = mode !== 'bus';
+    const size = metro ? 26 : 20;
+    icon = L.divIcon({
+      className: '',
+      html: `<span class="stop stop--${metro ? 'metro' : 'bus'}">${metro ? METRO_SVG : BUS_SVG}</span>`,
+      iconSize: [size, size],
+      iconAnchor: [size / 2, size / 2],
+    });
+    stopIcons.set(mode, icon);
+  }
   return icon;
 }
 
@@ -454,8 +476,8 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
       line.on('click', (e) => select(line, l, (e as L.LeafletMouseEvent).latlng)).addTo(g);
     }
     for (const st of tr.stops) {
-      L.circleMarker([st.lat, st.lng], { radius: 5, color: '#e11d48', weight: 3, fillColor: '#ffffff', fillOpacity: 1, pane: 'transit', bubblingMouseEvents: false })
-        .bindPopup(stopPopup(st, lb?.stop ?? ''), { className: 'mpop-wrap' })
+      L.marker([st.lat, st.lng], { icon: stopIcon(st.mode), keyboard: false, title: st.name, bubblingMouseEvents: false })
+        .bindPopup(() => stopPopup(st, cb.current.labels?.station ?? ''), { className: 'mpop-wrap' })
         .addTo(g);
     }
   }, [props.transit]);
@@ -465,8 +487,8 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
     const g = layers.current.stops;
     g.clearLayers();
     for (const st of props.busStops ?? []) {
-      if (st.mode !== 'bus') continue;
-      L.circleMarker([st.lat, st.lng], { radius: 4.5, color: '#ffffff', weight: 2, fillColor: '#0284c7', fillOpacity: 1, pane: 'transit', bubblingMouseEvents: false })
+      if (st.mode !== 'bus') continue; // stations come with the metro layer
+      L.marker([st.lat, st.lng], { icon: stopIcon('bus'), keyboard: false, title: st.name, bubblingMouseEvents: false })
         .bindPopup(() => stopPopup(st, cb.current.labels?.stop ?? ''), { className: 'mpop-wrap' })
         .addTo(g);
     }
