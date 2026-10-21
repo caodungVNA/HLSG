@@ -283,3 +283,13 @@ test('a start next to an isolated road (compound, cut-off piece) still routes: i
   const res = planRoutes(g, t, from, P(3, 3), { profile: 'car' });
   assert.ok(res.routes.length >= 1);
 });
+
+test('a trip inside an area cut off from the biggest loaded network (tiles in between unloaded) still routes', () => {
+  // big network far away + a small separate grid where the whole trip is
+  const far = gridWays(8).map((w) => ({ ...w, id: w.id + 5000, nodes: w.nodes.map((n) => n + 500_000), coords: w.coords.map((c, i) => (i % 2 ? c + 0.2 : c)) }));
+  const g = buildGraph([...gridWays(3), ...far]);
+  const t = new TrafficState();
+  t.attach(g);
+  const res = planRoutes(g, t, P(0, 0), P(2, 2), { profile: 'motorbike' });
+  assert.ok(res.routes.length >= 1);
+});

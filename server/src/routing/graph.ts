@@ -313,16 +313,16 @@ export function segAllowed(g: Graph, seg: number, profile: RouteProfile): boolea
   return SPEEDS[profile][g.segClass[seg]] > 0;
 }
 
-const mainNets = new WeakMap<Graph, Map<RouteProfile, Uint8Array>>();
+const networks = new WeakMap<Graph, Map<RouteProfile, { label: Int32Array; size: Int32Array }>>();
 
 /**
- * Segments of the largest connected road network usable by the profile (1 = in it). A point snapped to a road outside
- * it (a compound's internal road, a piece cut off by car-free alleys or the edge of the loaded area) has no way out,
- * so routing snaps to the nearest road of this network instead. Undirected union-find, computed once per graph.
+ * Connected road networks usable by the profile: label[seg] = network id (-1 = not usable), size[id] = its segments.
+ * The loaded graph is a patchwork of tiles, so it can hold several networks (an area cut off once the tiles between
+ * were unloaded, a compound's internal roads). Undirected union-find, computed once per graph and profile.
  */
-export function mainNetwork(g: Graph, profile: RouteProfile): Uint8Array {
-  let byProfile = mainNets.get(g);
-  if (!byProfile) mainNets.set(g, (byProfile = new Map()));
+export function roadNetworks(g: Graph, profile: RouteProfile): { label: Int32Array; size: Int32Array } {
+  let byProfile = networks.get(g);
+  if (!byProfile) networks.set(g, (byProfile = new Map()));
   const hit = byProfile.get(profile);
   if (hit) return hit;
   const parent = new Int32Array(g.nodeCount);
@@ -337,17 +337,34 @@ export function mainNetwork(g: Graph, profile: RouteProfile): Uint8Array {
     const b = find(g.segB[seg]);
     if (a !== b) parent[a] = b;
   }
+  const label = new Int32Array(g.segCount).fill(-1);
   const size = new Int32Array(g.nodeCount);
-  let root = 0;
   for (let seg = 0; seg < g.segCount; seg++) {
     if (!segAllowed(g, seg, profile)) continue;
     const r = find(g.segA[seg]);
-    if (++size[r] > size[root]) root = r;
+    label[seg] = r;
+    size[r]++;
   }
-  const out = new Uint8Array(g.segCount);
-  for (let seg = 0; seg < g.segCount; seg++) if (segAllowed(g, seg, profile) && find(g.segA[seg]) === root) out[seg] = 1;
+  const out = { label, size };
   byProfile.set(profile, out);
   return out;
+}
+
+/**
+ * The network a trip should use: the largest one with a road within [radiusM] of both ends (null when the two ends
+ * share none). Snapping both ends onto it avoids "no route" from a nearer road that has no way out.
+ */
+export function tripNetwork(g: Graph, profile: RouteProfile, a: { lat: number; lng: number }, b: { lat: number; lng: number }, radiusM = 1500): number | null {
+  const { label, size } = roadNetworks(g, profile);
+  const near = (p: { lat: number; lng: number }) => {
+    const ids = new Set<number>();
+    for (const s of segmentsNear(g, p.lat, p.lng, radiusM)) if (label[s] >= 0) ids.add(label[s]);
+    return ids;
+  };
+  const atB = near(b);
+  let best: number | null = null;
+  for (const id of near(a)) if (atB.has(id) && (best === null || size[id] > size[best])) best = id;
+  return best;
 }
 
 /** Can this profile travel the segment in the given direction (1 = A->B)? */

@@ -6,7 +6,8 @@ import { astar, type Goal, type Seed } from './astar.js';
 import {
   baseSpeedKmh,
   dirAllowed,
-  mainNetwork,
+  roadNetworks,
+  tripNetwork,
   PROFILE_VMAX_MS,
   segAllowed,
   segPoints,
@@ -335,9 +336,10 @@ export function planRoutes(g: Graph, t: TrafficState, from: LatLng, to: LatLng, 
   const t0 = performance.now();
   const profile = opts.profile;
   const lang: Lang = opts.lang ?? 'vi';
-  // Snap to the connected road network of this vehicle; a nearer road cut off from it would give "no route".
-  const net = mainNetwork(g, profile);
-  const onNet = (seg: number) => net[seg] === 1;
+  // Snap both ends onto the same connected road network; a nearer road cut off from it would give "no route".
+  const net = tripNetwork(g, profile, from, to);
+  const { label } = roadNetworks(g, profile);
+  const onNet = net === null ? undefined : (seg: number) => label[seg] === net;
   const s1 = snap(g, from.lat, from.lng, profile, 1500, onNet) ?? snap(g, from.lat, from.lng, profile, 1500);
   if (!s1) throw new RouteError('NO_ROAD_NEAR_START', MSG.noRoadStart);
   const s2 = snap(g, to.lat, to.lng, profile, 1500, onNet) ?? snap(g, to.lat, to.lng, profile, 1500);
