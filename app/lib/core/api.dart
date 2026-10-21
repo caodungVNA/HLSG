@@ -114,6 +114,24 @@ class Api {
     return ((res['cameras'] as List?) ?? const []).map((c) => Camera.fromJson(Map<String, dynamic>.from(c as Map))).toList(growable: false);
   }
 
+  /// One camera with its live state (the camera sheet polls it every 30 s).
+  Future<Camera> camera(String id) async {
+    final res = await get('/api/cameras/${Uri.encodeComponent(id)}') as Map;
+    return Camera.fromJson(Map<String, dynamic>.from(res['camera'] as Map));
+  }
+
+  /// Latest still frame of a live camera; the 30 s bucket in the URL lets every viewer share one cached frame.
+  String cameraFrameUrl(String id) => '$base/api/cameras/${Uri.encodeComponent(id)}/snapshot?t=${DateTime.now().millisecondsSinceEpoch ~/ 30000}';
+
+  /// Metro / rail / bus lines of the city (and metro stations).
+  Future<({List<TransitLine> lines, List<TransitStop> stops})> transit(List<String> modes) async {
+    final res = await get('/api/transit?modes=${modes.join(',')}') as Map;
+    return (
+      lines: ((res['lines'] as List?) ?? const []).map((l) => TransitLine.fromJson(Map<String, dynamic>.from(l as Map))).toList(growable: false),
+      stops: ((res['stops'] as List?) ?? const []).map((x) => TransitStop.fromJson(Map<String, dynamic>.from(x as Map))).toList(growable: false),
+    );
+  }
+
   /// Usual-for-this-hour colours of the main roads in view (shown where nobody is measuring right now).
   Future<List<FlowSegment>> predictedTraffic(String bbox) async {
     final res = await get('/api/traffic?bbox=$bbox') as Map;

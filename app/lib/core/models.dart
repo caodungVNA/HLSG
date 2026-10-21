@@ -100,13 +100,72 @@ class Camera {
         kind = j['kind'] as String? ?? 'traffic',
         maxspeed = (j['maxspeed'] as num?)?.toInt(),
         name = j['name'] as String?,
+        source = j['source'] as String? ?? 'osm',
+        live = j['live'] == true,
+        status = j['status'] is Map ? CameraStatus.fromJson(Map<String, dynamic>.from(j['status'] as Map)) : null,
         at = (j['at'] as num?)?.toDouble() ?? 0;
   final String id;
   final LatLng point;
   final String kind;
   final int? maxspeed;
   final String? name;
+  final String source;
+
+  /// has a live still image (new frame every 30 s)
+  final bool live;
+
+  /// what the AI read on the latest frame, and the roads it leads to
+  final CameraStatus? status;
   final double at;
+}
+
+/// AI reading of a live camera: level 0 free · 1 slow · 2 heavy · 3 standstill; [roads] = roads it leads to (level 0..2).
+class CameraStatus {
+  CameraStatus.fromJson(Map<String, dynamic> j)
+      : level = (j['level'] as num?)?.toInt() ?? 0,
+        vehicles = (j['vehicles'] as num?)?.toInt(),
+        reason = j['reason'] as String? ?? '',
+        at = DateTime.fromMillisecondsSinceEpoch((j['at'] as num?)?.toInt() ?? 0),
+        roads = ((j['roads'] as List?) ?? const [])
+            .map((r) => (name: (r as Map)['name'] as String? ?? '', level: (r['level'] as num?)?.toInt() ?? 0, m: (r['m'] as num?)?.toInt() ?? 0))
+            .toList(growable: false);
+  final int level;
+  final int? vehicles;
+  final String reason;
+  final DateTime at;
+  final List<({String name, int level, int m})> roads;
+}
+
+/// Metro / rail / bus line ([segs] = polylines) or a metro station.
+class TransitLine {
+  TransitLine.fromJson(Map<String, dynamic> j)
+      : mode = j['mode'] as String? ?? 'bus',
+        ref = j['ref'] as String? ?? '',
+        name = j['name'] as String? ?? '',
+        colour = _hex(j['colour'] as String?),
+        segs = ((j['segs'] as List?) ?? const [])
+            .map((s) => (s as List).map((p) => LatLng(((p as List)[0] as num).toDouble(), (p[1] as num).toDouble())).toList(growable: false))
+            .toList(growable: false);
+  final String mode;
+  final String ref;
+  final String name;
+  final Color? colour;
+  final List<List<LatLng>> segs;
+
+  static Color? _hex(String? v) {
+    final m = RegExp(r'^#?([0-9a-fA-F]{6})$').firstMatch(v ?? '');
+    return m == null ? null : Color(0xFF000000 | int.parse(m.group(1)!, radix: 16));
+  }
+}
+
+class TransitStop {
+  TransitStop.fromJson(Map<String, dynamic> j)
+      : name = j['name'] as String? ?? '',
+        point = LatLng(_d(j['lat']), _d(j['lng'])),
+        lines = ((j['lines'] as List?) ?? const []).map((x) => '$x').toList(growable: false);
+  final String name;
+  final LatLng point;
+  final List<String> lines;
 }
 
 class PlannedRoute {

@@ -1,7 +1,8 @@
 import './setup.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cameraKind, camerasAlong, camerasFromGeoJson, setCustomCameras } from '../src/cameras.ts';
+import { cameraKind, camerasAlong, camerasFromGeoJson, camerasIn, setCameraSnapshots, setCustomCameras, snapshotUrlOf } from '../src/cameras.ts';
+import { assertPublicUrl, isPrivateAddress } from '../src/camera-live.ts';
 
 test('OSM tags map to camera kinds', () => {
   assert.equal(cameraKind({ highway: 'speed_camera' }), 'speed');
@@ -37,4 +38,24 @@ test('official GeoJSON feed: points inside the city become cameras', () => {
   assert.equal(cams.length, 1, 'Hanoi point is outside the service area');
   assert.equal(cams[0].maxspeed, 60);
   assert.equal(cams[0].kind, 'speed');
+});
+
+test('live cameras: the snapshot URL stays on the server, the public camera only says it is live', () => {
+  setCustomCameras([{ id: 'cam1', lat: 10.7699, lng: 106.6901, kind: 'traffic', source: 'trackerrt' }]);
+  setCameraSnapshots({ cam1: 'https://example.com/cam1.jpg' });
+  const [c] = camerasIn({ s: 10.76, n: 10.78, w: 106.68, e: 106.7 }).filter((x) => x.id === 'cam1');
+  assert.equal(c.live, true);
+  assert.ok(!JSON.stringify(c).includes('example.com'), 'snapshot URL must not leak');
+  assert.equal(snapshotUrlOf('cam1'), 'https://example.com/cam1.jpg');
+  setCameraSnapshots({});
+});
+
+test('camera snapshots: private / loopback hosts are refused (SSRF)', async () => {
+  for (const ip of ['127.0.0.1', '10.1.2.3', '192.168.1.1', '172.20.0.1', '169.254.169.254', '100.64.0.1', '::1', 'fd00::1', '::ffff:127.0.0.1']) {
+    assert.equal(isPrivateAddress(ip), true, ip);
+  }
+  assert.equal(isPrivateAddress('8.8.8.8'), false);
+  await assert.rejects(assertPublicUrl('http://127.0.0.1/x.jpg'));
+  await assert.rejects(assertPublicUrl('file:///etc/passwd'));
+  await assert.rejects(assertPublicUrl('http://user:pw@8.8.8.8/x.jpg'));
 });

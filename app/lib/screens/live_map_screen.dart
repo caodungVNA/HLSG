@@ -17,6 +17,7 @@ import '../core/services.dart';
 import '../ui/glass.dart';
 import '../ui/theme.dart';
 import '../widgets/forms.dart';
+import '../widgets/camera_card.dart';
 import '../widgets/road_card.dart';
 import '../widgets/trt_map.dart';
 
@@ -77,6 +78,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     // Safety net against missed realtime events: full resync every 60 s.
     _resync = Timer.periodic(const Duration(seconds: 60), (_) => _loadReports());
     _predictedTimer = Timer.periodic(const Duration(minutes: 2), (_) => _loadPredicted());
+    _loadTransit();
     try {
       _tts = FlutterTts();
     } catch (_) {
@@ -177,6 +179,36 @@ class LiveMapScreenState extends State<LiveMapScreen> {
   Timer? _predictedTimer;
 
   List<Camera> _cameras = const [];
+
+  // Public transport: each mode downloaded once, when first switched on.
+  final _transit = <String, ({List<TransitLine> lines, List<TransitStop> stops})>{};
+  void _loadTransit() {
+    final st = _services.settings;
+    for (final (key, on, modes) in [('metro', st.showMetro, ['metro', 'rail']), ('bus', st.showBus, ['bus'])]) {
+      if (!on || _transit.containsKey(key)) continue;
+      _transit[key] = (lines: const [], stops: const []);
+      _services.api.transit(modes).then((r) {
+        if (mounted) setState(() => _transit[key] = r);
+      }).catchError((_) {
+        _transit.remove(key);
+      });
+    }
+  }
+
+  List<TransitLine> get _transitLines => [
+        if (_services.settings.showBus) ...?_transit['bus']?.lines,
+        if (_services.settings.showMetro) ...?_transit['metro']?.lines,
+      ];
+  List<TransitStop> get _transitStops => [if (_services.settings.showMetro) ...?_transit['metro']?.stops];
+
+  Future<void> _openCamera(Camera c) async {
+    final s = _services.settings.s;
+    await showGlassSheet<void>(
+      context,
+      title: c.name?.isNotEmpty == true ? c.name! : (c.kind == 'speed' ? s.t('camSpeed') : (c.kind == 'red_light' ? s.t('camRedLight') : s.t('camTraffic'))),
+      builder: (_) => CameraCard(camera: c, api: _services.api, s: s),
+    );
+  }
   List<LatLng> _roadLine = const [];
 
   /// Tap a road (neighbourhood zoom): its state now and when it is usually busy.
@@ -466,6 +498,9 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             flow: services.settings.showTraffic ? _services.realtime.flow : null,
             predicted: services.settings.showTraffic && _mode != MapMode.navigate ? _predicted : null,
             cameras: _mode == MapMode.navigate ? (_tracker?.route.cameras ?? const []) : _cameras,
+            onCameraTap: _mode == MapMode.navigate ? null : _openCamera,
+            transitLines: _mode == MapMode.navigate ? const [] : _transitLines,
+            transitStops: _mode == MapMode.navigate ? const [] : _transitStops,
             overlays: [
               for (final o in cfg?.trafficLayers ?? const <TrafficOverlayInfo>[])
                 if (services.settings.trafficOverlayOn(o.id)) o,
@@ -1025,6 +1060,30 @@ class LiveMapScreenState extends State<LiveMapScreen> {
               subtitle: Text(s.t('trafficLiveHint')),
               onChanged: (v) {
                 services.settings.showTraffic = v;
+                setLocal(() {});
+                setState(() {});
+              },
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: services.settings.showMetro,
+              title: Text('🚇 ${s.t('transitMetro')}'),
+              subtitle: Text(s.t('transitMetroHint')),
+              onChanged: (v) {
+                services.settings.showMetro = v;
+                _loadTransit();
+                setLocal(() {});
+                setState(() {});
+              },
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: services.settings.showBus,
+              title: Text('🚌 ${s.t('transitBus')}'),
+              subtitle: Text(s.t('transitBusHint')),
+              onChanged: (v) {
+                services.settings.showBus = v;
+                _loadTransit();
                 setLocal(() {});
                 setState(() {});
               },

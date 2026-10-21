@@ -20,7 +20,10 @@ import { siteSettings } from './site-settings.js';
 import { inRegion, regionForClients } from './region.js';
 import { searchPlaces, setCustomPlaces, type CustomPlace } from './search.js';
 import { bboxForTrip, lookupRoute, planRoutes, RouteError } from './routing/router.js';
-import { camerasAlong, camerasIn, setCustomCameras, type Camera } from './cameras.js';
+import { cameraById, camerasAlong, publicCamera, camerasIn, setCameraSnapshots, setCustomCameras, snapshotUrlOf, type Camera } from './cameras.js';
+import { assertPublicUrl, cameraFrame } from './camera-live.js';
+import { analyzeCamera, cameraAiEnabled, cameraAiStats } from './camera-ai.js';
+import { transitIn, type TransitMode } from './transit.js';
 import { predictedArterials } from './routing/arterials.js';
 import { segPoints, snap } from './routing/graph.js';
 import { graphStore } from './routing/store.js';
@@ -123,6 +126,7 @@ export function apiRouter() {
       ai: aiConfigured(),
       aiKey: aiKeyCheck,
       geocoders: geocoderStats,
+      cameraAi: { enabled: cameraAiEnabled(), used: cameraAiStats.used, ok: cameraAiStats.ok, failed: cameraAiStats.failed },
       tomtom: tomtomStats(),
       online: traffic.onlineCount,
       time: Date.now(),
@@ -334,8 +338,56 @@ export function apiRouter() {
     wrap(async (req, res) => {
       const bbox = parseBbox(req.query.bbox);
       if (!bbox) return res.status(400).json({ error: 'bbox=w,s,e,n required' });
-      res.set('Cache-Control', 'public, max-age=300');
+      // short cache: the AI state of live cameras changes every few minutes
+      res.set('Cache-Control', 'public, max-age=60');
       res.json({ cameras: camerasIn(bbox) });
+    }),
+  );
+
+  /** One camera with its live state (the camera card polls it every 30 s). */
+  r.get(
+    '/cameras/:id',
+    limiter(60_000, 90),
+    wrap(async (req, res) => {
+      const cam = publicCamera(String(req.params.id ?? '').slice(0, 200));
+      if (!cam) return res.status(404).json({ error: pick(langOf(req), MSG.notFound) });
+      res.set('Cache-Control', 'no-store');
+      res.json({ camera: cam });
+    }),
+  );
+
+  /** Latest still frame of a live camera (refreshed at most every 30 s, shared by all viewers). */
+  r.get(
+    '/cameras/:id/snapshot',
+    limiter(60_000, 90),
+    wrap(async (req, res) => {
+      const id = String(req.params.id ?? '').slice(0, 200);
+      let frame;
+      try {
+        frame = await cameraFrame(id);
+      } catch {
+        return res.status(502).json({ error: 'camera offline' });
+      }
+      if (!frame) return res.status(404).json({ error: pick(langOf(req), MSG.notFound) });
+      res.set('Cache-Control', `public, max-age=${Math.max(1, Math.round((frame.at + 30_000 - Date.now()) / 1000))}`);
+      res.set('Last-Modified', new Date(frame.at).toUTCString());
+      res.type(frame.mime).send(frame.data);
+    }),
+  );
+
+  /** Metro / rail / bus lines (and metro stations) crossing a box. */
+  r.get(
+    '/transit',
+    limiter(60_000, 60),
+    wrap(async (req, res) => {
+      const bbox = req.query.bbox ? parseBbox(req.query.bbox) : null;
+      if (req.query.bbox && !bbox) return res.status(400).json({ error: 'bbox=w,s,e,n' });
+      const all: TransitMode[] = ['metro', 'rail', 'bus'];
+      const modes = String(req.query.modes ?? 'metro,rail')
+        .split(',')
+        .filter((m): m is TransitMode => (all as string[]).includes(m));
+      res.set('Cache-Control', 'public, max-age=3600');
+      res.json(transitIn(bbox, modes.length ? modes : ['metro', 'rail']));
     }),
   );
 
@@ -737,6 +789,62 @@ export function apiRouter() {
       setCustomCameras(next);
       await store.audit.log(actor(req), 'camera.remove', id, null, req.ip ?? null);
       res.json({ ok: true });
+    }),
+  );
+
+  // Live camera sources (snapshot image URLs) for any camera on the map; kept server-side, never sent to the public.
+  const readSnapshots = async () => {
+    const v = await store.settings.get('cameraSnapshots');
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, string>) : {};
+  };
+  mod.get(
+    '/camera-snapshots',
+    requirePerm('places.manage'),
+    wrap(async (_req, res) => {
+      const rec = await readSnapshots();
+      res.json({
+        snapshots: Object.entries(rec).map(([id, url]) => ({ id, url, camera: cameraById(id) })),
+        ai: { enabled: cameraAiEnabled(), daily: config.cameraAiDaily, everyMin: config.cameraAiEveryMin, ...cameraAiStats },
+      });
+    }),
+  );
+  mod.put(
+    '/cameras/:id/snapshot',
+    requirePerm('places.manage'),
+    wrap(async (req, res) => {
+      const id = String(req.params.id ?? '').slice(0, 200);
+      if (!cameraById(id)) return res.status(404).json({ error: pick(langOf(req), MSG.notFound) });
+      const { url } = z.object({ url: z.string().trim().url().max(1000).nullable() }).strict().parse(req.body);
+      if (url) {
+        try {
+          await assertPublicUrl(url);
+        } catch (err) {
+          return res.status(400).json({ error: (err as Error).message });
+        }
+      }
+      const rec = await readSnapshots();
+      if (url) rec[id] = url;
+      else delete rec[id];
+      await store.settings.set('cameraSnapshots', rec);
+      setCameraSnapshots(rec);
+      await store.audit.log(actor(req), url ? 'camera.snapshot.set' : 'camera.snapshot.clear', id, null, req.ip ?? null);
+      res.json({ ok: true, live: !!snapshotUrlOf(id) });
+    }),
+  );
+  /** Read a camera with the AI now (counts against the daily camera budget). */
+  mod.post(
+    '/cameras/:id/analyze',
+    requirePerm('places.manage'),
+    limiter(60_000, 10),
+    wrap(async (req, res) => {
+      const id = String(req.params.id ?? '').slice(0, 200);
+      if (!cameraAiEnabled()) return res.status(409).json({ error: 'camera AI is off (needs AI_API_KEY)' });
+      try {
+        const status = await analyzeCamera(id);
+        res.json({ status });
+      } catch (err) {
+        res.status(502).json({ error: (err as Error).message });
+      }
     }),
   );
 

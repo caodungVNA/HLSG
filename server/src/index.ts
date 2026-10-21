@@ -17,7 +17,8 @@ import { initLearnedPlaces } from './maps.js';
 import { checkAiKey } from './moderation/ai-compat.js';
 import { checkTomtomKey } from './routing/live-sources.js';
 import { syncOfficialFeed } from './official.js';
-import { setCommunityCamera, setCustomCameras, syncCameraFeed, type Camera } from './cameras.js';
+import { setCameraSnapshots, setCommunityCamera, setCustomCameras, syncCameraFeed, type Camera } from './cameras.js';
+import { startCameraAi } from './camera-ai.js';
 import { bus } from './events.js';
 import { maintenance } from './maintenance.js';
 import { siteSettings } from './site-settings.js';
@@ -126,6 +127,10 @@ async function main() {
 
   // Traffic cameras added by moderators, and the official camera list (CAMERAS_FEED_URL) every 6 hours.
   setCustomCameras(((await store.settings.get('customCameras').catch(() => null)) as Camera[] | null) ?? []);
+  const snaps = await store.settings.get('cameraSnapshots').catch(() => null);
+  setCameraSnapshots(snaps && typeof snaps === 'object' && !Array.isArray(snaps) ? (snaps as Record<string, string>) : {});
+  // AI reads live camera frames -> traffic state under the camera and on the roads it feeds
+  startCameraAi();
   for (const r of await store.reports.list({ statuses: ['active'], limit: 2000 })) setCommunityCamera(r);
   bus.on('report:upsert', (r) => setCommunityCamera(r));
   bus.on('report:remove', (r) => setCommunityCamera({ ...r, status: 'expired' }));

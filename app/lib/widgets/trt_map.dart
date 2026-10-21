@@ -21,6 +21,9 @@ class TrtMap extends StatelessWidget {
     this.flow,
     this.predicted,
     this.cameras = const [],
+    this.transitLines = const [],
+    this.transitStops = const [],
+    this.onCameraTap,
     this.highlight = const [],
     this.overlays = const [],
     this.routes = const [],
@@ -56,6 +59,11 @@ class TrtMap extends StatelessWidget {
 
   /// Traffic cameras (badge; speed cameras show their limit like a road sign).
   final List<Camera> cameras;
+
+  /// Metro (thick, own colour) and bus lines (thin), drawn under the traffic colours; metro stations as rings.
+  final List<TransitLine> transitLines;
+  final List<TransitStop> transitStops;
+  final void Function(Camera)? onCameraTap;
 
   /// Usual traffic for this hour where nothing is measured live: thinner and lighter than live colours.
   final ValueListenable<List<FlowSegment>>? predicted;
@@ -177,6 +185,40 @@ class TrtMap extends StatelessWidget {
                 ),
             ],
           ),
+        if (transitLines.isNotEmpty)
+          PolylineLayer(
+            polylines: [
+              for (final l in transitLines)
+                if (l.mode == 'bus')
+                  for (final seg in l.segs) Polyline(points: seg, strokeWidth: 2.5, color: const Color(0x730284C7)),
+              for (final l in transitLines)
+                if (l.mode != 'bus')
+                  for (final seg in l.segs)
+                    Polyline(
+                      points: seg,
+                      strokeWidth: 5,
+                      color: l.colour ?? (l.mode == 'rail' ? const Color(0xFF64748B) : const Color(0xFFE11D48)),
+                      borderStrokeWidth: 2,
+                      borderColor: Colors.white,
+                    ),
+            ],
+          ),
+        if (transitStops.isNotEmpty)
+          MarkerLayer(markers: [
+            for (final st in transitStops)
+              Marker(
+                point: st.point,
+                width: 14,
+                height: 14,
+                child: Tooltip(
+                  message: st.name,
+                  triggerMode: TooltipTriggerMode.tap,
+                  child: Container(
+                    decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: const Color(0xFFE11D48), width: 3)),
+                  ),
+                ),
+              ),
+          ]),
         if (predicted != null)
           ValueListenableBuilder<List<FlowSegment>>(
             valueListenable: predicted!,
@@ -251,7 +293,13 @@ class TrtMap extends StatelessWidget {
                 point: c.point,
                 width: 26,
                 height: 26,
-                child: Container(
+                child: GestureDetector(
+                  onTap: onCameraTap == null ? null : () => onCameraTap!(c),
+                  child: Container(
+                  foregroundDecoration: c.live
+                      ? const BoxDecoration(
+                          gradient: RadialGradient(center: Alignment(-0.85, 0.85), radius: 0.28, colors: [Color(0xFF16A34A), Color(0xFF16A34A), Colors.transparent], stops: [0, 0.8, 1]))
+                      : null,
                   decoration: BoxDecoration(
                     color: c.kind == 'speed' ? Colors.white : (c.kind == 'red_light' ? const Color(0xFF7F1D1D) : const Color(0xFF111827)),
                     shape: BoxShape.circle,
@@ -262,6 +310,7 @@ class TrtMap extends StatelessWidget {
                   child: c.kind == 'speed' && c.maxspeed != null
                       ? Text('${c.maxspeed}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF111827)))
                       : Icon(Icons.photo_camera_rounded, size: 14, color: c.kind == 'speed' ? const Color(0xFF111827) : Colors.white),
+                ),
                 ),
               ),
           ]),

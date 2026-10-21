@@ -89,7 +89,7 @@ jobs:
             elif [ -z "$pr_base" ] && ! echo "$parts" | grep -q '^seed '; then
               echo "seed=false" >> "$GITHUB_OUTPUT"  # built before this tracking existed: keep it until the weekly refresh
             else
-              echo "seed=$(changed seed '^server/(scripts/|src/routing/osm)')" >> "$GITHUB_OUTPUT"
+              echo "seed=$(changed seed '^server/(scripts/|src/routing/osm|src/cli/transit)')" >> "$GITHUB_OUTPUT"
             fi
             echo "web=$(changed web '^web/')" >> "$GITHUB_OUTPUT"
             echo "app=$(changed app '^app/')" >> "$GITHUB_OUTPUT"
@@ -310,7 +310,7 @@ jobs:
       - uses: actions/cache@v4
         if: steps.day.outputs.week != ''
         with: { path: osm, key: 'osm-vietnam-${{ steps.day.outputs.week }}', restore-keys: osm-vietnam- }
-      - name: Road graph, places, main roads, cameras
+      - name: Road graph, places, main roads, cameras, metro / bus lines
         if: steps.day.outputs.week != ''
         run: |
           set -e
@@ -334,6 +334,8 @@ jobs:
           osmium tags-filter --overwrite osm/hcm.osm.pbf n/highway=speed_camera n/man_made=surveillance n/enforcement -o osm/cams.osm.pbf
           osmium export --overwrite osm/cams.osm.pbf -f geojsonseq -o osm/cams.geojsonseq
           (cd server && npm run -s build:cameras -- ../osm/cams.geojsonseq graph-seed)
+          osmium tags-filter --overwrite osm/hcm.osm.pbf r/route=subway,light_rail,monorail,train,bus,trolleybus -o osm/transit.osm.pbf
+          (cd server && npm run -s build:transit -- ../osm/transit.osm.pbf graph-seed)
           rm -rf "$B/server/graph-seed" && cp -r server/graph-seed "$B/server/graph-seed"
           echo "SEED_BUILT=true" >> "$GITHUB_ENV"
       - name: Server files into the bundle

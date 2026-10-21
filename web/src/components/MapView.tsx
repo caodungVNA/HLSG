@@ -1,8 +1,8 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { forwardRef, memo, useEffect, useImperativeHandle, useRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { Camera, FlowSegment, LatLng, PlannedRoute, Report, ReportType, TileProvider, TrafficOverlay } from '../lib/api';
+import type { Camera, TransitLine, TransitStop, FlowSegment, LatLng, PlannedRoute, Report, ReportType, TileProvider, TrafficOverlay } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useI18n } from '../lib/i18n';
 import { ReportGlyph, TYPE_COLOR } from './Icons';
@@ -36,6 +36,8 @@ interface Props {
   highlight?: [number, number][] | null;
   /** traffic cameras (shown from neighbourhood zoom) */
   cameras?: Camera[];
+  /** metro / bus lines and metro stations to draw */
+  transit?: { lines: TransitLine[]; stops: TransitStop[] } | null;
   /** main roads usually busy at this hour (drawn lighter and dashed: a prediction, not a measurement) */
   predicted?: FlowSegment[];
   /** third-party live traffic overlays to draw (Google, TomTom) */
@@ -53,6 +55,7 @@ interface Props {
   onContextMenu?: (p: LatLng, screen: { x: number; y: number }) => void;
   onMoveEnd?: (bbox: string, zoom: number) => void;
   onReportClick?: (r: Report) => void;
+  onCameraClick?: (c: Camera) => void;
   onRouteClick?: (index: number) => void;
   onUserPan?: () => void;
 }
@@ -101,12 +104,14 @@ const glyph = (type: ReportType, size = 16) => {
   return s;
 };
 
+const esc = (v: string) => v.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+
 /** Camera marker: a small round badge; speed cameras show the limit like a road sign. */
 function cameraIcon(c: Camera) {
   const inner = c.kind === 'speed' && c.maxspeed ? `<b>${c.maxspeed}</b>` : c.kind === 'red_light' ? '<i class="cam__light"></i>' : '';
   return L.divIcon({
     className: '',
-    html: `<div class="cam cam--${c.kind}" title="${(c.name ?? '').replace(/"/g, '')}"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm8 3a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/></svg>${inner}</div>`,
+    html: `<div class="cam cam--${c.kind}${c.live ? ' cam--live' : ''}" title="${(c.name ?? '').replace(/"/g, '')}"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm8 3a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/></svg>${inner}</div>`,
     iconSize: [26, 26],
     iconAnchor: [13, 13],
   });
@@ -139,7 +144,8 @@ const MAX_ZOOM = 21;
 
 const heatColor = (c: HeatCell) => (c.jam ? '#ef4444' : c.avgSpeed < 12 ? '#f97316' : c.avgSpeed < 25 ? '#eab308' : '#22c55e');
 
-export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, ref) {
+// memo: a parent re-rendering for unrelated state (typing, live stats) does not redraw the map layers
+export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(props, ref) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const base = useRef<L.Layer[]>([]);
@@ -175,6 +181,7 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
     user: L.layerGroup(),
     endpoints: L.layerGroup(),
     cameras: L.layerGroup(),
+    transit: L.layerGroup(),
     predicted: L.layerGroup(),
     highlight: L.layerGroup(),
     draft: L.layerGroup(),
@@ -224,6 +231,8 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
     L.control.zoom({ position: 'topright', zoomInTitle: '+', zoomOutTitle: '−' }).addTo(m);
     // Traffic colours sit above the base map and its labels, below markers and routes.
     m.createPane('overlay').style.zIndex = '350';
+    // Bus / metro lines just under the traffic colours.
+    m.createPane('transit').style.zIndex = '345';
     // Street names sit above the traffic colours (overlayPane = 400) so they stay readable; below markers.
     const labelsPane = m.createPane('labels');
     labelsPane.style.zIndex = '450';
@@ -376,8 +385,36 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
   useEffect(() => {
     const g = layers.current.cameras;
     g.clearLayers();
-    for (const c of props.cameras ?? []) L.marker([c.lat, c.lng], { icon: cameraIcon(c), interactive: false, keyboard: false }).addTo(g);
+    for (const c of props.cameras ?? [])
+      L.marker([c.lat, c.lng], { icon: cameraIcon(c), keyboard: false, title: c.name ?? '', bubblingMouseEvents: false })
+        .on('click', () => cb.current.onCameraClick?.(c))
+        .addTo(g);
   }, [props.cameras]);
+
+  // Public transport: bus routes thin and light (many overlap), metro thick with a white casing, stations as rings.
+  useEffect(() => {
+    const g = layers.current.transit;
+    g.clearLayers();
+    const tr = props.transit;
+    if (!tr) return;
+    const label = (l: TransitLine) => `<b>${esc(l.ref || l.name)}</b>${l.ref && l.name !== l.ref ? `<br>${esc(l.name)}` : ''}`;
+    for (const l of tr.lines.filter((x) => x.mode === 'bus')) {
+      L.polyline(l.segs, { color: '#0284c7', weight: 2.5, opacity: 0.45, smoothFactor: 1.5, pane: 'transit' })
+        .bindTooltip(label(l), { sticky: true })
+        .addTo(g);
+    }
+    for (const l of tr.lines.filter((x) => x.mode !== 'bus')) {
+      L.polyline(l.segs, { color: '#ffffff', weight: 9, opacity: 0.9, interactive: false, pane: 'transit' }).addTo(g);
+      L.polyline(l.segs, { color: l.colour || (l.mode === 'rail' ? '#64748b' : '#e11d48'), weight: 5, opacity: 1, pane: 'transit' })
+        .bindTooltip(label(l), { sticky: true })
+        .addTo(g);
+    }
+    for (const st of tr.stops) {
+      L.circleMarker([st.lat, st.lng], { radius: 5, color: '#e11d48', weight: 3, fillColor: '#ffffff', fillOpacity: 1, pane: 'transit' })
+        .bindTooltip(`<b>${esc(st.name)}</b>${st.lines.length ? `<br>${esc(st.lines.join(', '))}` : ''}`)
+        .addTo(g);
+    }
+  }, [props.transit]);
 
     // Live traffic density
   useEffect(() => {
@@ -519,4 +556,4 @@ export const MapView = forwardRef<MapViewHandle, Props>(function MapView(props, 
   }, [props.draft]);
 
   return <div ref={el} className="map" role="application" aria-label="Map" />;
-});
+}));

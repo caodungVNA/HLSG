@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { FeedbackForm } from '../components/FeedbackForm';
 import { GeoHelp } from '../components/GeoHelp';
 import { RoadCard } from '../components/RoadCard';
+import { CameraCard } from '../components/CameraCard';
 import {
   IconChat,
   IconLayers,
@@ -28,7 +29,7 @@ import { SearchBox } from '../components/SearchBox';
 import { Brand, SiteFooter } from '../components/TopBar';
 import { LanguageSheet, LANGUAGES, SettingsSheet } from '../components/Settings';
 import { Segmented, Sheet, Spinner, useMediaQuery, useToast } from '../components/ui';
-import { api, ApiError, type LatLng, type PlanResult, type Profile, type Report, type TrafficOverlay, type Camera, type RoadInfo } from '../lib/api';
+import { api, ApiError, type LatLng, type PlanResult, type Profile, type Report, type TrafficOverlay, type Camera, type RoadInfo, type TransitLine, type TransitStop } from '../lib/api';
 import { useApp } from '../lib/app';
 import { fmtAgo, fmtClock, fmtDistance, fmtDuration, haversine } from '../lib/format';
 import { getOnce, useGeolocation, useGeoPermission, type GeoProblem } from '../lib/geo';
@@ -108,6 +109,36 @@ export default function LiveMap() {
     }
   };
   const [cameras, setCameras] = useState<Camera[]>([]);
+  const [camOpen, setCamOpen] = useState<Camera | null>(null);
+  // Public transport layers: metro on by default, buses off (168 routes would hide the traffic colours).
+  const readFlag = (k: string, dflt: boolean) => {
+    try {
+      const v = localStorage.getItem(k);
+      return v === null ? dflt : v === '1';
+    } catch {
+      return dflt;
+    }
+  };
+  const [showMetro, setShowMetro] = useState(() => readFlag('trt.metro', true));
+  const [showBus, setShowBus] = useState(() => readFlag('trt.bus', false));
+  const setFlag = (k: string, set: (v: boolean) => void) => (on: boolean) => {
+    set(on);
+    try {
+      localStorage.setItem(k, on ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  };
+  const [transitData, setTransitData] = useState<{ metro?: { lines: TransitLine[]; stops: TransitStop[] }; bus?: { lines: TransitLine[]; stops: TransitStop[] } }>({});
+  useEffect(() => {
+    // each mode loaded once, when first switched on
+    if (showMetro && !transitData.metro) api.transit(['metro', 'rail']).then((r) => setTransitData((d) => ({ ...d, metro: r }))).catch(() => {});
+    if (showBus && !transitData.bus) api.transit(['bus']).then((r) => setTransitData((d) => ({ ...d, bus: r }))).catch(() => {});
+  }, [showMetro, showBus, transitData.metro, transitData.bus]);
+  const transit = useMemo(() => {
+    const parts = [showBus && transitData.bus, showMetro && transitData.metro].filter((x): x is { lines: TransitLine[]; stops: TransitStop[] } => !!x);
+    return parts.length ? { lines: parts.flatMap((p) => p.lines), stops: parts.flatMap((p) => p.stops) } : null;
+  }, [showMetro, showBus, transitData]);
 
   const [query, setQuery] = useState('');
   const [from, setFrom] = useState<Endpoint>({
@@ -413,10 +444,16 @@ export default function LiveMap() {
         onMoveEnd={(b) => setBbox(b)}
         onUserPan={() => setFollow(false)}
         onReportClick={(r) => setFocus(r)}
+        onCameraClick={(c) => {
+          setRoad(null);
+          setCamOpen(c);
+        }}
+        transit={mode === 'navigate' ? null : transit}
         onRouteClick={(i) => setSelected(i)}
         onMapClick={(p) => {
           setCtxMenu(null);
           setLayersOpen(false);
+          setCamOpen(null);
           if (mode !== 'navigate') openRoad(p);
         }}
         highlight={road?.info?.points ?? null}
@@ -584,6 +621,10 @@ export default function LiveMap() {
               onOverlay={toggleOverlay}
               showCameras={showCameras}
               onShowCameras={toggleCameras}
+              showMetro={showMetro}
+              onShowMetro={setFlag('trt.metro', setShowMetro)}
+              showBus={showBus}
+              onShowBus={setFlag('trt.bus', setShowBus)}
             />
           )}
           <button
@@ -616,7 +657,8 @@ export default function LiveMap() {
           {t('geoDenied')}
         </button>
       )}
-      {road && mode !== 'navigate' && (
+      {camOpen && mode !== 'navigate' && <CameraCard camera={camOpen} onClose={() => setCamOpen(null)} />}
+      {road && !camOpen && mode !== 'navigate' && (
         <RoadCard road={road.info} loading={road.loading} onClose={() => setRoad(null)} />
       )}
       {geoHelp && (
@@ -944,6 +986,10 @@ function LayersPopover(props: {
   onOverlay: (id: string, on: boolean) => void;
   showCameras: boolean;
   onShowCameras: (on: boolean) => void;
+  showMetro: boolean;
+  onShowMetro: (on: boolean) => void;
+  showBus: boolean;
+  onShowBus: (on: boolean) => void;
 }) {
   const { t, lang } = useI18n();
   const { config, provider, setProviderId, theme } = useApp();
@@ -1004,6 +1050,21 @@ function LayersPopover(props: {
         <span>
           <b>📷 {t('cameras')}</b>
           <small>{t('camerasHint')}</small>
+        </span>
+      </label>
+      <h4>{t('transitTitle')}</h4>
+      <label className="switch-row">
+        <input type="checkbox" checked={props.showMetro} onChange={(e) => props.onShowMetro(e.target.checked)} />
+        <span>
+          <b>🚇 {t('transitMetro')}</b>
+          <small>{t('transitMetroHint')}</small>
+        </span>
+      </label>
+      <label className="switch-row">
+        <input type="checkbox" checked={props.showBus} onChange={(e) => props.onShowBus(e.target.checked)} />
+        <span>
+          <b>🚌 {t('transitBus')}</b>
+          <small>{t('transitBusHint')}</small>
         </span>
       </label>
     </div>

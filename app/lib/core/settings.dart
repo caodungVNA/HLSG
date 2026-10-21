@@ -110,6 +110,18 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool get showMetro => _prefs.getBool('metro') ?? true;
+  set showMetro(bool v) {
+    _prefs.setBool('metro', v);
+    notifyListeners();
+  }
+
+  bool get showBus => _prefs.getBool('bus') ?? false;
+  set showBus(bool v) {
+    _prefs.setBool('bus', v);
+    notifyListeners();
+  }
+
   bool get showTraffic => _prefs.getBool('traffic') ?? true;
   set showTraffic(bool v) {
     _prefs.setBool('traffic', v);

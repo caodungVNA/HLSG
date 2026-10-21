@@ -18,10 +18,12 @@
 | Tìm kiếm kiểu Việt | Tốt | Trung bình | Trung bình | Hiểu viết tắt **ĐHSP, HCMUE, cmt8, ntmk, hagl, pmh**, không dấu, "sĩ = sỹ", "3/2" là tên đường; **tự học** địa điểm mới |
 | Đăng nhập / dữ liệu cá nhân | Tài khoản Google | Apple ID | Tài khoản Waze | **Không cần đăng nhập**; mã thiết bị ẩn danh, ảnh **bị xoá EXIF/GPS**, vị trí tự hết hạn sau vài phút |
 | Đồng hồ thông minh | Có (Wear OS) | Apple Watch | Không có app đồng hồ độc lập | **Wear OS độc lập** (không cần điện thoại), dẫn đường từng bước, rung trước chỗ rẽ |
+| Camera giao thông | Không hiển thị | Không | Cảnh báo camera tốc độ | **Bấm xem hình trực tiếp (30 giây/hình)**; **AI đọc hình** → tình trạng đường dưới camera và **các đường nối tới trong 500 m** |
+| Giao thông công cộng | Có | Có | Không | Lớp **metro (2 tuyến, 14 ga) + 168 tuyến xe buýt** từ OpenStreetMap |
 | Minh bạch thuật toán | Đóng | Đóng | Đóng | **Mở**: thuật toán, ngưỡng duyệt, độ chính xác AI theo từng loại báo cáo đều xem được |
 | Chi phí vận hành | Hạ tầng khổng lồ | Hạ tầng khổng lồ | Hạ tầng Google | **Chạy trên 1 vCPU / 1 GB RAM**, dữ liệu mở + các gói miễn phí |
 
-## 2. Năm điểm đột phá
+## 2. Sáu điểm đột phá
 
 ### 2.1. Cảnh báo công trình **đã được kiểm chứng**, không chỉ "người dùng báo"
 Waze dựa vào số đông bình chọn; báo cáo sai vẫn hiện tới khi đủ người phản đối. TrackerRT không đăng gì chỉ vì một người nói:
@@ -52,7 +54,15 @@ Bản đồ tô màu "dự đoán theo giờ" cho cả thành phố, nhưng **ch
   Nominatim + Photon), gợi ý hiện sau ~0,15 giây; địa điểm tìm được sẽ được **học lại** để lần sau ra ngay.
 - Thiết kế quanh **xe máy** (phương tiện chính), cấm xe máy lên cao tốc, tôn trọng đường một chiều.
 
-### 2.5. **Riêng tư mặc định, chi phí thấp, minh bạch**
+### 2.5. **Camera giao thông thành cảm biến**
+- Camera có nguồn ảnh tĩnh công khai (moderator gắn link, hoặc nguồn chính thức) hiện chấm xanh trên bản đồ; bấm vào xem hình
+  mới mỗi 30 giây. Máy chủ lấy hình **tối đa 1 lần / 30 giây** rồi chia cho mọi người xem (link gốc không lộ ra ngoài, chặn
+  địa chỉ nội bộ).
+- AI đọc từng hình (thông thoáng / đông / kẹt / đứng yên, đếm xe, bỏ qua hình tối, mờ, mất tín hiệu) và đưa kết quả vào mô
+  hình giao thông: đúng đoạn dưới camera, rồi **lan ngược** ra các đoạn nối tới trong 500 m với mức giảm dần theo khoảng
+  cách. Thẻ camera liệt kê các đường đó kèm tình trạng hiện tại (kết hợp cả GPS thực), có hạn mức số hình mỗi ngày.
+
+### 2.6. **Riêng tư mặc định, chi phí thấp, minh bạch**
 - Không tài khoản, không quảng cáo; ảnh bị xoá EXIF/GPS trước khi lưu; vị trí xe chỉ giữ trong RAM vài phút.
 - Toàn bộ hệ thống chạy trên một máy chủ nhỏ (1 vCPU / 1 GB), dữ liệu đường dựng sẵn từ OpenStreetMap; có thể tự triển khai
   cho thành phố khác.
@@ -63,7 +73,8 @@ Bản đồ tô màu "dự đoán theo giờ" cho cả thành phố, nhưng **ch
 |---|---|
 | Độ phủ dữ liệu địa điểm | Kém Google/Apple: nguồn mở và gói miễn phí không có mọi toà nhà/cửa hàng. Đã bù bằng nhiều nguồn + tự học, nhưng vẫn có chỗ chưa ra |
 | Mật độ dữ liệu giao thông thực | Phụ thuộc số người dùng TrackerRT và hạn mức TomTom miễn phí (~2.500 lượt/ngày) |
-| Phạm vi | Một thành phố; chưa có giao thông công cộng, ảnh vệ tinh / 3D, Street View |
+| Phạm vi | Một thành phố; metro / xe buýt mới ở mức hiển thị tuyến (chưa chỉ đường bằng xe buýt); chưa có 3D, Street View |
+| Camera trực tiếp | Thành phố chưa mở API công khai cho camera: mỗi camera cần một nguồn ảnh tĩnh công khai được phép dùng |
 | Quy mô | Chưa kiểm chứng ở hàng triệu người dùng đồng thời |
 
 **Kết luận cho buổi trình bày:** TrackerRT không cạnh tranh "bản đồ tốt hơn Google" – nó giải một bài toán hẹp mà các ứng dụng

@@ -168,6 +168,40 @@ export interface Camera {
   direction?: number | null;
   name?: string;
   source: 'osm' | 'trackerrt' | 'official';
+  /** has a live still image (GET /api/cameras/:id/snapshot, new frame every 30 s) */
+  live?: boolean;
+  /** what the AI read on the latest frame, and the roads it leads to */
+  status?: CameraStatus;
+}
+
+export interface CameraStatus {
+  /** 0 free · 1 slow · 2 heavy · 3 standstill */
+  level: 0 | 1 | 2 | 3;
+  vehicles: number | null;
+  confidence: number;
+  reason: string;
+  at: number;
+  roads: { name: string; level: 0 | 1 | 2; m: number }[];
+}
+
+export type TransitMode = 'metro' | 'rail' | 'bus';
+export interface TransitLine {
+  id: string;
+  mode: TransitMode;
+  ref: string;
+  name: string;
+  colour: string | null;
+  from: string | null;
+  to: string | null;
+  segs: [number, number][][];
+}
+export interface TransitStop {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  mode: TransitMode;
+  lines: string[];
 }
 
 export interface PlannedRoute {
@@ -335,6 +369,8 @@ export const api = {
   maintenance: () => request<Maintenance>('/api/maintenance'),
   road: (p: LatLng, radiusM: number) => request<{ road: RoadInfo | null }>(`/api/road?lat=${p.lat}&lng=${p.lng}&r=${Math.round(radiusM)}`),
   cameras: (bbox: string) => request<{ cameras: Camera[] }>(`/api/cameras?bbox=${bbox}`),
+  camera: (id: string) => request<{ camera: Camera }>(`/api/cameras/${encodeURIComponent(id)}`),
+  transit: (modes: TransitMode[]) => request<{ lines: TransitLine[]; stops: TransitStop[] }>(`/api/transit?modes=${modes.join(',')}`),
   reports: (bbox: string, status: 'active' | 'community' = 'active') =>
     request<{ reports: Report[] }>(`/api/reports?bbox=${bbox}&status=${status}`),
   route: (from: LatLng, to: LatLng, profile: Profile, signal?: AbortSignal) =>
@@ -407,6 +443,14 @@ export const api = {
     addCameras: (list: Omit<Camera, 'id' | 'source'>[]) =>
       request<{ added: number; skipped: number }>('/api/mod/cameras', { method: 'POST', body: json(list) }),
     removeCamera: (id: string) => request<{ ok: boolean }>(`/api/mod/cameras/${id}`, { method: 'DELETE' }),
+    cameraSnapshots: () =>
+      request<{
+        snapshots: { id: string; url: string; camera: Camera | null }[];
+        ai: { enabled: boolean; daily: number; everyMin: number; used: number; ok: number; unusable: number; failed: number; lastError: string | null; lastAt: number };
+      }>('/api/mod/camera-snapshots'),
+    setCameraSnapshot: (id: string, url: string | null) =>
+      request<{ ok: boolean; live: boolean }>(`/api/mod/cameras/${encodeURIComponent(id)}/snapshot`, { method: 'PUT', body: json({ url }) }),
+    analyzeCamera: (id: string) => request<{ status: CameraStatus | null }>(`/api/mod/cameras/${encodeURIComponent(id)}/analyze`, { method: 'POST' }),
     addPlace: (body: Omit<CustomPlace, 'id'>) => request<{ place: CustomPlace }>('/api/mod/places', { method: 'POST', body: json(body) }),
     removePlace: (id: string) => request<{ ok: boolean }>(`/api/mod/places/${id}`, { method: 'DELETE' }),
     setMaintenance: (body: { on: boolean; message?: string | null; until?: number | null }) =>

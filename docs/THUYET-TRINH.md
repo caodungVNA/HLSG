@@ -11,9 +11,10 @@ Bản trình chiếu: Claude Artifact "TrackerRT – Prototype kỹ thuật". Ch
 | 5 | **Đột phá 2 – chia tách đám đông** | Chi phí × (1 + 0,15·(v/c)⁴), v = người dùng đang dẫn đường trên đoạn; 5 phương án; đề xuất xác suất trong nhóm chậm hơn ≤ 15% | Tối ưu cho cả dòng xe, không chỉ từng người |
 | 6 | **Đột phá 3 – tìm kiếm kiểu Việt** | Viết tắt (hcmue, cmt8, hagl), không dấu, "sĩ = sỹ", quận cũ thành gợi ý vị trí, phường trong địa chỉ; gợi ý ~0,15 s; 5 nguồn song song; tự học địa điểm | Đo trên máy chủ thật |
 | 7 | **Kiến trúc** | Flutter (Android/Web), Kotlin (Wear OS), React (+/mod) → Node 24 (đồ thị, giao thông RAM, AI, tìm kiếm) → OSM, MongoDB, Gemini, TomTom, Esri | Một máy chủ, ba ứng dụng |
+| 7b | **Camera thành cảm biến** | Bấm camera xem hình 30 s/lần; AI đọc hình → đoạn dưới camera + lan ra đường nối tới trong 500 m; metro 2 tuyến + 168 tuyến buýt | Một camera cho biết cả cụm đường quanh nó |
 | 8 | **Định tuyến** | A* trên đồ thị nén; thời gian = độ dài / min(tốc độ đường, GPS thực) × cảnh báo × BPR; ~26 ms một lộ trình; rào metro ×6; luật xe máy | Heuristic chấp nhận được nên tối ưu như Dijkstra |
 | 9 | **Vận hành** | 1 vCPU / 1–2 GB; CI chỉ build phần đổi; riêng tư mặc định; 86 test, /api/health | Chi phí thấp, có thể nhân rộng |
-| 10 | **Giới hạn** | Độ phủ địa điểm, mật độ dữ liệu thực, một thành phố, quy mô chưa kiểm chứng → hướng phát triển | Nói rõ giới hạn để tăng độ tin |
+| 10 | **Giới hạn** | Độ phủ địa điểm, mật độ dữ liệu thực, một thành phố, camera cần nguồn ảnh công khai, quy mô chưa kiểm chứng → hướng phát triển | Nói rõ giới hạn để tăng độ tin |
 | 11 | **Tóm lại** | Biết chỗ nào thật sự chặn, đi đường không dồn, tìm theo cách mình gọi · demo trackerrt.n1.tinhgon.xyz | Mời demo, hỏi đáp |
 
 Số liệu đo trên máy chủ thật (10/2026): gợi ý tìm kiếm ~0,15 s; tính lộ trình ~26 ms; 86 test tự động.

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, AvatarEditor } from '../components/Avatar';
 import { IconRefresh, IconTrash, ReportGlyph, TYPE_COLOR } from '../components/Icons';
 import { MapView, type HeatCell, type MapViewHandle } from '../components/MapView';
@@ -66,13 +66,15 @@ export default function Mod() {
     api.auth
       .state()
       .then((s) => {
-        setUser(s.user);
+        // same user as before: keep the object, so the open screen does not re-render every minute
+        setUser((prev) => (JSON.stringify(prev) === JSON.stringify(s.user) ? prev : s.user));
         setSetupRequired(s.setupRequired);
       })
       .catch(() => setUser(null))
       .finally(() => setChecked(true));
   }, []);
   useEffect(refreshState, [refreshState]);
+  const signedOut = useCallback(() => setUser(null), []);
 
   const ready = !!user && !user.mustChangePassword;
   const canLive = can('live.view');
@@ -167,23 +169,35 @@ export default function Mod() {
             </button>
           )}
           {canLive && <StatsRow stats={stats} />}
-          {active === 'queue' && <ReviewList statuses="needs_review,pending" />}
-          {active === 'all' && <ReviewList statuses="all" />}
-          {active === 'live' && <LiveOps />}
-          {active === 'feedback' && <FeedbackView />}
-          {active === 'devices' && <DevicesView />}
-          {active === 'audit' && <AuditView />}
-          {active === 'ai' && <AiQualityView />}
-          {active === 'publish' && <PublishView />}
-          {active === 'maintenance' && <MaintenanceView />}
-          {active === 'places' && <PlacesView />}
-          {active === 'team' && <TeamView me={user} />}
-          {active === 'account' && <AccountView me={user} onChanged={refreshState} onSignedOut={() => setUser(null)} />}
+          <ModViews active={active} user={user} onChanged={refreshState} onSignedOut={signedOut} />
         </main>
       </div>
     </CanCtx.Provider>
   );
 }
+
+/**
+ * The open screen. Memoised: the live stats pushed every 5 s re-render only the stats row and the menu badges,
+ * not the review list or the maps (that re-render was the jank in /mod).
+ */
+const ModViews = memo(function ModViews({ active, user, onChanged, onSignedOut }: { active: View; user: ModUser; onChanged: () => void; onSignedOut: () => void }) {
+  return (
+    <>
+      {active === 'queue' && <ReviewList statuses="needs_review,pending" />}
+      {active === 'all' && <ReviewList statuses="all" />}
+      {active === 'live' && <LiveOps />}
+      {active === 'feedback' && <FeedbackView />}
+      {active === 'devices' && <DevicesView />}
+      {active === 'audit' && <AuditView />}
+      {active === 'ai' && <AiQualityView />}
+      {active === 'publish' && <PublishView />}
+      {active === 'maintenance' && <MaintenanceView />}
+      {active === 'places' && <PlacesView />}
+      {active === 'team' && <TeamView me={user} />}
+      {active === 'account' && <AccountView me={user} onChanged={onChanged} onSignedOut={onSignedOut} />}
+    </>
+  );
+});
 
 function ModConn() {
   const { t } = useI18n();
@@ -1558,6 +1572,49 @@ function PlacesView() {
   const [cams, setCams] = useState<Camera[] | null>(null);
   const [cam, setCam] = useState<{ kind: Camera['kind']; maxspeed: string; name: string }>({ kind: 'speed', maxspeed: '', name: '' });
   const [bulk, setBulk] = useState('');
+  const draft = useMemo(() => ({ point, line: [] as [number, number][] }), [point]);
+  // Live cameras: any camera on the map (OSM, official, added here) can get a snapshot URL; the AI then reads it.
+  const [mapCams, setMapCams] = useState<Camera[]>([]);
+  const [pickCam, setPickCam] = useState<Camera | null>(null);
+  const [snapUrl, setSnapUrl] = useState('');
+  const [live, setLive] = useState<Awaited<ReturnType<typeof api.mod.cameraSnapshots>> | null>(null);
+  const loadLive = () =>
+    api.mod
+      .cameraSnapshots()
+      .then(setLive)
+      .catch(() => {});
+  useEffect(() => void loadLive(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const camTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onMapMove = useCallback((bbox: string, zoom: number) => {
+    if (camTimer.current) clearTimeout(camTimer.current);
+    if (zoom < 14) return setMapCams([]);
+    camTimer.current = setTimeout(() => api.cameras(bbox).then((r) => setMapCams(r.cameras)).catch(() => {}), 300);
+  }, []);
+  useEffect(() => setSnapUrl(pickCam ? live?.snapshots.find((x) => x.id === pickCam.id)?.url ?? '' : ''), [pickCam, live]);
+  const saveSnap = async (id: string, url: string | null) => {
+    setBusy(true);
+    try {
+      await api.mod.setCameraSnapshot(id, url);
+      toast(t(url ? 'camLiveSaved' : 'camLiveCleared'), 'ok');
+      await loadLive();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const analyze = async (id: string) => {
+    setBusy(true);
+    try {
+      const r = await api.mod.analyzeCamera(id);
+      toast(r.status ? `AI: ${[t('flowGreen'), t('flowYellow'), t('flowRed'), t('camStandstill')][r.status.level]} · ${r.status.reason}` : t('camAiUnusable'), r.status ? 'ok' : 'warn');
+      await loadLive();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
   const loadCams = () =>
     api.mod
       .cameras()
@@ -1621,7 +1678,7 @@ function PlacesView() {
   return (
     <div className="publish">
       <div className="publish__map">
-        <MapView provider={provider} initial={config.defaultCenter} draft={{ point, line: [] }} onMapClick={setPoint} />
+        <MapView provider={provider} initial={config.defaultCenter} draft={draft} onMapClick={setPoint} cameras={mapCams} onCameraClick={(c) => setPickCam(c)} onMoveEnd={onMapMove} />
       </div>
       <div className="publish__form">
         <p className="hint">{t('placesHint')}</p>
@@ -1686,6 +1743,53 @@ function PlacesView() {
                   <small className="muted">{[c.name, `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`].filter(Boolean).join(' · ')}</small>
                 </span>
                 <button className="icon-btn" aria-label="Delete" onClick={() => void api.mod.removeCamera(c.id).then(loadCams)}>
+                  <IconTrash size={18} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <h3>🟢 {t('camLiveTitle')}</h3>
+        <p className="hint">{t('camLiveHint')}</p>
+        {live && (
+          <p className="hint">
+            AI: {live.ai.enabled ? `${live.ai.used}/${live.ai.daily} ${t('camAiToday')} · ${t('camAiEvery', { n: live.ai.everyMin })}` : t('camAiOff')}
+            {live.ai.lastError ? ` · ${live.ai.lastError}` : ''}
+          </p>
+        )}
+        {pickCam ? (
+          <div className="form">
+            <p>
+              <b>{pickCam.name || (pickCam.kind === 'speed' ? t('camSpeed') : pickCam.kind === 'red_light' ? t('camRedLight') : t('camTraffic'))}</b>{' '}
+              <small className="muted">
+                {pickCam.source} · {pickCam.lat.toFixed(5)}, {pickCam.lng.toFixed(5)}
+              </small>
+            </p>
+            <input type="url" inputMode="url" placeholder="https://…/snapshot.jpg" maxLength={1000} value={snapUrl} onChange={(e) => setSnapUrl(e.target.value)} />
+            <div className="grid2">
+              <button className="btn btn--primary" disabled={busy || !/^https?:\/\//i.test(snapUrl.trim())} onClick={() => void saveSnap(pickCam.id, snapUrl.trim())}>
+                {t('save')}
+              </button>
+              <button className="btn btn--ghost" onClick={() => setPickCam(null)}>
+                {t('close')}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p className="muted">{t('camLivePick')}</p>
+        )}
+        {live && live.snapshots.length > 0 && (
+          <ul className="place-list">
+            {live.snapshots.map((x) => (
+              <li key={x.id}>
+                <span>
+                  <b>{x.camera?.name || x.id}</b>
+                  <small className="muted">{x.url}</small>
+                </span>
+                <button className="icon-btn" title={t('camAnalyze')} aria-label={t('camAnalyze')} disabled={busy || !live.ai.enabled} onClick={() => void analyze(x.id)}>
+                  🤖
+                </button>
+                <button className="icon-btn" aria-label="Delete" disabled={busy} onClick={() => void saveSnap(x.id, null)}>
                   <IconTrash size={18} />
                 </button>
               </li>
