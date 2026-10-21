@@ -142,3 +142,13 @@ test('spelling variants and query clean-up: sĩ = sỹ, "huyện" inside a name 
   assert.equal(cleanQuery('chợ Bình Điền, Huyện Bình Chánh'), 'chợ Bình Điền');
   assert.equal(cleanQuery('nhà thờ huyện sĩ'), 'nhà thờ huyện sĩ');
 });
+
+test('an old district that is part of a name is kept ("Bệnh viện Quận 8")', () => {
+  indexForTests([
+    { name: 'Bệnh viện Quận 8', kind: 'hospital', lat: 10.74, lng: 106.66 },
+    { name: 'Bệnh viện Chợ Rẫy', kind: 'hospital', lat: 10.7577, lng: 106.6597 },
+    { name: 'Lê Lợi', kind: 'street', lat: 10.7733, lng: 106.6989 },
+  ]);
+  assert.equal(searchPlaces('bệnh viện quận 8')[0]?.name, 'Bệnh viện Quận 8');
+  assert.equal(searchPlaces('12 Lê Lợi Quận 1')[0]?.name, '12 Lê Lợi', 'addresses still drop the old district');
+});

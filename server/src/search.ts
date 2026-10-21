@@ -589,14 +589,22 @@ export function searchPlaces(q: string, near?: { lat: number; lng: number }, lim
  * Offline search, plus how much to trust it: `solid` = results matching every word of the query (not the lenient
  * "most words" pass), `house` = the query starts with a house number (only an online geocoder knows the exact spot).
  */
-export function searchPlacesInfo(
-  q: string,
-  near?: { lat: number; lng: number },
-  limit = 8,
-): { places: Place[]; solid: number; house: boolean; phrase?: boolean; street?: string } {
+type SearchInfo = { places: Place[]; solid: number; house: boolean; phrase?: boolean; street?: string };
+
+export function searchPlacesInfo(q: string, near?: { lat: number; lng: number }, limit = 8): SearchInfo {
   loadPlaces();
+  // "Bệnh viện Quận 8", "Lotte Mart Quận 7": an old district can be part of a name – the text as typed first; without
+  // the abolished districts / wards only for addresses or when the text as typed matches nothing well.
   const cleaned = cleanQuery(q);
-  if (cleaned.length >= 2) q = cleaned;
+  if (cleaned.length < 2 || cleaned === q.trim()) return searchOnce(q, near, limit);
+  if (parseHouseNumber(cleaned)) return searchOnce(cleaned, near, limit);
+  const asTyped = searchOnce(q, near, limit);
+  if (asTyped.solid > 0) return asTyped;
+  const without = searchOnce(cleaned, near, limit);
+  return without.places.length ? without : asTyped;
+}
+
+function searchOnce(q: string, near: { lat: number; lng: number } | undefined, limit: number): SearchInfo {
   const asDate = dateStreet(q);
   // "3/2" -> "3 tháng 2": a street name, so no house number is read from it
   const house = asDate === q ? parseHouseNumber(q) : null;
