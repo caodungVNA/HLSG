@@ -589,7 +589,7 @@ export function searchPlaces(q: string, near?: { lat: number; lng: number }, lim
  * Offline search, plus how much to trust it: `solid` = results matching every word of the query (not the lenient
  * "most words" pass), `house` = the query starts with a house number (only an online geocoder knows the exact spot).
  */
-type SearchInfo = { places: Place[]; solid: number; house: boolean; phrase?: boolean; street?: string };
+type SearchInfo = { places: Place[]; solid: number; house: boolean; phrase?: boolean; street?: string; wardAt?: { lat: number; lng: number } };
 
 export function searchPlacesInfo(q: string, near?: { lat: number; lng: number }, limit = 8): SearchInfo {
   loadPlaces();
@@ -655,8 +655,11 @@ function searchOnce(q: string, near: { lat: number; lng: number } | undefined, l
   }
   const local = out.length - houses.length;
   // phrase: the best answer has the typed words side by side ("Chợ Bến Thành"): a confident offline answer
-  const street = house?.rest ? normalize(splitWard(house.rest).street) : undefined;
-  return { places: out, solid: lenient ? 0 : local, house: !!house, street, phrase: anyTogether && firstKept >= 0 && together(firstKept) };
+  const sw = house?.rest ? splitWard(house.rest) : null;
+  const street = sw ? normalize(sw.street) : undefined;
+  // the ward named in the address, if any: answers far from it are not the place meant
+  const wardAt = sw?.ward ? { lat: sw.ward.lat, lng: sw.ward.lng } : undefined;
+  return { places: out, solid: lenient ? 0 : local, house: !!house, street, wardAt, phrase: anyTogether && firstKept >= 0 && together(firstKept) };
 }
 
 /** Test hook: index the given places instead of the bundled files. */

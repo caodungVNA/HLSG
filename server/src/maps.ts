@@ -414,7 +414,7 @@ async function esriSearch(q: string, lat?: number, lng?: number): Promise<Place[
     const street = (a.Place_addr ?? '')
       .split(',')
       .map((x) => x.trim())
-      .filter((x) => x && x !== name && !/^(hồ chí minh|thành phố hồ chí minh|việt nam|\d{5,6})$/i.test(x))[0];
+      .filter((x) => x && x !== name && !/^(hồ chí minh|thành phố hồ chí minh|việt nam|\d{5,6}|(phường|quận|p\.|q\.)\s*\d+)$/i.test(x))[0];
     const ward = areaName(la, lo);
     out.push({
       name,
@@ -512,7 +512,56 @@ function rankByWords(list: Place[], q: string): Place[] {
 
 const near = (a: Place, b: Place, m: number) => Math.abs(a.lat - b.lat) < m && Math.abs(a.lng - b.lng) < m;
 
+/**
+ * The districts abolished on 1/7/2025 are still how people say where something is ("12 Lê Lợi Quận 1"): a named old
+ * district becomes the search centre (approximate centres).
+ */
+const OLD_DISTRICTS: [RegExp, number, number][] = [
+  [/(?:quan|q) ?1\b/, 10.7769, 106.7009],
+  [/(?:quan|q) ?2\b/, 10.787, 106.75],
+  [/(?:quan|q) ?3\b/, 10.7843, 106.6844],
+  [/(?:quan|q) ?4\b/, 10.7579, 106.7013],
+  [/(?:quan|q) ?5\b/, 10.754, 106.6634],
+  [/(?:quan|q) ?6\b/, 10.748, 106.6352],
+  [/(?:quan|q) ?7\b/, 10.734, 106.7215],
+  [/(?:quan|q) ?8\b/, 10.724, 106.6286],
+  [/(?:quan|q) ?9\b/, 10.8428, 106.8287],
+  [/(?:quan|q) ?10\b/, 10.7728, 106.668],
+  [/(?:quan|q) ?11\b/, 10.7629, 106.6503],
+  [/(?:quan|q) ?12\b/, 10.8672, 106.6413],
+  [/binh thanh\b/, 10.8106, 106.7091],
+  [/go vap\b/, 10.8387, 106.6653],
+  [/phu nhuan\b/, 10.7992, 106.6803],
+  [/tan binh\b/, 10.8015, 106.6527],
+  [/tan phu\b/, 10.7901, 106.6282],
+  [/binh tan\b/, 10.7652, 106.6038],
+  [/thu duc\b/, 10.85, 106.77],
+  [/nha be\b/, 10.695, 106.74],
+  [/binh chanh\b/, 10.688, 106.5939],
+  [/hoc mon\b/, 10.8862, 106.5923],
+  [/cu chi\b/, 10.9731, 106.4936],
+  [/can gio\b/, 10.5083, 106.8635],
+];
+function oldDistrictCentre(q: string): { lat: number; lng: number } | null {
+  const n = ` ${normalize(q)} `;
+  // "quận 1", "q1", "q.1", or ", Bình Thạnh" style district names after a comma
+  const m = n.match(/ (?:quan|q) ?(\d{1,2}) /) ? n.match(/ (?:quan|q) ?\d{1,2} /)![0] : null;
+  for (const [re, la, lo] of OLD_DISTRICTS) {
+    if (m && re.test(m.trim())) return { lat: la, lng: lo };
+    if (!m && / (quan|huyen) /.test(n) && re.test(n.split(/ (?:quan|huyen) /).pop() ?? '')) return { lat: la, lng: lo };
+  }
+  return null;
+}
+const km = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) =>
+  Math.hypot((a.lat - b.lat) * 111, (a.lng - b.lng) * 111 * Math.cos((a.lat * Math.PI) / 180));
+
 export async function geocode(q: string, lat?: number, lng?: number): Promise<Place[]> {
+  const centre = oldDistrictCentre(q);
+  if (centre) {
+    // search around the named old district instead of around the user
+    lat = centre.lat;
+    lng = centre.lng;
+  }
   const key = `${q.toLowerCase()}|${lat?.toFixed(2)}|${lng?.toFixed(2)}`;
   return cached(key, async () => {
     // 1) Offline index of the city (abbreviations, acronyms, no diacritics needed; instant, no rate limits).
@@ -546,7 +595,9 @@ export async function geocode(q: string, lat?: number, lng?: number): Promise<Pl
     const num = normalize(parseHouseNumber(cleanQuery(q))?.number ?? '');
     const onStreet = (p: Place) =>
       !!info.street && !!num && normalize(p.name).startsWith(`${num} `) && bare(normalize(p.name)).includes(bare(info.street));
-    const exact = info.house ? online.filter((p) => isExact(p) && onStreet(p)) : [];
+    const anchor = centre ?? info.wardAt;
+    const inDistrict = (p: Place) => !anchor || km(anchor, p) < 5;
+    const exact = info.house ? online.filter((p) => isExact(p) && onStreet(p) && inDistrict(p)) : [];
     const onlineRest = rankByWords(
       online.filter((p) => !exact.includes(p)),
       q,
