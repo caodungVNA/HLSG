@@ -1,7 +1,7 @@
 import { config } from './config.js';
 import { REGION } from './region.js';
 import { tomtomBudgetLeft, tomtomEnabled, tomtomSpend } from './routing/live-sources.js';
-import { areaName, cleanQuery, expandAcronyms, normalize, learnedSnapshot, learnPlaces, searchPlacesInfo, setLearnedPlaces, type LearnedPlace } from './search.js';
+import { areaName, cleanQuery, expandAcronyms, normalize, parseHouseNumber, learnedSnapshot, learnPlaces, searchPlacesInfo, setLearnedPlaces, type LearnedPlace } from './search.js';
 
 export interface TileProvider {
   id: string;
@@ -542,7 +542,10 @@ export async function geocode(q: string, lat?: number, lng?: number): Promise<Pl
     // and only for a house-number query (otherwise addresses just mention a typed word).
     // "duong" (đường = street) is dropped on both sides – and "Dương" folds to the same letters, so it goes too
     const bare = (s: string) => ` ${s} `.replace(/ duong /g, ' ').replace(/\s+/g, ' ').trim();
-    const onStreet = (p: Place) => !!info.street && bare(normalize(p.name)).includes(bare(info.street));
+    // ... and with the same house number ("109/12/25 Hẻm 109/12 Lê Lợi" is not "12 Lê Lợi")
+    const num = normalize(parseHouseNumber(cleanQuery(q))?.number ?? '');
+    const onStreet = (p: Place) =>
+      !!info.street && !!num && normalize(p.name).startsWith(`${num} `) && bare(normalize(p.name)).includes(bare(info.street));
     const exact = info.house ? online.filter((p) => isExact(p) && onStreet(p)) : [];
     const onlineRest = rankByWords(
       online.filter((p) => !exact.includes(p)),
