@@ -46,3 +46,6 @@ wear/.kotlin/
 .claude/
 server/graph-seed/
 osm/
+
+# local release builds
+/release/
