@@ -10,6 +10,7 @@
 #                     the job token pushes (Settings > CI/CD > Job token permissions: allow Git push requests)
 #   VIBEHOST_TOKEN    Vibe Host agent token (masked) and VIBEHOST_PROJECT (site id) – optional automatic redeploy
 #   API_URL           server the apps talk to (default below)
+#   ANDROID_DEBUG_KEYSTORE_B64  signing key of the APKs (base64), so new versions install over older ones
 
 workflow:
   rules:
@@ -180,6 +181,9 @@ android:
   timeout: 40m
   rules: [{ if: $CI_COMMIT_TAG =~ /^v\d/ }]
   needs: []
+  before_script: &signing
+    # same signing key as earlier builds, so phones update in place (no uninstall)
+    - 'if [ -n "$ANDROID_DEBUG_KEYSTORE_B64" ]; then mkdir -p ~/.android && echo "$ANDROID_DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore; fi'
   script:
     - cd app
     - flutter pub get
@@ -196,6 +200,7 @@ wear:
   timeout: 30m
   rules: [{ if: $CI_COMMIT_TAG =~ /^v\d/ }]
   needs: []
+  before_script: *signing
   script:
     - cd wear && chmod +x gradlew
     # the watch APK, installed with adb
