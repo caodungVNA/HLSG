@@ -49,3 +49,4 @@ osm/
 
 # local release builds
 /release/
+/server/src/cli/_smoke.ts
