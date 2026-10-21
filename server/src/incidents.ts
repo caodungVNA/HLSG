@@ -21,13 +21,13 @@ const FIELDS =
   '{incidents{type,geometry{type,coordinates},properties{id,iconCategory,magnitudeOfDelay,events{description,code,iconCategory},startTime,endTime,from,to,length,roadNumbers}}}';
 
 /** TomTom icon category -> our report type (jams are left to the live speed colours). */
-const TYPES: Record<number, { type: ReportType; severity: OfficialItem['severity'] } | undefined> = {
-  1: { type: 'accident', severity: 'high' },
-  7: { type: 'construction', severity: 'medium' }, // lane closed
-  8: { type: 'closure', severity: 'high' },
-  9: { type: 'construction', severity: 'medium' },
-  11: { type: 'flood', severity: 'high' },
-  14: { type: 'hazard', severity: 'medium' },
+const TYPES: Record<number, { type: ReportType; severity: OfficialItem['severity']; title: string } | undefined> = {
+  1: { type: 'accident', severity: 'high', title: 'Tai nạn' },
+  7: { type: 'construction', severity: 'medium', title: 'Đóng bớt làn đường' },
+  8: { type: 'closure', severity: 'high', title: 'Đường cấm' },
+  9: { type: 'construction', severity: 'medium', title: 'Công trình trên đường' },
+  11: { type: 'flood', severity: 'high', title: 'Ngập nước' },
+  14: { type: 'hazard', severity: 'medium', title: 'Xe hỏng trên đường' },
 };
 
 export const incidentStats = { ok: 0, failed: 0, items: 0, lastAt: 0, lastError: '' };
@@ -68,9 +68,10 @@ export function parseTomtomIncidents(json: unknown): OfficialItem[] {
     } else continue;
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inRegion(lat, lng)) continue;
     const end = p.endTime ? Date.parse(p.endTime) : NaN;
+    // TomTom has no Vietnamese texts: our own title, its English event text kept as detail
     const what = (p.events ?? []).map((e) => e.description).filter(Boolean).join(' · ');
     const road = p.from && p.to ? `${p.from} → ${p.to}` : p.from || p.to || (p.roadNumbers ?? []).join(', ');
-    const title = (what || (kind.type === 'closure' ? 'Đường cấm' : 'Công trình')).slice(0, 120);
+    const title = (road ? `${kind.title}: ${p.from || p.to || road}` : kind.title).slice(0, 120);
     out.push({
       id: `tomtom-${crypto.createHash('sha256').update(p.id).digest('hex').slice(0, 24)}`,
       type: kind.type,
@@ -78,7 +79,7 @@ export function parseTomtomIncidents(json: unknown): OfficialItem[] {
       lng,
       line,
       title,
-      description: [road, Number.isFinite(end) ? `Đến ${fmtDate(end)}` : '', 'Nguồn: TomTom Traffic'].filter(Boolean).join('\n').slice(0, 2000),
+      description: [road, Number.isFinite(end) ? `Dự kiến đến ${fmtDate(end)}` : '', what ? `(${what})` : '', 'Nguồn: TomTom Traffic'].filter(Boolean).join('\n').slice(0, 2000),
       severity: kind.severity,
       expiresAt: Number.isFinite(end) ? end : null,
     });
@@ -93,12 +94,14 @@ export async function syncTomtomIncidents(): Promise<number> {
   for (const b of BOXES) {
     const url =
       `https://api.tomtom.com/traffic/services/5/incidentDetails?key=${encodeURIComponent(config.tomtomKey!)}` +
-      `&bbox=${b.w},${b.s},${b.e},${b.n}&fields=${encodeURIComponent(FIELDS)}&language=vi-VN&timeValidityFilter=present&categoryFilter=1,7,8,9,11,14`;
+      `&bbox=${b.w},${b.s},${b.e},${b.n}&fields=${encodeURIComponent(FIELDS)}&language=en-GB&timeValidityFilter=present&categoryFilter=1,7,8,9,11,14`;
     tomtomSpend();
     const res = await fetch(url, { headers: { 'User-Agent': config.userAgent }, signal: AbortSignal.timeout(20_000) });
     if (!res.ok) {
       incidentStats.failed++;
-      // the key is in the URL: report only the status
+      // the key is in the URL: report only the status and TomTom's short error text
+      const detail = (await res.text().catch(() => '')).replace(/key=[^&\s"]+/gi, 'key=…').slice(0, 160);
+      incidentStats.lastError = `HTTP ${res.status} ${detail}`;
       throw new Error(`TomTom incidents HTTP ${res.status}`);
     }
     items.push(...parseTomtomIncidents(await res.json()));

@@ -41,4 +41,5 @@ test('TomTom incidents: closures and road works inside the city become map items
   assert.equal(items[0].line?.length, 3);
   assert.equal(items[0].expiresAt, Date.parse('2029-12-31T00:00:00Z'));
   assert.match(items[0].description, /Cộng Hòa → Phạm Văn Bạch/);
+  assert.match(items[0].title, /^Đường cấm/);
 });
