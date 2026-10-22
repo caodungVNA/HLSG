@@ -4,6 +4,7 @@
 #                        -> asks Vibe Host to redeploy (when VIBEHOST_TOKEN / VIBEHOST_PROJECT are set)
 #   tag v*            -> Android APK (universal) + Wear OS APK -> GitLab Release with the two files
 #   FULL=1 (manual)   -> every check + bundle, whatever changed
+#   BUNDLE=1 (manual) -> only re-publish the deploy branch and redeploy the site (~1 min)
 #   schedule / SEED=1 -> rebuilds the road graph, places (OSM + Overture), cameras and metro / bus lines from open data
 #
 # Budget (GitLab Free: 400 compute minutes / month): only parts whose files changed run, docs-only pushes run nothing,
@@ -161,7 +162,7 @@ bundle:
   rules:
     - if: $CI_COMMIT_TAG
       when: never
-    - if: $SEED == "1" || $FULL == "1" || $CI_PIPELINE_SOURCE == "schedule"
+    - if: $SEED == "1" || $FULL == "1" || $BUNDLE == "1" || $CI_PIPELINE_SOURCE == "schedule"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
       changes: [server/**/*, web/**/*, app/**/*, deploy/**/*, .gitlab-ci.yml]
   needs:
@@ -191,15 +192,18 @@ bundle:
     # the host does not redeploy on its own: ask it to (Vibe Host agent API), when configured
     - |
       if [ -z "$VIBEHOST_TOKEN" ] || [ -z "$VIBEHOST_PROJECT" ]; then echo "Set VIBEHOST_TOKEN and VIBEHOST_PROJECT to redeploy automatically"; exit 0; fi
+      set +eo pipefail
       U=https://v2.tinhgon.xyz/api/agent/mcp
-      SID=$(curl -s -D - -o /dev/null -H "Authorization: Bearer $VIBEHOST_TOKEN" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' "$U" -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"gitlab-ci","version":"1"}}}' | grep -i '^mcp-session-id' | awk '{print $2}' | tr -d '\r')
-      curl -s -o /dev/null -H "Authorization: Bearer $VIBEHOST_TOKEN" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -H "Mcp-Session-Id: $SID" "$U" -d '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+      call() { curl -s -m 60 -H "Authorization: Bearer $VIBEHOST_TOKEN" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' ${SID:+-H "Mcp-Session-Id: $SID"} "$U" -d "$1"; }
+      # the server may or may not hand out a session id: use one when it does
+      SID=$(curl -s -m 30 -D - -o /dev/null -H "Authorization: Bearer $VIBEHOST_TOKEN" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' "$U" -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"gitlab-ci","version":"1"}}}' | grep -i '^mcp-session-id' | awk '{print $2}' | tr -d '\r')
+      [ -n "$SID" ] && call '{"jsonrpc":"2.0","method":"notifications/initialized"}' >/dev/null
       for i in 1 2 3 4 5 6; do
-        R=$(curl -s -H "Authorization: Bearer $VIBEHOST_TOKEN" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -H "Mcp-Session-Id: $SID" "$U" -d "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"redeploy_project\",\"arguments\":{\"projectId\":\"$VIBEHOST_PROJECT\"}}}")
+        R=$(call "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"redeploy_project\",\"arguments\":{\"projectId\":\"$VIBEHOST_PROJECT\"}}}")
         echo "$R" | grep -q 'COOLDOWN\|IN_PROGRESS' || break
         sleep 30
       done
-      echo "$R" | grep -o 'jobId[^,]*' || echo "$R" | head -c 300
+      echo "$R" | grep -o 'jobId[^,]*' || { echo "redeploy not confirmed:"; echo "$R" | head -c 300; }
 
 android:
   stage: build
