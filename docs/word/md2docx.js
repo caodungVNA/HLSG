@@ -41,7 +41,7 @@ function inline(text, base = {}) {
     plain(text.slice(last, m.index));
     const t = m[0];
     if (t.startsWith('**')) out.push(...inline(t.slice(2, -2), { ...base, bold: true }));
-    else if (t.startsWith('`')) plain(t.slice(1, -1), { font: MONO, size: (base.size ?? BODY) - 4 });
+    else if (t.startsWith('`')) plain(t.slice(1, -1)); // Word versions are for readers: code names read as plain text
     else if (t.startsWith('[')) {
       const mm = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(t);
       let url = mm[2];
