@@ -12,7 +12,7 @@ const [, , input, output, title, subtitle, mode] = process.argv;
 const SOURCE = mode === 'source';
 const md = fs.readFileSync(input, 'utf8').replace(/\r\n/g, '\n');
 const REPO = 'https://gitlab.com/cttdung2620/TrackerRT/-/blob/main/';
-const relDir = path.posix.dirname(path.relative('C:/Users/cd72/Downloads/TrackerRT', input).replace(/\\/g, '/'));
+const relDir = path.posix.dirname(path.relative(path.resolve(__dirname, '../..'), path.resolve(input)).replace(/\\/g, '/'));
 
 // ---- theme ----
 const FONT = 'Segoe UI';
