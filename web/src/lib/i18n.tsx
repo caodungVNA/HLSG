@@ -209,6 +209,7 @@ const dict = {
   camAgo: { vi: '{n} phút trước', en: '{n} min ago' },
   camRoads: { vi: 'Các đường dẫn tới / đi ra', en: 'Roads it leads to' },
   camHere: { vi: 'tại camera', en: 'at the camera' },
+  camOfficial: { vi: 'Xem camera trực tiếp của Sở GTVT TP.HCM', en: 'Live cameras of the HCMC Department of Transport' },
   camLiveTitle: { vi: 'Camera trực tiếp + AI', en: 'Live cameras + AI' },
   camLiveHint: {
     vi: 'Bấm một camera trên bản đồ (phóng to), dán link ảnh tĩnh (snapshot .jpg/.png) của camera đó. Người dùng xem hình mới mỗi 30 giây; AI đọc hình để biết đường đó và các đường nối tới có kẹt không. Chỉ dùng nguồn công khai bạn được phép dùng.',

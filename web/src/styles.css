@@ -4621,3 +4621,15 @@ button.banner {
   background: #e11d48;
   border-radius: 8px;
 }
+/* External link under a layer switch (the city's own camera viewer) */
+.layer-link {
+  display: block;
+  margin: 2px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: none;
+}
+.layer-link:hover {
+  text-decoration: underline;
+}

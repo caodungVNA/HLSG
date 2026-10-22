@@ -1139,6 +1139,13 @@ class LiveMapScreenState extends State<LiveMapScreen> {
                 setState(() {});
               },
             ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.videocam_rounded),
+              title: Text(s.t('camOfficial')),
+              trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+              onTap: openOfficialCameras,
+            ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: services.settings.showMetro,

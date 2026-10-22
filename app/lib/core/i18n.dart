@@ -180,6 +180,7 @@ class S {
     'camAgo': {'vi': '{n} phút trước', 'en': '{n} min ago'},
     'camRoads': {'vi': 'Các đường dẫn tới / đi ra', 'en': 'Roads it leads to'},
     'camHere': {'vi': 'tại camera', 'en': 'at the camera'},
+    'camOfficial': {'vi': 'Xem camera trực tiếp của Sở GTVT TP.HCM', 'en': 'Live cameras of the HCMC Department of Transport'},
     'transitTitle': {'vi': 'Giao thông công cộng', 'en': 'Public transport'},
     'transitMetro': {'vi': 'Metro', 'en': 'Metro'},
     'transitMetroHint': {'vi': 'Tuyến metro và nhà ga', 'en': 'Metro lines and stations'},

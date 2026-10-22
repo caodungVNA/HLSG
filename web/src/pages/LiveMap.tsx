@@ -1007,6 +1007,9 @@ function AppMenu({ onFeedback }: { onFeedback: () => void }) {
   );
 }
 
+/** The city's own live camera viewer (no public API: we link to it instead of copying its data). */
+export const OFFICIAL_CAMERAS = 'https://giaothong.hochiminhcity.gov.vn/Map.aspx';
+
 function LayersPopover(props: {
   showFlow: boolean;
   onShowFlow: (v: boolean) => void;
@@ -1082,6 +1085,9 @@ function LayersPopover(props: {
           <small>{t('camerasHint')}</small>
         </span>
       </label>
+      <a className="layer-link" href={OFFICIAL_CAMERAS} target="_blank" rel="noopener noreferrer">
+        {t('camOfficial')} ↗
+      </a>
       <h4>{t('transitTitle')}</h4>
       <label className="switch-row">
         <input type="checkbox" checked={props.showMetro} onChange={(e) => props.onShowMetro(e.target.checked)} />

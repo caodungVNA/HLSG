@@ -82,6 +82,9 @@ export function CameraCard({ camera, onClose }: { camera: Camera; onClose: () =>
       ) : (
         <p className="hint">{t('camNoLive')}</p>
       )}
+      <a className="layer-link" href="https://giaothong.hochiminhcity.gov.vn/Map.aspx" target="_blank" rel="noopener noreferrer">
+        {t('camOfficial')} ↗
+      </a>
       {st && (
         <>
           <h4>{t('camAiTitle')}</h4>

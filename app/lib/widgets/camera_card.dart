@@ -1,10 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api.dart';
 import '../core/i18n.dart';
 import '../core/models.dart';
+
+/// The city's own live camera viewer (no public API: the app links to it instead of copying its data).
+final officialCameras = Uri.parse('https://giaothong.hochiminhcity.gov.vn/Map.aspx');
+
+/// Opens the official camera viewer in the browser.
+Future<void> openOfficialCameras() => launchUrl(officialCameras, mode: LaunchMode.externalApplication);
 
 /// Camera sheet: kind and limit; for live cameras the latest still frame (a new one every 30 s, swapped without
 /// flicker) and what the AI read on it, with the roads the camera leads to and their state now.
@@ -83,6 +90,12 @@ class _CameraCardState extends State<CameraCard> {
         Text(_offline ? s.t('camOffline') : s.t('camFrameEvery'), style: TextStyle(color: hint, fontSize: 12.5)),
       ] else
         Text(s.t('camNoLive'), style: TextStyle(color: hint)),
+      TextButton.icon(
+        style: TextButton.styleFrom(padding: EdgeInsets.zero),
+        onPressed: openOfficialCameras,
+        icon: const Icon(Icons.open_in_new_rounded, size: 18),
+        label: Text(s.t('camOfficial')),
+      ),
       if (st != null) ...[
         const SizedBox(height: 14),
         Text(s.t('camAiTitle').toUpperCase(), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: hint)),
