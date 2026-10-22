@@ -11,7 +11,7 @@ Bản đang chạy: **https://trackerrt.n1.tinhgon.xyz** (phiên bản hiện t�
 AI-moderated community reports, bilingual (VI/EN), no sign-in.*
 
 Mã nguồn: **https://gitlab.com/cttdung2620/TrackerRT** · Tài liệu: [Wiki](https://gitlab.com/cttdung2620/TrackerRT/-/wikis/home) ·
-Thay đổi: [CHANGELOG.md](CHANGELOG.md) · Minh chứng đồ án & minh bạch AI: [docs/MINH-CHUNG-DO-AN.md](docs/MINH-CHUNG-DO-AN.md) · Nguồn dữ liệu & tài liệu tham khảo: [source.md](source.md)
+Thay đổi: [CHANGELOG.md](CHANGELOG.md) · Minh chứng đồ án & minh bạch AI: [docs/MINH-CHUNG-DO-AN.md](docs/MINH-CHUNG-DO-AN.md) · Nguồn dữ liệu & tài liệu tham khảo: [source.md](source.md) · Bản Word: [docs/word/](docs/word/)
 
 ## Khu vực phục vụ
 

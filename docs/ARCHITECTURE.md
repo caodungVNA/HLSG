@@ -114,13 +114,24 @@ trung bình theo ngày của từng đoạn trong 35 ngày, cùng file `traffic-
 `graph-seed/cameras.json.gz` (OSM: `highway=speed_camera`, `man_made=surveillance` + `surveillance:zone=traffic`,
 `enforcement`) + báo cáo "Camera phạt nguội" đang hiệu lực + camera do moderator thêm (`settings.customCameras`) +
 `CAMERAS_FEED_URL`. `/api/route` gắn `cameras` (camera cách tuyến ≤ 30 m, kèm khoảng cách từ điểm đầu) cho từng phương án.
-Cổng camera của Sở GTVT TP.HCM chưa có API / dữ liệu mở nên không được thu thập tự động.
+Cổng camera của thành phố (giaothong.hochiminhcity.gov.vn) chưa có API / dữ liệu mở nên không được thu thập tự động –
+web và app có link sang trang xem camera chính thức.
+
+- **Hình trực tiếp**: camera có nguồn ảnh tĩnh công khai (moderator gắn, hoặc `snapshot_url` trong nguồn chính thức) –
+  `GET /api/cameras/:id/snapshot` lấy tối đa 1 hình / 30 s rồi chia cho mọi người xem; link gốc không ra khỏi server,
+  chỉ nhận http(s) tới địa chỉ công cộng (chặn SSRF), ≤ 3 MB, kiểm tra đúng định dạng ảnh.
+- **AI đọc hình** (`camera-ai.ts`): Gemini chấm mức thông thoáng / đông / kẹt / đứng yên, đếm xe, bỏ hình tối / mờ / mất
+  tín hiệu (độ tin cậy < 0,6). Kết quả đưa vào `TrafficState` như một số đo trực tiếp trên đoạn dưới camera và **lan
+  ngược** ra các đoạn nối tới trong 500 m, giảm dần theo khoảng cách. Hạn mức `CAMERA_AI_DAILY` hình / ngày.
 
 ## 7. Tìm kiếm
 
-Chỉ mục offline trên server (`places.json.gz` + `streets.json.gz`, dựng từ OSM cùng lúc với graph-seed): bỏ dấu, `đ → d`,
-mở rộng viết tắt tiếng Việt (ĐH, SP, TP, Q., BV…) và tên tắt tiếng Anh (HCMUE, HCMUS, UEH…), khớp tiền tố, ưu tiên nơi gần.
-Không có kết quả → Goong / Mapbox / Google / Nominatim (nếu có khoá).
+Chỉ mục offline trên server: `places.json.gz` + `streets.json.gz` (OSM) và `overture.json.gz` (~137 nghìn địa điểm
+Overture Maps – cửa hàng, chung cư, văn phòng…; đã lọc tin rao vặt, bỏ trùng với OSM, xếp hạng sau OSM). Bỏ dấu, `đ → d`,
+`sĩ = sỹ`, mở rộng viết tắt tiếng Việt (ĐH, SP, TP, Q., BV, hagl, pmh…) và tên tắt tiếng Anh (HCMUE, HCMUS, UEH…), khớp
+tiền tố, ưu tiên nơi gần. Gợi ý offline hiện trong ~0,15 s; song song (tối đa 2,5 s) hỏi các nguồn trực tuyến **TomTom
+Search, Esri, Nominatim, Photon** – nguồn lỗi 3 lần liên tiếp tạm nghỉ 10 phút; địa điểm tìm thấy trực tuyến được **tự
+học** vào chỉ mục (trừ Esri). Địa chỉ có số nhà phải khớp số nhà + tên đường và nằm trong 5 km quanh khu vực được nhắc.
 
 - **Địa giới 2025**: phường mới là `place=suburb` trong OSM; "Quận …", "Huyện …", "Phường <số>", "Khu phố <số>" bị loại
   khỏi chỉ mục; địa chỉ được làm sạch (bỏ quận/phường số) và gắn phường mới gần nhất.
@@ -133,6 +144,25 @@ Không có kết quả → Goong / Mapbox / Google / Nominatim (nếu có khoá)
   người dùng / tâm bản đồ. Vị trí là **dự kiến** (điểm giữa đoạn đường) – nguồn `osm-house`.
 - **Khớp mềm**: truy vấn ≥ 3 từ mà không khớp hết → chấp nhận khớp ≥ 60 % số từ, phạt theo độ hiếm (IDF) của từ bị thiếu
   ("rẫy" quan trọng hơn "quận").
+
+### Chốt chặn, công trình đang diễn ra
+
+`incidents.ts`: TomTom Traffic Incidents (2 lượt gọi / 30 phút cho vùng đô thị) → đường cấm, công trình, đóng làn, tai nạn,
+ngập, kèm ngày kết thúc; đăng thẳng như nguồn chính thức (hệ số phạt định tuyến theo loại), cập nhật tại chỗ, tự hết hạn
+khi TomTom gỡ. Cùng cơ chế với `OFFICIAL_FEED_URL` (GeoJSON của cơ quan quản lý, khi có).
+
+### Giao thông công cộng và biển tốc độ
+
+- `npm run build:transit`: quan hệ tuyến OSM (subway / light_rail / train / bus) → 2 tuyến metro, 168 tuyến buýt, ~4.500
+  trạm; rút gọn đường bằng Douglas–Peucker. `/api/transit` (tuyến), `/api/transit/stops?bbox` (trạm ở mức đường phố).
+- `/api/speed-limits?bbox`: một biển cho mỗi đoạn OSM có `maxspeed`, gộp biển cùng đường + cùng tốc độ trong 300 m và
+  hai chiều đường tách riêng (≤ 120 m).
+
+### Gắn điểm vào mạng đường
+
+Đồ thị nạp theo ô nên có thể gồm nhiều mạng rời (đường nội bộ, vùng bị tách khi ô ở giữa bị giải phóng). Union-find
+tính các mạng liên thông theo từng loại xe; điểm đi và điểm đến được gắn vào **mạng lớn nhất có mặt ở cả hai đầu** →
+không còn lỗi "không tìm được tuyến" do bám nhầm đường cụt.
 
 ## 8. Chế độ bảo trì
 
