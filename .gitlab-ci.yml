@@ -174,8 +174,9 @@ bundle:
   script:
     # DEPLOY_TOKEN when set, else the job token (Settings > CI/CD > Job token permissions > allow Git push)
     - 'if [ -n "$DEPLOY_TOKEN" ]; then REMOTE="https://oauth2:${DEPLOY_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"; else REMOTE="https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"; fi'
-    - git clone -q --depth 1 --branch deploy "$REMOTE" "$B" || mkdir -p "$B"
-    - rm -rf "$B/.git" && mkdir -p "$B/server" "$B/web" "$B/app/build"
+    # commit on top of the previous bundle, so a push only sends what changed (not the whole 135 MB again)
+    - git clone -q --depth 1 --branch deploy "$REMOTE" "$B" || { mkdir -p "$B" && git -C "$B" init -q -b deploy; }
+    - mkdir -p "$B/server" "$B/web" "$B/app/build"
     - '[ -d server/dist ] && { rm -rf "$B/server/dist" "$B/server/node_modules"; cp -r server/dist server/node_modules server/package.json "$B/server/"; }'
     - '[ -d server/graph-seed ] && [ -s server/graph-seed/places.json.gz ] && { rm -rf "$B/server/graph-seed"; cp -r server/graph-seed "$B/server/graph-seed"; }'
     - '[ -d web/dist ] && { rm -rf "$B/web/dist"; cp -r web/dist "$B/web/dist"; }'
@@ -184,8 +185,9 @@ bundle:
     - for f in server/dist/index.js server/node_modules server/graph-seed/places.json.gz web/dist/index.html app/build/web/index.html; do [ -e "$B/$f" ] || { echo "bundle is missing $f - run a pipeline with SEED=1"; exit 1; }; done
     - echo "$CI_COMMIT_SHA" > "$B/BUILD_COMMIT"
     - du -sh "$B"
-    - cd "$B" && git init -q -b deploy && git config user.name "GitLab CI" && git config user.email "ci@noreply.gitlab.com"
-    - git add -A -f && git commit -q -m "Prebuilt bundle for ${CI_COMMIT_SHORT_SHA}" && git push -q -f "$REMOTE" deploy
+    - cd "$B" && git config user.name "GitLab CI" && git config user.email "ci@noreply.gitlab.com"
+    - git add -A -f && { git commit -q -m "Prebuilt bundle for ${CI_COMMIT_SHORT_SHA}" || echo "bundle unchanged"; }
+    - git push -q "$REMOTE" HEAD:deploy
     # the host does not redeploy on its own: ask it to (Vibe Host agent API), when configured
     - |
       if [ -z "$VIBEHOST_TOKEN" ] || [ -z "$VIBEHOST_PROJECT" ]; then echo "Set VIBEHOST_TOKEN and VIBEHOST_PROJECT to redeploy automatically"; exit 0; fi
