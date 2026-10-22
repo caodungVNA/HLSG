@@ -124,6 +124,25 @@ web và app có link sang trang xem camera chính thức.
   tín hiệu (độ tin cậy < 0,6). Kết quả đưa vào `TrafficState` như một số đo trực tiếp trên đoạn dưới camera và **lan
   ngược** ra các đoạn nối tới trong 500 m, giảm dần theo khoảng cách. Hạn mức `CAMERA_AI_DAILY` hình / ngày.
 
+### Chốt chặn, công trình đang diễn ra
+
+`incidents.ts`: TomTom Traffic Incidents (2 lượt gọi / 30 phút cho vùng đô thị) → đường cấm, công trình, đóng làn, tai nạn,
+ngập, kèm ngày kết thúc; đăng thẳng như nguồn chính thức (hệ số phạt định tuyến theo loại), cập nhật tại chỗ, tự hết hạn
+khi TomTom gỡ. Cùng cơ chế với `OFFICIAL_FEED_URL` (GeoJSON của cơ quan quản lý, khi có).
+
+### Giao thông công cộng và biển tốc độ
+
+- `npm run build:transit`: quan hệ tuyến OSM (subway / light_rail / train / bus) → 2 tuyến metro, 168 tuyến buýt, ~4.500
+  trạm; rút gọn đường bằng Douglas–Peucker. `/api/transit` (tuyến), `/api/transit/stops?bbox` (trạm ở mức đường phố).
+- `/api/speed-limits?bbox`: một biển cho mỗi đoạn OSM có `maxspeed`, gộp biển cùng đường + cùng tốc độ trong 300 m và
+  hai chiều đường tách riêng (≤ 120 m).
+
+### Gắn điểm vào mạng đường
+
+Đồ thị nạp theo ô nên có thể gồm nhiều mạng rời (đường nội bộ, vùng bị tách khi ô ở giữa bị giải phóng). Union-find
+tính các mạng liên thông theo từng loại xe; điểm đi và điểm đến được gắn vào **mạng lớn nhất có mặt ở cả hai đầu** →
+không còn lỗi "không tìm được tuyến" do bám nhầm đường cụt.
+
 ## 7. Tìm kiếm
 
 Chỉ mục offline trên server: `places.json.gz` + `streets.json.gz` (OSM) và `overture.json.gz` (~137 nghìn địa điểm
@@ -144,25 +163,6 @@ học** vào chỉ mục (trừ Esri). Địa chỉ có số nhà phải khớp 
   người dùng / tâm bản đồ. Vị trí là **dự kiến** (điểm giữa đoạn đường) – nguồn `osm-house`.
 - **Khớp mềm**: truy vấn ≥ 3 từ mà không khớp hết → chấp nhận khớp ≥ 60 % số từ, phạt theo độ hiếm (IDF) của từ bị thiếu
   ("rẫy" quan trọng hơn "quận").
-
-### Chốt chặn, công trình đang diễn ra
-
-`incidents.ts`: TomTom Traffic Incidents (2 lượt gọi / 30 phút cho vùng đô thị) → đường cấm, công trình, đóng làn, tai nạn,
-ngập, kèm ngày kết thúc; đăng thẳng như nguồn chính thức (hệ số phạt định tuyến theo loại), cập nhật tại chỗ, tự hết hạn
-khi TomTom gỡ. Cùng cơ chế với `OFFICIAL_FEED_URL` (GeoJSON của cơ quan quản lý, khi có).
-
-### Giao thông công cộng và biển tốc độ
-
-- `npm run build:transit`: quan hệ tuyến OSM (subway / light_rail / train / bus) → 2 tuyến metro, 168 tuyến buýt, ~4.500
-  trạm; rút gọn đường bằng Douglas–Peucker. `/api/transit` (tuyến), `/api/transit/stops?bbox` (trạm ở mức đường phố).
-- `/api/speed-limits?bbox`: một biển cho mỗi đoạn OSM có `maxspeed`, gộp biển cùng đường + cùng tốc độ trong 300 m và
-  hai chiều đường tách riêng (≤ 120 m).
-
-### Gắn điểm vào mạng đường
-
-Đồ thị nạp theo ô nên có thể gồm nhiều mạng rời (đường nội bộ, vùng bị tách khi ô ở giữa bị giải phóng). Union-find
-tính các mạng liên thông theo từng loại xe; điểm đi và điểm đến được gắn vào **mạng lớn nhất có mặt ở cả hai đầu** →
-không còn lỗi "không tìm được tuyến" do bám nhầm đường cụt.
 
 ## 8. Chế độ bảo trì
 
