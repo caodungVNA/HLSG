@@ -24,6 +24,9 @@ import {
   type ModReport,
   type Report,
   type ReportType,
+  aiConcerns,
+  aiReasons,
+  reportText,
 } from '../lib/api';
 import { useApp } from '../lib/app';
 import { fmtAgo } from '../lib/format';
@@ -32,6 +35,7 @@ import { closeModSocket, getModSocket, useConnectionState } from '../lib/socket'
 import { BootScreen } from './LiveMap';
 
 type View = 'queue' | 'live' | 'all' | 'feedback' | 'ai' | 'devices' | 'audit' | 'publish' | 'places' | 'maintenance' | 'account' | 'team';
+const VIEWS: View[] = ['queue', 'live', 'all', 'feedback', 'ai', 'devices', 'audit', 'publish', 'places', 'maintenance', 'account', 'team'];
 
 /** Which permission each screen needs (the server enforces the same on every API route). */
 const VIEW_PERM: Partial<Record<View, Permission>> = {
@@ -58,7 +62,16 @@ export default function Mod() {
   const [user, setUser] = useState<ModUser | null>(null);
   const [checked, setChecked] = useState(false);
   const [setupRequired, setSetupRequired] = useState(false);
-  const [view, setView] = useState<View>('queue');
+  // The open screen lives in the address (/mod/places …), so F5 or a bookmark comes back to it.
+  const [view, setViewState] = useState<View>(() => {
+    const v = window.location.pathname.replace(/^\/mod\/?/, '').split('/')[0] as View;
+    return VIEWS.includes(v) ? v : 'queue';
+  });
+  const setView = useCallback((v: View) => {
+    setViewState(v);
+    const url = v === 'queue' ? '/mod' : `/mod/${v}`;
+    if (window.location.pathname !== url) window.history.replaceState(null, '', url + window.location.search);
+  }, []);
   const [stats, setStats] = useState<Record<string, number>>({});
   const can = useCallback((p: Permission) => !!user?.permissions.includes(p), [user]);
 
@@ -941,9 +954,9 @@ function ReviewList({ statuses }: { statuses: string }) {
                     <ReportGlyph type={r.type} size={18} />
                   </span>
                   <span className="qitem__text">
-                    <b>{r.title}</b>
+                    <b>{reportText(r, lang).title}</b>
                     <small>
-                      {fmtAgo(r.createdAt, lang)} · {r.ai ? `AI ${r.ai.decision} ${Math.round(r.ai.confidence * 100)}%` : t('status_pending')}
+                      {fmtAgo(r.createdAt, lang)} · {r.ai ? `AI ${t(`aiDecision_${r.ai.decision}` as DictKey)} ${Math.round(r.ai.confidence * 100)}%` : t('status_pending')}
                     </small>
                   </span>
                   <span className={`chip chip--${r.status}`}>{t(`status_${r.status}` as DictKey)}</span>
@@ -1063,21 +1076,21 @@ function ReviewDetail({
           {ai ? (
             <>
               <div className="verdict__row">
-                <b className="verdict__decision">{ai.decision.toUpperCase()}</b>
+                <b className="verdict__decision">{t(`aiDecision_${ai.decision}` as DictKey).toUpperCase()}</b>
                 <div className="meter">
                   <i style={{ width: `${Math.round(ai.confidence * 100)}%` }} />
                 </div>
                 <span>{Math.round(ai.confidence * 100)}%</span>
               </div>
               <ul className="verdict__reasons">
-                {ai.reasons.map((r, i) => (
+                {aiReasons(ai, lang).map((r, i) => (
                   <li key={i}>{r}</li>
                 ))}
               </ul>
               {ai.verifier && (
                 <p className={`verifier `}>
                   {t('aiVerifier')}: <b>{ai.verifier.agree ? t('agrees') : t('disagrees')}</b> ({Math.round(ai.verifier.confidence * 100)}%)
-                  {ai.verifier.concerns.length > 0 && <> — {ai.verifier.concerns.join('; ')}</>}
+                  {ai.verifier.concerns.length > 0 && <> — {aiConcerns(ai.verifier, lang).join('; ')}</>}
                 </p>
               )}
               {ai.suspicious_signals.length > 0 && (
@@ -1573,48 +1586,6 @@ function PlacesView() {
   const [cam, setCam] = useState<{ kind: Camera['kind']; maxspeed: string; name: string }>({ kind: 'speed', maxspeed: '', name: '' });
   const [bulk, setBulk] = useState('');
   const draft = useMemo(() => ({ point, line: [] as [number, number][] }), [point]);
-  // Live cameras: any camera on the map (OSM, official, added here) can get a snapshot URL; the AI then reads it.
-  const [mapCams, setMapCams] = useState<Camera[]>([]);
-  const [pickCam, setPickCam] = useState<Camera | null>(null);
-  const [snapUrl, setSnapUrl] = useState('');
-  const [live, setLive] = useState<Awaited<ReturnType<typeof api.mod.cameraSnapshots>> | null>(null);
-  const loadLive = () =>
-    api.mod
-      .cameraSnapshots()
-      .then(setLive)
-      .catch(() => {});
-  useEffect(() => void loadLive(), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const camTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onMapMove = useCallback((bbox: string, zoom: number) => {
-    if (camTimer.current) clearTimeout(camTimer.current);
-    if (zoom < 14) return setMapCams([]);
-    camTimer.current = setTimeout(() => api.cameras(bbox).then((r) => setMapCams(r.cameras)).catch(() => {}), 300);
-  }, []);
-  useEffect(() => setSnapUrl(pickCam ? live?.snapshots.find((x) => x.id === pickCam.id)?.url ?? '' : ''), [pickCam, live]);
-  const saveSnap = async (id: string, url: string | null) => {
-    setBusy(true);
-    try {
-      await api.mod.setCameraSnapshot(id, url);
-      toast(t(url ? 'camLiveSaved' : 'camLiveCleared'), 'ok');
-      await loadLive();
-    } catch (e) {
-      toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
-  const analyze = async (id: string) => {
-    setBusy(true);
-    try {
-      const r = await api.mod.analyzeCamera(id);
-      toast(r.status ? `AI: ${[t('flowGreen'), t('flowYellow'), t('flowRed'), t('camStandstill')][r.status.level]} · ${r.status.reason}` : t('camAiUnusable'), r.status ? 'ok' : 'warn');
-      await loadLive();
-    } catch (e) {
-      toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
   const loadCams = () =>
     api.mod
       .cameras()
@@ -1701,7 +1672,7 @@ function PlacesView() {
   return (
     <div className="publish">
       <div className="publish__map">
-        <MapView provider={provider} initial={config.defaultCenter} draft={draft} onMapClick={setPoint} cameras={mapCams} onCameraClick={(c) => setPickCam(c)} onMoveEnd={onMapMove} />
+        <MapView provider={provider} initial={config.defaultCenter} draft={draft} onMapClick={setPoint} />
       </div>
       <div className="publish__form">
         <p className="hint">{t('placesHint')}</p>
@@ -1766,53 +1737,6 @@ function PlacesView() {
                   <small className="muted">{[c.name, `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`].filter(Boolean).join(' · ')}</small>
                 </span>
                 <button className="icon-btn" aria-label="Delete" onClick={() => void api.mod.removeCamera(c.id).then(loadCams)}>
-                  <IconTrash size={18} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <h3>🟢 {t('camLiveTitle')}</h3>
-        <p className="hint">{t('camLiveHint')}</p>
-        {live && (
-          <p className="hint">
-            AI: {live.ai.enabled ? `${live.ai.used}/${live.ai.daily} ${t('camAiToday')} · ${t('camAiEvery', { n: live.ai.everyMin })}` : t('camAiOff')}
-            {live.ai.lastError ? ` · ${live.ai.lastError}` : ''}
-          </p>
-        )}
-        {pickCam ? (
-          <div className="form">
-            <p>
-              <b>{pickCam.name || (pickCam.kind === 'speed' ? t('camSpeed') : pickCam.kind === 'red_light' ? t('camRedLight') : t('camTraffic'))}</b>{' '}
-              <small className="muted">
-                {pickCam.source} · {pickCam.lat.toFixed(5)}, {pickCam.lng.toFixed(5)}
-              </small>
-            </p>
-            <input type="url" inputMode="url" placeholder="https://…/snapshot.jpg" maxLength={1000} value={snapUrl} onChange={(e) => setSnapUrl(e.target.value)} />
-            <div className="grid2">
-              <button className="btn btn--primary" disabled={busy || !/^https?:\/\//i.test(snapUrl.trim())} onClick={() => void saveSnap(pickCam.id, snapUrl.trim())}>
-                {t('save')}
-              </button>
-              <button className="btn btn--ghost" onClick={() => setPickCam(null)}>
-                {t('close')}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <p className="muted">{t('camLivePick')}</p>
-        )}
-        {live && live.snapshots.length > 0 && (
-          <ul className="place-list">
-            {live.snapshots.map((x) => (
-              <li key={x.id}>
-                <span>
-                  <b>{x.camera?.name || x.id}</b>
-                  <small className="muted">{x.url}</small>
-                </span>
-                <button className="icon-btn" title={t('camAnalyze')} aria-label={t('camAnalyze')} disabled={busy || !live.ai.enabled} onClick={() => void analyze(x.id)}>
-                  🤖
-                </button>
-                <button className="icon-btn" aria-label="Delete" disabled={busy} onClick={() => void saveSnap(x.id, null)}>
                   <IconTrash size={18} />
                 </button>
               </li>

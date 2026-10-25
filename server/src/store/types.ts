@@ -184,7 +184,13 @@ export interface Store {
    * Durable copy of report photos (MongoDB GridFS). The upload folder is only a fast local cache: on hosts whose disk
    * is wiped at every redeploy, photos still load from here. Absent on SQLite (its upload folder is the store).
    */
+  /**
+   * Deletes everything one device sent (its reports and their votes, its own votes, feedback, the device record) for a
+   * user's data-deletion request; returns the photo names of the deleted reports so their files can be removed too.
+   */
+  eraseDevice(deviceId: string): Promise<{ reports: number; votes: number; feedback: number; photos: string[] }>;
   photos?: {
+    delete(name: string): Promise<void>;
     put(name: string, mime: string, data: Buffer): Promise<void>;
     get(name: string): Promise<{ mime: string; data: Buffer } | null>;
     has(name: string): Promise<boolean>;

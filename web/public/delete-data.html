@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xoá dữ liệu – TrackerRT</title>
+<meta name="description" content="Cách yêu cầu xoá dữ liệu của bạn trong ứng dụng TrackerRT.">
+<style>
+  :root { --bg: #ffffff; --text: #1f2937; --muted: #6b7280; --line: #e5e7eb; --accent: #1f3864; --soft: #f3f6fb; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0f172a; --text: #e5e7eb; --muted: #9ca3af; --line: #1f2a44; --accent: #93b4e8; --soft: #16213a; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 30px; line-height: 1.25; margin: 0 0 4px; color: var(--accent); }
+  h2 { font-size: 21px; margin: 32px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); color: var(--accent); }
+  p, li { margin: 0 0 10px; }
+  ol, ul { padding-left: 22px; }
+  .meta { color: var(--muted); margin-bottom: 20px; }
+  .lang { display: inline-block; margin: 0 0 20px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--accent); text-decoration: none; font-weight: 600; }
+  .box { background: var(--soft); border-radius: 10px; padding: 14px 18px; margin: 16px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: 15px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  a { color: var(--accent); }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 56px 0 32px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Yêu cầu xoá dữ liệu</h1>
+<p class="meta">Ứng dụng <strong>TrackerRT</strong> · Nhà phát triển: <strong>Nhóm 8 – TrackerRT</strong> · Cập nhật: 26/10/2026</p>
+<a class="lang" href="#english">English version ↓</a>
+
+<p>TrackerRT không dùng tài khoản. Dữ liệu bạn gửi (báo cáo, ảnh, góp ý, xác nhận) được gắn với một
+<strong>mã thiết bị ẩn danh</strong> do ứng dụng tự tạo. Bạn có thể xoá toàn bộ dữ liệu đó ngay trong ứng dụng.</p>
+
+<h2>Cách 1 – Tự xoá ngay trong ứng dụng (khuyến nghị)</h2>
+<ol>
+  <li>Mở ứng dụng <strong>TrackerRT</strong> trên điện thoại (hoặc website incident404.com).</li>
+  <li>Vào <strong>Cài đặt</strong>.</li>
+  <li>Bấm <strong>Xoá dữ liệu của tôi</strong> và xác nhận.</li>
+</ol>
+<p>Dữ liệu được xoá <strong>ngay lập tức</strong> trên máy chủ. Sau đó ứng dụng tạo một mã thiết bị mới.</p>
+
+<h2>Cách 2 – Gửi yêu cầu</h2>
+<p>Nếu không còn dùng được ứng dụng (đã gỡ cài đặt, mất máy…), gửi email tới địa chỉ liên hệ của nhà phát triển ghi trên
+trang TrackerRT trong Cửa hàng Google Play, tiêu đề "Xoá dữ liệu TrackerRT", kèm 8 ký tự đầu của mã thiết bị (hiển thị ở
+cuối màn hình Cài đặt) nếu bạn còn biết, và mô tả các báo cáo bạn đã gửi (ngày, khu vực). Chúng tôi xử lý trong vòng
+<strong>30 ngày</strong> và trả lời khi đã xoá xong.</p>
+
+<h2>Dữ liệu bị xoá và dữ liệu được giữ lại</h2>
+<table>
+  <tr><th>Dữ liệu</th><th>Khi bạn yêu cầu xoá</th></tr>
+  <tr><td>Báo cáo bạn đã gửi (nội dung, vị trí, vị trí của bạn lúc gửi)</td><td><strong>Xoá</strong> ngay</td></tr>
+  <tr><td>Ảnh đính kèm báo cáo</td><td><strong>Xoá</strong> ngay</td></tr>
+  <tr><td>Xác nhận "còn / không còn" bạn đã bấm, và các xác nhận người khác bấm trên báo cáo của bạn</td><td><strong>Xoá</strong> ngay</td></tr>
+  <tr><td>Góp ý và thông tin liên hệ bạn đã nhập</td><td><strong>Xoá</strong> ngay</td></tr>
+  <tr><td>Bản ghi mã thiết bị (độ tin cậy, lần cuối hoạt động)</td><td><strong>Xoá</strong> ngay</td></tr>
+  <tr><td>Vị trí hiện tại khi dùng ứng dụng</td><td>Không lưu lâu: tự xoá khoảng 2 phút sau lần cập nhật cuối</td></tr>
+  <tr><td>Tốc độ trung bình của các đoạn đường (tổng hợp từ nhiều người, không có mã thiết bị hay vị trí của ai)</td><td><strong>Giữ lại</strong> vì không còn là dữ liệu cá nhân</td></tr>
+  <tr><td>Nhật ký quản trị (ghi rằng một yêu cầu xoá đã được thực hiện, chỉ kèm 8 ký tự đầu của mã thiết bị)</td><td><strong>Giữ lại</strong> để đảm bảo an toàn hệ thống</td></tr>
+</table>
+<p>Xem thêm: <a href="/privacy">Chính sách quyền riêng tư</a>.</p>
+
+<hr>
+
+<h1 id="english">Request data deletion</h1>
+<p class="meta"><strong>TrackerRT</strong> app · Developer: <strong>Nhóm 8 – TrackerRT</strong> · Last updated: 26 October 2026</p>
+
+<p>TrackerRT has no accounts. What you send (reports, photos, feedback, confirmations) is linked to an
+<strong>anonymous device ID</strong> created by the app, and you can delete all of it from inside the app.</p>
+
+<h2>Option 1 – Delete it yourself in the app (recommended)</h2>
+<ol>
+  <li>Open <strong>TrackerRT</strong> on your phone (or the website incident404.com).</li>
+  <li>Go to <strong>Settings</strong>.</li>
+  <li>Tap <strong>Delete my data</strong> and confirm.</li>
+</ol>
+<p>Your data is deleted from the server <strong>immediately</strong>; the app then creates a new device ID.</p>
+
+<h2>Option 2 – Send a request</h2>
+<p>If you can no longer use the app (uninstalled, lost phone…), email the developer contact shown on TrackerRT's Google
+Play page with the subject "Delete TrackerRT data", including the first 8 characters of your device ID (shown at the
+bottom of Settings) if you know them and a description of the reports you sent (dates, areas). We handle requests within
+<strong>30 days</strong> and reply once done.</p>
+
+<h2>What is deleted and what is kept</h2>
+<table>
+  <tr><th>Data</th><th>On deletion</th></tr>
+  <tr><td>Reports you sent (content, location, your location when sending)</td><td><strong>Deleted</strong> immediately</td></tr>
+  <tr><td>Photos attached to reports</td><td><strong>Deleted</strong> immediately</td></tr>
+  <tr><td>"Still there / gone" confirmations you made, and those others made on your reports</td><td><strong>Deleted</strong> immediately</td></tr>
+  <tr><td>Feedback and contact details you entered</td><td><strong>Deleted</strong> immediately</td></tr>
+  <tr><td>Device record (trust score, last seen)</td><td><strong>Deleted</strong> immediately</td></tr>
+  <tr><td>Your current position while using the app</td><td>Not stored long term: removed about 2 minutes after its last update</td></tr>
+  <tr><td>Average road speeds (aggregated from many users, no device ID or anyone's location)</td><td><strong>Kept</strong>, as it is no longer personal data</td></tr>
+  <tr><td>Admin log (records that a deletion happened, with only the first 8 characters of the device ID)</td><td><strong>Kept</strong> for system security</td></tr>
+</table>
+<p>See also: <a href="/privacy">Privacy policy</a>.</p>
+
+</main>
+</body>
+</html>

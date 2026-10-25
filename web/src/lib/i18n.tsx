@@ -210,6 +210,17 @@ const dict = {
   camRoads: { vi: 'Các đường dẫn tới / đi ra', en: 'Roads it leads to' },
   camHere: { vi: 'tại camera', en: 'at the camera' },
   privacyPolicy: { vi: 'Quyền riêng tư', en: 'Privacy' },
+  aiDecision_approve: { vi: 'Duyệt', en: 'Approve' },
+  aiDecision_reject: { vi: 'Từ chối', en: 'Reject' },
+  aiDecision_uncertain: { vi: 'Chưa chắc', en: 'Uncertain' },
+  yourData: { vi: 'Dữ liệu của bạn', en: 'Your data' },
+  deleteDataInfo: { vi: 'Cách xoá dữ liệu', en: 'How deletion works' },
+  deleteMyData: { vi: 'Xoá dữ liệu của tôi', en: 'Delete my data' },
+  deleteMyDataAsk: {
+    vi: 'Xoá vĩnh viễn mọi báo cáo, ảnh, góp ý và xác nhận bạn đã gửi khỏi máy chủ? Không thể hoàn tác.',
+    en: 'Permanently delete every report, photo, feedback and confirmation you sent from the server? This cannot be undone.',
+  },
+  deleteMyDataDone: { vi: 'Đã xoá dữ liệu của bạn.', en: 'Your data was deleted.' },
   camOfficial: { vi: 'Xem camera trực tiếp của Sở GTVT TP.HCM', en: 'Live cameras of the HCMC Department of Transport' },
   camLiveTitle: { vi: 'Camera trực tiếp + AI', en: 'Live cameras + AI' },
   camLiveHint: {

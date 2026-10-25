@@ -198,6 +198,6 @@ class TrackerApi(context: Context) {
     }
 
     companion object {
-        const val DEFAULT_URL = "https://trackerrt.n1.tinhgon.xyz"
+        const val DEFAULT_URL = "https://incident404.com"
     }
 }

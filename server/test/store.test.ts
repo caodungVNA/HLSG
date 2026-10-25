@@ -137,6 +137,26 @@ for (const [name, make] of backends) {
       assert.deepEqual(await s.settings.get('maintenance'), { on: false });
     });
 
+    test('erasing a device removes its reports, votes, feedback and device record, and lists its photos', async () => {
+      await s.devices.touch('erase-me', 'android');
+      await s.devices.touch('keep-me', 'android');
+      await s.reports.insert(report('erase-r1', { deviceId: 'erase-me', photos: ['/uploads/abc123.jpg'] }));
+      await s.reports.insert(report('keep-r1', { deviceId: 'keep-me' }));
+      await s.votes.upsert('keep-r1', 'erase-me', 1, 1);
+      await s.votes.upsert('erase-r1', 'keep-me', 1, 1);
+      await s.feedback.insert({ id: 'fb-erase', deviceId: 'erase-me', kind: 'bug', message: 'hello there', contact: null, lat: null, lng: null, status: 'open', response: null, handledBy: null, createdAt: Date.now(), updatedAt: Date.now() });
+      const done = await s.eraseDevice('erase-me');
+      assert.equal(done.reports, 1);
+      assert.equal(done.feedback, 1);
+      assert.equal(done.votes, 2);
+      assert.deepEqual(done.photos, ['abc123.jpg']);
+      assert.equal(await s.reports.get('erase-r1'), null);
+      assert.ok(await s.reports.get('keep-r1'), 'other devices keep their reports');
+      assert.equal(await s.devices.get('erase-me'), null);
+      assert.equal((await s.feedback.listForDevice('erase-me')).length, 0);
+      assert.equal((await s.votes.forReport('keep-r1')).length, 0);
+    });
+
     test('injection-shaped ids are treated as plain strings', async () => {
       assert.equal(await s.reports.get('{"$ne":null}'), null);
       assert.equal(await s.users.byUsername('{"$gt":""}'), null);

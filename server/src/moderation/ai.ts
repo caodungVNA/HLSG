@@ -13,7 +13,10 @@ const VerdictSchema = z.object({
   photo_shows_road_scene: z.boolean(),
   suspicious_signals: z.array(z.string()),
   reasons: z.array(z.string()),
+  // English versions, so the moderation screens and the map show the language each person reads in
+  reasons_en: z.array(z.string()).catch([]),
   suggested_title: z.string(),
+  suggested_title_en: z.string().catch(''),
   suggested_severity: z.enum(['low', 'medium', 'high']),
 });
 
@@ -28,7 +31,9 @@ const VERDICT_JSON_SCHEMA = {
     'photo_shows_road_scene',
     'suspicious_signals',
     'reasons',
+    'reasons_en',
     'suggested_title',
+    'suggested_title_en',
     'suggested_severity',
   ],
   properties: {
@@ -42,7 +47,9 @@ const VERDICT_JSON_SCHEMA = {
     photo_shows_road_scene: { type: 'boolean', description: 'false if there is no photo' },
     suspicious_signals: { type: 'array', items: { type: 'string' } },
     reasons: { type: 'array', items: { type: 'string' }, description: 'Short reasons in Vietnamese' },
+    reasons_en: { type: 'array', items: { type: 'string' }, description: 'The same reasons in English, same order' },
     suggested_title: { type: 'string', description: 'Concise Vietnamese title for the map, max 80 chars' },
+    suggested_title_en: { type: 'string', description: 'The same title in English, max 80 chars' },
     suggested_severity: { type: 'string', enum: ['low', 'medium', 'high'] },
   },
 } as const;
@@ -179,7 +186,9 @@ function fallbackVerdict(reason: string, model?: string): AiVerdict {
     photo_shows_road_scene: false,
     suspicious_signals: [],
     reasons: [reason],
+    reasons_en: [],
     suggested_title: '',
+    suggested_title_en: '',
     suggested_severity: 'medium',
     model,
   };
@@ -205,20 +214,21 @@ Set agree=true only if you find no real problem. If you have any concrete doubt,
 const VERIFIER_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['agree', 'confidence', 'concerns'],
+  required: ['agree', 'confidence', 'concerns', 'concerns_en'],
   properties: {
     agree: { type: 'boolean' },
     confidence: { type: 'number', description: '0.0 - 1.0' },
-    concerns: { type: 'array', items: { type: 'string' } },
+    concerns: { type: 'array', items: { type: 'string' }, description: 'In Vietnamese' },
+    concerns_en: { type: 'array', items: { type: 'string' }, description: 'The same concerns in English, same order' },
   },
 } as const;
 
-const VerifierZ = z.object({ agree: z.boolean(), confidence: z.number().min(0).max(1), concerns: z.array(z.string()) });
+const VerifierZ = z.object({ agree: z.boolean(), confidence: z.number().min(0).max(1), concerns: z.array(z.string()), concerns_en: z.array(z.string()).catch([]) });
 
 export async function aiVerify(
   report: Pick<Report, 'type' | 'title' | 'description' | 'lat' | 'lng'>,
   photos: { mime: ImageMime; data: Buffer }[],
-): Promise<{ agree: boolean; confidence: number; concerns: string[] } | null> {
+): Promise<{ agree: boolean; confidence: number; concerns: string[]; concerns_en?: string[] } | null> {
   if (!aiConfigured() || photos.length === 0) return null;
   const meta = REPORT_TYPES[report.type];
   const content: Anthropic.Beta.BetaContentBlockParam[] = [];

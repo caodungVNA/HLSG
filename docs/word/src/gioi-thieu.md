@@ -10,11 +10,12 @@ metro, nhiều tuyến đường bị rào chắn, thu hẹp hoặc đổi chi�
 - **không dồn tất cả mọi người vào cùng một tuyến**: khi một tuyến sắp đông, ứng dụng gợi ý tuyến khác cho một phần
   người đi.
 
-Người dùng không cần đăng nhập. Ứng dụng có tiếng Việt và tiếng Anh, giao diện sáng và tối.
+Người dùng không cần đăng nhập. Ứng dụng có tiếng Việt và tiếng Anh (cả tiêu đề cảnh báo và kết quả AI đều đúng ngôn
+ngữ người xem), giao diện sáng và tối. Người dùng tự xoá được toàn bộ dữ liệu mình đã gửi trong phần Cài đặt.
 
 ## 2. Dùng ở đâu
 
-- **Website**: mở trên mọi trình duyệt tại trackerrt.n1.tinhgon.xyz.
+- **Website**: mở trên mọi trình duyệt tại incident404.com.
 - **Ứng dụng Android** cho điện thoại.
 - **Ứng dụng đồng hồ thông minh** (Wear OS): xem bản đồ, chỉ đường, rung trước chỗ rẽ.
 - **Trang quản trị** cho nhóm kiểm duyệt (moderator).
@@ -29,13 +30,12 @@ Người dùng không cần đăng nhập. Ứng dụng có tiếng Việt và t
 - **Chốt chặn, đường cấm, công trình** đang diễn ra được cập nhật mỗi 30 phút, có ghi ngày dự kiến kết thúc.
 - Lớp **metro và xe buýt**: 2 tuyến metro, 168 tuyến xe buýt, khoảng 4.500 trạm có biểu tượng riêng.
 - **Biển báo tốc độ** hiện khi phóng to bản đồ.
-- **Camera giao thông**: xem vị trí, loại camera; có đường dẫn sang trang camera trực tiếp của thành phố.
 
 ### Chỉ đường
 - Từ gần đến xa (trong nội thành hoặc đi Vũng Tàu).
 - Tối đa 5 phương án: nhanh nhất, ít kẹt nhất, đường lớn dễ đi, ngắn nhất và tuyến khác.
 - Tự tránh đoạn đang rào chắn, tự tính lại khi có cảnh báo mới trên đường đang đi.
-- Dẫn đường từng bước có giọng nói, cảnh báo camera phía trước.
+- Dẫn đường từng bước có giọng nói, cảnh báo camera phạt nguội phía trước.
 
 ### Tìm kiếm
 - Hiểu tiếng Việt không dấu và các cách viết tắt quen thuộc (ví dụ "HCMUE", "hagl", "pmh").

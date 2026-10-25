@@ -345,7 +345,7 @@ class _ReportCardState extends State<ReportCard> {
                   children: [
                     Text((meta?.localized(s.lang) ?? r.type).toUpperCase(),
                         style: TextStyle(color: c, fontWeight: FontWeight.w800, fontSize: 11.5, letterSpacing: 0.5)),
-                    Text(r.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+                    Text(r.titleFor(s.lang), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
                   ],
                 ),
               ),
@@ -363,7 +363,7 @@ class _ReportCardState extends State<ReportCard> {
               Text('▲ ${r.upvotes} · ▼ ${r.downvotes}', style: TextStyle(color: Theme.of(context).hintColor)),
             ],
           ),
-          if (r.description.isNotEmpty) ...[const SizedBox(height: 8), Text(r.description)],
+          if (r.description.isNotEmpty) ...[const SizedBox(height: 8), Text(r.descriptionFor(s.lang))],
           if (r.photos.isNotEmpty) ...[
             const SizedBox(height: 10),
             SizedBox(

@@ -107,20 +107,26 @@ class SettingsScreen extends StatelessWidget {
                   TextField(
                     controller: serverCtrl,
                     keyboardType: TextInputType.url,
-                    decoration: const InputDecoration(hintText: 'https://trackerrt.n1.tinhgon.xyz'),
+                    decoration: const InputDecoration(hintText: 'https://incident404.com'),
                     onSubmitted: (v) async {
                       st.apiUrl = v;
                       await services.loadConfig();
                     },
                   ),
                 ]),
-                Center(
-                  child: TextButton.icon(
+                Wrap(alignment: WrapAlignment.center, spacing: 4, children: [
+                  TextButton.icon(
                     onPressed: () => launchUrl(Uri.parse('${services.api.base}/privacy'), mode: LaunchMode.externalApplication),
                     icon: const Icon(Icons.privacy_tip_outlined, size: 18),
                     label: Text(s.t('privacyPolicy')),
                   ),
-                ),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+                    onPressed: () => _eraseMyData(context, services),
+                    icon: const Icon(Icons.delete_forever_outlined, size: 18),
+                    label: Text(s.t('deleteMyData')),
+                  ),
+                ]),
                 FutureBuilder<PackageInfo>(
                   future: PackageInfo.fromPlatform(),
                   builder: (_, snap) => Padding(
@@ -140,6 +146,35 @@ class SettingsScreen extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  /// "Delete my data": confirm, erase everything this device sent on the server, then start with a fresh device id.
+  Future<void> _eraseMyData(BuildContext context, Services services) async {
+    final s = services.settings.s;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t('deleteMyData')),
+        content: Text(s.t('deleteMyDataAsk')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('cancel'))),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(s.t('delete')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await services.api.eraseMyData();
+      await services.settings.resetDeviceId();
+      messenger.showSnackBar(SnackBar(content: Text(s.t('deleteMyDataDone'))));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('$e')));
+    }
   }
 
   Widget _section(BuildContext context, String title, List<Widget> children) => Padding(

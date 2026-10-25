@@ -23,7 +23,6 @@ class TrtMap extends StatelessWidget {
     this.cameras = const [],
     this.transitLines = const [],
     this.transitStops = const [],
-    this.onCameraTap,
     this.busStops = const [],
     this.speedSigns = const [],
     this.onLineTap,
@@ -68,7 +67,6 @@ class TrtMap extends StatelessWidget {
   /// Metro (thick, own colour) and bus lines (thin), drawn under the traffic colours; metro stations as rings.
   final List<TransitLine> transitLines;
   final List<TransitStop> transitStops;
-  final void Function(Camera)? onCameraTap;
 
   /// Street zoom: bus stops and speed-limit signs in view; taps open their info.
   final List<TransitStop> busStops;
@@ -193,16 +191,18 @@ class TrtMap extends StatelessWidget {
             retinaMode: provider.url.contains('{r}') && RetinaMode.isHighDensity(context),
             keepBuffer: 2,
             panBuffer: 0,
+            // no fade-in animation per tile: noticeably smoother panning on low-end phones
+            tileDisplay: const TileDisplay.instantaneous(),
           ),
         for (final o in overlays)
-          Opacity(
-            opacity: o.opacity.clamp(0.0, 1.0),
-            child: TileLayer(
-              key: ValueKey(o.id),
-              urlTemplate: o.url,
-              userAgentPackageName: 'vn.trackerrt.app',
-              maxNativeZoom: o.maxZoom.clamp(1, 20).toInt(),
-            ),
+          // opacity applied when painting each tile, not by an Opacity widget (which re-composites the whole layer
+          // every frame while the map moves)
+          TileLayer(
+            key: ValueKey(o.id),
+            urlTemplate: o.url,
+            userAgentPackageName: 'vn.trackerrt.app',
+            maxNativeZoom: o.maxZoom.clamp(1, 20).toInt(),
+            tileDisplay: TileDisplay.instantaneous(opacity: o.opacity.clamp(0.0, 1.0)),
           ),
         if (outline.isNotEmpty)
           PolygonLayer(
@@ -340,13 +340,7 @@ class TrtMap extends StatelessWidget {
                 point: c.point,
                 width: 26,
                 height: 26,
-                child: GestureDetector(
-                  onTap: onCameraTap == null ? null : () => onCameraTap!(c),
-                  child: Container(
-                  foregroundDecoration: c.live
-                      ? const BoxDecoration(
-                          gradient: RadialGradient(center: Alignment(-0.85, 0.85), radius: 0.28, colors: [Color(0xFF16A34A), Color(0xFF16A34A), Colors.transparent], stops: [0, 0.8, 1]))
-                      : null,
+                child: Container(
                   decoration: BoxDecoration(
                     color: c.kind == 'speed' ? Colors.white : (c.kind == 'red_light' ? const Color(0xFF7F1D1D) : const Color(0xFF111827)),
                     shape: BoxShape.circle,
@@ -357,7 +351,6 @@ class TrtMap extends StatelessWidget {
                   child: c.kind == 'speed' && c.maxspeed != null
                       ? Text('${c.maxspeed}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF111827)))
                       : Icon(Icons.photo_camera_rounded, size: 14, color: c.kind == 'speed' ? const Color(0xFF111827) : Colors.white),
-                ),
                 ),
               ),
           ]),

@@ -55,4 +55,4 @@ GitLab CI build APK Android (universal) + APK Wear OS và tạo GitLab Release �
 (website không phát hành dạng file – dùng trực tiếp trên máy chủ). Push thường lên `main` **không** chạy các bản build nặng này (tiết kiệm phút). Store vẫn cần tải lên thủ công lần đầu (hoặc dùng fastlane cho các lần sau).
 
 **Khi GitLab CI không chạy được** (hết phút CI miễn phí, hoặc tài khoản chưa xác minh để dùng runner chung): build trên máy với
-`--dart-define=API_URL=https://trackerrt.n1.tinhgon.xyz` (Android, Wear OS), tạo `SHA256SUMS.txt` rồi tạo Release bằng `glab release create vX.Y.Z <file…>`.
+`--dart-define=API_URL=https://incident404.com` (Android, Wear OS), tạo `SHA256SUMS.txt` rồi tạo Release bằng `glab release create vX.Y.Z <file…>`.

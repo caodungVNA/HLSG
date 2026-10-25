@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { FeedbackForm } from '../components/FeedbackForm';
 import { GeoHelp } from '../components/GeoHelp';
 import { RoadCard } from '../components/RoadCard';
-import { CameraCard } from '../components/CameraCard';
 import {
   IconChat,
   IconLayers,
@@ -29,7 +28,7 @@ import { SearchBox } from '../components/SearchBox';
 import { Brand, SiteFooter } from '../components/TopBar';
 import { LanguageSheet, LANGUAGES, SettingsSheet } from '../components/Settings';
 import { Segmented, Sheet, Spinner, useMediaQuery, useToast } from '../components/ui';
-import { api, ApiError, type LatLng, type PlanResult, type Profile, type Report, type TrafficOverlay, type Camera, type RoadInfo, type TransitLine, type TransitStop, type SpeedSign } from '../lib/api';
+import { api, ApiError, reportText, type LatLng, type PlanResult, type Profile, type Report, type TrafficOverlay, type Camera, type RoadInfo, type TransitLine, type TransitStop, type SpeedSign } from '../lib/api';
 import { useApp } from '../lib/app';
 import { fmtAgo, fmtClock, fmtDistance, fmtDuration, haversine } from '../lib/format';
 import { getOnce, useGeolocation, useGeoPermission, type GeoProblem } from '../lib/geo';
@@ -93,24 +92,6 @@ export default function LiveMap() {
       .then((r) => id === roadReq.current && setRoad({ loading: false, info: r.road }))
       .catch(() => id === roadReq.current && setRoad({ loading: false, info: null }));
   };
-  // Traffic cameras: on by default, loaded for the area in view from neighbourhood zoom.
-  const [showCameras, setShowCameras] = useState(() => {
-    try {
-      return localStorage.getItem('trt.camerasOff') !== '1';
-    } catch {
-      return true;
-    }
-  });
-  const toggleCameras = (on: boolean) => {
-    setShowCameras(on);
-    try {
-      localStorage.setItem('trt.camerasOff', on ? '0' : '1');
-    } catch {
-      /* ignore */
-    }
-  };
-  const [cameras, setCameras] = useState<Camera[]>([]);
-  const [camOpen, setCamOpen] = useState<Camera | null>(null);
   // Public transport layers: metro on by default, buses off (168 routes would hide the traffic colours).
   const readFlag = (k: string, dflt: boolean) => {
     try {
@@ -283,13 +264,6 @@ export default function LiveMap() {
     return () => clearInterval(id);
   }, [mode, to.pos, profile, computeRoute]);
 
-  useEffect(() => {
-    if (!bbox || !showCameras) return setCameras([]);
-    const [w, s, e, n] = bbox.split(',').map(Number);
-    if (n - s > 0.4 || e - w > 0.4) return setCameras([]); // city-wide view: too small to see
-    const t = setTimeout(() => api.cameras(bbox).then((r) => setCameras(r.cameras)).catch(() => {}), 300);
-    return () => clearTimeout(t);
-  }, [bbox, showCameras]);
 
   // ---------- navigation ----------
   const lastReroute = useRef(0);
@@ -450,7 +424,7 @@ export default function LiveMap() {
         initial={config.defaultCenter}
         reports={reportList}
         flow={showHeat ? flow : []}
-        cameras={showCameras ? (mode === 'navigate' ? activeRoute?.cameras ?? cameras : cameras) : []}
+        cameras={mode === 'navigate' ? (activeRoute?.cameras ?? []) : []}
         predicted={showHeat && mode !== 'navigate' ? predicted : []}
         overlays={overlays}
         routes={mode === 'explore' ? [] : (plan?.routes ?? [])}
@@ -467,10 +441,6 @@ export default function LiveMap() {
         }}
         onUserPan={() => setFollow(false)}
         onReportClick={(r) => setFocus(r)}
-        onCameraClick={(c) => {
-          setRoad(null);
-          setCamOpen(c);
-        }}
         transit={mode === 'navigate' ? null : transit}
         busStops={busStops}
         speedSigns={signs}
@@ -479,7 +449,6 @@ export default function LiveMap() {
         onMapClick={(p) => {
           setCtxMenu(null);
           setLayersOpen(false);
-          setCamOpen(null);
           if (mode !== 'navigate') openRoad(p);
         }}
         highlight={road?.info?.points ?? null}
@@ -543,7 +512,7 @@ export default function LiveMap() {
                             <ReportGlyph type={r.type} size={18} />
                           </span>
                           <span className="alert-row__text">
-                            <b>{r.title}</b>
+                            <b>{reportText(r, lang).title}</b>
                             <small>
                               {lang === 'vi' ? config.reportTypes[r.type].label : config.reportTypes[r.type].labelEn} · {fmtAgo(r.createdAt, lang)}
                               {me ? ` · ${fmtDistance(haversine(me, r), lang)}` : ''}
@@ -645,8 +614,6 @@ export default function LiveMap() {
               onShowFlow={setShowHeat}
               overlayIds={overlayIds}
               onOverlay={toggleOverlay}
-              showCameras={showCameras}
-              onShowCameras={toggleCameras}
               showMetro={showMetro}
               onShowMetro={setFlag('trt.metro', setShowMetro)}
               showBus={showBus}
@@ -685,8 +652,7 @@ export default function LiveMap() {
           {t('geoDenied')}
         </button>
       )}
-      {camOpen && mode !== 'navigate' && <CameraCard camera={camOpen} onClose={() => setCamOpen(null)} />}
-      {road && !camOpen && mode !== 'navigate' && (
+      {road && mode !== 'navigate' && (
         <RoadCard road={road.info} loading={road.loading} onClose={() => setRoad(null)} />
       )}
       {geoHelp && (
@@ -1007,16 +973,11 @@ function AppMenu({ onFeedback }: { onFeedback: () => void }) {
   );
 }
 
-/** The city's own live camera viewer (no public API: we link to it instead of copying its data). */
-export const OFFICIAL_CAMERAS = 'https://giaothong.hochiminhcity.gov.vn/Map.aspx';
-
 function LayersPopover(props: {
   showFlow: boolean;
   onShowFlow: (v: boolean) => void;
   overlayIds: string[];
   onOverlay: (id: string, on: boolean) => void;
-  showCameras: boolean;
-  onShowCameras: (on: boolean) => void;
   showMetro: boolean;
   onShowMetro: (on: boolean) => void;
   showBus: boolean;
@@ -1078,16 +1039,6 @@ function LayersPopover(props: {
         </label>
       ))}
       {(config.trafficLayers ?? []).length === 0 && <p className="hint">{t('trafficProvidersHint')}</p>}
-      <label className="switch-row">
-        <input type="checkbox" checked={props.showCameras} onChange={(e) => props.onShowCameras(e.target.checked)} />
-        <span>
-          <b>📷 {t('cameras')}</b>
-          <small>{t('camerasHint')}</small>
-        </span>
-      </label>
-      <a className="layer-link" href={OFFICIAL_CAMERAS} target="_blank" rel="noopener noreferrer">
-        {t('camOfficial')} ↗
-      </a>
       <h4>{t('transitTitle')}</h4>
       <label className="switch-row">
         <input type="checkbox" checked={props.showMetro} onChange={(e) => props.onShowMetro(e.target.checked)} />

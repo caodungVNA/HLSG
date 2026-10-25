@@ -5,7 +5,7 @@ metro, nên ứng dụng **cảnh báo các tuyến đang thi công**, **tự t�
 đang đi cùng tuyến** để đưa ra phương án khác nhằm **chia tách đám đông**. Cộng đồng đóng góp báo cáo kèm ảnh, **AI duyệt** trước (Google Gemini miễn phí), moderator xác nhận các ca chưa chắc chắn.
 Không cần đăng nhập. Hỗ trợ **Tiếng Việt & English**, nền **sáng/tối**.
 
-Bản đang chạy: **https://trackerrt.n1.tinhgon.xyz** (phiên bản hiện tại: `/api/version`).
+Bản đang chạy: **https://incident404.com** (phiên bản hiện tại: `/api/version`).
 
 *Live traffic map for Ho Chi Minh City: metro-construction alerts, A\* routing with crowd balancing,
 AI-moderated community reports, bilingual (VI/EN), no sign-in.*
@@ -40,11 +40,13 @@ nhận báo cáo, tìm kiếm và GPS ngoài ranh giới; bản đồ web/app b�
   rõ ở mọi độ phân giải / mức zoom; app và đồng hồ dùng OpenStreetMap raster (cũng theo địa giới mới).
 - **Thẻ thông tin đường**: bấm lên một con đường → tình trạng hiện tại, khung giờ / thứ thường kẹt nhất, biểu đồ trong ngày và
   theo thứ, trung bình 7 / 30 ngày (học từ GPS ẩn danh; chưa đủ dữ liệu thì theo mô hình giờ cao điểm).
-- **Camera giao thông**: lớp camera (tốc độ / đèn đỏ / giám sát), số camera trên mỗi phương án tuyến, cảnh báo + đọc giọng nói
-  ~300 m trước camera khi dẫn đường (web, app). Bấm vào camera để xem thông tin; camera có nguồn ảnh công khai hiện **hình mới
-  mỗi 30 giây**, và **AI đọc hình** để biết đường dưới camera cùng các đường nối tới (500 m) có kẹt không.
-  Nguồn: OpenStreetMap, báo cáo **"Camera phạt nguội"** của cộng đồng (đã duyệt), camera moderator thêm trong `/mod`
-  (từng cái, dán danh sách hoặc GeoJSON), và `CAMERAS_FEED_URL` (GeoJSON chính thức) khi có.
+- **Camera phạt nguội**: người dùng báo "Camera phạt nguội" (được duyệt như mọi báo cáo); khi dẫn đường, mỗi phương án tuyến
+  ghi số camera và app đọc cảnh báo ~300 m trước camera. Nguồn: báo cáo cộng đồng, OpenStreetMap, camera moderator thêm
+  trong `/mod` và `CAMERAS_FEED_URL` khi có. *(Lớp xem camera giao thông trực tiếp đã bỏ ở 1.0.18 vì thành phố không mở
+  dữ liệu camera.)*
+- **Song ngữ toàn bộ**: tiêu đề cảnh báo, kết quả AI (DUYỆT / TỪ CHỐI…) hiện đúng ngôn ngữ người xem chọn.
+- **Quyền riêng tư**: [chính sách](https://incident404.com/privacy) và [xoá dữ liệu](https://incident404.com/delete-data);
+  nút **Xoá dữ liệu của tôi** trong Cài đặt xoá ngay mọi thứ thiết bị đã gửi.
 - **Giao thông công cộng**: 2 tuyến metro + 168 tuyến xe buýt, ~4.500 trạm / ga có icon riêng; bấm tuyến hoặc trạm để xem.
 - **Biển báo tốc độ** (mức đường phố): biển tròn viền đỏ theo dữ liệu OpenStreetMap, bấm để xem đường và tốc độ tối đa.
 - **Chốt chặn, đường cấm, công trình đang diễn ra**: tự cập nhật mỗi 30 phút từ TomTom Traffic (kèm ngày dự kiến kết thúc);
@@ -94,7 +96,7 @@ CI/CD trên GitLab ([.gitlab-ci.yml](.gitlab-ci.yml)):
 - **Push lên `main`**: kiểm tra server (test), web (typecheck + build), Flutter (analyze + test), rồi đóng gói bản deploy
   vào nhánh `deploy`.
 - **Gắn tag `v*`**: build APK Android (universal) + APK Wear OS và tạo **GitLab Release** kèm 2 file cài đặt.
-- **Lịch hằng tuần / chạy tay với `SEED=1`**: dựng lại dữ liệu đường, địa điểm, camera, metro/xe buýt từ OpenStreetMap.
+- **Lịch hằng tuần / chạy tay với `SEED=1`**: dựng lại dữ liệu đường, địa điểm (OSM + Overture), camera phạt nguội, metro/xe buýt.
 - Khi CI không chạy được, build trên máy theo [docs/BUILD.md](docs/BUILD.md).
 
 ## Bảo mật
@@ -121,7 +123,7 @@ chống báo cáo sai/giả.
 ## Kiểm thử
 
 ```bash
-cd server && npm test          # 91 test: A*, phương án, tuyến xa, mạng đường bị cắt, giao thông, tìm kiếm, camera, nguồn chính thức, AI, quy tắc duyệt
+cd server && npm test          # 91 test: A*, phương án, tuyến xa, mạng đường bị cắt, giao thông, tìm kiếm, camera, nguồn chính thức, xoá dữ liệu, AI, quy tắc duyệt
 cd app && flutter test         # dẫn đường, lệch tuyến, giọng nói, định dạng VI/EN, ảnh đại diện
 ```
 

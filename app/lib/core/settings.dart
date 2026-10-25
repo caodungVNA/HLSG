@@ -24,9 +24,15 @@ class AppSettings extends ChangeNotifier {
 
   String get deviceId => _prefs.getString('deviceId')!;
 
-  /// Servers that no longer exist (the site moved): a saved or built-in value pointing there is ignored.
-  static const _retired = {'https://trackerrt.n2.tinhgon.xyz'};
-  static const _current = 'https://trackerrt.n1.tinhgon.xyz';
+  /// After "Delete my data": start over with a fresh anonymous id.
+  Future<void> resetDeviceId() async {
+    await _prefs.setString('deviceId', const Uuid().v4().replaceAll('-', ''));
+    notifyListeners();
+  }
+
+  /// Old server addresses (the site moved to incident404.com): a saved or built-in value pointing there is ignored.
+  static const _retired = {'https://trackerrt.n2.tinhgon.xyz', 'https://trackerrt.n1.tinhgon.xyz'};
+  static const _current = 'https://incident404.com';
 
   String get apiUrl {
     final saved = _prefs.getString('apiUrl');

@@ -175,6 +175,9 @@ export async function review(reportId: string): Promise<Report | null> {
     .slice(0, 5);
 
   const photos = (await Promise.all(report.photos.map(loadStoredPhoto))).filter((p): p is NonNullable<typeof p> => p !== null);
+  // The adversarial second pass does not depend on the first one (it never sees it), so it starts at the same time:
+  // an auto-approval then takes one AI round-trip instead of two. Its answer is only used when the first pass approves.
+  const verifierRun = photos.length ? aiVerify(report, photos).catch(() => null) : null;
   const ai = await aiReview(report, photos, {
     reporterTrust: input.trust,
     reporterDistanceKm: input.reporterDistanceKm,
@@ -188,13 +191,19 @@ export async function review(reportId: string): Promise<Report | null> {
   fresh.ai = ai;
   let d = decide({ ...(await baseInput(fresh)), ai });
   if (d.reason === 'run_verifier') {
-    const verifier = await aiVerify(fresh, photos);
+    const verifier = verifierRun ? await verifierRun : await aiVerify(fresh, photos);
     fresh = await store.reports.get(reportId);
     if (!fresh || fresh.reviewedBy) return fresh;
     fresh.ai = ai ? { ...ai, verifier } : null;
     d = decide({ ...(await baseInput(fresh)), ai: fresh.ai, verifier });
   }
   if (ai?.suggested_title && fresh.title === REPORT_TYPES[fresh.type].label) fresh.title = ai.suggested_title.slice(0, 120);
+  // titles in both languages, so Vietnamese readers never get an English title and the other way round
+  if (ai?.suggested_title || ai?.suggested_title_en)
+    fresh.i18n = {
+      vi: { title: ai.suggested_title?.slice(0, 120) || undefined },
+      en: { title: ai.suggested_title_en?.slice(0, 120) || undefined },
+    };
   await applyOutcome(fresh, d);
   return fresh;
 }

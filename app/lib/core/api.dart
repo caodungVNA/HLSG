@@ -108,20 +108,8 @@ class Api {
     return r is Map ? Map<String, dynamic>.from(r) : null;
   }
 
-  /// Traffic cameras in a box.
-  Future<List<Camera>> cameras(String bbox) async {
-    final res = await get('/api/cameras?bbox=$bbox') as Map;
-    return ((res['cameras'] as List?) ?? const []).map((c) => Camera.fromJson(Map<String, dynamic>.from(c as Map))).toList(growable: false);
-  }
-
-  /// One camera with its live state (the camera sheet polls it every 30 s).
-  Future<Camera> camera(String id) async {
-    final res = await get('/api/cameras/${Uri.encodeComponent(id)}') as Map;
-    return Camera.fromJson(Map<String, dynamic>.from(res['camera'] as Map));
-  }
-
-  /// Latest still frame of a live camera; the 30 s bucket in the URL lets every viewer share one cached frame.
-  String cameraFrameUrl(String id) => '$base/api/cameras/${Uri.encodeComponent(id)}/snapshot?t=${DateTime.now().millisecondsSinceEpoch ~/ 30000}';
+  /// "Delete my data": everything this device sent is removed from the server.
+  Future<void> eraseMyData() => delete('/api/device/data');
 
   /// Bus stops in a small box (street zoom).
   Future<List<TransitStop>> transitStops(String bbox) async {

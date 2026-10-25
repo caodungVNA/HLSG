@@ -4,6 +4,26 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 đánh số phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/). File cài đặt của từng bản nằm ở trang
 [Releases](https://gitlab.com/cttdung2620/TrackerRT/-/releases): APK Android (universal) và APK Wear OS.
 
+## [1.0.18] – 2026-10-26
+
+### Thêm
+- Tiêu đề cảnh báo và kết quả AI song ngữ: hiện đúng ngôn ngữ người xem (web, app, trang mod: DUYỆT / TỪ CHỐI / CHƯA CHẮC).
+- Trang **xoá dữ liệu** (/delete-data) và nút **Xoá dữ liệu của tôi** trong Cài đặt (xoá ngay trên máy chủ).
+- Chốt chặn tự kiểm chứng: bỏ sự cố TomTom chưa chắc chắn và đường "cấm" mà GPS thực tế cho thấy vẫn chạy.
+
+### Đổi
+- AI duyệt nhanh hơn: lượt phản biện chạy song song với lượt đầu.
+- App Android bật R8 (tối ưu, thu gọn, làm rối mã), bản đồ vẽ nhẹ hơn trên máy cấu hình thấp.
+- Màn hình moderator trên điện thoại: hàng chuyển mục riêng, không chèn đè; /mod trên web giữ mục khi F5.
+- Tên miền chính: **incident404.com** (app tự chuyển từ địa chỉ cũ).
+
+### Sửa
+- Mục từ nguồn ngoài (TomTom, nguồn chính thức) mà moderator đã từ chối không còn tự chuyển lại thành "đã duyệt".
+
+### Gỡ bỏ
+- Lớp camera giao thông, hình camera trực tiếp và AI đọc camera (thành phố không mở dữ liệu camera). Giữ báo cáo
+  "Camera phạt nguội" và cảnh báo khi dẫn đường.
+
 ## [1.0.17] – 2026-10-25
 
 ### Thêm
@@ -146,7 +166,8 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 - Bản đầu tiên: bản đồ giao thông thời gian thực, định tuyến A\* chia tách đám đông, báo cáo cộng đồng có AI duyệt,
   nhóm 1 owner + 4 moderator, chỉ phục vụ TP.HCM sau sáp nhập 2025.
 
-[1.0.17]: https://gitlab.com/cttdung2620/TrackerRT/-/compare/v1.0.16...main
+[1.0.18]: https://gitlab.com/cttdung2620/TrackerRT/-/compare/v1.0.16...v1.0.18
+[1.0.17]: https://gitlab.com/cttdung2620/TrackerRT/-/compare/v1.0.16...v1.0.18
 [1.0.16]: https://gitlab.com/cttdung2620/TrackerRT/-/compare/v1.0.15...v1.0.16
 [1.0.15]: https://gitlab.com/cttdung2620/TrackerRT/-/releases/v1.0.15
 [1.0.14]: https://gitlab.com/cttdung2620/TrackerRT/-/releases/v1.0.14

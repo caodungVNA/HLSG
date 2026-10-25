@@ -10,14 +10,22 @@ class AiVerdict {
         confidence = _d(j['confidence']),
         detectedType = j['detected_type'] as String? ?? '',
         reasons = (j['reasons'] as List? ?? []).cast<String>(),
+        reasonsEn = (j['reasons_en'] as List? ?? []).cast<String>(),
         suspicious = (j['suspicious_signals'] as List? ?? []).cast<String>(),
         model = j['model'] as String?,
         verifierAgree = (j['verifier'] as Map?)?['agree'] as bool?,
         verifierConfidence = _d((j['verifier'] as Map?)?['confidence']),
-        verifierConcerns = ((j['verifier'] as Map?)?['concerns'] as List? ?? []).cast<String>();
+        verifierConcerns = ((j['verifier'] as Map?)?['concerns'] as List? ?? []).cast<String>(),
+        verifierConcernsEn = ((j['verifier'] as Map?)?['concerns_en'] as List? ?? []).cast<String>();
   final bool? verifierAgree;
   final double verifierConfidence;
   final List<String> verifierConcerns;
+  final List<String> verifierConcernsEn;
+  final List<String> reasonsEn;
+
+  /// Reasons / concerns in the reader's language (English since 1.0.17; Vietnamese always there).
+  List<String> reasonsFor(String lang) => lang == 'en' && reasonsEn.isNotEmpty ? reasonsEn : reasons;
+  List<String> concernsFor(String lang) => lang == 'en' && verifierConcernsEn.isNotEmpty ? verifierConcernsEn : verifierConcerns;
   final String decision;
   final double confidence;
   final String detectedType;
@@ -35,6 +43,7 @@ class Report {
         line = (j['line'] as List?)?.map((p) => LatLng(_d((p as List)[0]), _d(p[1]))).toList(),
         title = j['title'] as String? ?? '',
         description = j['description'] as String? ?? '',
+        i18n = j['i18n'] is Map ? Map<String, dynamic>.from(j['i18n'] as Map) : const {},
         photos = (j['photos'] as List? ?? []).cast<String>(),
         severity = j['severity'] as String? ?? 'medium',
         status = j['status'] as String? ?? 'pending',
@@ -57,6 +66,14 @@ class Report {
   final List<LatLng>? line;
   final String title;
   final String description;
+
+  /// Title / description per language from the AI review or the source feed: {vi: {title, description}, en: {…}}.
+  final Map<String, dynamic> i18n;
+
+  /// Title and description in the reader's language, else as written.
+  String titleFor(String lang) => ((i18n[lang] as Map?)?['title'] as String?)?.trim().isNotEmpty == true ? (i18n[lang] as Map)['title'] as String : title;
+  String descriptionFor(String lang) =>
+      ((i18n[lang] as Map?)?['description'] as String?)?.trim().isNotEmpty == true ? (i18n[lang] as Map)['description'] as String : description;
   final List<String> photos;
   final String severity;
   final String status;
@@ -101,8 +118,6 @@ class Camera {
         maxspeed = (j['maxspeed'] as num?)?.toInt(),
         name = j['name'] as String?,
         source = j['source'] as String? ?? 'osm',
-        live = j['live'] == true,
-        status = j['status'] is Map ? CameraStatus.fromJson(Map<String, dynamic>.from(j['status'] as Map)) : null,
         at = (j['at'] as num?)?.toDouble() ?? 0;
   final String id;
   final LatLng point;
@@ -110,30 +125,7 @@ class Camera {
   final int? maxspeed;
   final String? name;
   final String source;
-
-  /// has a live still image (new frame every 30 s)
-  final bool live;
-
-  /// what the AI read on the latest frame, and the roads it leads to
-  final CameraStatus? status;
   final double at;
-}
-
-/// AI reading of a live camera: level 0 free · 1 slow · 2 heavy · 3 standstill; [roads] = roads it leads to (level 0..2).
-class CameraStatus {
-  CameraStatus.fromJson(Map<String, dynamic> j)
-      : level = (j['level'] as num?)?.toInt() ?? 0,
-        vehicles = (j['vehicles'] as num?)?.toInt(),
-        reason = j['reason'] as String? ?? '',
-        at = DateTime.fromMillisecondsSinceEpoch((j['at'] as num?)?.toInt() ?? 0),
-        roads = ((j['roads'] as List?) ?? const [])
-            .map((r) => (name: (r as Map)['name'] as String? ?? '', level: (r['level'] as num?)?.toInt() ?? 0, m: (r['m'] as num?)?.toInt() ?? 0))
-            .toList(growable: false);
-  final int level;
-  final int? vehicles;
-  final String reason;
-  final DateTime at;
-  final List<({String name, int level, int m})> roads;
 }
 
 /// Metro / rail / bus line ([segs] = polylines) or a metro station.

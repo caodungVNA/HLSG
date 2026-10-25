@@ -3,6 +3,7 @@ import { config } from './config.js';
 import { publishFeedItems, type OfficialItem } from './official.js';
 import { inRegion } from './region.js';
 import { tomtomBudgetLeft, tomtomEnabled, tomtomSpend } from './routing/live-sources.js';
+import { traffic } from './routing/traffic.js';
 import type { ReportType } from './types.js';
 
 /**
@@ -18,16 +19,16 @@ const BOXES = [
   { s: 10.75, n: 11.2, w: 106.35, e: 107.2 },
 ];
 const FIELDS =
-  '{incidents{type,geometry{type,coordinates},properties{id,iconCategory,magnitudeOfDelay,events{description,code,iconCategory},startTime,endTime,from,to,length,roadNumbers}}}';
+  '{incidents{type,geometry{type,coordinates},properties{id,iconCategory,magnitudeOfDelay,events{description,code,iconCategory},startTime,endTime,from,to,length,roadNumbers,probabilityOfOccurrence}}}';
 
 /** TomTom icon category -> our report type (jams are left to the live speed colours). */
-const TYPES: Record<number, { type: ReportType; severity: OfficialItem['severity']; title: string } | undefined> = {
-  1: { type: 'accident', severity: 'high', title: 'Tai nạn' },
-  7: { type: 'construction', severity: 'medium', title: 'Đóng bớt làn đường' },
-  8: { type: 'closure', severity: 'high', title: 'Đường cấm' },
-  9: { type: 'construction', severity: 'medium', title: 'Công trình trên đường' },
-  11: { type: 'flood', severity: 'high', title: 'Ngập nước' },
-  14: { type: 'hazard', severity: 'medium', title: 'Xe hỏng trên đường' },
+const TYPES: Record<number, { type: ReportType; severity: OfficialItem['severity']; title: string; titleEn: string } | undefined> = {
+  1: { type: 'accident', severity: 'high', title: 'Tai nạn', titleEn: 'Accident' },
+  7: { type: 'construction', severity: 'medium', title: 'Đóng bớt làn đường', titleEn: 'Lane closed' },
+  8: { type: 'closure', severity: 'high', title: 'Đường cấm', titleEn: 'Road closed' },
+  9: { type: 'construction', severity: 'medium', title: 'Công trình trên đường', titleEn: 'Road works' },
+  11: { type: 'flood', severity: 'high', title: 'Ngập nước', titleEn: 'Flooding' },
+  14: { type: 'hazard', severity: 'medium', title: 'Xe hỏng trên đường', titleEn: 'Broken-down vehicle' },
 };
 
 export const incidentStats = { ok: 0, failed: 0, items: 0, lastAt: 0, lastError: '' };
@@ -43,6 +44,8 @@ interface TomtomIncident {
     from?: string | null;
     to?: string | null;
     roadNumbers?: string[];
+    /** certain | probable | risk_of | improbable */
+    probabilityOfOccurrence?: string;
   };
 }
 
@@ -56,6 +59,8 @@ export function parseTomtomIncidents(json: unknown): OfficialItem[] {
     const p = inc.properties ?? {};
     const kind = TYPES[p.iconCategory ?? -1];
     if (!kind || !p.id) continue;
+    // only incidents TomTom considers real now, not "risk of" / "improbable" ones
+    if (p.probabilityOfOccurrence && !['certain', 'probable'].includes(p.probabilityOfOccurrence)) continue;
     let line: [number, number][] | null = null;
     let lat: number;
     let lng: number;
@@ -71,7 +76,10 @@ export function parseTomtomIncidents(json: unknown): OfficialItem[] {
     // TomTom has no Vietnamese texts: our own title, its English event text kept as detail
     const what = (p.events ?? []).map((e) => e.description).filter(Boolean).join(' · ');
     const road = p.from && p.to ? `${p.from} → ${p.to}` : p.from || p.to || (p.roadNumbers ?? []).join(', ');
-    const title = (road ? `${kind.title}: ${p.from || p.to || road}` : kind.title).slice(0, 120);
+    const place = p.from || p.to || road;
+    const title = (place ? `${kind.title}: ${place}` : kind.title).slice(0, 120);
+    const titleEn = (place ? `${kind.titleEn}: ${place}` : kind.titleEn).slice(0, 120);
+    const descEn = [road, Number.isFinite(end) ? `Expected until ${fmtDate(end)}` : '', what, 'Source: TomTom Traffic'].filter(Boolean).join('\n').slice(0, 2000);
     out.push({
       id: `tomtom-${crypto.createHash('sha256').update(p.id).digest('hex').slice(0, 24)}`,
       type: kind.type,
@@ -82,9 +90,20 @@ export function parseTomtomIncidents(json: unknown): OfficialItem[] {
       description: [road, Number.isFinite(end) ? `Dự kiến đến ${fmtDate(end)}` : '', what ? `(${what})` : '', 'Nguồn: TomTom Traffic'].filter(Boolean).join('\n').slice(0, 2000),
       severity: kind.severity,
       expiresAt: Number.isFinite(end) ? end : null,
+      i18n: { en: { title: titleEn, description: descEn } },
     });
   }
   return out;
+}
+
+/**
+ * Self-check against our own data: a closure where TrackerRT users' GPS shows traffic moving normally (> 25 km/h) right
+ * now is not a closure – skip it (it comes back on the next sync if the road really is blocked).
+ */
+function flowsThrough(it: OfficialItem): boolean {
+  if (it.type !== 'closure') return false;
+  const pts = it.line && it.line.length ? [it.line[0], it.line[Math.floor(it.line.length / 2)], it.line[it.line.length - 1]] : [[it.lat, it.lng] as [number, number]];
+  return pts.some(([la, lo]) => traffic.slowTrafficAt(la, lo, 60) === false);
 }
 
 /** Fetches current incidents for the city and publishes them; returns how many are on the map. */
@@ -104,7 +123,7 @@ export async function syncTomtomIncidents(): Promise<number> {
       incidentStats.lastError = `HTTP ${res.status} ${detail}`;
       throw new Error(`TomTom incidents HTTP ${res.status}`);
     }
-    items.push(...parseTomtomIncidents(await res.json()));
+    items.push(...parseTomtomIncidents(await res.json()).filter((it) => !flowsThrough(it)));
   }
   await publishFeedItems(items, 'tomtom-', 'TomTom Traffic');
   Object.assign(incidentStats, { ok: incidentStats.ok + 1, items: items.length, lastAt: Date.now(), lastError: '' });

@@ -180,6 +180,16 @@ class S {
     'camAgo': {'vi': '{n} phút trước', 'en': '{n} min ago'},
     'camRoads': {'vi': 'Các đường dẫn tới / đi ra', 'en': 'Roads it leads to'},
     'camHere': {'vi': 'tại camera', 'en': 'at the camera'},
+    'deleteMyData': {'vi': 'Xoá dữ liệu của tôi', 'en': 'Delete my data'},
+    'deleteMyDataAsk': {
+      'vi': 'Xoá vĩnh viễn mọi báo cáo, ảnh, góp ý và xác nhận bạn đã gửi khỏi máy chủ? Không thể hoàn tác.',
+      'en': 'Permanently delete every report, photo, feedback and confirmation you sent from the server? This cannot be undone.'
+    },
+    'deleteMyDataDone': {'vi': 'Đã xoá dữ liệu của bạn', 'en': 'Your data was deleted'},
+    'delete': {'vi': 'Xoá', 'en': 'Delete'},
+    'aiDecision_approve': {'vi': 'Duyệt', 'en': 'Approve'},
+    'aiDecision_reject': {'vi': 'Từ chối', 'en': 'Reject'},
+    'aiDecision_uncertain': {'vi': 'Chưa chắc', 'en': 'Uncertain'},
     'privacyPolicy': {'vi': 'Chính sách quyền riêng tư', 'en': 'Privacy policy'},
     'camOfficial': {'vi': 'Xem camera trực tiếp của Sở GTVT TP.HCM', 'en': 'Live cameras of the HCMC Department of Transport'},
     'transitTitle': {'vi': 'Giao thông công cộng', 'en': 'Public transport'},

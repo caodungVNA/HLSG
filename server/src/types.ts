@@ -118,12 +118,15 @@ export interface AiVerdict {
   photo_shows_road_scene: boolean;
   suspicious_signals: string[];
   reasons: string[];
+  /** English version of reasons (same order); missing on reviews made before it existed */
+  reasons_en?: string[];
   suggested_title: string;
+  suggested_title_en?: string;
   suggested_severity: 'low' | 'medium' | 'high';
   model?: string;
   error?: string;
   /** Second, adversarial AI pass (only run for auto-approve candidates). */
-  verifier?: { agree: boolean; confidence: number; concerns: string[] } | null;
+  verifier?: { agree: boolean; confidence: number; concerns: string[]; concerns_en?: string[] } | null;
 }
 
 export interface Report {
@@ -136,6 +139,11 @@ export interface Report {
   line: [number, number][] | null;
   title: string;
   description: string;
+  /**
+   * The title / description in each language (from the AI review or the source feed); apps show the one matching
+   * the reader's language and fall back to title / description as written.
+   */
+  i18n?: { vi?: { title?: string; description?: string }; en?: { title?: string; description?: string } };
   photos: string[];
   photoHashes: string[];
   severity: 'low' | 'medium' | 'high';

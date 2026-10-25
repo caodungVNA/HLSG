@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import multer from 'multer';
@@ -20,9 +22,7 @@ import { siteSettings } from './site-settings.js';
 import { inRegion, regionForClients } from './region.js';
 import { searchPlaces, setCustomPlaces, type CustomPlace } from './search.js';
 import { bboxForTrip, lookupRoute, planRoutes, RouteError } from './routing/router.js';
-import { cameraById, camerasAlong, publicCamera, camerasIn, setCameraSnapshots, setCustomCameras, snapshotUrlOf, type Camera } from './cameras.js';
-import { assertPublicUrl, cameraFrame } from './camera-live.js';
-import { analyzeCamera, cameraAiEnabled, cameraAiStats } from './camera-ai.js';
+import { camerasAlong, setCustomCameras, type Camera } from './cameras.js';
 import { transitIn, transitStopsIn, type TransitMode } from './transit.js';
 import { speedSignsIn } from './speed-limits.js';
 import { incidentStats } from './incidents.js';
@@ -129,7 +129,6 @@ export function apiRouter() {
       aiKey: aiKeyCheck,
       geocoders: geocoderStats,
       incidents: incidentStats,
-      cameraAi: { enabled: cameraAiEnabled(), used: cameraAiStats.used, ok: cameraAiStats.ok, failed: cameraAiStats.failed },
       tomtom: tomtomStats(),
       online: traffic.onlineCount,
       time: Date.now(),
@@ -334,50 +333,6 @@ export function apiRouter() {
     }),
   );
 
-  /** Traffic cameras in a box (speed / red light / surveillance). */
-  r.get(
-    '/cameras',
-    limiter(60_000, 120),
-    wrap(async (req, res) => {
-      const bbox = parseBbox(req.query.bbox);
-      if (!bbox) return res.status(400).json({ error: 'bbox=w,s,e,n required' });
-      // short cache: the AI state of live cameras changes every few minutes
-      res.set('Cache-Control', 'public, max-age=60');
-      res.json({ cameras: camerasIn(bbox) });
-    }),
-  );
-
-  /** One camera with its live state (the camera card polls it every 30 s). */
-  r.get(
-    '/cameras/:id',
-    limiter(60_000, 90),
-    wrap(async (req, res) => {
-      const cam = publicCamera(String(req.params.id ?? '').slice(0, 200));
-      if (!cam) return res.status(404).json({ error: pick(langOf(req), MSG.notFound) });
-      res.set('Cache-Control', 'no-store');
-      res.json({ camera: cam });
-    }),
-  );
-
-  /** Latest still frame of a live camera (refreshed at most every 30 s, shared by all viewers). */
-  r.get(
-    '/cameras/:id/snapshot',
-    limiter(60_000, 90),
-    wrap(async (req, res) => {
-      const id = String(req.params.id ?? '').slice(0, 200);
-      let frame;
-      try {
-        frame = await cameraFrame(id);
-      } catch {
-        return res.status(502).json({ error: 'camera offline' });
-      }
-      if (!frame) return res.status(404).json({ error: pick(langOf(req), MSG.notFound) });
-      res.set('Cache-Control', `public, max-age=${Math.max(1, Math.round((frame.at + 30_000 - Date.now()) / 1000))}`);
-      res.set('Last-Modified', new Date(frame.at).toUTCString());
-      res.type(frame.mime).send(frame.data);
-    }),
-  );
-
   /** Metro / rail / bus lines (and metro stations) crossing a box. */
   r.get(
     '/transit',
@@ -481,6 +436,30 @@ export function apiRouter() {
         reports: (await store.reports.list({ deviceId: d.id, limit: 50 })).map(toPublic),
         feedback: await store.feedback.listForDevice(d.id),
       });
+    }),
+  );
+
+  /**
+   * "Delete my data" (Settings in the apps, linked from /delete-data): removes everything this device sent – reports and
+   * their photos, votes, feedback, the device record. Anonymous road-speed averages hold no device id and stay.
+   */
+  r.delete(
+    '/device/data',
+    requireDevice,
+    limiter(60 * 60_000, 5),
+    wrap(async (req, res) => {
+      const id = req.device!.id;
+      const active = await store.reports.list({ deviceId: id, limit: 5000 });
+      const done = await store.eraseDevice(id);
+      for (const name of done.photos) {
+        await store.photos?.delete(name).catch(() => {});
+        await fs.promises.unlink(path.join(config.uploadDir, path.basename(name))).catch(() => {});
+      }
+      for (const rep of active) bus.emit('report:remove', { ...rep, status: 'expired' });
+      traffic.removeDevice(id);
+      await store.audit.log('device', 'device.erase', id.slice(0, 8), { reports: done.reports, feedback: done.feedback, votes: done.votes, photos: done.photos.length }, null);
+      res.set('Cache-Control', 'no-store');
+      res.json({ ok: true, reports: done.reports, feedback: done.feedback, votes: done.votes, photos: done.photos.length });
     }),
   );
 
@@ -820,62 +799,6 @@ export function apiRouter() {
       setCustomCameras(next);
       await store.audit.log(actor(req), 'camera.remove', id, null, req.ip ?? null);
       res.json({ ok: true });
-    }),
-  );
-
-  // Live camera sources (snapshot image URLs) for any camera on the map; kept server-side, never sent to the public.
-  const readSnapshots = async () => {
-    const v = await store.settings.get('cameraSnapshots');
-    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, string>) : {};
-  };
-  mod.get(
-    '/camera-snapshots',
-    requirePerm('places.manage'),
-    wrap(async (_req, res) => {
-      const rec = await readSnapshots();
-      res.json({
-        snapshots: Object.entries(rec).map(([id, url]) => ({ id, url, camera: cameraById(id) })),
-        ai: { enabled: cameraAiEnabled(), daily: config.cameraAiDaily, everyMin: config.cameraAiEveryMin, ...cameraAiStats },
-      });
-    }),
-  );
-  mod.put(
-    '/cameras/:id/snapshot',
-    requirePerm('places.manage'),
-    wrap(async (req, res) => {
-      const id = String(req.params.id ?? '').slice(0, 200);
-      if (!cameraById(id)) return res.status(404).json({ error: pick(langOf(req), MSG.notFound) });
-      const { url } = z.object({ url: z.string().trim().url().max(1000).nullable() }).strict().parse(req.body);
-      if (url) {
-        try {
-          await assertPublicUrl(url);
-        } catch (err) {
-          return res.status(400).json({ error: (err as Error).message });
-        }
-      }
-      const rec = await readSnapshots();
-      if (url) rec[id] = url;
-      else delete rec[id];
-      await store.settings.set('cameraSnapshots', rec);
-      setCameraSnapshots(rec);
-      await store.audit.log(actor(req), url ? 'camera.snapshot.set' : 'camera.snapshot.clear', id, null, req.ip ?? null);
-      res.json({ ok: true, live: !!snapshotUrlOf(id) });
-    }),
-  );
-  /** Read a camera with the AI now (counts against the daily camera budget). */
-  mod.post(
-    '/cameras/:id/analyze',
-    requirePerm('places.manage'),
-    limiter(60_000, 10),
-    wrap(async (req, res) => {
-      const id = String(req.params.id ?? '').slice(0, 200);
-      if (!cameraAiEnabled()) return res.status(409).json({ error: 'camera AI is off (needs AI_API_KEY)' });
-      try {
-        const status = await analyzeCamera(id);
-        res.json({ status });
-      } catch (err) {
-        res.status(502).json({ error: (err as Error).message });
-      }
     }),
   );
 

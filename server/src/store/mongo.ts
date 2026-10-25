@@ -372,7 +372,24 @@ export class MongoStore implements Store {
     return new GridFSBucket(this.db, { bucketName: 'photos' });
   }
 
+  async eraseDevice(deviceId: string) {
+    const id = s(deviceId);
+    const mine = await this.c<Report>('reports').find({ deviceId: id }, { projection: { _id: 1, photos: 1 } }).toArray();
+    const ids = mine.map((r) => String(r._id));
+    const photos = mine.flatMap((r) => (r.photos ?? []).map((p) => p.split('/').pop() ?? '')).filter(Boolean);
+    const v1 = ids.length ? await this.c('votes').deleteMany({ reportId: { $in: ids } }) : { deletedCount: 0 };
+    if (ids.length) await this.c('photo_hashes').deleteMany({ reportId: { $in: ids } });
+    const reports = await this.c('reports').deleteMany({ deviceId: id });
+    const v2 = await this.c('votes').deleteMany({ deviceId: id });
+    const feedback = await this.c('feedback').deleteMany({ deviceId: id });
+    await this.c('devices').deleteOne({ _id: id });
+    return { reports: reports.deletedCount, votes: v1.deletedCount + v2.deletedCount, feedback: feedback.deletedCount, photos };
+  }
+
   photos: NonNullable<Store['photos']> = {
+    delete: async (name) => {
+      await this.photoBucket().delete(s(name) as unknown as ObjectId).catch(() => {}); // already gone is fine
+    },
     put: async (name, mime, data) => {
       if (await this.photos.has(name)) return; // same content = same name: already stored
       await new Promise<void>((resolve, reject) => {

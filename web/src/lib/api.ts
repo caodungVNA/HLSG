@@ -13,12 +13,24 @@ export interface AiVerdict {
   photo_shows_road_scene: boolean;
   suspicious_signals: string[];
   reasons: string[];
+  reasons_en?: string[];
   suggested_title: string;
+  suggested_title_en?: string;
   suggested_severity: 'low' | 'medium' | 'high';
   model?: string;
   error?: string;
-  verifier?: { agree: boolean; confidence: number; concerns: string[] } | null;
+  verifier?: { agree: boolean; confidence: number; concerns: string[]; concerns_en?: string[] } | null;
 }
+
+/** Title and description in the reader's language (translations from the AI review or the source), else as written. */
+export function reportText(r: { title: string; description: string; i18n?: Report['i18n'] }, lang: 'vi' | 'en') {
+  const tr = r.i18n?.[lang];
+  return { title: tr?.title || r.title, description: tr?.description || r.description };
+}
+
+/** AI reasons / verifier concerns in the reader's language (Vietnamese is always there; English since 1.0.17). */
+export const aiReasons = (ai: AiVerdict, lang: 'vi' | 'en') => (lang === 'en' && ai.reasons_en?.length ? ai.reasons_en : ai.reasons);
+export const aiConcerns = (v: NonNullable<AiVerdict['verifier']>, lang: 'vi' | 'en') => (lang === 'en' && v.concerns_en?.length ? v.concerns_en : v.concerns);
 
 export interface Report {
   id: string;
@@ -28,6 +40,8 @@ export interface Report {
   line: [number, number][] | null;
   title: string;
   description: string;
+  /** title / description per language (AI review or source feed) */
+  i18n?: { vi?: { title?: string; description?: string }; en?: { title?: string; description?: string } };
   photos: string[];
   severity: 'low' | 'medium' | 'high';
   status: ReportStatus;
@@ -168,21 +182,8 @@ export interface Camera {
   direction?: number | null;
   name?: string;
   source: 'osm' | 'trackerrt' | 'official';
-  /** has a live still image (GET /api/cameras/:id/snapshot, new frame every 30 s) */
-  live?: boolean;
-  /** what the AI read on the latest frame, and the roads it leads to */
-  status?: CameraStatus;
 }
 
-export interface CameraStatus {
-  /** 0 free · 1 slow · 2 heavy · 3 standstill */
-  level: 0 | 1 | 2 | 3;
-  vehicles: number | null;
-  confidence: number;
-  reason: string;
-  at: number;
-  roads: { name: string; level: 0 | 1 | 2; m: number }[];
-}
 
 export type TransitMode = 'metro' | 'rail' | 'bus';
 export interface TransitLine {
@@ -323,6 +324,15 @@ export interface Feedback {
 
 export const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
 
+/** After "Delete my data": forget the old anonymous id, the next request gets a new one. */
+export function resetDeviceId() {
+  try {
+    localStorage.removeItem('trt.device');
+  } catch {
+    (window as unknown as { __trtDevice?: string }).__trtDevice = undefined;
+  }
+}
+
 export function deviceId(): string {
   const KEY = 'trt.device';
   try {
@@ -378,6 +388,7 @@ export const api = {
   maintenance: () => request<Maintenance>('/api/maintenance'),
   road: (p: LatLng, radiusM: number) => request<{ road: RoadInfo | null }>(`/api/road?lat=${p.lat}&lng=${p.lng}&r=${Math.round(radiusM)}`),
   cameras: (bbox: string) => request<{ cameras: Camera[] }>(`/api/cameras?bbox=${bbox}`),
+  eraseMyData: () => request<{ ok: boolean; reports: number; feedback: number }>('/api/device/data', { method: 'DELETE' }),
   camera: (id: string) => request<{ camera: Camera }>(`/api/cameras/${encodeURIComponent(id)}`),
   transitStops: (bbox: string) => request<{ stops: TransitStop[] }>(`/api/transit/stops?bbox=${bbox}`),
   speedSigns: (bbox: string) => request<{ signs: SpeedSign[] }>(`/api/speed-limits?bbox=${bbox}`),
@@ -454,14 +465,6 @@ export const api = {
     addCameras: (list: Omit<Camera, 'id' | 'source'>[]) =>
       request<{ added: number; skipped: number }>('/api/mod/cameras', { method: 'POST', body: json(list) }),
     removeCamera: (id: string) => request<{ ok: boolean }>(`/api/mod/cameras/${id}`, { method: 'DELETE' }),
-    cameraSnapshots: () =>
-      request<{
-        snapshots: { id: string; url: string; camera: Camera | null }[];
-        ai: { enabled: boolean; daily: number; everyMin: number; used: number; ok: number; unusable: number; failed: number; lastError: string | null; lastAt: number };
-      }>('/api/mod/camera-snapshots'),
-    setCameraSnapshot: (id: string, url: string | null) =>
-      request<{ ok: boolean; live: boolean }>(`/api/mod/cameras/${encodeURIComponent(id)}/snapshot`, { method: 'PUT', body: json({ url }) }),
-    analyzeCamera: (id: string) => request<{ status: CameraStatus | null }>(`/api/mod/cameras/${encodeURIComponent(id)}/analyze`, { method: 'POST' }),
     addPlace: (body: Omit<CustomPlace, 'id'>) => request<{ place: CustomPlace }>('/api/mod/places', { method: 'POST', body: json(body) }),
     removePlace: (id: string) => request<{ ok: boolean }>(`/api/mod/places/${id}`, { method: 'DELETE' }),
     setMaintenance: (body: { on: boolean; message?: string | null; until?: number | null }) =>

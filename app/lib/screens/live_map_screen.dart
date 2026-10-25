@@ -17,7 +17,6 @@ import '../core/services.dart';
 import '../ui/glass.dart';
 import '../ui/theme.dart';
 import '../widgets/forms.dart';
-import '../widgets/camera_card.dart';
 import '../widgets/road_card.dart';
 import '../widgets/trt_map.dart';
 
@@ -248,7 +247,6 @@ class LiveMapScreenState extends State<LiveMapScreen> {
   Timer? _predictedDebounce;
   Timer? _predictedTimer;
 
-  List<Camera> _cameras = const [];
 
   // Public transport: each mode downloaded once, when first switched on.
   final _transit = <String, ({List<TransitLine> lines, List<TransitStop> stops})>{};
@@ -271,14 +269,6 @@ class LiveMapScreenState extends State<LiveMapScreen> {
       ];
   List<TransitStop> get _transitStops => [if (_services.settings.showMetro) ...?_transit['metro']?.stops];
 
-  Future<void> _openCamera(Camera c) async {
-    final s = _services.settings.s;
-    await showGlassSheet<void>(
-      context,
-      title: c.name?.isNotEmpty == true ? c.name! : (c.kind == 'speed' ? s.t('camSpeed') : (c.kind == 'red_light' ? s.t('camRedLight') : s.t('camTraffic'))),
-      builder: (_) => CameraCard(camera: c, api: _services.api, s: s),
-    );
-  }
   List<LatLng> _roadLine = const [];
 
   /// Tap a road (neighbourhood zoom): its state now and when it is usually busy.
@@ -307,15 +297,6 @@ class LiveMapScreenState extends State<LiveMapScreen> {
   Future<void> _loadPredicted() async {
     final b = _bbox;
     if (b == null) return;
-    // traffic cameras for neighbourhood views
-    final p = b.split(',').map(double.tryParse).toList();
-    if (p.length == 4 && p.every((x) => x != null) && p[3]! - p[1]! < 0.4 && p[2]! - p[0]! < 0.4) {
-      _services.api.cameras(b).then((c) {
-        if (mounted && b == _bbox) setState(() => _cameras = c);
-      }).catchError((_) {});
-    } else if (_cameras.isNotEmpty) {
-      setState(() => _cameras = const []);
-    }
     if (!_services.settings.showTraffic) return;
     try {
       final segs = await _services.api.predictedTraffic(b);
@@ -567,8 +548,8 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             reports: reports,
             flow: services.settings.showTraffic ? _services.realtime.flow : null,
             predicted: services.settings.showTraffic && _mode != MapMode.navigate ? _predicted : null,
-            cameras: _mode == MapMode.navigate ? (_tracker?.route.cameras ?? const []) : _cameras,
-            onCameraTap: _mode == MapMode.navigate ? null : _openCamera,
+            // enforcement cameras of the route, announced while navigating
+            cameras: _mode == MapMode.navigate ? (_tracker?.route.cameras ?? const []) : const [],
             transitLines: _mode == MapMode.navigate ? const [] : _transitLines,
             transitStops: _mode == MapMode.navigate ? const [] : _transitStops,
             busStops: _mode == MapMode.navigate ? const [] : _busStops,
@@ -783,7 +764,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
               decoration: BoxDecoration(color: Brand.typeColor(r.type).withValues(alpha: 0.16), borderRadius: BorderRadius.circular(13)),
               child: Icon(Brand.typeIcon(r.type), color: Brand.typeColor(r.type), size: 20),
             ),
-            title: Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+            title: Text(r.titleFor(s.lang), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Text(
               '${_services.config.value?.reportTypes[r.type]?.localized(s.lang) ?? r.type} · ${fmtAgo(r.createdAt, s.lang)}'
               '${me != null ? ' · ${fmtDistance(const Distance().as(LengthUnit.Meter, me, r.point), s.lang)}' : ''}',
@@ -1138,13 +1119,6 @@ class LiveMapScreenState extends State<LiveMapScreen> {
                 setLocal(() {});
                 setState(() {});
               },
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.videocam_rounded),
-              title: Text(s.t('camOfficial')),
-              trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-              onTap: openOfficialCameras,
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,

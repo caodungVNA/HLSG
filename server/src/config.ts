@@ -92,10 +92,6 @@ export const config = {
   officialFeedUrl: env('OFFICIAL_FEED_URL'),
   /** Official traffic-camera list (GeoJSON points), imported every 6 hours when set. */
   camerasFeedUrl: env('CAMERAS_FEED_URL'),
-  /** Camera frames the AI reads per day (traffic state under live cameras); 0 turns the camera AI off. */
-  cameraAiDaily: num('CAMERA_AI_DAILY', 300),
-  /** How often each live camera is read again by the AI (minutes). */
-  cameraAiEveryMin: num('CAMERA_AI_EVERY_MIN', 10),
   goongApiKey: env('GOONG_API_KEY'),
   goongTileUrl: env('GOONG_TILE_URL'),
   map4dKey: env('MAP4D_KEY'),
@@ -128,7 +124,7 @@ export const config = {
 
   /** Re-download loaded OSM road tiles older than this so new/changed streets appear without a restart. */
   graphRefreshHours: num('GRAPH_REFRESH_HOURS', 24),
-  appVersion: env('APP_VERSION', '1.0.16'),
+  appVersion: env('APP_VERSION', '1.0.18'),
   /** Clients older than this are told to update (app stores / reload). */
   minClientVersion: env('MIN_CLIENT_VERSION', '1.0.0'),
 

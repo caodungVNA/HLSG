@@ -42,4 +42,20 @@ test('TomTom incidents: closures and road works inside the city become map items
   assert.equal(items[0].expiresAt, Date.parse('2029-12-31T00:00:00Z'));
   assert.match(items[0].description, /Cộng Hòa → Phạm Văn Bạch/);
   assert.match(items[0].title, /^Đường cấm/);
+  assert.match(items[0].i18n?.en?.title ?? '', /^Road closed/);
+});
+
+test('feed sync: an item a moderator declined stays declined when the source lists it again', async () => {
+  const { publishFeedItems } = await import('../src/official.ts');
+  const { initStore, store } = await import('../src/store/index.ts');
+  await initStore();
+  const item = { id: 'tomtom-test-declined', type: 'closure' as const, lat: 10.77, lng: 106.7, line: null, title: 'Đường cấm: Test', description: 'x', severity: 'high' as const, expiresAt: null };
+  await publishFeedItems([item], 'tomtom-', 'TomTom Traffic');
+  const r = (await store.reports.get(item.id))!;
+  assert.equal(r.status, 'active');
+  await store.reports.save({ ...r, status: 'rejected', reviewedBy: 'mod-a' });
+  await publishFeedItems([{ ...item, title: 'Đường cấm: Test (cập nhật)' }], 'tomtom-', 'TomTom Traffic');
+  const after = (await store.reports.get(item.id))!;
+  assert.equal(after.status, 'rejected');
+  assert.equal(after.title, 'Đường cấm: Test');
 });

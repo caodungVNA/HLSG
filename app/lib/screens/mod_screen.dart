@@ -415,6 +415,19 @@ class _ModDashboardState extends State<_ModDashboard> {
       3: (Icons.campaign_rounded, s.t('report')),
       4: (Icons.insights_rounded, s.t('aiQuality')),
     };
+    // Screen switcher: inside the header on wide screens; on phones its own full-width, scrollable row with labels, so
+    // the header (name + actions) never gets squeezed and nothing overlaps.
+    final switcher = allowed.length > 1
+        ? SegmentedButton<int>(
+            showSelectedIcon: false,
+            style: wide ? null : const ButtonStyle(visualDensity: VisualDensity.compact, tapTargetSize: MaterialTapTargetSize.padded),
+            segments: [
+              for (final i in allowed) ButtonSegment(value: i, icon: Icon(segments[i]!.$1, size: 18), tooltip: segments[i]!.$2, label: Text(segments[i]!.$2)),
+            ],
+            selected: {view},
+            onSelectionChanged: (v) => setState(() => _view = v.first),
+          )
+        : null;
     final statsRow = Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -460,17 +473,7 @@ class _ModDashboardState extends State<_ModDashboard> {
                     builder: (_, ok, __) => Icon(Icons.circle, size: 10, color: ok ? Brand.mint : Brand.warn),
                   ),
                   const Spacer(),
-                  if (allowed.length > 1)
-                    SegmentedButton<int>(
-                      showSelectedIcon: false,
-                      segments: [
-                        for (final i in allowed)
-                          ButtonSegment(
-                              value: i, icon: Icon(segments[i]!.$1), tooltip: segments[i]!.$2, label: wide ? Text(segments[i]!.$2) : null),
-                      ],
-                      selected: {view},
-                      onSelectionChanged: (v) => setState(() => _view = v.first),
-                    ),
+                  if (wide && switcher != null) switcher,
                   if (perms.contains('site.maintenance'))
                     ValueListenableBuilder<MaintenanceInfo?>(
                       valueListenable: ServicesScope.of(context).maintenance,
@@ -485,6 +488,10 @@ class _ModDashboardState extends State<_ModDashboard> {
               ),
             ),
             const SizedBox(height: 10),
+            if (!wide && switcher != null) ...[
+              SingleChildScrollView(scrollDirection: Axis.horizontal, child: switcher),
+              const SizedBox(height: 10),
+            ],
             if (perms.contains('live.view')) ...[statsRow, const SizedBox(height: 10)],
             Expanded(
               child: switch (view) {
@@ -519,9 +526,9 @@ class _ModDashboardState extends State<_ModDashboard> {
             selected: on,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             leading: Icon(Brand.typeIcon(r.type), color: Brand.typeColor(r.type)),
-            title: Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            title: Text(r.titleFor(s.lang), maxLines: 1, overflow: TextOverflow.ellipsis),
             subtitle: Text(
-                '${fmtAgo(r.createdAt, s.lang)} · ${r.ai != null ? 'AI ${r.ai!.decision} ${(r.ai!.confidence * 100).round()}%' : s.t('pending')}'),
+                '${fmtAgo(r.createdAt, s.lang)} · ${r.ai != null ? 'AI ${s.t('aiDecision_${r.ai!.decision}')} ${(r.ai!.confidence * 100).round()}%' : s.t('pending')}'),
             trailing: StatusChip(status: r.status, label: s.t(r.status)),
             onTap: () {
               if (wide) {
@@ -532,7 +539,7 @@ class _ModDashboardState extends State<_ModDashboard> {
                   builder: (_) => _Perms(
                     perms: _perms,
                     child: Scaffold(
-                      appBar: AppBar(title: Text(r.title)),
+                      appBar: AppBar(title: Text(r.titleFor(s.lang), maxLines: 1, overflow: TextOverflow.ellipsis)),
                       body: SingleChildScrollView(
                           padding: const EdgeInsets.all(12), child: _ReviewDetail(report: r, onDone: () => Navigator.of(context).pop())),
                     ),
@@ -676,20 +683,20 @@ class _ReviewDetailState extends State<_ReviewDetail> {
                 Text(s.t(r.status == 'pending' ? 'pending' : 'aiOff'))
               else ...[
                 Row(children: [
-                  Text(ai.decision.toUpperCase(), style: TextStyle(fontWeight: FontWeight.w800, color: aiColor)),
+                  Text(s.t('aiDecision_${ai.decision}').toUpperCase(), style: TextStyle(fontWeight: FontWeight.w800, color: aiColor)),
                   const SizedBox(width: 10),
                   Expanded(child: LinearProgressIndicator(value: ai.confidence, borderRadius: BorderRadius.circular(9), minHeight: 8)),
                   const SizedBox(width: 10),
                   Text('${(ai.confidence * 100).round()}%'),
                 ]),
                 const SizedBox(height: 6),
-                for (final reason in ai.reasons) Text('• $reason'),
+                for (final reason in ai.reasonsFor(s.lang)) Text('• $reason'),
                 if (ai.verifierAgree != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
                       '${s.t('aiVerifier')}: ${ai.verifierAgree! ? s.t('agrees') : s.t('disagrees')} (${(ai.verifierConfidence * 100).round()}%)'
-                      '${ai.verifierConcerns.isEmpty ? '' : ' — ${ai.verifierConcerns.join('; ')}'}',
+                      '${ai.verifierConcerns.isEmpty ? '' : ' — ${ai.concernsFor(s.lang).join('; ')}'}',
                       style: TextStyle(fontWeight: FontWeight.w700, color: ai.verifierAgree! ? Brand.ok : Brand.danger),
                     ),
                   ),
@@ -711,8 +718,7 @@ class _ReviewDetailState extends State<_ReviewDetail> {
         const SizedBox(height: 8),
         Row(
           children: [
-            Text('${s.t('reporter')}: ${s.t('trust')} ${(r.reporterTrust * 100).round()}%'),
-            const Spacer(),
+            Expanded(child: Text('${s.t('reporter')}: ${s.t('trust')} ${(r.reporterTrust * 100).round()}%')),
             if (r.deviceId != null && _Perms.can(context, 'devices.manage'))
               TextButton(
                 onPressed: () async {

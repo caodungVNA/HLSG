@@ -5,9 +5,10 @@ import { config } from './config.js';
 import { inRegion } from './region.js';
 
 /**
- * Traffic cameras: speed / red-light enforcement and traffic surveillance cameras.
- * Sources: OpenStreetMap (graph-seed/cameras.json.gz, built with `npm run build:cameras`), cameras added by
- * moderators in /mod, and an official GeoJSON feed when CAMERAS_FEED_URL is set.
+ * Enforcement cameras ("camera phạt nguội": speed / red light) announced along a route while navigating.
+ * Sources: OpenStreetMap (graph-seed/cameras.json.gz, built with `npm run build:cameras`), the community's
+ * "Camera phạt nguội" reports, cameras added by moderators in /mod, and CAMERAS_FEED_URL (GeoJSON) when set.
+ * There is no camera map layer and no live view (the city's camera portal has no open data).
  */
 export type CameraKind = 'speed' | 'red_light' | 'traffic';
 
@@ -23,63 +24,6 @@ export interface Camera {
   name?: string;
   source: 'osm' | 'trackerrt' | 'official';
 }
-
-/** What the AI read on a camera's latest frame, and the roads it leads to (public). */
-export interface CameraStatus {
-  /** 0 free · 1 slow · 2 heavy · 3 standstill */
-  level: 0 | 1 | 2 | 3;
-  vehicles: number | null;
-  confidence: number;
-  reason: string;
-  at: number;
-  /** road under the camera and the roads it feeds, with their state now (0 ok · 1 slow · 2 jammed) */
-  roads: { name: string; level: 0 | 1 | 2; m: number }[];
-}
-
-/** Public camera: never carries the snapshot URL itself, only whether a live frame exists. */
-export type PublicCamera = Camera & { live?: boolean; status?: CameraStatus };
-
-/** Snapshot (still image) URLs per camera id: set by moderators (settings cameraSnapshots) or by the official feed. Server-side only. */
-let modSnapshots: Record<string, string> = {};
-const feedSnapshots = new Map<string, string>();
-const statuses = new Map<string, CameraStatus>();
-
-export function setCameraSnapshots(rec: Record<string, string>) {
-  modSnapshots = { ...rec };
-}
-
-export function snapshotUrlOf(id: string): string | null {
-  return modSnapshots[id] ?? feedSnapshots.get(id) ?? null;
-}
-
-export function camerasWithSnapshots(): Camera[] {
-  return allCameras().filter((c) => snapshotUrlOf(c.id));
-}
-
-export function cameraById(id: string): Camera | null {
-  return allCameras().find((c) => c.id === id) ?? null;
-}
-
-export function publicCamera(id: string): PublicCamera | null {
-  const c = cameraById(id);
-  return c ? toPublic(c) : null;
-}
-
-export function setCameraStatus(id: string, st: CameraStatus) {
-  statuses.set(id, st);
-}
-
-export function cameraStatus(id: string): CameraStatus | null {
-  const st = statuses.get(id);
-  // a reading older than 30 minutes says nothing about now
-  return st && Date.now() - st.at < 30 * 60_000 ? st : null;
-}
-
-const toPublic = (c: Camera): PublicCamera => {
-  const live = !!snapshotUrlOf(c.id);
-  const status = cameraStatus(c.id);
-  return live || status ? { ...c, live, ...(status ? { status } : {}) } : c;
-};
 
 let osm: Camera[] | null = null;
 let custom: Camera[] = [];
@@ -141,8 +85,6 @@ export function camerasFromGeoJson(json: unknown, source: Camera['source'] = 'of
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inRegion(lat, lng)) continue;
     const p = f.properties ?? {};
     const id = `${source}-${String(f.id ?? p.id ?? i)}`;
-    const still = p.snapshot_url ?? p.snapshot ?? p.image_url ?? p.image;
-    if (typeof still === 'string' && /^https?:\/\//i.test(still)) feedSnapshots.set(id, still.slice(0, 1000));
     out.push({
       id,
       lat,
@@ -166,15 +108,15 @@ export async function syncCameraFeed(): Promise<number> {
   return official.length;
 }
 
-export function camerasIn(b: { s: number; w: number; n: number; e: number }, limit = 2000): PublicCamera[] {
+/** Enforcement cameras (speed / red light) in a box; plain surveillance cameras are not announced. */
+export function camerasIn(b: { s: number; w: number; n: number; e: number }, limit = 2000): Camera[] {
   return allCameras()
-    .filter((c) => c.lat >= b.s && c.lat <= b.n && c.lng >= b.w && c.lng <= b.e)
-    .slice(0, limit)
-    .map(toPublic);
+    .filter((c) => c.kind !== 'traffic' && c.lat >= b.s && c.lat <= b.n && c.lng >= b.w && c.lng <= b.e)
+    .slice(0, limit);
 }
 
 /** Cameras within [maxM] metres of a route, with their distance from the start (m), in driving order. */
-export function camerasAlong(geometry: [number, number][], maxM = 30): (PublicCamera & { at: number })[] {
+export function camerasAlong(geometry: [number, number][], maxM = 30): (Camera & { at: number })[] {
   if (geometry.length < 2) return [];
   let s = 90, n = -90, w = 180, e = -180;
   for (const [la, lo] of geometry) (s = Math.min(s, la)), (n = Math.max(n, la)), (w = Math.min(w, lo)), (e = Math.max(e, lo));
@@ -182,7 +124,7 @@ export function camerasAlong(geometry: [number, number][], maxM = 30): (PublicCa
   const near = camerasIn({ s: s - pad, n: n + pad, w: w - pad, e: e + pad });
   if (!near.length) return [];
   const k = 111_320;
-  const out: (PublicCamera & { at: number })[] = [];
+  const out: (Camera & { at: number })[] = [];
   for (const c of near) {
     const cos = Math.cos((c.lat * Math.PI) / 180);
     let best = Infinity;

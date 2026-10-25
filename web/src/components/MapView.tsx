@@ -61,7 +61,6 @@ interface Props {
   onContextMenu?: (p: LatLng, screen: { x: number; y: number }) => void;
   onMoveEnd?: (bbox: string, zoom: number) => void;
   onReportClick?: (r: Report) => void;
-  onCameraClick?: (c: Camera) => void;
   onRouteClick?: (index: number) => void;
   onUserPan?: () => void;
 }
@@ -152,7 +151,7 @@ function cameraIcon(c: Camera) {
   const inner = c.kind === 'speed' && c.maxspeed ? `<b>${c.maxspeed}</b>` : c.kind === 'red_light' ? '<i class="cam__light"></i>' : '';
   return L.divIcon({
     className: '',
-    html: `<div class="cam cam--${c.kind}${c.live ? ' cam--live' : ''}" title="${(c.name ?? '').replace(/"/g, '')}"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm8 3a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/></svg>${inner}</div>`,
+    html: `<div class="cam cam--${c.kind}" title="${(c.name ?? '').replace(/"/g, '')}"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm8 3a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/></svg>${inner}</div>`,
     iconSize: [26, 26],
     iconAnchor: [13, 13],
   });
@@ -429,8 +428,7 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
     const g = layers.current.cameras;
     g.clearLayers();
     for (const c of props.cameras ?? [])
-      L.marker([c.lat, c.lng], { icon: cameraIcon(c), keyboard: false, title: c.name ?? '', bubblingMouseEvents: false })
-        .on('click', () => cb.current.onCameraClick?.(c))
+      L.marker([c.lat, c.lng], { icon: cameraIcon(c), keyboard: false, interactive: false })
         .addTo(g);
   }, [props.cameras]);
 

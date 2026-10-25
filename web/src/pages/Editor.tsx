@@ -5,7 +5,7 @@ import { ReportDetail } from '../components/ReportDetail';
 import { ReportForm } from '../components/ReportForm';
 import { Brand, NavTabs, Prefs } from '../components/TopBar';
 import { Segmented, useMediaQuery } from '../components/ui';
-import type { LatLng, Report } from '../lib/api';
+import { reportText, type LatLng, type Report } from '../lib/api';
 import { useApp } from '../lib/app';
 import { fmtAgo } from '../lib/format';
 import { useGeolocation } from '../lib/geo';
@@ -167,7 +167,7 @@ export default function Editor() {
                     <ReportGlyph type={r.type} size={18} />
                   </span>
                   <span className="alert-row__text">
-                    <b>{r.title}</b>
+                    <b>{reportText(r, lang).title}</b>
                     <small>
                       {t(`status_${r.status}` as 'status_active')} · {fmtAgo(r.createdAt, lang)} · ▲{r.upvotes} ▼{r.downvotes}
                     </small>

@@ -50,3 +50,6 @@ osm/
 # local release builds
 /release/
 /server/src/cli/_smoke.ts
+
+# session exports that are not part of the project
+*-artifact-content-authored-by-others.txt

@@ -41,6 +41,8 @@ export interface OfficialItem {
   description: string;
   severity: Report['severity'];
   expiresAt: number | null;
+  /** title / description per language (shown to readers of that language) */
+  i18n?: Report['i18n'];
 }
 
 /** GeoJSON -> items inside the city (invalid or out-of-area features are skipped). */
@@ -99,9 +101,12 @@ export async function publishFeedItems(items: OfficialItem[], prefix: string, re
   for (const it of items) {
     seen.add(it.id);
     const prev = await store.reports.get(it.id);
+    // A moderator already decided on this item (declined it, or approved / edited it): their decision stands, the feed
+    // never flips it back – a declined closure stays declined even though the source keeps listing it.
+    if (prev && (prev.status === 'rejected' || (prev.reviewedBy && prev.reviewedBy !== reviewer))) continue;
     const status = it.expiresAt !== null && it.expiresAt < now ? 'expired' : 'active';
     // unchanged and still active: nothing to write or broadcast (feeds are polled every 30 minutes)
-    if (prev && prev.status === status && prev.title === it.title && prev.description === it.description && prev.expiresAt === it.expiresAt) continue;
+    if (prev && prev.status === status && prev.title === it.title && prev.description === it.description && prev.expiresAt === it.expiresAt && JSON.stringify(prev.i18n ?? null) === JSON.stringify(it.i18n ?? null)) continue;
     const report: Report = {
       ...(prev ?? {
         deviceId: 'official-feed',

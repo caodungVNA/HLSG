@@ -12,4 +12,4 @@ Không cần tài khoản để dùng bản đồ, chỉ đường và báo cáo
 
 **Kiểm tra file tải về / Verify downloads:** `SHA256SUMS.txt` chứa mã băm SHA-256 của mọi file.
 
-Server mặc định cho các bản build: `https://trackerrt.n1.tinhgon.xyz` (đổi được trong *Cài đặt → Máy chủ*).
+Server mặc định cho các bản build: `https://incident404.com` (đổi được trong *Cài đặt → Máy chủ*).

@@ -32,7 +32,7 @@ và theo điều khoản / giấy phép nào. Ngày truy cập: tháng 10/2026.
 
 | # | Nguồn | Dùng trong TrackerRT |
 |---|---|---|
-| 13 | Google. *Gemini API – OpenAI compatibility*. https://ai.google.dev/gemini-api/docs/openai | Duyệt báo cáo kèm ảnh (2 lượt độc lập), đọc ảnh camera để đánh giá mức kẹt xe |
+| 13 | Google. *Gemini API – OpenAI compatibility*. https://ai.google.dev/gemini-api/docs/openai | Duyệt báo cáo kèm ảnh (2 lượt độc lập, chạy song song), dịch tiêu đề / lý do sang tiếng Anh |
 | 14 | Anthropic. *Claude API*. https://docs.anthropic.com | Nhà cung cấp AI thay thế (khi không dùng Gemini) |
 
 ## 4. Nền tảng và thư viện phần mềm
@@ -69,7 +69,7 @@ và theo điều khoản / giấy phép nào. Ngày truy cập: tháng 10/2026.
 | 37 | Sinnott, R. W. (1984). Virtues of the Haversine. *Sky and Telescope*, 68(2), 159. | Khoảng cách trên mặt cầu |
 | 38 | Percival, C., & Josefsson, S. (2016). *RFC 7914 – The scrypt Password-Based Key Derivation Function*. IETF. | Băm mật khẩu tài khoản moderator |
 | 39 | M'Raihi, D., Machani, S., Pei, M., & Rydell, J. (2011). *RFC 6238 – TOTP: Time-Based One-Time Password Algorithm*. IETF. | Xác thực 2 bước tuỳ chọn |
-| 40 | OWASP Foundation. *OWASP Top 10* và *Server-Side Request Forgery Prevention Cheat Sheet*. https://owasp.org | CSRF, CSP, chặn SSRF khi lấy ảnh camera |
+| 40 | OWASP Foundation. *OWASP Top 10* và *Server-Side Request Forgery Prevention Cheat Sheet*. https://owasp.org | CSRF, CSP, phiên đăng nhập an toàn |
 | 41 | Keep a Changelog. https://keepachangelog.com · Semantic Versioning 2.0.0. https://semver.org | Cách ghi CHANGELOG và đánh số phiên bản |
 
 ## 6. Bối cảnh, pháp lý và tin tức

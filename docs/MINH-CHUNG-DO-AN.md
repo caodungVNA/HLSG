@@ -1,7 +1,7 @@
 # TrackerRT – Minh chứng quy trình, minh bạch AI và phân công
 
 Đồ án cuối kỳ I · **nhóm 8** · bộ môn **Kỹ năng mềm** · năm học 2026/2027.
-Sản phẩm: **TrackerRT – Bản đồ số cho công dân TP. HCM** · https://trackerrt.n1.tinhgon.xyz ·
+Sản phẩm: **TrackerRT – Bản đồ số cho công dân TP. HCM** · https://incident404.com ·
 mã nguồn https://gitlab.com/cttdung2620/TrackerRT
 
 ## 1. Yêu cầu của giảng viên (email ngày 21/10/2026)
@@ -168,12 +168,15 @@ Các ý sau không có trong mindmap; được **Cao Trần Tiến Dũng** đề
 | Biển báo tốc độ, trạm xe buýt dạng icon có thông tin | 21/10 | v1.0.14 – v1.0.15 |
 | Bổ sung chốt chặn thi công hiện tại | 21/10 | v1.0.15 |
 | Làm việc qua GitLab, CI/CD, Wiki, CHANGELOG, tài liệu nguồn | 21/10 | v1.0.16 |
+| Đăng Google Play: khoá phát hành, chính sách quyền riêng tư, xoá dữ liệu | 25–26/10 | v1.0.17 – v1.0.18 |
+| Song ngữ cảnh báo và kết quả AI; tên miền incident404.com; app Android nhẹ hơn (R8) | 26/10 | v1.0.18 |
+| Bỏ lớp camera giao thông (thành phố không mở dữ liệu), giữ báo cáo camera phạt nguội | 26/10 | v1.0.18 |
 
 ## 7. Chuẩn bị cho buổi báo cáo
 
 Để chắc chắn **hiển thị được** sản phẩm:
 
-- [ ] Mở trước https://trackerrt.n1.tinhgon.xyz trên máy chiếu và điện thoại; kiểm tra `…/api/health` trả `"ok":true`.
+- [ ] Mở trước https://incident404.com trên máy chiếu và điện thoại; kiểm tra `…/api/health` trả `"ok":true`.
 - [ ] Cài sẵn APK Android (và Wear OS nếu demo đồng hồ) từ trang Releases trên GitLab; mở app một lần khi có mạng.
 - [ ] Chuẩn bị mạng dự phòng (4G / điểm phát của điện thoại).
 - [ ] Quay sẵn video ngắn: tìm đường né công trình, chia tuyến, cảnh báo, camera, metro – dùng khi mạng hỏng.

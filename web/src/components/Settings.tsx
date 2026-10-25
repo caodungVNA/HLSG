@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { api, resetDeviceId } from '../lib/api';
 import { useApp, type TextSize, type ThemeMode } from '../lib/app';
 import { useI18n, type Lang } from '../lib/i18n';
 import { IconCheck, IconLanguage } from './Icons';
@@ -57,6 +58,7 @@ export function LanguageButton({ className = 'lang-row' }: { className?: string 
 export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const { t, lang } = useI18n();
   const { textSize, setTextSize, themeMode, setThemeMode, config, provider, setProviderId } = useApp();
+  const [erasing, setErasing] = useState(false);
   return (
     <Sheet title={t('settings')} onClose={onClose}>
       <div className="form">
@@ -102,6 +104,37 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
             <p className="hint">{t('dataFresh')}</p>
           </div>
         )}
+        <div className="field">
+          <label>{t('yourData')}</label>
+          <p className="hint">
+            <a href="/privacy" target="_blank" rel="noopener">
+              {t('privacyPolicy')}
+            </a>{' '}
+            ·{' '}
+            <a href="/delete-data" target="_blank" rel="noopener">
+              {t('deleteDataInfo')}
+            </a>
+          </p>
+          <button
+            className="btn btn--danger"
+            disabled={erasing}
+            onClick={async () => {
+              if (!window.confirm(t('deleteMyDataAsk'))) return;
+              setErasing(true);
+              try {
+                await api.eraseMyData();
+                resetDeviceId();
+                window.alert(t('deleteMyDataDone'));
+              } catch (e) {
+                window.alert(e instanceof Error ? e.message : String(e));
+              } finally {
+                setErasing(false);
+              }
+            }}
+          >
+            {t('deleteMyData')}
+          </button>
+        </div>
       </div>
     </Sheet>
   );

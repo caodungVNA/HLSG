@@ -339,6 +339,21 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, 
     },
   };
 
+  async eraseDevice(deviceId: string) {
+    const rows = this.all('SELECT id, doc FROM reports WHERE device_id = ?', deviceId);
+    const photos = rows.flatMap((r) => ((JSON.parse(r.doc as string) as Report).photos ?? []).map((p) => p.split('/').pop() ?? '')).filter(Boolean);
+    let votes = 0;
+    for (const r of rows) {
+      votes += Number(this.run('DELETE FROM votes WHERE report_id = ?', r.id as string).changes);
+      this.run('DELETE FROM photo_hashes WHERE report_id = ?', r.id as string);
+    }
+    const reports = Number(this.run('DELETE FROM reports WHERE device_id = ?', deviceId).changes);
+    votes += Number(this.run('DELETE FROM votes WHERE device_id = ?', deviceId).changes);
+    const feedback = Number(this.run('DELETE FROM feedback WHERE device_id = ?', deviceId).changes);
+    this.run('DELETE FROM devices WHERE id = ?', deviceId);
+    return { reports, votes, feedback, photos };
+  }
+
   settings: Store['settings'] = {
     get: async (key) => {
       const r = this.one('SELECT value FROM settings WHERE key=?', key);

@@ -109,20 +109,13 @@ báo cáo cần ảnh; tất cả chờ moderator (an toàn mặc định). AI t
 theo mô hình), 3–4 khung giờ thường kẹt nhất, trung bình theo thứ, và trung bình đo được 7 / 30 ngày (máy chủ lưu tốc độ
 trung bình theo ngày của từng đoạn trong 35 ngày, cùng file `traffic-baseline.json`).
 
-### Camera giao thông
+### Camera phạt nguội
 
-`graph-seed/cameras.json.gz` (OSM: `highway=speed_camera`, `man_made=surveillance` + `surveillance:zone=traffic`,
-`enforcement`) + báo cáo "Camera phạt nguội" đang hiệu lực + camera do moderator thêm (`settings.customCameras`) +
-`CAMERAS_FEED_URL`. `/api/route` gắn `cameras` (camera cách tuyến ≤ 30 m, kèm khoảng cách từ điểm đầu) cho từng phương án.
-Cổng camera của thành phố (giaothong.hochiminhcity.gov.vn) chưa có API / dữ liệu mở nên không được thu thập tự động –
-web và app có link sang trang xem camera chính thức.
-
-- **Hình trực tiếp**: camera có nguồn ảnh tĩnh công khai (moderator gắn, hoặc `snapshot_url` trong nguồn chính thức) –
-  `GET /api/cameras/:id/snapshot` lấy tối đa 1 hình / 30 s rồi chia cho mọi người xem; link gốc không ra khỏi server,
-  chỉ nhận http(s) tới địa chỉ công cộng (chặn SSRF), ≤ 3 MB, kiểm tra đúng định dạng ảnh.
-- **AI đọc hình** (`camera-ai.ts`): Gemini chấm mức thông thoáng / đông / kẹt / đứng yên, đếm xe, bỏ hình tối / mờ / mất
-  tín hiệu (độ tin cậy < 0,6). Kết quả đưa vào `TrafficState` như một số đo trực tiếp trên đoạn dưới camera và **lan
-  ngược** ra các đoạn nối tới trong 500 m, giảm dần theo khoảng cách. Hạn mức `CAMERA_AI_DAILY` hình / ngày.
+`graph-seed/cameras.json.gz` (OSM: `highway=speed_camera`, `enforcement`, `man_made=surveillance` vùng giao thông) + báo
+cáo "Camera phạt nguội" đang hiệu lực + camera do moderator thêm (`settings.customCameras`) + `CAMERAS_FEED_URL`.
+`/api/route` gắn `cameras` (chỉ camera tốc độ / đèn đỏ cách tuyến ≤ 30 m, kèm khoảng cách từ điểm đầu) cho từng phương án;
+app đọc cảnh báo khi tới gần. Không có lớp camera trên bản đồ và không có hình trực tiếp: cổng camera của thành phố
+(giaothong.hochiminhcity.gov.vn) không mở dữ liệu, nên phần này đã gỡ ở 1.0.18.
 
 ### Chốt chặn, công trình đang diễn ra
 
@@ -163,6 +156,23 @@ học** vào chỉ mục (trừ Esri). Địa chỉ có số nhà phải khớp 
   người dùng / tâm bản đồ. Vị trí là **dự kiến** (điểm giữa đoạn đường) – nguồn `osm-house`.
 - **Khớp mềm**: truy vấn ≥ 3 từ mà không khớp hết → chấp nhận khớp ≥ 60 % số từ, phạt theo độ hiếm (IDF) của từ bị thiếu
   ("rẫy" quan trọng hơn "quận").
+
+### Chốt chặn: tự kiểm chứng
+
+Chỉ nhận sự cố TomTom ở mức "chắc chắn / có khả năng"; đường cấm mà GPS của người dùng TrackerRT đang cho thấy xe chạy
+bình thường (> 25 km/h) thì không đăng. Moderator từ chối một mục từ nguồn ngoài thì quyết định đó được giữ – lần đồng bộ
+sau không bật lại.
+
+### Song ngữ
+
+AI trả lý do, tiêu đề và mối lo ngại bằng cả tiếng Việt và tiếng Anh; báo cáo lưu `i18n.{vi,en}.{title,description}`
+(nguồn TomTom tạo sẵn cả hai). Web, app và trang mod hiện bản đúng ngôn ngữ người xem, không có thì hiện nguyên văn.
+Lượt AI phản biện chạy **song song** với lượt đầu → báo cáo có ảnh được duyệt nhanh gần gấp đôi.
+
+### Quyền riêng tư
+
+`DELETE /api/device/data` (nút *Xoá dữ liệu của tôi*) xoá báo cáo + ảnh, phiếu xác nhận, góp ý và bản ghi thiết bị của
+mã thiết bị gọi; trang `/privacy` và `/delete-data` mô tả chi tiết.
 
 ## 8. Chế độ bảo trì
 

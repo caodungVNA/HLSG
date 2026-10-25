@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, ApiError, API_BASE, type AppConfig, type LatLng, type Report } from '../lib/api';
+import { api, ApiError, API_BASE, reportText, type AppConfig, type LatLng, type Report } from '../lib/api';
 import { fmtAgo } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import { IconCheck, IconClose, IconThumbDown, ReportGlyph, TYPE_COLOR } from './Icons';
@@ -44,7 +44,7 @@ export function ReportDetail({
         </span>
         <div className="detail__titles">
           <span className="eyebrow">{lang === 'vi' ? meta.label : meta.labelEn}</span>
-          <h3>{report.title}</h3>
+          <h3>{reportText(report, lang).title}</h3>
         </div>
         <button className="icon-btn" onClick={onClose} aria-label={t('close')}>
           <IconClose />
@@ -58,7 +58,7 @@ export function ReportDetail({
           ▲ {report.upvotes} · ▼ {report.downvotes}
         </span>
       </div>
-      {report.description && <p className="detail__desc">{report.description}</p>}
+      {report.description && <p className="detail__desc">{reportText(report, lang).description}</p>}
       {report.photos.length > 0 && (
         <div className="detail__photos">
           {report.photos.map((p) => (

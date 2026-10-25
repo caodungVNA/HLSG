@@ -83,12 +83,13 @@ chứ không tự đăng. Hệ thống học thêm từ các quyết định c�
   được ghi nhớ cho lần sau.
 - Hiểu tiếng Việt không dấu, chữ viết tắt, tên phường mới sau sáp nhập.
 
-## 8. Camera, chốt chặn, metro và biển báo
+## 8. Chốt chặn, metro, biển báo và camera phạt nguội
 
-- **Chốt chặn và công trình**: lấy từ dịch vụ giao thông TomTom mỗi 30 phút, tự gỡ khi hết hiệu lực.
-- **Camera**: lấy từ bản đồ mở, báo cáo của cộng đồng và danh sách do người kiểm duyệt nhập. Camera có hình công khai
-  hiện hình mới mỗi 30 giây; AI đọc hình để đánh giá đường đó và các đường lân cận có kẹt không.
+- **Chốt chặn và công trình**: lấy từ dịch vụ giao thông TomTom mỗi 30 phút, tự gỡ khi hết hiệu lực. Hệ thống tự kiểm
+  chứng: bỏ các sự cố TomTom chưa chắc chắn, và bỏ đường "cấm" mà vị trí thực tế của người dùng cho thấy xe vẫn chạy
+  bình thường. Người kiểm duyệt từ chối mục nào thì mục đó không tự hiện lại.
 - **Metro, xe buýt, biển tốc độ**: lấy từ bản đồ mở OpenStreetMap.
+- **Camera phạt nguội**: do cộng đồng báo và người kiểm duyệt nhập; ứng dụng cảnh báo bằng giọng nói khi sắp tới camera.
 
 ## 9. Cập nhật thời gian thực và riêng tư
 

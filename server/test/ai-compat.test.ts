@@ -58,7 +58,7 @@ test('free OpenAI-compatible AI (Gemini): survives a retired model and a rate li
     assert.equal(bad?.decision, 'uncertain');
 
     reply = JSON.stringify({ agree: true, confidence: 0.9, concerns: [] });
-    assert.deepEqual(await aiVerify(report, [PNG]), { agree: true, confidence: 0.9, concerns: [] });
+    assert.deepEqual(await aiVerify(report, [PNG]), { agree: true, confidence: 0.9, concerns: [], concerns_en: [] });
   } finally {
     globalThis.fetch = realFetch;
     Object.assign(config, { aiApiKey: '' });

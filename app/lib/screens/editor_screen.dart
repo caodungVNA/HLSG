@@ -195,7 +195,7 @@ class _EditorScreenState extends State<EditorScreen> {
                   ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                     leading: Icon(Brand.typeIcon(r.type), color: Brand.typeColor(r.type)),
-                    title: Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    title: Text(r.titleFor(s.lang), maxLines: 1, overflow: TextOverflow.ellipsis),
                     subtitle: Text('${s.t(r.status)} · ${fmtAgo(r.createdAt, s.lang)} · ▲${r.upvotes} ▼${r.downvotes}'),
                     onTap: () {
                       _map.move(r.point, 17);

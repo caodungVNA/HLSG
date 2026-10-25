@@ -134,13 +134,14 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
    hiển thị thêm giao thông trực tiếp của họ.
 
    Mật khẩu có ký tự đặc biệt phải URL-encode (`@` → `%40`, `:` → `%3A`, `/` → `%2F`).
-4. **Tên miền**: Vibe Host cấp sẵn `https://trackerrt.n1.tinhgon.xyz` (HTTPS). Muốn dùng tên miền riêng thì gắn vào website và bật **SSL/HTTPS** của MatBao (Let's Encrypt). Nếu proxy của MatBao không gửi
+4. **Tên miền**: Vibe Host cấp sẵn `https://trackerrt.n1.tinhgon.xyz` (HTTPS); tên miền chính hiện tại là
+   **`https://incident404.com`** (qua Cloudflare, trỏ về cùng website). Muốn dùng tên miền riêng thì gắn vào website và bật **SSL/HTTPS** của MatBao (Let's Encrypt). Nếu proxy của MatBao không gửi
    `X-Forwarded-Proto`, đặt `FORCE_HTTPS=true` để cookie luôn `Secure` và có HSTS.
-5. Khởi động lại website → log có dòng `[auth] Owner "<tên>" created from environment` → đăng nhập `https://trackerrt.n1.tinhgon.xyz/mod`
+5. Khởi động lại website → log có dòng `[auth] Owner "<tên>" created from environment` → đăng nhập `https://incident404.com/mod`
    và bật 2FA. (Nếu không đặt `OWNER_*`: lấy **mã thiết lập** trong log.)
-6. Kiểm tra: `https://trackerrt.n1.tinhgon.xyz/api/health` phải trả `"ok":true` (`"store":"mongodb"` nếu có MongoDB, `"sqlite"` nếu không – SQLite nằm trên ổ bền `/srv/trackerrt`).
+6. Kiểm tra: `https://incident404.com/api/health` phải trả `"ok":true` (`"store":"mongodb"` nếu có MongoDB, `"sqlite"` nếu không – SQLite nằm trên ổ bền `/srv/trackerrt`).
 
-Các bản app trong GitLab Release đã được build với `API_URL=https://trackerrt.n1.tinhgon.xyz` (biến `API_URL` trong CI).
+Các bản app trong GitLab Release đã được build với `API_URL=https://incident404.com` (biến `API_URL` trong CI).
 
 ## 2. Không dùng Docker
 
