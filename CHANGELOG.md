@@ -4,6 +4,15 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 đánh số phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/). File cài đặt của từng bản nằm ở trang
 [Releases](https://gitlab.com/cttdung2620/TrackerRT/-/releases): APK Android (universal) và APK Wear OS.
 
+## [1.0.17] – 2026-10-25
+
+### Thêm
+- **Chính sách quyền riêng tư** (tiếng Việt và tiếng Anh) tại https://trackerrt.n1.tinhgon.xyz/privacy, có link ở chân
+  trang website và trong Cài đặt của app – phục vụ đăng lên Google Play.
+- Link sang trang camera trực tiếp chính thức của thành phố (web và app).
+- File Android App Bundle (.aab) ký bằng khoá phát hành để đăng Google Play; bản đồng hồ dùng mã phiên bản
+  1.000.000 + mã của app điện thoại.
+
 ## [1.0.16] – 2026-10-21
 
 ### Thêm
@@ -137,6 +146,7 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 - Bản đầu tiên: bản đồ giao thông thời gian thực, định tuyến A\* chia tách đám đông, báo cáo cộng đồng có AI duyệt,
   nhóm 1 owner + 4 moderator, chỉ phục vụ TP.HCM sau sáp nhập 2025.
 
+[1.0.17]: https://gitlab.com/cttdung2620/TrackerRT/-/compare/v1.0.16...main
 [1.0.16]: https://gitlab.com/cttdung2620/TrackerRT/-/compare/v1.0.15...v1.0.16
 [1.0.15]: https://gitlab.com/cttdung2620/TrackerRT/-/releases/v1.0.15
 [1.0.14]: https://gitlab.com/cttdung2620/TrackerRT/-/releases/v1.0.14
