@@ -29,8 +29,13 @@ android {
         applicationId = "vn.trackerrt.trackerrt"
         minSdk = 30
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.0.16"
+        // Phone and watch share one Google Play listing, so their version codes must never collide:
+        // watch = 1,000,000 + phone build number, version name = phone version (both from app/pubspec.yaml).
+        val phoneVersion = Regex("""^version:\s*([\d.]+)\+(\d+)""", RegexOption.MULTILINE)
+            .find(rootProject.file("../app/pubspec.yaml").readText())
+            ?: throw GradleException("app/pubspec.yaml has no 'version: x.y.z+n' line")
+        versionCode = 1_000_000 + phoneVersion.groupValues[2].toInt()
+        versionName = phoneVersion.groupValues[1]
         buildConfigField("String", "API_URL", "\"$apiUrl\"")
     }
 
