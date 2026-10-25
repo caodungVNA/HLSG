@@ -73,7 +73,10 @@ export function SiteFooter() {
     <footer className="site-footer" title={`${t('creditMembers')} ${TEAM.join(', ')}`}>
       <span>
         © {t('creditLine')} {t('creditMembers')} {TEAM.join(', ')}.
-      </span>
+      </span>{' '}
+      <a href="/privacy" target="_blank" rel="noopener">
+        {t('privacyPolicy')}
+      </a>
     </footer>
   );
 }

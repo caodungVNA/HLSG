@@ -209,6 +209,7 @@ const dict = {
   camAgo: { vi: '{n} phút trước', en: '{n} min ago' },
   camRoads: { vi: 'Các đường dẫn tới / đi ra', en: 'Roads it leads to' },
   camHere: { vi: 'tại camera', en: 'at the camera' },
+  privacyPolicy: { vi: 'Quyền riêng tư', en: 'Privacy' },
   camOfficial: { vi: 'Xem camera trực tiếp của Sở GTVT TP.HCM', en: 'Live cameras of the HCMC Department of Transport' },
   camLiveTitle: { vi: 'Camera trực tiếp + AI', en: 'Live cameras + AI' },
   camLiveHint: {

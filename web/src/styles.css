@@ -3703,6 +3703,11 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.site-footer a {
+  flex: none;
+  margin-left: 8px;
+  color: inherit;
+}
 /* everything that sat on the bottom edge moves up by the footer height */
 .screen:not(.mode-navigate) .leaflet-bottom {
   bottom: 24px;

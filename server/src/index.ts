@@ -87,6 +87,11 @@ if (fs.existsSync(path.join(config.webDist, 'index.html'))) {
       },
     }),
   );
+  // Privacy policy (linked from Google Play and the apps): a plain public page, not the map app
+  app.get(['/privacy', '/privacy-policy'], (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(config.webDist, 'privacy.html'));
+  });
   app.get(/^\/(?!api|uploads|socket\.io).*/, (_req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(config.webDist, 'index.html'));

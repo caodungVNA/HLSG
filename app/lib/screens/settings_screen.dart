@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/services.dart';
 import '../ui/glass.dart';
@@ -113,6 +114,13 @@ class SettingsScreen extends StatelessWidget {
                     },
                   ),
                 ]),
+                Center(
+                  child: TextButton.icon(
+                    onPressed: () => launchUrl(Uri.parse('${services.api.base}/privacy'), mode: LaunchMode.externalApplication),
+                    icon: const Icon(Icons.privacy_tip_outlined, size: 18),
+                    label: Text(s.t('privacyPolicy')),
+                  ),
+                ),
                 FutureBuilder<PackageInfo>(
                   future: PackageInfo.fromPlatform(),
                   builder: (_, snap) => Padding(

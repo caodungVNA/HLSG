@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chính sách quyền riêng tư – TrackerRT</title>
+<meta name="description" content="Chính sách quyền riêng tư của TrackerRT: dữ liệu nào được thu thập, dùng vào việc gì, chia sẻ với ai và lưu trong bao lâu.">
+<style>
+  :root { --bg: #ffffff; --text: #1f2937; --muted: #6b7280; --line: #e5e7eb; --accent: #1f3864; --soft: #f3f6fb; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0f172a; --text: #e5e7eb; --muted: #9ca3af; --line: #1f2a44; --accent: #93b4e8; --soft: #16213a; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 30px; line-height: 1.25; margin: 0 0 4px; color: var(--accent); }
+  h2 { font-size: 21px; margin: 36px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); color: var(--accent); }
+  h3 { font-size: 17px; margin: 20px 0 6px; }
+  p, li { margin: 0 0 10px; }
+  ul { padding-left: 22px; }
+  .meta { color: var(--muted); margin-bottom: 20px; }
+  .lang { display: inline-block; margin: 0 0 24px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--accent); text-decoration: none; font-weight: 600; }
+  .box { background: var(--soft); border-radius: 10px; padding: 14px 18px; margin: 16px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: 15px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  .scroll { overflow-x: auto; }
+  a { color: var(--accent); }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 56px 0 32px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Chính sách quyền riêng tư</h1>
+<p class="meta">Ứng dụng <strong>TrackerRT</strong> (Android, Wear OS và website trackerrt.n1.tinhgon.xyz) · Cập nhật: 25/10/2026</p>
+<a class="lang" href="#english">English version ↓</a>
+
+<div class="box">
+  <strong>Tóm tắt.</strong> TrackerRT không cần tài khoản, không có quảng cáo, không bán hay cho thuê dữ liệu của bạn.
+  Vị trí chỉ được dùng để hiển thị bản đồ, chỉ đường và ước tính tình trạng giao thông; máy chủ chỉ giữ vị trí hiện tại
+  trong vài phút và không lưu lịch sử di chuyển của bạn.
+</div>
+
+<h2>1. Chúng tôi là ai</h2>
+<p>TrackerRT là bản đồ giao thông thời gian thực cho TP. Hồ Chí Minh, do nhóm 8 (sinh viên Trường Đại học Khoa học Tự
+nhiên, ĐHQG-HCM) phát triển trong khuôn khổ đồ án môn Kỹ năng mềm, phi lợi nhuận. Chính sách này giải thích dữ liệu nào
+được xử lý khi bạn dùng ứng dụng.</p>
+
+<h2>2. Dữ liệu được thu thập và mục đích</h2>
+<div class="scroll"><table>
+  <tr><th>Dữ liệu</th><th>Khi nào</th><th>Dùng để</th></tr>
+  <tr><td><strong>Mã thiết bị ẩn danh</strong> (chuỗi ngẫu nhiên do ứng dụng tự tạo; không phải IMEI, số điện thoại hay mã quảng cáo)</td><td>Khi mở ứng dụng</td><td>Chống gửi báo cáo rác, ghi nhận bạn đã xác nhận báo cáo nào, gửi phản hồi về góp ý của bạn</td></tr>
+  <tr><td><strong>Vị trí chính xác</strong> (GPS) và tốc độ di chuyển</td><td>Chỉ khi bạn cấp quyền và ứng dụng đang mở (không theo dõi khi chạy nền)</td><td>Hiện vị trí trên bản đồ, chỉ đường từng bước, ước tính tốc độ giao thông trên các tuyến đường (ẩn danh)</td></tr>
+  <tr><td><strong>Báo cáo giao thông</strong>: loại sự cố, mô tả, vị trí sự cố, vị trí của bạn lúc gửi, ảnh chụp</td><td>Khi bạn tự gửi báo cáo</td><td>Kiểm duyệt và hiển thị cảnh báo cho người dùng khác</td></tr>
+  <tr><td><strong>Góp ý</strong>: nội dung, thông tin liên hệ nếu bạn tự nhập, vị trí (nếu kèm)</td><td>Khi bạn gửi góp ý</td><td>Sửa lỗi, cải thiện ứng dụng, trả lời bạn</td></tr>
+  <tr><td><strong>Nội dung tìm kiếm</strong></td><td>Khi bạn tìm địa điểm</td><td>Trả kết quả tìm kiếm</td></tr>
+  <tr><td><strong>Ảnh</strong> từ camera hoặc thư viện</td><td>Chỉ khi bạn chủ động đính kèm vào báo cáo</td><td>Làm bằng chứng cho báo cáo</td></tr>
+</table></div>
+<p>Ứng dụng <strong>không</strong> thu thập: họ tên, số điện thoại, email (trừ khi bạn tự nhập vào ô liên hệ của góp ý),
+danh bạ, tin nhắn, lịch sử duyệt web, mã quảng cáo, thông tin tài chính hay sức khoẻ.</p>
+
+<h3>Ảnh chụp</h3>
+<p>Trước khi lưu, máy chủ <strong>xoá toàn bộ thông tin ẩn trong ảnh</strong> (EXIF: vị trí GPS, loại máy, thời gian
+chụp). Vui lòng không chụp rõ mặt người hay biển số xe khi không cần thiết.</p>
+
+<h3>Vị trí và dữ liệu giao thông</h3>
+<ul>
+  <li>Vị trí hiện tại của bạn chỉ nằm trong bộ nhớ tạm của máy chủ và <strong>tự xoá sau khoảng 2 phút</strong> kể từ lần cập nhật cuối.</li>
+  <li>Không lưu lịch sử hành trình gắn với thiết bị của bạn.</li>
+  <li>Từ các vị trí ẩn danh, máy chủ chỉ giữ lại <strong>tốc độ trung bình của từng đoạn đường</strong> theo giờ trong tuần – không chứa mã thiết bị hay vị trí của ai.</li>
+</ul>
+
+<h2>3. Chia sẻ với bên thứ ba</h2>
+<p>Chúng tôi không bán, không cho thuê dữ liệu và không chia sẻ cho mục đích quảng cáo. Để ứng dụng hoạt động, một số
+dữ liệu được gửi tới các dịch vụ sau, chỉ trong phạm vi cần thiết:</p>
+<div class="scroll"><table>
+  <tr><th>Dịch vụ</th><th>Dữ liệu gửi đi</th><th>Mục đích</th></tr>
+  <tr><td>Google Gemini (Google LLC)</td><td>Ảnh (đã xoá thông tin ẩn) và nội dung báo cáo</td><td>AI kiểm tra báo cáo có đúng sự thật không</td></tr>
+  <tr><td>TomTom</td><td>Toạ độ các đoạn đường trên tuyến; nội dung tìm kiếm kèm khu vực gần đúng</td><td>Tốc độ giao thông, sự cố, tìm địa điểm</td></tr>
+  <tr><td>Esri, OpenStreetMap Nominatim, Photon (Komoot)</td><td>Nội dung tìm kiếm, khu vực gần đúng</td><td>Tìm địa chỉ, địa điểm</td></tr>
+  <tr><td>OpenFreeMap, OpenStreetMap, Esri (bản đồ nền)</td><td>Yêu cầu tải ảnh bản đồ (kèm địa chỉ IP như mọi trang web)</td><td>Hiển thị bản đồ</td></tr>
+  <tr><td>Nhà cung cấp máy chủ (Vibe Host) và cơ sở dữ liệu MongoDB</td><td>Dữ liệu ở mục 2 được lưu trên máy chủ</td><td>Vận hành dịch vụ</td></tr>
+</table></div>
+<p>Các yêu cầu tìm kiếm, giao thông và AI do <strong>máy chủ TrackerRT</strong> gửi đi, không kèm mã thiết bị của bạn.
+Chúng tôi có thể cung cấp dữ liệu khi cơ quan nhà nước có thẩm quyền yêu cầu theo quy định pháp luật.</p>
+
+<h2>4. Thời gian lưu trữ</h2>
+<ul>
+  <li>Vị trí hiện tại: khoảng 2 phút.</li>
+  <li>Báo cáo và ảnh: hiển thị trong thời gian báo cáo còn hiệu lực; sau đó được lưu lại để phục vụ kiểm duyệt, đối chiếu
+  và cải thiện bộ lọc báo cáo sai, cho đến khi bạn yêu cầu xoá hoặc dự án ngừng hoạt động.</li>
+  <li>Góp ý: được lưu cho đến khi bạn yêu cầu xoá hoặc dự án ngừng hoạt động.</li>
+  <li>Tốc độ trung bình theo đoạn đường: lưu lâu dài vì không phải dữ liệu cá nhân.</li>
+</ul>
+
+<h2>5. Quyền của bạn</h2>
+<ul>
+  <li>Từ chối hoặc thu hồi quyền vị trí, camera trong phần cài đặt của điện thoại bất cứ lúc nào. Không cấp quyền vị trí thì bạn vẫn xem được bản đồ và tìm đường bằng cách chọn điểm đi.</li>
+  <li>Xoá dữ liệu ứng dụng hoặc gỡ cài đặt để tạo mã thiết bị mới.</li>
+  <li>Yêu cầu xem, sửa hoặc xoá báo cáo, góp ý bạn đã gửi: gửi yêu cầu qua mục <em>Góp ý</em> trong ứng dụng hoặc email
+  liên hệ nhà phát triển ghi trên trang ứng dụng trong Cửa hàng Google Play, kèm mã thiết bị (8 ký tự đầu hiển thị ở cuối màn hình Cài đặt) nếu có.
+  Chúng tôi phản hồi trong vòng 30 ngày.</li>
+</ul>
+
+<h2>6. Bảo mật</h2>
+<p>Kết nối luôn được mã hoá (HTTPS). Quyền truy cập dữ liệu quản trị giới hạn cho nhóm kiểm duyệt, có mật khẩu mã hoá,
+xác thực hai bước và nhật ký thao tác. Không hệ thống nào an toàn tuyệt đối, nhưng chúng tôi áp dụng các biện pháp hợp lý
+để bảo vệ dữ liệu.</p>
+
+<h2>7. Trẻ em</h2>
+<p>Ứng dụng không dành cho trẻ em dưới 13 tuổi và không cố ý thu thập dữ liệu của trẻ em.</p>
+
+<h2>8. Thay đổi chính sách</h2>
+<p>Khi chính sách thay đổi, ngày cập nhật ở đầu trang sẽ được sửa. Thay đổi quan trọng sẽ được thông báo trong ứng dụng.</p>
+
+<hr>
+
+<h1 id="english">Privacy Policy</h1>
+<p class="meta"><strong>TrackerRT</strong> app (Android, Wear OS and the website trackerrt.n1.tinhgon.xyz) · Last updated: 25 October 2026</p>
+
+<div class="box">
+  <strong>Summary.</strong> TrackerRT needs no account, shows no ads and never sells or rents your data. Location is used
+  only to show the map, give directions and estimate traffic; the server keeps your current position for a few minutes
+  and does not store your travel history.
+</div>
+
+<h2>1. Who we are</h2>
+<p>TrackerRT is a non-profit live traffic map for Ho Chi Minh City, built by group 8 (students of the University of
+Science, VNU-HCM) as a Soft Skills course project. This policy explains what data the app processes.</p>
+
+<h2>2. Data we collect and why</h2>
+<div class="scroll"><table>
+  <tr><th>Data</th><th>When</th><th>Used to</th></tr>
+  <tr><td><strong>Anonymous device ID</strong> (a random string created by the app; not the IMEI, phone number or advertising ID)</td><td>When the app opens</td><td>Prevent spam reports, remember which reports you confirmed, answer your feedback</td></tr>
+  <tr><td><strong>Precise location</strong> (GPS) and speed</td><td>Only with your permission and while the app is open (no background tracking)</td><td>Show you on the map, turn-by-turn directions, estimate road speeds (anonymously)</td></tr>
+  <tr><td><strong>Traffic reports</strong>: type, description, incident location, your location when sending, photos</td><td>When you send a report</td><td>Moderate it and warn other users</td></tr>
+  <tr><td><strong>Feedback</strong>: message, contact details you choose to enter, location (if attached)</td><td>When you send feedback</td><td>Fix bugs, improve the app, reply to you</td></tr>
+  <tr><td><strong>Search text</strong></td><td>When you search</td><td>Return results</td></tr>
+  <tr><td><strong>Photos</strong> from camera or gallery</td><td>Only when you attach them to a report</td><td>Evidence for the report</td></tr>
+</table></div>
+<p>We do <strong>not</strong> collect your name, phone number, email (unless you type it into the feedback contact
+field), contacts, messages, browsing history, advertising ID, financial or health data.</p>
+<p>Photos are stripped of hidden metadata (EXIF: GPS location, device model, capture time) before they are stored. Your
+current position lives only in server memory and is <strong>removed about 2 minutes</strong> after its last update; no
+travel history is linked to your device. From anonymous positions the server keeps only average speeds per road
+segment and hour of the week, with no device ID.</p>
+
+<h2>3. Sharing with third parties</h2>
+<p>We never sell or rent data and never share it for advertising. To make the app work, the server sends only what is
+needed to: <strong>Google Gemini</strong> (report photos without metadata and report text, for AI verification);
+<strong>TomTom</strong> (road coordinates and search text with an approximate area, for traffic, incidents and search);
+<strong>Esri, OpenStreetMap Nominatim, Photon</strong> (search text, approximate area); map tile providers
+<strong>OpenFreeMap, OpenStreetMap, Esri</strong> (tile requests, which include your IP address like any website); and our
+hosting provider <strong>Vibe Host</strong> with a <strong>MongoDB</strong> database. Requests to these services are made
+by the TrackerRT server and do not include your device ID. We may disclose data when required by law.</p>
+
+<h2>4. Retention</h2>
+<p>Current position: about 2 minutes. Reports and photos: shown while the report is active, then kept for moderation,
+cross-checking and improving the false-report filter until you ask us to delete them or the project ends. Feedback: kept
+until you ask us to delete it or the project ends. Average road speeds: kept long term (not personal data).</p>
+
+<h2>5. Your choices and rights</h2>
+<p>You can deny or revoke location and camera permissions in your phone settings at any time; without location you can
+still browse the map and plan routes by picking a start point. Clearing the app's data or uninstalling creates a new
+device ID. To access, correct or delete reports or feedback you sent, contact us through <em>Feedback</em> in the app or
+the developer email shown on the app's Google Play page, including your device ID (its first 8 characters are shown at the bottom of Settings) if possible. We
+reply within 30 days.</p>
+
+<h2>6. Security</h2>
+<p>All connections use HTTPS. Admin access is limited to the moderation team, with hashed passwords, two-factor
+authentication and an audit log.</p>
+
+<h2>7. Children</h2>
+<p>The app is not directed at children under 13 and does not knowingly collect their data.</p>
+
+<h2>8. Changes</h2>
+<p>When this policy changes, the date at the top is updated; important changes are announced in the app.</p>
+
+</main>
+</body>
+</html>
