@@ -12,6 +12,8 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
   hộp cài đặt thật trên Android / Chrome máy tính.
 - **Service worker**: mã web và ô bản đồ đã xem được lưu trên máy – mở lại nhanh hơn, đỡ tốn mạng; dữ liệu giao thông,
   báo cáo vẫn luôn lấy mới.
+- **Xem trước khi gửi link** (Zalo, Messenger, Facebook, iMessage, Telegram…): tên *TrackerRT - Bản đồ số TP. HCM*, mô tả
+  ngắn và ảnh logo căn giữa (không bị cắt mất khi app thu ảnh về hình vuông).
 
 ### Đổi
 - Máy chủ nạp sẵn bản đồ đường cả khu nội đô (Thủ Đức, Bình Tân, Quận 7 cũ…) khi khởi động: tìm đường lần đầu nhanh hơn.
