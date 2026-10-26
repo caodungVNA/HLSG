@@ -374,6 +374,7 @@ const dict = {
   maintenanceTurnOff: { vi: 'Tắt bảo trì', en: 'Turn maintenance off' },
   maintenanceUpdate: { vi: 'Cập nhật thông báo', en: 'Update message' },
   maintenanceConfirm: { vi: 'Bật bảo trì? Mọi người dùng sẽ tạm thời không dùng được bản đồ.', en: 'Turn maintenance on? Everyone will lose access to the map for now.' },
+  aiSpeedLine: { vi: 'Thời gian một lượt AI: gần nhất {last} s · trung bình {avg} s', en: 'One AI call: last {last} s · average {avg} s' },
   aiStatusLine: {
     vi: 'Model đang dùng: {model} · thành công {ok} · lỗi {failed} · đổi model dự phòng {fb} · chờ AI duyệt lại: {queue}',
     en: 'Model: {model} · ok {ok} · failed {failed} · fallbacks {fb} · waiting for an AI retry: {queue}',
@@ -461,8 +462,8 @@ const dict = {
   settings: { vi: 'Cài đặt', en: 'Settings' },
   aiQuality: { vi: 'Chất lượng AI', en: 'AI quality' },
   aiQualityIntro: {
-    vi: 'AI học từ quyết định của moderator: độ chính xác đo theo từng loại báo cáo; loại nào AI hay sai sẽ tự nâng ngưỡng hoặc tắt tự duyệt.',
-    en: 'The AI learns from moderator decisions: precision is measured per report type; types where it errs get stricter thresholds or lose auto-decisions.',
+    vi: 'AI học từ quyết định của moderator và từ cộng đồng (báo cáo AI tự duyệt được người khác xác nhận, bị bác bỏ, hoặc tồn tại hết hạn không ai phản đối). Độ chính xác đo theo từng loại báo cáo; loại nào AI hay sai sẽ tự nâng ngưỡng hoặc tắt tự duyệt. Bảng tự cập nhật khi có quyết định mới.',
+    en: 'The AI learns from moderator decisions and from the community (AI-approved reports confirmed or disputed by other users, or lasting until expiry undisputed). Precision is measured per report type; types where it errs get stricter thresholds or lose auto-decisions. The table refreshes itself on new decisions.',
   },
   samples: { vi: 'Mẫu', en: 'Samples' },
   approvePrecision: { vi: 'Đúng khi AI duyệt', en: 'Approval precision' },

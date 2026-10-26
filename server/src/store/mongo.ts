@@ -246,6 +246,7 @@ export class MongoStore implements Store {
   };
 
   aiFeedback: Store['aiFeedback'] = {
+    has: async (reportId) => (await this.c<AiFeedbackRow>('ai_feedback').countDocuments({ _id: s(reportId) }, { limit: 1 })) > 0,
     upsert: async (row) => {
       await this.c<AiFeedbackRow>('ai_feedback').replaceOne({ _id: s(row.reportId) }, { ...row }, { upsert: true });
     },

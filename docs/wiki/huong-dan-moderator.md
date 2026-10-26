@@ -6,6 +6,9 @@ App Android: Cài đặt → Khu vực kiểm duyệt (hàng chuyển mục nằ
 - **Hàng chờ**: báo cáo AI chưa chắc chắn. Kết quả AI (DUYỆT / TỪ CHỐI / CHƯA CHẮC) và lý do hiện theo ngôn ngữ bạn chọn.
   Phím tắt trên web: `J` / `K` chuyển, `A` duyệt, `R` từ chối.
 - **Tất cả báo cáo**, **Theo dõi trực tiếp** (bản đồ mật độ), **Góp ý**, **Thiết bị**, **Chất lượng AI**, **Nhật ký**.
+- **Chất lượng AI**: độ chính xác từng loại báo cáo, tính từ quyết định của moderator và từ cộng đồng (báo cáo AI tự đăng được
+  xác nhận / bị gỡ / sống hết hạn). Cần ≥ 15 mẫu mỗi loại thì ngưỡng mới tự điều chỉnh. Bảng tự cập nhật, có thời gian
+  trung bình một lượt AI.
 - **Chốt chặn từ TomTom / nguồn chính thức**: thấy sai thì **Từ chối** – quyết định được giữ, không tự bật lại.
 - **Đăng cảnh báo** (Publish): vẽ đoạn công trình / đường chặn, đăng thẳng.
 - **Địa điểm**: chọn điểm trên bản đồ → tên, tên khác (viết tắt), địa chỉ. Tìm thấy ngay trên web, app, đồng hồ.

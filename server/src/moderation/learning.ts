@@ -33,6 +33,33 @@ export async function recordFeedback(r: Report, modDecision: 'approve' | 'reject
   calibrationCache = null;
 }
 
+/**
+ * Outcomes that prove an automatic AI decision right or wrong without a moderator (most reports never reach one, so
+ * the quality table barely moved): other users confirming or disputing an AI-approved alert, or the alert lasting its
+ * whole lifetime undisputed. Weaker than a moderator's verdict: written only when no label exists yet, and a later
+ * moderator decision replaces it.
+ */
+export async function recordOutcome(r: Report, outcome: 'approve' | 'reject', why: 'confirmed' | 'disputed' | 'lasted') {
+  if (!r.ai || r.ai.error || r.source !== 'user' || r.verifiedBy !== 'ai') return;
+  if (await store.aiFeedback.has(r.id)) return;
+  await store.aiFeedback.upsert({
+    reportId: r.id,
+    type: r.type,
+    title: r.title.slice(0, 120),
+    description: r.description.slice(0, 400),
+    photoCount: r.photos.length,
+    aiDecision: r.ai.decision,
+    aiConfidence: r.ai.confidence,
+    aiDetected: r.ai.detected_type,
+    aiReasons: r.ai.reasons.slice(0, 3),
+    modDecision: outcome,
+    modNote: `community: ${why}`,
+    correct: r.ai.decision === 'uncertain' || r.ai.decision === outcome,
+    createdAt: Date.now(),
+  });
+  calibrationCache = null;
+}
+
 export interface Precedent {
   title: string;
   description: string;

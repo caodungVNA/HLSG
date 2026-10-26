@@ -518,7 +518,18 @@ export const api = {
         minSamples: number;
         aiEnabled: boolean;
         types: TypeQuality[];
-        status?: { model: string; lastOk: number; lastError: string; lastErrorAt: number; ok: number; failed: number; fallbacks: number; retryQueue: number };
+        status?: {
+          model: string;
+          lastOk: number;
+          lastError: string;
+          lastErrorAt: number;
+          ok: number;
+          failed: number;
+          fallbacks: number;
+          retryQueue: number;
+          lastMs?: number;
+          avgMs?: number;
+        };
       }>('/api/mod/ai-quality'),
     audit: () =>
       request<{ entries: { id: string; actor: string; action: string; target: string | null; data: unknown; createdAt: number }[] }>(

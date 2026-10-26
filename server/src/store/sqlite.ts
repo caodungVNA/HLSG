@@ -230,6 +230,7 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, 
   };
 
   aiFeedback: Store['aiFeedback'] = {
+    has: async (reportId) => Boolean(this.one('SELECT 1 FROM ai_feedback WHERE report_id = ?', reportId)),
     upsert: async (row) => {
       this.run(
         `INSERT INTO ai_feedback (report_id, type, correct, mod_decision, created_at, doc) VALUES (?,?,?,?,?,?)

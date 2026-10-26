@@ -8,7 +8,7 @@ import { store, type Device } from '../store/index.js';
 import { REPORT_TYPES, type Report, type ReportType } from '../types.js';
 import { aiReview, aiVerify } from './ai.js';
 import { COMMUNITY_EXPIRE_SCORE, decide, TRAFFIC_CHECKABLE, voteWeight, type Corroboration, type Decision, type DecisionInput } from './decide.js';
-import { calibration, formatPrecedents, precedentsFor, recordFeedback } from './learning.js';
+import { calibration, formatPrecedents, precedentsFor, recordFeedback, recordOutcome } from './learning.js';
 import { loadStoredPhoto, persistPhotos, validateAndStore } from './photos.js';
 
 export class HttpError extends Error {
@@ -286,6 +286,8 @@ export async function vote(reportId: string, device: Device, value: 1 | -1, lat:
       r.status = 'expired';
       if (Date.now() - r.createdAt < 30 * 60_000) await store.devices.adjustTrust(r.deviceId, -0.05, 'bad');
       await store.reports.save(r);
+      // taken down by users soon after the AI published it: the AI was wrong
+      if (Date.now() - r.createdAt < 3 * 3_600_000) await recordOutcome(r, 'reject', 'disputed').catch(() => {});
       bus.emit('report:remove', r);
       return r;
     }
@@ -300,6 +302,8 @@ export async function vote(reportId: string, device: Device, value: 1 | -1, lat:
     }
     await store.reports.save(r);
     bus.emit('report:upsert', r);
+    // another device on the spot says "still there": the AI's approval was right
+    if (value === 1 && r.score > 0) await recordOutcome(r, 'approve', 'confirmed').catch(() => {});
     return r;
   }
 
@@ -371,6 +375,10 @@ export async function modDecision(reportId: string, modName: string, decision: '
 
 export async function expireDue() {
   const due = await store.reports.expireDue(Date.now());
-  for (const r of due) bus.emit('report:remove', r);
+  for (const r of due) {
+    bus.emit('report:remove', r);
+    // lived its whole lifetime on the map and nobody disputed it
+    if (r.downvotes === 0) await recordOutcome(r, 'approve', 'lasted').catch(() => {});
+  }
   return due.length;
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { initStore } from '../src/store/index.ts';
 import { decide } from '../src/moderation/decide.ts';
-import { calibrate, calibration, formatPrecedents, precedentsFor, recordFeedback, resetCalibrationCache } from '../src/moderation/learning.ts';
+import { calibrate, calibration, formatPrecedents, precedentsFor, recordFeedback, recordOutcome, resetCalibrationCache } from '../src/moderation/learning.ts';
 import type { AiVerdict, Report } from '../src/types.ts';
 
 const verdict = (decision: AiVerdict['decision'], confidence = 0.9): AiVerdict => ({
@@ -107,4 +107,23 @@ test('"uncertain" AI verdicts are never counted as mistakes', async () => {
   const cal = (await calibration()).get('police')!;
   assert.equal(cal.deferred, 20);
   assert.equal((await precedentsFor('police')).some((p) => p.aiWasWrong), false);
+});
+
+test('AI quality also learns from the community, never over a moderator, and only for AI-published reports', async () => {
+  resetCalibrationCache();
+  const before = (await calibration()).get('hazard')!;
+  const confirmed = { ...report('hazard', verdict('approve', 0.95)), verifiedBy: 'ai' as const };
+  const disputed = { ...report('hazard', verdict('approve', 0.95)), verifiedBy: 'ai' as const };
+  const byMod = { ...report('hazard', verdict('approve', 0.95)), verifiedBy: 'ai' as const };
+  const notAi = { ...report('hazard', verdict('approve', 0.95)), verifiedBy: 'community' as const };
+  await recordOutcome(confirmed, 'approve', 'confirmed');
+  await recordOutcome(disputed, 'reject', 'disputed');
+  await recordFeedback(byMod, 'reject', 'wrong place');
+  await recordOutcome(byMod, 'approve', 'lasted'); // the moderator's verdict stays
+  await recordOutcome(notAi, 'approve', 'confirmed'); // not an AI decision: nothing to learn
+  const after = (await calibration()).get('hazard')!;
+  assert.equal(after.samples - before.samples, 3);
+  assert.equal(after.aiApprovals - before.aiApprovals, 3);
+  const mistakes = await precedentsFor('hazard', 10);
+  assert.ok(mistakes.some((p) => p.modNote === 'wrong place' && p.aiWasWrong));
 });

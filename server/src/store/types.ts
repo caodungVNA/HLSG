@@ -153,6 +153,7 @@ export interface Store {
   };
   aiFeedback: {
     upsert(row: AiFeedbackRow): Promise<void>;
+    has(reportId: string): Promise<boolean>;
     recent(type: ReportType, filter: { correct?: boolean; modDecision?: 'approve' | 'reject' }, limit: number): Promise<AiFeedbackRow[]>;
     decisions(type: ReportType, limit: number): Promise<{ aiDecision: string; modDecision: string }[]>;
   };

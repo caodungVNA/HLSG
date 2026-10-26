@@ -1395,8 +1395,20 @@ function AiQualityView() {
   useEffect(() => {
     const load = () => api.mod.aiQuality().then(setData).catch(() => {});
     load();
+    // a decision anywhere (this page, the app, another moderator) moves the numbers: reload a moment later
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const soon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(load, 1500);
+    };
+    const s = getModSocket();
+    s.on('queue:changed', soon);
     const id = setInterval(load, 30_000);
-    return () => clearInterval(id);
+    return () => {
+      clearInterval(id);
+      clearTimeout(timer);
+      s.off('queue:changed', soon);
+    };
   }, []);
   if (!data || !config) return <Spinner size={22} />;
   const pct = (v: number | null) => (v === null ? '—' : `${Math.round(v * 100)}%`);
@@ -1407,6 +1419,12 @@ function AiQualityView() {
       {data.status && (
         <p className="hint">
           {t('aiStatusLine', { model: data.status.model || '—', ok: data.status.ok, failed: data.status.failed, fb: data.status.fallbacks, queue: data.status.retryQueue })}
+          {!!data.status.avgMs && (
+            <>
+              <br />
+              {t('aiSpeedLine', { last: ((data.status.lastMs ?? 0) / 1000).toFixed(1), avg: (data.status.avgMs / 1000).toFixed(1) })}
+            </>
+          )}
           {data.status.lastError && data.status.lastErrorAt > data.status.lastOk && (
             <>
               <br />

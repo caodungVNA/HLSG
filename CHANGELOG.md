@@ -4,6 +4,14 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 đánh số phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/). File cài đặt của từng bản nằm ở trang
 [Releases](https://gitlab.com/cttdung2620/TrackerRT/-/releases): APK Android (universal) và APK Wear OS.
 
+## [1.0.22] – 2026-10-26 (máy chủ + web; app Android / Wear giữ 1.0.21)
+
+### Sửa
+- **Bảng "Chất lượng AI" (`/mod/ai`) đứng yên**: trước đây chỉ đếm báo cáo moderator tự bấm duyệt / từ chối, nên gần như
+  không tăng. Giờ học thêm từ cộng đồng cho báo cáo AI tự đăng: người khác xác nhận "vẫn còn" → AI đúng; bị cộng đồng gỡ
+  trong 3 giờ đầu → AI sai; tồn tại hết hạn không ai bác → AI đúng. Quyết định của moderator luôn được ưu tiên và ghi đè.
+- Bảng tự làm mới ngay khi có quyết định mới (trước: 30 giây/lần) và hiện thời gian trung bình của một lượt AI.
+
 ## [1.0.21] – 2026-10-26
 
 ### Sửa
