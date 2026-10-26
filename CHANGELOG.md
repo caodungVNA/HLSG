@@ -4,6 +4,12 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 đánh số phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/). File cài đặt của từng bản nằm ở trang
 [Releases](https://gitlab.com/cttdung2620/TrackerRT/-/releases): APK Android (universal) và APK Wear OS.
 
+## [Chưa phát hành]
+
+### Thêm
+- **iPhone / iPad**: cài TrackerRT từ Safari (*Chia sẻ → Thêm vào MH chính*) – biểu tượng PNG, 10 cỡ màn hình chờ, chạy
+  toàn màn hình; website tự gợi ý cách cài (Android / Chrome máy tính có nút **Cài đặt**).
+
 ## [1.0.18] – 2026-10-26
 
 ### Thêm

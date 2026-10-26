@@ -45,6 +45,8 @@ nhận báo cáo, tìm kiếm và GPS ngoài ranh giới; bản đồ web/app b�
   trong `/mod` và `CAMERAS_FEED_URL` khi có. *(Lớp xem camera giao thông trực tiếp đã bỏ ở 1.0.18 vì thành phố không mở
   dữ liệu camera.)*
 - **Song ngữ toàn bộ**: tiêu đề cảnh báo, kết quả AI (DUYỆT / TỪ CHỐI…) hiện đúng ngôn ngữ người xem chọn.
+- **iPhone**: không cần App Store – mở incident404.com trong Safari → *Chia sẻ* → **Thêm vào MH chính**, app chạy toàn
+  màn hình với biểu tượng và màn hình chờ riêng (website tự gợi ý bước này).
 - **Quyền riêng tư**: [chính sách](https://incident404.com/privacy) và [xoá dữ liệu](https://incident404.com/delete-data);
   nút **Xoá dữ liệu của tôi** trong Cài đặt xoá ngay mọi thứ thiết bị đã gửi.
 - **Giao thông công cộng**: 2 tuyến metro + 168 tuyến xe buýt, ~4.500 trạm / ga có icon riêng; bấm tuyến hoặc trạm để xem.
