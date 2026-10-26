@@ -4,11 +4,20 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 đánh số phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/). File cài đặt của từng bản nằm ở trang
 [Releases](https://gitlab.com/cttdung2620/TrackerRT/-/releases): APK Android (universal) và APK Wear OS.
 
-## [Chưa phát hành]
+## [1.0.19] – 2026-10-26
 
 ### Thêm
 - **iPhone / iPad**: cài TrackerRT từ Safari (*Chia sẻ → Thêm vào MH chính*) – biểu tượng PNG, 10 cỡ màn hình chờ, chạy
-  toàn màn hình; website tự gợi ý cách cài (Android / Chrome máy tính có nút **Cài đặt**).
+  toàn màn hình. Thẻ "Cài TrackerRT" trên bản đồ: bấm vào là mở bảng Chia sẻ của iPhone (chọn *Thêm vào MH chính*), hoặc
+  hộp cài đặt thật trên Android / Chrome máy tính.
+- **Service worker**: mã web và ô bản đồ đã xem được lưu trên máy – mở lại nhanh hơn, đỡ tốn mạng; dữ liệu giao thông,
+  báo cáo vẫn luôn lấy mới.
+
+### Đổi
+- Máy chủ nạp sẵn bản đồ đường cả khu nội đô (Thủ Đức, Bình Tân, Quận 7 cũ…) khi khởi động: tìm đường lần đầu nhanh hơn.
+
+### Sửa
+- Thẻ gợi ý cài đặt không còn đè lên ô tìm kiếm và danh sách cảnh báo.
 
 ## [1.0.18] – 2026-10-26
 
@@ -172,6 +181,7 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 - Bản đầu tiên: bản đồ giao thông thời gian thực, định tuyến A\* chia tách đám đông, báo cáo cộng đồng có AI duyệt,
   nhóm 1 owner + 4 moderator, chỉ phục vụ TP.HCM sau sáp nhập 2025.
 
+[1.0.19]: https://gitlab.com/cttdung2620/TrackerRT/-/compare/v1.0.18...v1.0.19
 [1.0.18]: https://gitlab.com/cttdung2620/TrackerRT/-/compare/v1.0.16...v1.0.18
 [1.0.17]: https://gitlab.com/cttdung2620/TrackerRT/-/compare/v1.0.16...v1.0.18
 [1.0.16]: https://gitlab.com/cttdung2620/TrackerRT/-/compare/v1.0.15...v1.0.16

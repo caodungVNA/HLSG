@@ -4659,11 +4659,28 @@ button.banner {
   font-size: 14px;
   animation: tr-pop 0.2s ease-out;
 }
+.install-hint__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.install-hint__main .btn {
+  flex: none;
+}
 .install-hint img {
   flex: none;
   border-radius: 9px;
 }
-.install-hint > span {
+.install-hint__main > span:not(.btn) {
   flex: 1;
   display: grid;
   gap: 2px;

@@ -26,6 +26,7 @@ export function InstallHint() {
   const { t } = useI18n();
   const { pathname } = useLocation();
   const [prompt, setPrompt] = useState<InstallPromptEvent | null>(null);
+  const [shared, setShared] = useState(false);
   const [off, setOff] = useState(() => {
     try {
       return localStorage.getItem(KEY) === '1' || isStandalone();
@@ -52,36 +53,45 @@ export function InstallHint() {
   if (off || pathname !== '/') return null;
   const ios = isIos() && !inAppBrowser();
   if (!ios && !prompt) return null;
+  /**
+   * Tap = start installing. Android / desktop Chrome: the real install dialog. iPhone: no web page may add itself to the
+   * home screen, so the closest is the Share sheet (where "Add to Home Screen" sits); without Web Share, the steps stay.
+   */
+  const install = async () => {
+    if (prompt) {
+      await prompt.prompt();
+      await prompt.userChoice.catch(() => null);
+      setPrompt(null);
+      close();
+      return;
+    }
+    if (navigator.share) {
+      setShared(true);
+      await navigator.share({ title: 'TrackerRT', url: location.origin + '/' }).catch(() => {});
+    }
+  };
   return (
     <div className="install-hint" role="note">
-      <img src="/ios/apple-touch-icon.png" alt="" width={36} height={36} />
-      <span>
-        <b>{t('installTitle')}</b>
-        {ios ? (
-          <small>
-            {t('installIos1')}{' '}
-            <svg viewBox="0 0 24 24" width="15" height="15" aria-label={t('installShare')} role="img">
-              <path fill="currentColor" d="M12 2 7.5 6.5l1.4 1.4L11 5.8V15h2V5.8l2.1 2.1 1.4-1.4L12 2Zm-7 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9h-2v9H7v-9H5Z" />
-            </svg>{' '}
-            {t('installIos2')}
-          </small>
-        ) : (
-          <small>{t('installAndroid')}</small>
-        )}
-      </span>
-      {!ios && prompt && (
-        <button
-          className="btn btn--primary btn--sm"
-          onClick={async () => {
-            await prompt.prompt();
-            await prompt.userChoice.catch(() => null);
-            setPrompt(null);
-            close();
-          }}
-        >
-          {t('install')}
-        </button>
-      )}
+      <button className="install-hint__main" onClick={() => void install()}>
+        <img src="/ios/apple-touch-icon.png" alt="" width={36} height={36} />
+        <span>
+          <b>{t('installTitle')}</b>
+          {ios ? (
+            <small>
+              {shared ? t('installIosPick') : t('installIos1')}{' '}
+              {!shared && (
+                <svg viewBox="0 0 24 24" width="15" height="15" aria-label={t('installShare')} role="img">
+                  <path fill="currentColor" d="M12 2 7.5 6.5l1.4 1.4L11 5.8V15h2V5.8l2.1 2.1 1.4-1.4L12 2Zm-7 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9h-2v9H7v-9H5Z" />
+                </svg>
+              )}{' '}
+              {shared ? '' : t('installIos2')}
+            </small>
+          ) : (
+            <small>{t('installAndroid')}</small>
+          )}
+        </span>
+        <span className="btn btn--primary btn--sm">{t('install')}</span>
+      </button>
       <button className="icon-btn" onClick={close} aria-label={t('close')}>
         <IconClose size={18} />
       </button>

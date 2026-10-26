@@ -15,6 +15,12 @@ import './styles.css';
 // (An inline onload handler would be blocked by the Content-Security-Policy.)
 document.querySelectorAll<HTMLLinkElement>('link[data-async-font]').forEach((l) => (l.media = 'all'));
 
+// Service worker: the built app and map tiles come from the device cache on the next visit (fast starts, also for the
+// home-screen app on iPhone); pages, API and live data always come from the network.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+
 // the map library downloads while React starts (not after the first map render)
 if (!location.pathname.startsWith('/maintenance')) preloadVectorMap();
 

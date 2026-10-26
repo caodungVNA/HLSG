@@ -17,6 +17,8 @@ ngữ người xem), giao diện sáng và tối. Người dùng tự xoá đư�
 
 - **Website**: mở trên mọi trình duyệt tại incident404.com.
 - **Ứng dụng Android** cho điện thoại.
+- **iPhone / iPad**: không cần App Store – mở incident404.com trong Safari, chọn *Chia sẻ → Thêm vào MH chính*, ứng dụng
+  chạy toàn màn hình với biểu tượng riêng.
 - **Ứng dụng đồng hồ thông minh** (Wear OS): xem bản đồ, chỉ đường, rung trước chỗ rẽ.
 - **Trang quản trị** cho nhóm kiểm duyệt (moderator).
 

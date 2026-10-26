@@ -46,7 +46,8 @@ nhận báo cáo, tìm kiếm và GPS ngoài ranh giới; bản đồ web/app b�
   dữ liệu camera.)*
 - **Song ngữ toàn bộ**: tiêu đề cảnh báo, kết quả AI (DUYỆT / TỪ CHỐI…) hiện đúng ngôn ngữ người xem chọn.
 - **iPhone**: không cần App Store – mở incident404.com trong Safari → *Chia sẻ* → **Thêm vào MH chính**, app chạy toàn
-  màn hình với biểu tượng và màn hình chờ riêng (website tự gợi ý bước này).
+  màn hình với biểu tượng và màn hình chờ riêng. Bấm thẻ **Cài TrackerRT** trên bản đồ là mở sẵn bảng Chia sẻ (Android /
+  Chrome máy tính: hộp cài đặt thật). Mã web và ô bản đồ đã xem được lưu trên máy (service worker) nên mở lại rất nhanh.
 - **Quyền riêng tư**: [chính sách](https://incident404.com/privacy) và [xoá dữ liệu](https://incident404.com/delete-data);
   nút **Xoá dữ liệu của tôi** trong Cài đặt xoá ngay mọi thứ thiết bị đã gửi.
 - **Giao thông công cộng**: 2 tuyến metro + 168 tuyến xe buýt, ~4.500 trạm / ga có icon riêng; bấm tuyến hoặc trạm để xem.

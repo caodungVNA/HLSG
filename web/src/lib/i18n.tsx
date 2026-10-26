@@ -214,6 +214,7 @@ const dict = {
   installIos1: { vi: 'Bấm', en: 'Tap' },
   installShare: { vi: 'Chia sẻ', en: 'Share' },
   installIos2: { vi: 'rồi chọn “Thêm vào MH chính”.', en: 'then “Add to Home Screen”.' },
+  installIosPick: { vi: 'Trong bảng vừa mở, kéo xuống và chọn “Thêm vào MH chính”.', en: 'In the sheet that opened, scroll down and pick “Add to Home Screen”.' },
   installAndroid: { vi: 'Mở toàn màn hình, có biểu tượng riêng, không cần cửa hàng ứng dụng.', en: 'Full screen with its own icon, no app store needed.' },
   install: { vi: 'Cài đặt', en: 'Install' },
   aiDecision_approve: { vi: 'Duyệt', en: 'Approve' },

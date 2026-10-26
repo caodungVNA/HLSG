@@ -112,7 +112,7 @@ export const config = {
   userAgent: env('USER_AGENT', 'TrackerRT/1.0 (self-hosted; contact admin)'),
 
   /** Preload graph for this bbox (w,s,e,n). Default: central Ho Chi Minh City. */
-  preloadBbox: env('PRELOAD_BBOX', '106.60,10.72,106.78,10.86'),
+  preloadBbox: env('PRELOAD_BBOX', '106.55,10.68,106.86,10.92'),
   graphTileDeg: num('GRAPH_TILE_DEG', 0.05),
   maxLoadedTiles: num('MAX_LOADED_TILES', 120),
   // HCMC after the 2025 merger spans ~150 km (Dau Tieng – Ho Tram); Con Dao is an island (no road link).
@@ -124,7 +124,7 @@ export const config = {
 
   /** Re-download loaded OSM road tiles older than this so new/changed streets appear without a restart. */
   graphRefreshHours: num('GRAPH_REFRESH_HOURS', 24),
-  appVersion: env('APP_VERSION', '1.0.18'),
+  appVersion: env('APP_VERSION', '1.0.19'),
   /** Clients older than this are told to update (app stores / reload). */
   minClientVersion: env('MIN_CLIENT_VERSION', '1.0.0'),
 
