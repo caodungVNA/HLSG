@@ -4,6 +4,18 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 đánh số phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/). File cài đặt của từng bản nằm ở trang
 [Releases](https://gitlab.com/cttdung2620/TrackerRT/-/releases): APK Android (universal) và APK Wear OS.
 
+## [1.0.21] – 2026-10-26
+
+### Sửa
+- **Người gửi báo cáo giờ thấy kết quả AI ngay** (web và app): "đã duyệt, hiện trên bản đồ", "AI chưa chắc – đã chuyển
+  người duyệt" hoặc "không được đăng: <lý do>". Trước đây app nói "kết quả sẽ hiện ngay khi có" nhưng không báo gì, nên trông
+  như AI xác minh mãi không xong.
+
+### Đổi
+- **AI nhanh hơn khi Gemini quá tải**: model vừa báo bận (429 / 503) hoặc treo bị bỏ qua 10 phút – các lượt sau đi thẳng tới
+  model dự phòng thay vì hỏi model bận trước. Mỗi lượt gọi chờ tối đa 30 s (trước 60 s), treo thì đổi model ngay.
+- Server ghi thời gian mỗi lượt AI và mỗi lần duyệt (`[ai] 3.2 s …`, `[review] … in 4.1 s`); `/api/health` có `aiSpeed`.
+
 ## [1.0.20] – 2026-10-26
 
 ### Thêm

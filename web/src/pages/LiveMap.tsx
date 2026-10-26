@@ -291,6 +291,25 @@ export default function LiveMap() {
     onOffRoute: () => void reroute('off'),
   });
 
+  // The result of the automatic check of my own report, as soon as it is known (a few seconds after sending).
+  useEffect(() => {
+    const s = getSocket();
+    const onReviewed = (r: Report & { reasons?: string[]; reasons_en?: string[] }) => {
+      const title = reportText(r, lang).title;
+      if (r.status === 'active') {
+        toast(t('reviewedActive').replace('{title}', title), 'ok');
+        setReports((prev) => new Map(prev).set(r.id, r));
+      } else if (r.status === 'rejected') {
+        const why = (lang === 'en' && r.reasons_en?.length ? r.reasons_en : r.reasons)?.[0] ?? '';
+        toast(t('reviewedRejected').replace('{title}', title).replace('{why}', why), 'warn');
+      } else toast(t('reviewedWaiting').replace('{title}', title), 'ok');
+    };
+    s.on('report:reviewed', onReviewed);
+    return () => {
+      s.off('report:reviewed', onReviewed);
+    };
+  }, [lang, t, toast, setReports]);
+
   useEffect(() => {
     const s = getSocket();
     const onSuggest = () => mode === 'navigate' && void reroute('hazard');

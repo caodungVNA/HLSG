@@ -61,6 +61,12 @@ const dict = {
   cancel: { vi: 'Huỷ', en: 'Cancel' },
   close: { vi: 'Đóng', en: 'Close' },
   submitted: { vi: 'Đã gửi! AI đang xác minh, kết quả sẽ hiện ngay khi có.', en: 'Sent! AI is verifying it; you will see the result shortly.' },
+  reviewedActive: { vi: 'Báo cáo "{title}" đã được duyệt và hiện trên bản đồ.', en: 'Your report "{title}" was approved and is on the map.' },
+  reviewedWaiting: {
+    vi: 'AI chưa chắc chắn về "{title}" – đã chuyển người duyệt xem ngay.',
+    en: 'AI was not sure about "{title}" – a moderator will look at it now.',
+  },
+  reviewedRejected: { vi: 'Báo cáo "{title}" không được đăng: {why}', en: 'Your report "{title}" was not published: {why}' },
   merged: { vi: 'Đã có báo cáo tương tự gần đó – đã tính là xác nhận của bạn.', en: 'A similar report exists nearby – counted as your confirmation.' },
   stillThere: { vi: 'Vẫn còn', en: 'Still there' },
   notThere: { vi: 'Không còn', en: 'Not there' },

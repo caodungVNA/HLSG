@@ -32,6 +32,7 @@ class Realtime {
   final _traffic = StreamController<List<HeatCell>>.broadcast();
   final _trafficAll = StreamController<List<HeatCell>>.broadcast();
   final _reroute = StreamController<String>.broadcast();
+  final _reviewed = StreamController<Map<String, dynamic>>.broadcast();
   final _queue = StreamController<void>.broadcast();
   final _stats = StreamController<Map<String, dynamic>>.broadcast();
 
@@ -40,6 +41,9 @@ class Realtime {
   Stream<List<HeatCell>> get traffic => _traffic.stream;
   Stream<List<HeatCell>> get trafficAll => _trafficAll.stream;
   Stream<String> get reroute => _reroute.stream;
+
+  /// Outcome of the automatic check of a report sent from this device (status + the AI's first reasons).
+  Stream<Map<String, dynamic>> get reviewed => _reviewed.stream;
   Stream<void> get queueChanged => _queue.stream;
   Stream<Map<String, dynamic>> get stats => _stats.stream;
 
@@ -69,6 +73,7 @@ class Realtime {
     });
     s.on('traffic:all', (d) => _trafficAll.add(_cells(d)));
     s.on('reroute:suggested', (d) => _reroute.add((d as Map)['reportId'] as String? ?? ''));
+    s.on('report:reviewed', (d) => _reviewed.add(Map<String, dynamic>.from(d as Map)));
     s.on('queue:changed', (_) => _queue.add(null));
     s.on('maintenance', (d) => onMaintenance?.call(MaintenanceInfo.fromJson(Map<String, dynamic>.from(d as Map))));
     s.on('stats', (d) => _stats.add(Map<String, dynamic>.from(d as Map)));
@@ -114,7 +119,7 @@ class Realtime {
 
   void dispose() {
     _socket?.dispose();
-    for (final c in [_upserts, _removals, _traffic, _trafficAll, _reroute, _queue, _stats]) {
+    for (final c in [_upserts, _removals, _traffic, _trafficAll, _reroute, _reviewed, _queue, _stats]) {
       c.close();
     }
     connected.dispose();

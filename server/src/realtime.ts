@@ -142,6 +142,15 @@ export function setupRealtime(http: HttpServer) {
     traffic.applyReport({ ...r, status: r.status === 'active' ? 'expired' : r.status });
   });
   bus.on('queue:changed', () => io.to('mods').emit('queue:changed'));
+  // only the sender's own devices: "approved / waiting for a moderator / rejected (why)"
+  bus.on('report:reviewed', (r) => {
+    if (r.source !== 'user' || !r.deviceId) return;
+    io.to(`d:${r.deviceId}`).emit('report:reviewed', {
+      ...toPublic(r),
+      reasons: r.ai?.reasons?.slice(0, 2) ?? [],
+      reasons_en: r.ai?.reasons_en?.slice(0, 2) ?? [],
+    });
+  });
   bus.on('feedback:new', () => io.to('mods').emit('feedback:new'));
   // Every open map/app switches to (or leaves) the maintenance screen immediately.
   bus.on('maintenance', (m) => io.emit('maintenance', m));

@@ -165,6 +165,7 @@ async function applyOutcome(r: Report, d: Decision) {
  * an independent adversarial check. Photo-less reports are published only with independent corroboration.
  */
 export async function review(reportId: string): Promise<Report | null> {
+  const started = Date.now();
   const report = await store.reports.get(reportId);
   if (!report) return null;
   const input = await baseInput(report);
@@ -205,6 +206,8 @@ export async function review(reportId: string): Promise<Report | null> {
       en: { title: ai.suggested_title_en?.slice(0, 120) || undefined },
     };
   await applyOutcome(fresh, d);
+  bus.emit('report:reviewed', fresh);
+  console.log(`[review] ${fresh.id.slice(0, 8)} ${fresh.type} ${photos.length} photo(s) → ${fresh.status} in ${((Date.now() - started) / 1000).toFixed(1)} s`);
   return fresh;
 }
 

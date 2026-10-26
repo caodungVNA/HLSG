@@ -77,8 +77,17 @@ function release() {
   waiting.shift()?.();
 }
 
-/** What the moderator page shows about the AI: model in use, last error, totals. */
-export const aiStatus = { model: '', lastOk: 0, lastError: '', lastErrorAt: 0, ok: 0, failed: 0, fallbacks: 0 };
+/** What the moderator page shows about the AI: model in use, last error, totals, how long a call takes. */
+export const aiStatus = { model: '', lastOk: 0, lastError: '', lastErrorAt: 0, ok: 0, failed: 0, fallbacks: 0, lastMs: 0, avgMs: 0 };
+
+/**
+ * Models that answered "busy" (429 / 5xx) or timed out lately are skipped for a while: at busy hours Gemini's newest
+ * model refuses most calls, and asking it first every time added its refusal (and a retry) to every review.
+ */
+const busyUntil = new Map<string, number>();
+const BUSY_SKIP_MS = 10 * 60_000;
+const markBusy = (m: string) => busyUntil.set(m, Date.now() + BUSY_SKIP_MS);
+const isBusy = (m: string) => (busyUntil.get(m) ?? 0) > Date.now();
 
 /** Result of the last AI key check (shown in /api/health; the key itself never appears). */
 export const aiKeyCheck = { checkedAt: 0, ok: null as boolean | null, status: 0, detail: '' };
@@ -128,11 +137,15 @@ export async function compatJson(opts: {
   text: string;
 }): Promise<{ text: string; model: string }> {
   await slot();
+  const started = Date.now();
   try {
     const r = await compatJsonNow(opts);
     aiStatus.ok++;
     aiStatus.lastOk = Date.now();
     aiStatus.model = r.model;
+    aiStatus.lastMs = Date.now() - started;
+    aiStatus.avgMs = Math.round(aiStatus.avgMs ? aiStatus.avgMs * 0.8 + aiStatus.lastMs * 0.2 : aiStatus.lastMs);
+    console.log(`[ai] ${(aiStatus.lastMs / 1000).toFixed(1)} s ${r.model}`);
     return r;
   } catch (err) {
     aiStatus.failed++;
@@ -152,6 +165,12 @@ async function compatJsonNow(opts: {
   text: string;
 }): Promise<{ text: string; model: string }> {
   let model = await resolveModel(opts.model);
+  let fallbacks: string[] | null = null;
+  if (isBusy(model)) {
+    // still marked busy: go straight to the first available fallback
+    fallbacks = await fallbackModels([model]);
+    model = fallbacks.find((m) => !isBusy(m)) ?? model;
+  }
   const content: object[] = [];
   opts.images.forEach((img, i) => {
     content.push({ type: 'text', text: `Photo ${i + 1}:` });
@@ -178,24 +197,37 @@ async function compatJsonNow(opts: {
   let switchedModel = false;
   let busyOnModel = 0;
   const tried = new Set<string>([model]);
-  let fallbacks: string[] | null = null;
   for (let attempt = 0; attempt < 10; attempt++) {
     let res: Response;
     try {
-      res = await fetch(`${base()}/chat/completions`, { method: 'POST', headers: headers(), body: bodyFor(model), signal: AbortSignal.timeout(60_000) });
+      // a photo check with a short think answers in a few seconds; 30 s means the model is stuck
+      res = await fetch(`${base()}/chat/completions`, { method: 'POST', headers: headers(), body: bodyFor(model), signal: AbortSignal.timeout(30_000) });
     } catch (err) {
-      // network hiccup / timeout: short pause, try again
       if (attempt >= 5) throw new CompatAiError(`Không kết nối được AI: ${(err as Error).message}`);
-      await sleep(2000 * (attempt + 1));
+      if ((err as Error).name === 'TimeoutError') {
+        // stuck model: try another one instead of waiting on it again
+        markBusy(model);
+        fallbacks ??= await fallbackModels([...tried]);
+        const next = fallbacks.find((m) => !tried.has(m) && !isBusy(m));
+        if (next) {
+          console.warn(`[ai] "${model}" timed out, using "${next}"`);
+          aiStatus.fallbacks++;
+          model = next;
+          tried.add(next);
+          continue;
+        }
+      }
+      await sleep(1000 * (attempt + 1));
       continue;
     }
     if ([429, 500, 502, 503, 504].includes(res.status)) {
       await res.text().catch(() => '');
       busyOnModel++;
+      markBusy(model);
       if (busyOnModel >= 1) {
-        // still overloaded: move to another model of the same provider
+        // overloaded: move to another model of the same provider
         fallbacks ??= await fallbackModels([...tried]);
-        const next = fallbacks.find((m) => !tried.has(m));
+        const next = fallbacks.find((m) => !tried.has(m) && !isBusy(m)) ?? fallbacks.find((m) => !tried.has(m));
         if (next) {
           console.warn(`[ai] "${model}" busy (${res.status}), using "${next}" for this review`);
           aiStatus.fallbacks++;

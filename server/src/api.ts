@@ -128,6 +128,7 @@ export function apiRouter() {
       graph: graphStore.graph ? { version: graphStore.graph.version, segments: graphStore.graph.segCount, tiles: graphStore.loadedTiles } : null,
       ai: aiConfigured(),
       aiKey: aiKeyCheck,
+      aiSpeed: { model: aiStatus.model, lastMs: aiStatus.lastMs, avgMs: aiStatus.avgMs, fallbacks: aiStatus.fallbacks },
       geocoders: geocoderStats,
       incidents: incidentStats,
       tomtom: tomtomStats(),

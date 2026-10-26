@@ -1,0 +1,98 @@
+TRACKERRT 1.0.21 – NỘI DUNG CHO GOOGLE PLAY / CONTENT FOR GOOGLE PLAY
+Mã phiên bản / version code: điện thoại 22 · Wear OS 1000022
+Chính sách quyền riêng tư / Privacy policy: https://incident404.com/privacy
+Xoá dữ liệu / Data deletion: https://incident404.com/delete-data
+
+=== GHI CHÚ PHÁT HÀNH – TIẾNG VIỆT (Có gì mới) (243/500 ký tự) ===
+Phiên bản 1.0.21:
+• Biết ngay kết quả báo cáo: vài giây sau khi gửi, ứng dụng báo đã duyệt, đang chờ người duyệt hoặc lý do không được đăng.
+• AI xác minh nhanh hơn lúc cao điểm.
+• Mới từ 1.0.20: giữ lâu trên bản đồ để thêm địa điểm còn thiếu.
+
+=== RELEASE NOTES – ENGLISH (What's new) (272/500 ký tự) ===
+Version 1.0.21:
+• See your report's result right away: a few seconds after sending, the app tells you it was approved, is waiting for a moderator, or why it was not published.
+• Faster AI checks at busy times.
+• New since 1.0.20: long-press the map to add a missing place.
+
+=== MÔ TẢ NGẮN – TIẾNG VIỆT (79/80 ký tự) ===
+Bản đồ giao thông TP.HCM: né rào chắn metro, chia luồng, cảnh báo đã kiểm chứng
+
+=== SHORT DESCRIPTION – ENGLISH (73/80 ký tự) ===
+Live HCMC traffic map: avoid metro works, spread traffic, verified alerts
+
+=== MÔ TẢ ĐẦY ĐỦ – TIẾNG VIỆT (2340/4000 ký tự) ===
+TrackerRT – Bản đồ số cho công dân TP. Hồ Chí Minh
+
+Thành phố đang xây dựng metro: nhiều tuyến đường bị rào chắn, thu hẹp hoặc đổi chiều. TrackerRT giúp bạn biết chỗ nào đang thật sự bị chặn, tìm đường vòng phù hợp và tránh dồn vào cùng một tuyến với mọi người.
+
+NỔI BẬT
+• Cảnh báo công trình, rào chắn metro, đường cấm, ngập nước, tai nạn, kẹt xe – cập nhật theo thời gian thực, có ngày dự kiến kết thúc.
+• Cảnh báo đã kiểm chứng: báo cáo kèm ảnh được AI kiểm tra hai lượt độc lập, đối chiếu với tốc độ giao thông thực tế; trường hợp chưa chắc chắn do người kiểm duyệt quyết định. Báo cáo sai hoặc giả không được đăng.
+• Chia tách đám đông: khi một tuyến sắp đông, ứng dụng gợi ý tuyến khác cho một phần người đi, để không ai cũng bị dồn vào cùng một đường.
+• Chỉ đường thông minh: tối đa 5 phương án (nhanh nhất, ít kẹt nhất, đường lớn dễ đi, ngắn nhất, tuyến khác), tự tránh đoạn đang rào chắn, dẫn đường từng bước bằng giọng nói, cảnh báo camera phạt nguội phía trước.
+• Màu giao thông xanh – vàng – đỏ so với chính con đường đó vào khung giờ này; bấm vào một con đường để xem giờ nào thường kẹt.
+• Tìm kiếm kiểu Việt: không dấu, viết tắt (HCMUE, hagl, pmh…), số nhà, tên phường mới sau sáp nhập 2025; hơn 180 nghìn địa điểm có sẵn nên gợi ý hiện gần như ngay lập tức.
+• Metro và xe buýt: 2 tuyến metro, 168 tuyến xe buýt, khoảng 4.500 trạm; biển báo tốc độ khi phóng to bản đồ.
+• Đồng hồ Wear OS: bản đồ, chỉ đường, rung trước chỗ rẽ, báo cáo nhanh.
+
+ĐÓNG GÓP CHO CỘNG ĐỒNG
+Bạn có thể báo công trình, rào chắn, ngập, kẹt xe, tai nạn, camera phạt nguội… kèm ảnh chỉ với vài lần chạm, và xác nhận "còn / không còn" cho báo cáo của người khác.
+Thiếu cửa hàng, chung cư hay số nhà? Giữ lâu trên bản đồ để gửi địa điểm mới; người kiểm duyệt xác nhận rồi thêm vào tìm kiếm cho mọi người.
+
+RIÊNG TƯ
+• Không cần tài khoản, không quảng cáo, không bán dữ liệu.
+• Vị trí chỉ dùng để hiển thị bản đồ và chỉ đường, không lưu lịch sử di chuyển.
+• Ảnh được xoá thông tin vị trí ẩn trước khi lưu.
+• Tự xoá toàn bộ dữ liệu bạn đã gửi bằng nút "Xoá dữ liệu của tôi" trong Cài đặt.
+
+Phạm vi: TP. Hồ Chí Minh sau sáp nhập ngày 1/7/2025 (gồm Bình Dương và Bà Rịa – Vũng Tàu).
+Tiếng Việt và tiếng Anh, giao diện sáng và tối.
+
+TrackerRT là đồ án phi lợi nhuận của nhóm 8, môn Kỹ năng mềm, Trường Đại học Khoa học Tự nhiên – ĐHQG-HCM.
+Website: incident404.com
+
+=== FULL DESCRIPTION – ENGLISH (2282/4000 ký tự) ===
+TrackerRT – a digital map for the people of Ho Chi Minh City
+
+The city is building its metro: many streets are fenced off, narrowed or turned one-way. TrackerRT shows you where the road is really blocked, finds a good way around, and keeps everyone from piling onto the same detour.
+
+HIGHLIGHTS
+• Alerts for road works, metro barriers, closures, flooding, accidents and jams – live, with expected end dates.
+• Verified alerts: reports with photos are checked by two independent AI passes and against live traffic speeds; unclear cases go to human moderators. False or fake reports are not published.
+• Crowd balancing: when a route is about to fill up, part of the drivers are offered another route, so nobody gets pushed onto the same road.
+• Smart directions: up to 5 options (fastest, least traffic, main roads, shortest, alternative), automatic avoidance of blocked stretches, voice turn-by-turn navigation and speed camera warnings.
+• Green – yellow – red traffic colours compared with the same road at this hour; tap a road to see when it is usually busy.
+• Search the Vietnamese way: no accents needed, abbreviations (HCMUE, hagl, pmh…), house numbers, the new 2025 ward names; over 180,000 built-in places for near-instant suggestions.
+• Metro and buses: 2 metro lines, 168 bus routes, about 4,500 stops; speed limit signs when zoomed in.
+• Wear OS watch app: map, directions, vibration before each turn, quick reports.
+
+COMMUNITY
+Report road works, barriers, flooding, jams, accidents, speed cameras… with a photo in a few taps, and confirm whether other reports are still there.
+Missing a shop, apartment block or house number? Long-press the map to send a new place; a moderator confirms it and adds it to search for everyone.
+
+PRIVACY
+• No account, no ads, no data selling.
+• Location is only used for the map and directions; no travel history is kept.
+• Hidden location data is removed from photos before they are stored.
+• Delete everything you sent with "Delete my data" in Settings.
+
+Coverage: Ho Chi Minh City after the 1 July 2025 merger (including Binh Duong and Ba Ria – Vung Tau).
+Vietnamese and English, light and dark themes.
+
+TrackerRT is a non-profit student project by group 8 (Soft Skills course), University of Science – VNU-HCM.
+Website: incident404.com
+
+=== GHI CHÚ PHÁT HÀNH DẠNG THẺ NGÔN NGỮ (dán thẳng vào Play Console) ===
+<vi-VN>
+Phiên bản 1.0.21:
+• Biết ngay kết quả báo cáo: vài giây sau khi gửi, ứng dụng báo đã duyệt, đang chờ người duyệt hoặc lý do không được đăng.
+• AI xác minh nhanh hơn lúc cao điểm.
+• Mới từ 1.0.20: giữ lâu trên bản đồ để thêm địa điểm còn thiếu.
+</vi-VN>
+<en-US>
+Version 1.0.21:
+• See your report's result right away: a few seconds after sending, the app tells you it was approved, is waiting for a moderator, or why it was not published.
+• Faster AI checks at busy times.
+• New since 1.0.20: long-press the map to add a missing place.
+</en-US>

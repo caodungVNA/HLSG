@@ -71,6 +71,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
       rt.reroute.listen((_) {
         if (_mode == MapMode.navigate) _reroute(hazard: true);
       }),
+      rt.reviewed.listen(_onReviewed),
     ]);
     _services.location.fix.addListener(_onFix);
     _services.location.start();
@@ -350,6 +351,24 @@ class LiveMapScreenState extends State<LiveMapScreen> {
       padding: wide ? const EdgeInsets.fromLTRB(440, 100, 60, 120) : const EdgeInsets.fromLTRB(30, 110, 30, 380),
       maxZoom: 17,
     ));
+  }
+
+  /// The automatic check of my own report finished: tell the sender right away.
+  void _onReviewed(Map<String, dynamic> d) {
+    if (!mounted) return;
+    final s = _services.settings.s;
+    final r = Report.fromJson(d);
+    final title = r.titleFor(s.lang);
+    final reasons = ((s.vi ? d['reasons'] : (d['reasons_en'] as List?)?.isNotEmpty == true ? d['reasons_en'] : d['reasons']) as List?) ?? const [];
+    if (r.status == 'active') {
+      setState(() => _reports[r.id] = r);
+      toast(context, s.vi ? 'Báo cáo "$title" đã được duyệt và hiện trên bản đồ.' : 'Your report "$title" was approved and is on the map.');
+    } else if (r.status == 'rejected') {
+      final why = reasons.isNotEmpty ? ': ${reasons.first}' : '';
+      toast(context, s.vi ? 'Báo cáo "$title" không được đăng$why' : 'Your report "$title" was not published$why', error: true);
+    } else {
+      toast(context, s.vi ? 'AI chưa chắc chắn về "$title" – đã chuyển người duyệt xem ngay.' : 'AI was not sure about "$title" – a moderator will look at it now.');
+    }
   }
 
   Future<void> _reroute({bool hazard = false}) async {

@@ -131,3 +131,25 @@ test('Gemini is asked for a short think (fast reviews); an endpoint that rejects
     globalThis.fetch = realFetch;
   }
 });
+
+test('a model that just answered "busy" is skipped by the next reviews (no wasted call before the fallback)', async () => {
+  const { config } = await import('../src/config.ts');
+  Object.assign(config, { aiApiKey: 'test-key', aiModel: 'gemini-hot-flash', aiBaseUrl: 'https://ai.example/v1', aiReasoning: 'low' });
+  const { compatJson } = await import('../src/moderation/ai-compat.ts');
+  const used: string[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+    if (String(url).endsWith('/models')) return new Response(JSON.stringify({ data: [{ id: 'models/gemini-hot-flash' }, { id: 'models/gemini-cool-flash' }] }));
+    const model = JSON.parse(String(init?.body)).model as string;
+    used.push(model);
+    if (model === 'gemini-hot-flash') return new Response('{"error":{"code":503}}', { status: 503 });
+    return new Response(JSON.stringify({ choices: [{ message: { content: '{}' }, finish_reason: 'stop' }], model }));
+  }) as typeof fetch;
+  try {
+    await compatJson({ model: 'gemini-hot-flash', system: 's', schema: {}, images: [], text: 't' });
+    await compatJson({ model: 'gemini-hot-flash', system: 's', schema: {}, images: [], text: 't' });
+    assert.deepEqual(used, ['gemini-hot-flash', 'gemini-cool-flash', 'gemini-cool-flash']);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
