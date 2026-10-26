@@ -4643,10 +4643,14 @@ button.banner {
 .install-hint {
   position: fixed;
   z-index: 290;
-  left: 50%;
-  bottom: calc(36px + var(--safe-b));
-  transform: translateX(-50%);
-  width: min(460px, calc(100% - 24px));
+  left: 12px;
+  /* over the map, below the traffic legend and the zoom buttons: never on the search box or the alert list */
+  top: calc(112px + var(--safe-t));
+  width: min(420px, calc(100% - 24px));
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -4672,4 +4676,12 @@ button.banner {
 .install-hint svg {
   vertical-align: -3px;
   color: var(--primary);
+}
+@media (min-width: 900px) {
+  /* wide screens: the side panel is on the left, so the hint sits top-right next to the zoom buttons */
+  .install-hint {
+    left: auto;
+    right: 76px;
+    top: calc(16px + var(--safe-t));
+  }
 }

@@ -53,7 +53,7 @@ export function InstallHint() {
   const ios = isIos() && !inAppBrowser();
   if (!ios && !prompt) return null;
   return (
-    <div className="install-hint glass" role="note">
+    <div className="install-hint" role="note">
       <img src="/ios/apple-touch-icon.png" alt="" width={36} height={36} />
       <span>
         <b>{t('installTitle')}</b>
