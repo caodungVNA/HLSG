@@ -22,7 +22,7 @@ const mark = (size, viewBox = '0 0 64 64') => `<svg xmlns="http://www.w3.org/200
 </svg>`;
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'trt-icons-'));
-function render(name, w, h, body) {
+function render(name, w, h, body, dir = OUT) {
   const html = path.join(tmp, `${name}.html`);
   fs.writeFileSync(
     html,
@@ -30,7 +30,7 @@ function render(name, w, h, body) {
     .c{width:${w}px;height:${h}px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${Math.round(h * 0.02)}px;
     font-family:"Segoe UI",Arial,sans-serif;color:#fff}</style></head><body><div class="c">${body}</div></body></html>`,
   );
-  const png = path.join(OUT, `${name}.png`);
+  const png = path.join(dir, `${name}.png`);
   execFileSync(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', `--window-size=${w},${h}`, `--screenshot=${png}`, `file:///${html.replace(/\\/g, '/')}`], { stdio: 'ignore' });
   console.log(name, `${w}x${h}`, `${Math.round(fs.statSync(png).size / 1024)} KB`);
 }
@@ -64,6 +64,16 @@ for (const [w, h, cw, ch, dpr] of SCREENS) {
     `    <link rel="apple-touch-startup-image" href="/ios/${name}.png" media="(device-width: ${cw}px) and (device-height: ${ch}px) and (-webkit-device-pixel-ratio: ${dpr}) and (orientation: portrait)" />`,
   );
 }
+// link preview (Zalo, Messenger, Facebook, iMessage, Telegram…): 1200 x 630, the logo and name kept inside the middle
+// 520 x 520 so apps that crop to a square or a small thumbnail still show the whole logo
+render(
+  'og-image',
+  1200,
+  630,
+  `${mark(300, ICON)}<div style="font-size:64px;font-weight:700;letter-spacing:.5px">TrackerRT</div>`,
+  path.join(WEB, 'public'),
+);
+
 // the <link> tags index.html needs (already there; printed in case the list of sizes changes)
 console.log('\n' + links.join('\n'));
 fs.rmSync(tmp, { recursive: true, force: true });
