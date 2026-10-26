@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { ToastProvider } from './components/ui';
 import { UpdateBanner } from './components/UpdateBanner';
+import { InstallHint } from './components/InstallHint';
 import { AppProvider } from './lib/app';
 import { I18nProvider } from './lib/i18n';
 import { preloadVectorMap } from './components/MapView';
@@ -38,6 +39,7 @@ createRoot(document.getElementById('root')!).render(
               </MaintenanceGate>
             </Suspense>
             <UpdateBanner />
+            <InstallHint />
           </BrowserRouter>
         </ToastProvider>
       </AppProvider>

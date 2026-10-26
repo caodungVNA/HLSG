@@ -4638,3 +4638,38 @@ button.banner {
 .layer-link:hover {
   text-decoration: underline;
 }
+
+/* "Install TrackerRT" hint (iPhone: Share → Add to Home Screen; Android / desktop Chrome: install button) */
+.install-hint {
+  position: fixed;
+  z-index: 290;
+  left: 50%;
+  bottom: calc(36px + var(--safe-b));
+  transform: translateX(-50%);
+  width: min(460px, calc(100% - 24px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px 10px 12px;
+  border-radius: 18px;
+  font-size: 14px;
+  animation: tr-pop 0.2s ease-out;
+}
+.install-hint img {
+  flex: none;
+  border-radius: 9px;
+}
+.install-hint > span {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.install-hint small {
+  color: var(--muted);
+  line-height: 1.35;
+}
+.install-hint svg {
+  vertical-align: -3px;
+  color: var(--primary);
+}

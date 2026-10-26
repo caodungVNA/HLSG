@@ -1,9 +1,20 @@
 {
-  "name": "TrackerRT – Live traffic map",
+  "id": "/",
+  "name": "TrackerRT – Bản đồ giao thông TP.HCM",
   "short_name": "TrackerRT",
-  "start_url": "/",
+  "description": "Bản đồ giao thông thời gian thực: né rào chắn metro, chia luồng, cảnh báo đã kiểm chứng.",
+  "lang": "vi",
+  "start_url": "/?source=homescreen",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#0b1220",
   "theme_color": "#0b1220",
-  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+  "categories": ["navigation", "travel", "utilities"],
+  "icons": [
+    { "src": "/ios/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/ios/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/ios/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
 }
