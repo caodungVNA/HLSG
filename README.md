@@ -36,6 +36,9 @@ nhận báo cáo, tìm kiếm và GPS ngoài ranh giới; bản đồ web/app b�
   tìm kiếm ghi phường mới ("Phường Chợ Quán"), quận / phường số cũ bị loại khỏi kết quả.
 - **Moderator thêm địa điểm** (`/mod` → *Địa điểm*): nơi OpenStreetMap thiếu (vd. cơ sở 3 của một trường) – tìm thấy ngay
   trên web, app và đồng hồ. Các cơ sở của cùng một trường được xếp cạnh nhau (cơ sở chính trước).
+- **Người dùng gửi địa điểm còn thiếu** (giữ lâu trên bản đồ → *Thêm địa điểm ở đây*): cửa hàng, chung cư, số nhà… vào hàng
+  chờ duyệt ở `/mod/places`; người duyệt sửa nếu cần rồi duyệt là tìm kiếm thấy ngay. Gửi trùng bị chặn, tên đã có gần đó
+  được đánh dấu "có thể trùng".
 - **Bản đồ vector sắc nét** (web, mặc định): OpenFreeMap – dữ liệu OSM cập nhật hằng tuần (phường mới), chữ vẽ trên máy nên
   rõ ở mọi độ phân giải / mức zoom; app và đồng hồ dùng OpenStreetMap raster (cũng theo địa giới mới).
 - **Thẻ thông tin đường**: bấm lên một con đường → tình trạng hiện tại, khung giờ / thứ thường kẹt nhất, biểu đồ trong ngày và

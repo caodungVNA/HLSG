@@ -1,6 +1,6 @@
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, AvatarEditor } from '../components/Avatar';
-import { IconRefresh, IconTrash, ReportGlyph, TYPE_COLOR } from '../components/Icons';
+import { IconCheck, IconClose, IconRefresh, IconTrash, ReportGlyph, TYPE_COLOR } from '../components/Icons';
 import { MapView, type HeatCell, type MapViewHandle } from '../components/MapView';
 import { ReportForm } from '../components/ReportForm';
 import { Brand, Prefs } from '../components/TopBar';
@@ -15,6 +15,7 @@ import {
   type AuthStep,
   type Camera,
   type CustomPlace,
+  type PlaceSuggestion,
   type AvatarMeta,
   type AvatarQuota,
   type Feedback,
@@ -138,7 +139,7 @@ export default function Mod() {
       { id: 'ai', label: 'aiQuality' },
       { id: 'audit', label: 'audit' },
       { id: 'publish', label: 'publish' },
-      { id: 'places', label: 'places' },
+      { id: 'places', label: 'places', badge: stats.placeSuggestions },
       { id: 'maintenance', label: 'maintenance', badge: maintenance?.on ? 1 : undefined },
       { id: 'team', label: 'team' },
       { id: 'account', label: 'profile' },
@@ -1575,7 +1576,7 @@ function MaintenanceView() {
 
 /** Places for search that OpenStreetMap lacks: name + other names + a point picked on the map. */
 function PlacesView() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { config, provider } = useApp();
   const toast = useToast();
   const [list, setList] = useState<CustomPlace[] | null>(null);
@@ -1585,7 +1586,41 @@ function PlacesView() {
   const [cams, setCams] = useState<Camera[] | null>(null);
   const [cam, setCam] = useState<{ kind: Camera['kind']; maxspeed: string; name: string }>({ kind: 'speed', maxspeed: '', name: '' });
   const [bulk, setBulk] = useState('');
+  const [sugg, setSugg] = useState<PlaceSuggestion[] | null>(null);
+  /** the user suggestion being edited in the form (approving then sends the corrected name / address / point) */
+  const [editing, setEditing] = useState<PlaceSuggestion | null>(null);
+  const placesMap = useRef<MapViewHandle>(null);
   const draft = useMemo(() => ({ point, line: [] as [number, number][] }), [point]);
+  const loadSugg = () =>
+    api.mod
+      .placeSuggestions()
+      .then((r) => setSugg(r.suggestions))
+      .catch(() => setSugg([]));
+  useEffect(() => void loadSugg(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const decidePlace = async (s: PlaceSuggestion, decision: 'approve' | 'reject', patch?: Parameters<typeof api.mod.decidePlace>[2]) => {
+    setBusy(true);
+    try {
+      await api.mod.decidePlace(s.id, decision, patch);
+      toast(decision === 'approve' ? t('placeAdded') : t('placeRejected'), 'ok');
+      setSugg((l) => l?.filter((x) => x.id !== s.id) ?? null);
+      if (editing?.id === s.id) {
+        setEditing(null);
+        setForm({ name: '', alt: '', address: '' });
+        setPoint(null);
+      }
+      if (decision === 'approve') await load();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const edit = (s: PlaceSuggestion) => {
+    setEditing(s);
+    setForm({ name: s.name, alt: '', address: s.address });
+    setPoint({ lat: s.lat, lng: s.lng });
+    placesMap.current?.flyTo({ lat: s.lat, lng: s.lng }, 17);
+  };
   const loadCams = () =>
     api.mod
       .cameras()
@@ -1650,6 +1685,14 @@ function PlacesView() {
   if (!config) return null;
   const add = async () => {
     if (!point) return toast(t('placePick'), 'warn');
+    if (editing)
+      return decidePlace(editing, 'approve', {
+        name: form.name.trim(),
+        alt: form.alt.split(',').map((x) => x.trim()).filter(Boolean),
+        address: form.address.trim(),
+        lat: point.lat,
+        lng: point.lng,
+      });
     setBusy(true);
     try {
       await api.mod.addPlace({
@@ -1672,9 +1715,36 @@ function PlacesView() {
   return (
     <div className="publish">
       <div className="publish__map">
-        <MapView provider={provider} initial={config.defaultCenter} draft={draft} onMapClick={setPoint} />
+        <MapView ref={placesMap} provider={provider} initial={config.defaultCenter} draft={draft} onMapClick={setPoint} />
       </div>
       <div className="publish__form">
+        <h3>{t('placeSuggestions')}</h3>
+        {!sugg ? (
+          <Spinner size={20} />
+        ) : sugg.length === 0 ? (
+          <p className="muted">{t('placeSuggestionsEmpty')}</p>
+        ) : (
+          <ul className="place-list place-list--suggest">
+            {sugg.map((s) => (
+              <li key={s.id} className={editing?.id === s.id ? 'is-on' : ''}>
+                <button className="place-list__main" onClick={() => edit(s)}>
+                  <b>{s.name}</b>
+                  <small className="muted">{[s.address, fmtAgo(s.createdAt, lang), `#${s.deviceId}`].filter(Boolean).join(' · ')}</small>
+                  {s.note && <small>“{s.note}”</small>}
+                  {s.duplicateOf && <small className="warn">⚠ {t('placeDuplicate').replace('{name}', s.duplicateOf)}</small>}
+                </button>
+                <span className="place-list__actions">
+                  <button className="icon-btn" disabled={busy} aria-label={t('approve')} title={t('approve')} onClick={() => void decidePlace(s, 'approve')}>
+                    <IconCheck size={18} />
+                  </button>
+                  <button className="icon-btn" disabled={busy} aria-label={t('reject')} title={t('reject')} onClick={() => void decidePlace(s, 'reject')}>
+                    <IconClose size={18} />
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
         <p className="hint">{t('placesHint')}</p>
         <div className="form">
           <div className="field">
@@ -1691,8 +1761,20 @@ function PlacesView() {
           </div>
           <p className="hint">{point ? `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}` : t('placePick')}</p>
           <button className="btn btn--primary" disabled={busy || form.name.trim().length < 2 || !point} onClick={() => void add()}>
-            {busy && <Spinner />} {t('placeAdd')}
+            {busy && <Spinner />} {editing ? t('placeApproveEdited') : t('placeAdd')}
           </button>
+          {editing && (
+            <button
+              className="btn btn--ghost"
+              onClick={() => {
+                setEditing(null);
+                setForm({ name: '', alt: '', address: '' });
+                setPoint(null);
+              }}
+            >
+              {t('cancel')}
+            </button>
+          )}
         </div>
         <h3>📷 {t('cameras')}</h3>
         <p className="hint">{t('camerasManage')}</p>

@@ -9,6 +9,9 @@ App Android: Cài đặt → Khu vực kiểm duyệt (hàng chuyển mục nằ
 - **Chốt chặn từ TomTom / nguồn chính thức**: thấy sai thì **Từ chối** – quyết định được giữ, không tự bật lại.
 - **Đăng cảnh báo** (Publish): vẽ đoạn công trình / đường chặn, đăng thẳng.
 - **Địa điểm**: chọn điểm trên bản đồ → tên, tên khác (viết tắt), địa chỉ. Tìm thấy ngay trên web, app, đồng hồ.
+- **Địa điểm người dùng gửi** (đầu mục *Địa điểm*, số chờ duyệt hiện trên menu): bấm một dòng để xem trên bản đồ và sửa
+  tên / địa chỉ / vị trí → **Duyệt & thêm vào tìm kiếm**; hoặc ✓ duyệt nhanh, ✕ từ chối. Dòng "⚠ Có thể trùng" nghĩa là
+  bản đồ đã có tên giống trong 150 m – thường nên từ chối.
 - **Camera phạt nguội**: chọn điểm → loại + tốc độ; hoặc dán nhiều dòng `vĩ độ, kinh độ, loại, tốc độ, tên`, hoặc GeoJSON.
 - **Bảo trì**: bật / tắt trang bảo trì cho web và app (kèm thông báo, giờ dự kiến).
 - **Nhóm** (owner): tạo tài khoản, cấp quyền từng người (tối đa 4 moderator). 2FA khuyến khích bật.

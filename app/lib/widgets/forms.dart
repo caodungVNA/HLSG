@@ -564,6 +564,84 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
   }
 }
 
+/// "Add a missing place" at a long-pressed point; sent to the moderators, then searchable for everyone.
+class PlaceSuggestForm extends StatefulWidget {
+  const PlaceSuggestForm({super.key, required this.at, this.onDone});
+  final LatLng at;
+  final VoidCallback? onDone;
+  @override
+  State<PlaceSuggestForm> createState() => _PlaceSuggestFormState();
+}
+
+class _PlaceSuggestFormState extends State<PlaceSuggestForm> {
+  final _name = TextEditingController();
+  final _address = TextEditingController();
+  final _note = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _address.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final services = ServicesScope.of(context);
+    final s = services.settings.s;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          s.vi
+              ? 'Cửa hàng, chung cư, văn phòng hay số nhà bản đồ chưa có? Gửi lên – người duyệt kiểm tra rồi thêm vào tìm kiếm cho mọi người.'
+              : 'A shop, apartment block, office or house number the map is missing? Send it – a moderator checks it and adds it to search for everyone.',
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _name,
+          maxLength: 160,
+          autofocus: true,
+          decoration: InputDecoration(labelText: s.vi ? 'Tên địa điểm' : 'Place name', counterText: ''),
+        ),
+        const SizedBox(height: 8),
+        TextField(controller: _address, maxLength: 200, decoration: InputDecoration(labelText: s.vi ? 'Địa chỉ' : 'Address', counterText: '')),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _note,
+          maxLength: 500,
+          minLines: 1,
+          maxLines: 3,
+          decoration: InputDecoration(labelText: s.vi ? 'Ghi chú cho người duyệt (không bắt buộc)' : 'Note for the moderator (optional)', counterText: ''),
+        ),
+        const SizedBox(height: 6),
+        Text('📍 ${widget.at.latitude.toStringAsFixed(5)}, ${widget.at.longitude.toStringAsFixed(5)}'),
+        const SizedBox(height: 14),
+        FilledButton(
+          onPressed: _busy
+              ? null
+              : () async {
+                  if (_name.text.trim().length < 2) return;
+                  setState(() => _busy = true);
+                  try {
+                    await services.api.suggestPlace(_name.text.trim(), _address.text.trim(), _note.text.trim(), widget.at);
+                    if (context.mounted) toast(context, s.vi ? 'Đã gửi – người duyệt sẽ kiểm tra sớm' : 'Sent – a moderator will check it soon');
+                    widget.onDone?.call();
+                  } on ApiException catch (e) {
+                    if (context.mounted) toast(context, e.message, error: true);
+                  } finally {
+                    if (mounted) setState(() => _busy = false);
+                  }
+                },
+          child: Text(s.t('submit')),
+        ),
+      ],
+    );
+  }
+}
+
 class FeedbackForm extends StatefulWidget {
   const FeedbackForm({super.key, this.at, this.onDone});
   final LatLng? at;

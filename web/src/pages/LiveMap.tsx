@@ -25,6 +25,8 @@ import { FLOW_COLORS, MapView, type MapViewHandle } from '../components/MapView'
 import { ReportDetail } from '../components/ReportDetail';
 import { ReportForm } from '../components/ReportForm';
 import { SearchBox } from '../components/SearchBox';
+import { SheetGrip } from '../components/SheetGrip';
+import { PlaceSuggestForm } from '../components/PlaceSuggestForm';
 import { Brand, SiteFooter } from '../components/TopBar';
 import { LanguageSheet, LANGUAGES, SettingsSheet } from '../components/Settings';
 import { Segmented, Sheet, Spinner, useMediaQuery, useToast } from '../components/ui';
@@ -157,6 +159,7 @@ export default function LiveMap() {
   const [reportAt, setReportAt] = useState<LatLng | null>(null);
   const [showReport, setShowReport] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
+  const [placeAt, setPlaceAt] = useState<LatLng | null>(null);
   const [ctxMenu, setCtxMenu] = useState<{
     p: LatLng;
     x: number;
@@ -457,7 +460,7 @@ export default function LiveMap() {
 
       {mode !== 'navigate' && (
         <aside className={`panel ${sheetOpen ? 'is-open' : ''}`}>
-          {narrow && <button className="panel__grab" aria-label="Toggle panel" onClick={() => setSheetOpen((o) => !o)} />}
+          {narrow && <SheetGrip open={sheetOpen} onChange={setSheetOpen} label={t(sheetOpen ? 'hidePanel' : 'showPanel')} />}
           {mode === 'explore' ? (
             <>
               <div className="panel__search">
@@ -482,7 +485,7 @@ export default function LiveMap() {
                 <button className="btn btn--primary btn--icon" onClick={() => openDirections()} aria-label={t('directions')} title={t('directions')}>
                   <IconRoute size={20} />
                 </button>
-                <AppMenu onFeedback={() => setShowFeedback(true)} />
+                <AppMenu onFeedback={() => setShowFeedback(true)} onAddPlace={() => setPlaceAt(mapRef.current?.getCenter() ?? me ?? config.defaultCenter)} />
               </div>
               <div className="panel__results" ref={setSearchHost} />
               {!narrow && (
@@ -696,6 +699,14 @@ export default function LiveMap() {
           >
             {t('reportHere')}
           </button>
+          <button
+            onClick={() => {
+              setPlaceAt(ctxMenu.p);
+              setCtxMenu(null);
+            }}
+          >
+            {t('placeSuggestHere')}
+          </button>
         </div>
       )}
 
@@ -735,6 +746,11 @@ export default function LiveMap() {
       {showFeedback && (
         <Sheet title={t('feedbackTitle')} onClose={() => setShowFeedback(false)}>
           <FeedbackForm at={me} onDone={() => setShowFeedback(false)} />
+        </Sheet>
+      )}
+      {placeAt && (
+        <Sheet title={t('placeSuggest')} onClose={() => setPlaceAt(null)}>
+          <PlaceSuggestForm at={placeAt} onDone={() => setPlaceAt(null)} />
         </Sheet>
       )}
     </div>
@@ -912,7 +928,7 @@ function TrafficBar({ runs }: { runs: NonNullable<PlanResult['routes'][number]['
 }
 
 /** One menu for everything that is not the map: contribute, my reports, feedback, language, theme, settings. */
-function AppMenu({ onFeedback }: { onFeedback: () => void }) {
+function AppMenu({ onFeedback, onAddPlace }: { onFeedback: () => void; onAddPlace: () => void }) {
   const { t, lang } = useI18n();
   const { theme, setTheme } = useApp();
   const [open, setOpen] = useState(false);
@@ -952,6 +968,9 @@ function AppMenu({ onFeedback }: { onFeedback: () => void }) {
             </a>
             <button className="menu__item" role="menuitem" onClick={pick(onFeedback)}>
               <IconChat size={18} /> {t('feedback')}
+            </button>
+            <button className="menu__item" role="menuitem" onClick={pick(onAddPlace)}>
+              <IconPlus size={18} /> {t('placeSuggest')}
             </button>
             <hr />
             <button className="menu__item" role="menuitem" onClick={pick(() => setLangOpen(true))}>

@@ -180,6 +180,15 @@ class Api {
     return Report.fromJson(j['report'] as Map<String, dynamic>);
   }
 
+  /// A place the map is missing (shop, apartment block, house number): a moderator checks it before search shows it.
+  Future<void> suggestPlace(String name, String? address, String? note, LatLng at) => post('/api/places/suggest', {
+        'name': name,
+        if (address != null && address.isNotEmpty) 'address': address,
+        if (note != null && note.isNotEmpty) 'note': note,
+        'lat': at.latitude,
+        'lng': at.longitude,
+      });
+
   Future<void> feedback(String kind, String message, String? contact, LatLng? at) =>
       post('/api/feedback', {'kind': kind, 'message': message, 'contact': contact, 'lat': at?.latitude, 'lng': at?.longitude});
 

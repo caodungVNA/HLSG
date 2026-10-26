@@ -44,6 +44,7 @@ export const MSG = {
     en: 'TrackerRT currently serves Ho Chi Minh City only (incl. former Binh Duong and Ba Ria – Vung Tau).',
   },
   maintenance: { vi: 'TrackerRT đang bảo trì, vui lòng quay lại sau.', en: 'TrackerRT is under maintenance, please come back later.' },
+  placeAlreadySuggested: { vi: 'Địa điểm này đã được gửi và đang chờ duyệt.', en: 'This place was already suggested and is waiting for review.' },
   rateLimited: { vi: 'Bạn thao tác quá nhanh, thử lại sau.', en: 'Too many requests, please try again later.' },
 } satisfies Record<string, Msg>;
 

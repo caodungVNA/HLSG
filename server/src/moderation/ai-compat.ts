@@ -64,10 +64,11 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let running = 0;
 let lastStart = 0;
 const waiting: (() => void)[] = [];
+/** Up to 3 calls at once, starts spaced 0.8 s apart (a review and its verifier start together; free quotas are per minute). */
 async function slot() {
-  while (running >= 2) await new Promise<void>((r) => waiting.push(r));
+  while (running >= 3) await new Promise<void>((r) => waiting.push(r));
   running++;
-  const gap = lastStart + 2500 - Date.now();
+  const gap = lastStart + 800 - Date.now();
   if (gap > 0) await sleep(gap);
   lastStart = Date.now();
 }
@@ -164,12 +165,16 @@ async function compatJsonNow(opts: {
       : JSON.stringify({
           model: m,
           temperature: 0,
+          ...(reasoning ? { reasoning_effort: reasoning } : {}),
           response_format: { type: 'json_object' },
           messages: [
             { role: 'system', content: instructions },
             { role: 'user', content },
           ],
         });
+  // Gemini "thinks" at length by default (10–30 s per photo review); a short think is plenty for this yes/no check.
+  // Endpoints that do not know the field answer 400 once, then it is left out.
+  let reasoning: string | null = config.aiReasoning === 'off' ? null : config.aiReasoning;
   let switchedModel = false;
   let busyOnModel = 0;
   const tried = new Set<string>([model]);
@@ -187,7 +192,7 @@ async function compatJsonNow(opts: {
     if ([429, 500, 502, 503, 504].includes(res.status)) {
       await res.text().catch(() => '');
       busyOnModel++;
-      if (busyOnModel >= 2) {
+      if (busyOnModel >= 1) {
         // still overloaded: move to another model of the same provider
         fallbacks ??= await fallbackModels([...tried]);
         const next = fallbacks.find((m) => !tried.has(m));
@@ -200,14 +205,18 @@ async function compatJsonNow(opts: {
           continue;
         }
       }
-      const wait = Math.min(20, Number(res.headers.get('retry-after')) || [3, 8, 15, 20][Math.min(3, busyOnModel - 1)]);
+      const wait = Math.min(20, Number(res.headers.get('retry-after')) || [2, 5, 10, 20][Math.min(3, busyOnModel - 1)]);
       await sleep(wait * 1000);
       continue;
     }
-    if ((res.status === 404 || res.status === 400) && !switchedModel) {
-      // Retired model ("no longer available ... use models/X"): switch to the suggested / newest model and retry.
+    if (res.status === 404 || res.status === 400) {
       const errText = await res.text();
-      if (/model/i.test(errText)) {
+      if (res.status === 400 && reasoning && /reasoning|thinking/i.test(errText)) {
+        reasoning = null;
+        continue;
+      }
+      // Retired model ("no longer available ... use models/X"): switch to the suggested / newest model and retry.
+      if (!switchedModel && /model/i.test(errText)) {
         switchedModel = true;
         const suggested = /use (?:models\/)?([\w.-]*flash[\w.-]*)/i.exec(errText)?.[1];
         const next = suggested ?? (await newestFlash([model]));

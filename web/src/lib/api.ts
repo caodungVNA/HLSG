@@ -122,6 +122,21 @@ export interface CustomPlace {
   lng: number;
 }
 
+/** A place suggested by an app user, waiting for a moderator (approved ones become CustomPlaces). */
+export interface PlaceSuggestion {
+  id: string;
+  deviceId: string;
+  name: string;
+  address: string;
+  note: string;
+  lat: number;
+  lng: number;
+  status: 'pending' | 'approved' | 'rejected';
+  duplicateOf: string | null;
+  createdAt: number;
+  reviewedBy: string | null;
+}
+
 export interface Maintenance {
   on: boolean;
   message: string | null;
@@ -388,6 +403,8 @@ export const api = {
   maintenance: () => request<Maintenance>('/api/maintenance'),
   road: (p: LatLng, radiusM: number) => request<{ road: RoadInfo | null }>(`/api/road?lat=${p.lat}&lng=${p.lng}&r=${Math.round(radiusM)}`),
   cameras: (bbox: string) => request<{ cameras: Camera[] }>(`/api/cameras?bbox=${bbox}`),
+  suggestPlace: (body: { name: string; address?: string; note?: string; lat: number; lng: number }) =>
+    request<{ suggestion: { id: string; name: string; status: string } }>('/api/places/suggest', { method: 'POST', body: json(body) }),
   eraseMyData: () => request<{ ok: boolean; reports: number; feedback: number }>('/api/device/data', { method: 'DELETE' }),
   camera: (id: string) => request<{ camera: Camera }>(`/api/cameras/${encodeURIComponent(id)}`),
   transitStops: (bbox: string) => request<{ stops: TransitStop[] }>(`/api/transit/stops?bbox=${bbox}`),
@@ -466,6 +483,12 @@ export const api = {
       request<{ added: number; skipped: number }>('/api/mod/cameras', { method: 'POST', body: json(list) }),
     removeCamera: (id: string) => request<{ ok: boolean }>(`/api/mod/cameras/${id}`, { method: 'DELETE' }),
     addPlace: (body: Omit<CustomPlace, 'id'>) => request<{ place: CustomPlace }>('/api/mod/places', { method: 'POST', body: json(body) }),
+    placeSuggestions: (status = 'pending') => request<{ suggestions: PlaceSuggestion[] }>(`/api/mod/place-suggestions?status=${status}`),
+    decidePlace: (id: string, decision: 'approve' | 'reject', patch?: { name?: string; address?: string; alt?: string[]; lat?: number; lng?: number }) =>
+      request<{ suggestion: PlaceSuggestion; place: CustomPlace | null }>(`/api/mod/place-suggestions/${id}/decision`, {
+        method: 'POST',
+        body: json({ decision, patch }),
+      }),
     removePlace: (id: string) => request<{ ok: boolean }>(`/api/mod/places/${id}`, { method: 'DELETE' }),
     setMaintenance: (body: { on: boolean; message?: string | null; until?: number | null }) =>
       request<Maintenance & { by: string | null }>('/api/mod/maintenance', { method: 'PUT', body: json(body) }),

@@ -84,7 +84,7 @@ test('AI_MODEL=auto picks the newest general flash model the endpoint lists', as
   }
 });
 
-test('AI overloaded (503 "high demand"): waits, then moves to another model instead of giving up', async () => {
+test('AI overloaded (503 "high demand"): moves to another model at once instead of waiting', async () => {
   const { config } = await import('../src/config.ts');
   Object.assign(config, { aiApiKey: 'test-key', aiModel: 'gemini-busy-flash', aiBaseUrl: 'https://ai.example/v1' });
   const { compatJson } = await import('../src/moderation/ai-compat.ts');
@@ -105,9 +105,29 @@ test('AI overloaded (503 "high demand"): waits, then moves to another model inst
     const r = await compatJson({ model: 'gemini-busy-flash', system: 's', schema: {}, images: [], text: 't' });
     assert.equal(r.text, '{"ok":true}');
     assert.equal(r.model, 'gemini-9-flash-lite');
-    assert.deepEqual(used, ['gemini-busy-flash', 'gemini-busy-flash', 'gemini-9-flash-lite']);
+    assert.deepEqual(used, ['gemini-busy-flash', 'gemini-9-flash-lite']);
   } finally {
     globalThis.fetch = realFetch;
     globalThis.setTimeout = realTimeout;
+  }
+});
+
+test('Gemini is asked for a short think (fast reviews); an endpoint that rejects the field is retried without it', async () => {
+  const { config } = await import('../src/config.ts');
+  Object.assign(config, { aiApiKey: 'test-key', aiModel: 'gemini-x-flash', aiBaseUrl: 'https://ai.example/v1', aiReasoning: 'low' });
+  const { compatJson } = await import('../src/moderation/ai-compat.ts');
+  const sent: (string | undefined)[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (_url: string | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    sent.push(body.reasoning_effort);
+    if (sent.length === 1) return new Response('{"error":{"message":"Unknown name reasoning_effort"}}', { status: 400 });
+    return new Response(JSON.stringify({ choices: [{ message: { content: '{}' }, finish_reason: 'stop' }], model: body.model }));
+  }) as typeof fetch;
+  try {
+    await compatJson({ model: 'gemini-x-flash', system: 's', schema: {}, images: [], text: 't' });
+    assert.deepEqual(sent, ['low', undefined]);
+  } finally {
+    globalThis.fetch = realFetch;
   }
 });

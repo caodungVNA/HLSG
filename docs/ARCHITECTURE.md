@@ -69,6 +69,7 @@ Lệch tuyến > 45 m (+ sai số GPS) **3 lần liên tiếp** → tự tính l
 | Trùng lặp | Báo cáo cùng loại trong 150 m → gộp thành phiếu xác nhận; ảnh (SHA-256) từng bị từ chối → loại |
 | Vị trí | So vị trí người gửi với vị trí báo cáo (ngưỡng theo loại); thiếu GPS → không được tự duyệt |
 | AI (tùy loại AI, vision) | Đánh giá ảnh + mô tả + ngữ cảnh, trả về JSON có cấu trúc: quyết định, độ tin cậy, loại phát hiện, dấu hiệu đáng ngờ (ảnh chụp màn hình, ảnh mạng/AI, trong nhà…). Mô tả người dùng được coi là **dữ liệu**, không làm theo chỉ dẫn trong đó |
+| Tốc độ | Lượt 2 chạy **song song** với lượt 1; Gemini dùng `reasoning_effort=low` (`AI_REASONING`); tối đa 3 lượt gọi cùng lúc, giãn 0,8 s; model bận (429/503) → chuyển model dự phòng ngay |
 | Có ảnh: 2 lượt AI | Lượt 1 approve ≥ 0,9 + đúng loại + cảnh đường thật + không dấu hiệu đáng ngờ + không cờ → chạy **lượt 2 phản biện độc lập** (không thấy kết quả lượt 1, nhiệm vụ là tìm lý do báo cáo sai). Chỉ tự đăng khi lượt 2 đồng ý ≥ 0,8 và không còn nghi ngại. Lỗi gọi AI → không tự đăng (fail closed) |
 | Không ảnh: bằng chứng độc lập | Lời kể một mình **không bao giờ** đủ để tự đăng, dù AI tin đến đâu. Cần ≥ 1 thiết bị khác ở gần xác nhận, hoặc **tốc độ GPS thực** quanh điểm đó < 12 km/h (kẹt xe, tai nạn, đường chặn, ngập). Nếu GPS cho thấy xe chạy bình thường (> 25 km/h) → cờ `live_traffic_contradicts`, chuyển người |
 | Duyệt lại realtime | Khi có xác nhận mới → xét lại ngay; mỗi 10 s quét báo cáo đang chờ để đối chiếu GPS. Chỉ có thể *nâng lên* đăng, không tự từ chối. Kết quả đẩy tới client qua websocket |
@@ -148,7 +149,11 @@ học** vào chỉ mục (trừ Esri). Địa chỉ có số nhà phải khớp 
 - **Địa giới 2025**: phường mới là `place=suburb` trong OSM; "Quận …", "Huyện …", "Phường <số>", "Khu phố <số>" bị loại
   khỏi chỉ mục; địa chỉ được làm sạch (bỏ quận/phường số) và gắn phường mới gần nhất.
 - **Nhiều cơ sở**: kết quả cùng một trường (khác hậu tố "cơ sở …", "CS …") được gom cạnh nhau, cơ sở chính trước.
-- **Địa điểm do moderator thêm** (lưu trong `settings.customPlaces`, quyền `places.manage`) được nạp lại vào chỉ mục ngay.
+- **Địa điểm do moderator thêm** (lưu trong `settings.customPlaces`, quyền `places.manage`) được thêm thẳng vào chỉ mục
+  đang chạy (không dựng lại toàn bộ ~180 nghìn mục).
+- **Địa điểm người dùng gửi** (`POST /api/places/suggest`, tối đa 10/ngày/thiết bị, lưu ở `settings.placeSuggestions`):
+  chờ moderator duyệt (`/api/mod/place-suggestions`); khi gửi, server đánh dấu `duplicateOf` nếu chỉ mục đã có tên giống
+  trong bán kính 150 m. Duyệt → thành địa điểm moderator; "Xoá dữ liệu của tôi" xoá các gợi ý còn chờ.
 
 - **Số nhà**: `227 Nguyễn Văn Cừ`, `số 12/3A đường Lê Lợi, Q1` → tách số nhà, tìm tên đường (bỏ phần sau dấu phẩy nếu cần),
   trả về "227 Nguyễn Văn Cừ · Khu phố 16" cho từng đoạn đường trùng tên (phường/khu phố gần nhất để phân biệt), ưu tiên

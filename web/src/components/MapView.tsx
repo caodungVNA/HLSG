@@ -1,7 +1,6 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { forwardRef, memo, useEffect, useImperativeHandle, useRef } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { forwardRef, isValidElement, memo, useEffect, useImperativeHandle, useRef, type ReactNode } from 'react';
 import type { Camera, SpeedSign, TransitLine, TransitStop, FlowSegment, LatLng, PlannedRoute, Report, ReportType, TileProvider, TrafficOverlay } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useI18n } from '../lib/i18n';
@@ -105,9 +104,30 @@ const glyphCache = new Map<string, string>();
 const glyph = (type: ReportType, size = 16) => {
   const key = `${type}:${size}`;
   let s = glyphCache.get(key);
-  if (!s) glyphCache.set(key, (s = renderToStaticMarkup(<ReportGlyph type={type} size={size} />)));
+  if (!s) glyphCache.set(key, (s = svgMarkup(<ReportGlyph type={type} size={size} />)));
   return s;
 };
+
+/** SVG attributes that keep their capital letters (all others become strokeWidth → stroke-width). */
+const CAMEL_ATTRS = new Set(['viewBox', 'preserveAspectRatio', 'gradientUnits', 'gradientTransform', 'patternUnits']);
+/**
+ * Markup of a small static SVG icon (plain elements and function components, no state or effects). Replaces
+ * react-dom/server, which was ~70 kB of extra script on every start just for the map pins.
+ */
+function svgMarkup(node: ReactNode): string {
+  if (node === null || node === undefined || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return esc(String(node));
+  if (Array.isArray(node)) return node.map(svgMarkup).join('');
+  if (!isValidElement(node)) return '';
+  const { children, ...props } = node.props as Record<string, unknown> & { children?: ReactNode };
+  if (typeof node.type === 'function') return svgMarkup((node.type as (p: unknown) => ReactNode)(node.props));
+  if (typeof node.type !== 'string') return svgMarkup(children);
+  const attrs = Object.entries(props)
+    .filter(([, v]) => v !== undefined && v !== null && v !== false)
+    .map(([k, v]) => ` ${k === 'className' ? 'class' : CAMEL_ATTRS.has(k) ? k : k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}="${esc(String(v))}"`)
+    .join('');
+  return `<${node.type}${attrs}>${svgMarkup(children)}</${node.type}>`;
+}
 
 const esc = (v: string) => v.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 

@@ -1,3 +1,4 @@
+import { pendingSuggestions } from './place-suggestions.js';
 import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
 import { sessionFromCookie } from './auth/session.js';
@@ -182,7 +183,8 @@ export function setupRealtime(http: HttpServer) {
   setInterval(async () => {
     if ((await io.in('mods').fetchSockets()).length === 0) return;
     const stats = await store.stats().catch(() => ({}));
-    io.to('mods').emit('stats', { ...stats, online: traffic.onlineCount, navigating: traffic.sessions.size, sockets: io.engine.clientsCount });
+    const placeSuggestions = await pendingSuggestions().catch(() => 0);
+    io.to('mods').emit('stats', { ...stats, placeSuggestions, online: traffic.onlineCount, navigating: traffic.sessions.size, sockets: io.engine.clientsCount });
   }, 5000).unref();
 
   return io;

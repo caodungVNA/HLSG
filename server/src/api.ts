@@ -20,7 +20,8 @@ import { aiKeyCheck, aiStatus } from './moderation/ai-compat.js';
 import { maintenance } from './maintenance.js';
 import { siteSettings } from './site-settings.js';
 import { inRegion, regionForClients } from './region.js';
-import { searchPlaces, setCustomPlaces, type CustomPlace } from './search.js';
+import { decideSuggestion, eraseSuggestions, pendingSuggestions, readSuggestions, suggestPlace, SuggestionError } from './place-suggestions.js';
+import { addCustomPlace, searchPlaces, setCustomPlaces, type CustomPlace } from './search.js';
 import { bboxForTrip, lookupRoute, planRoutes, RouteError } from './routing/router.js';
 import { camerasAlong, setCustomCameras, type Camera } from './cameras.js';
 import { transitIn, transitStopsIn, type TransitMode } from './transit.js';
@@ -451,6 +452,7 @@ export function apiRouter() {
       const id = req.device!.id;
       const active = await store.reports.list({ deviceId: id, limit: 5000 });
       const done = await store.eraseDevice(id);
+      await eraseSuggestions(id);
       for (const name of done.photos) {
         await store.photos?.delete(name).catch(() => {});
         await fs.promises.unlink(path.join(config.uploadDir, path.basename(name))).catch(() => {});
@@ -460,6 +462,33 @@ export function apiRouter() {
       await store.audit.log('device', 'device.erase', id.slice(0, 8), { reports: done.reports, feedback: done.feedback, votes: done.votes, photos: done.photos.length }, null);
       res.set('Cache-Control', 'no-store');
       res.json({ ok: true, reports: done.reports, feedback: done.feedback, votes: done.votes, photos: done.photos.length });
+    }),
+  );
+
+  // A place or address the map is missing, suggested by a user: waits for a moderator, then search finds it.
+  r.post(
+    '/places/suggest',
+    requireDevice,
+    limiter(60 * 60_000, 10),
+    wrap(async (req, res) => {
+      const b = z
+        .object({
+          name: z.string().trim().min(2).max(160),
+          address: z.string().trim().max(200).optional(),
+          note: z.string().trim().max(500).optional(),
+          lat: z.number().min(-90).max(90),
+          lng: z.number().min(-180).max(180),
+        })
+        .strict()
+        .parse(req.body);
+      if (!inRegion(b.lat, b.lng)) return res.status(422).json({ error: pick(langOf(req), MSG.outsideRegion), code: 'OUTSIDE_REGION' });
+      try {
+        const s = await suggestPlace(req.device!.id, b);
+        res.status(201).json({ suggestion: { id: s.id, name: s.name, status: s.status } });
+      } catch (err) {
+        if (!(err instanceof SuggestionError)) throw err;
+        res.status(err.status).json({ error: pick(langOf(req), err.code === 'TOO_MANY' ? MSG.rateLimited : MSG.placeAlreadySuggested), code: err.code });
+      }
     }),
   );
 
@@ -516,7 +545,7 @@ export function apiRouter() {
     wrap(async (_req, res) => {
       // seven counts over the whole database: computed at most every 10 s, however many moderators have the page open
       if (!statsCache || Date.now() - statsCache.at > 10_000) statsCache = { at: Date.now(), data: await store.stats() };
-      res.json({ ...statsCache.data, online: traffic.onlineCount, navigating: traffic.sessions.size });
+      res.json({ ...statsCache.data, placeSuggestions: await pendingSuggestions(), online: traffic.onlineCount, navigating: traffic.sessions.size });
     }),
   );
 
@@ -734,11 +763,50 @@ export function apiRouter() {
       const list = await readPlaces();
       if (list.length >= 2000) return res.status(409).json({ error: 'Too many places' });
       const place: CustomPlace = { id: crypto.randomUUID(), ...b, alt: b.alt?.filter(Boolean) };
-      const next = [...list, place];
-      await store.settings.set('customPlaces', next);
-      setCustomPlaces(next);
+      await store.settings.set('customPlaces', [...list, place]);
+      addCustomPlace(place);
       await store.audit.log(actor(req), 'place.add', place.id, { name: place.name }, req.ip ?? null);
       res.status(201).json({ place });
+    }),
+  );
+  mod.get(
+    '/place-suggestions',
+    requirePerm('places.manage'),
+    wrap(async (req, res) => {
+      const status = String(req.query.status ?? 'pending');
+      const list = (await readSuggestions()).filter((s) => status === 'all' || s.status === status).slice(0, 300);
+      // moderators see a short device tag only, like on reports
+      res.json({ suggestions: list.map((s) => ({ ...s, deviceId: s.deviceId.slice(0, 8) })) });
+    }),
+  );
+  mod.post(
+    '/place-suggestions/:id/decision',
+    requirePerm('places.manage'),
+    wrap(async (req, res) => {
+      const b = z
+        .object({
+          decision: z.enum(['approve', 'reject']),
+          patch: z
+            .object({
+              name: z.string().trim().min(2).max(160).optional(),
+              address: z.string().trim().max(200).optional(),
+              alt: z.array(z.string().trim().min(1).max(160)).max(10).optional(),
+              lat: z.number().min(-90).max(90).optional(),
+              lng: z.number().min(-180).max(180).optional(),
+            })
+            .strict()
+            .optional(),
+        })
+        .strict()
+        .parse(req.body);
+      try {
+        const r = await decideSuggestion(String(req.params.id ?? ''), actor(req), b.decision, b.patch);
+        await store.audit.log(actor(req), `place.suggestion.${b.decision}`, r.suggestion.id, { name: r.suggestion.name }, req.ip ?? null);
+        res.json({ ...r, suggestion: { ...r.suggestion, deviceId: r.suggestion.deviceId.slice(0, 8) } });
+      } catch (err) {
+        if (!(err instanceof SuggestionError)) throw err;
+        res.status(err.status).json({ error: err.status === 404 ? pick(langOf(req), MSG.notFound) : err.code, code: err.code });
+      }
     }),
   );
   mod.delete(

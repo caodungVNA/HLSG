@@ -120,7 +120,7 @@ export function useLiveMap(bbox: string | null, includeCommunity = false) {
         .reports(bbox, includeCommunity ? 'community' : 'active')
         .then((res) => setReports(new Map(res.reports.map((r) => [r.id, r]))))
         .catch(() => {});
-    const t = setInterval(sync, 60_000);
+    const t = setInterval(() => document.visibilityState === 'visible' && sync(), 60_000);
     const onVis = () => document.visibilityState === 'visible' && sync();
     document.addEventListener('visibilitychange', onVis);
     return () => {
@@ -150,7 +150,10 @@ export function useLiveMap(bbox: string | null, includeCommunity = false) {
   // Usual-for-this-hour colours: refreshed every 2 minutes (live colours arrive over the socket every few seconds).
   useEffect(() => {
     if (!bbox) return;
-    const t = setInterval(() => api.traffic(bbox).then((res) => setPredicted(res.predicted ?? [])).catch(() => {}), 2 * 60_000);
+    // hidden tabs skip it (no battery or data spent on a map nobody is looking at)
+    const t = setInterval(() => {
+      if (document.visibilityState === 'visible') api.traffic(bbox).then((res) => setPredicted(res.predicted ?? [])).catch(() => {});
+    }, 2 * 60_000);
     return () => clearInterval(t);
   }, [bbox]);
 

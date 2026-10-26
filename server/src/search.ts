@@ -336,6 +336,12 @@ export function learnPlaces(list: LearnedPlace[]): boolean {
 
 export const learnedSnapshot = () => learnedPlaces;
 
+/** One more moderator-approved place: added to the live index in place (a full rebuild takes seconds). */
+export function addCustomPlace(p: CustomPlace) {
+  customPlaces = [...customPlaces, p];
+  if (loaded) add(p.name, p.alt ?? [], 'custom', p.lat, p.lng, p.address ?? '');
+}
+
 /** Replaces the moderator-added places and rebuilds the index. */
 export function setCustomPlaces(list: CustomPlace[]) {
   customPlaces = list;

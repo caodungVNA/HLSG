@@ -79,6 +79,8 @@ export const config = {
   anthropicModel: env('ANTHROPIC_MODEL', 'claude-opus-5-5'),
   /** Model for the second, adversarial check (runs only on auto-approve candidates). Defaults to ANTHROPIC_MODEL. */
   anthropicVerifierModel: env('ANTHROPIC_VERIFIER_MODEL', env('ANTHROPIC_MODEL', 'claude-opus-5-5')),
+  /** Thinking budget of the OpenAI-compatible model (Gemini: none/minimal/low/medium/high; "off" = do not send). */
+  aiReasoning: env('AI_REASONING', 'low'),
   aiEnabled: env('AI_REVIEW', 'on') !== 'off',
   aiEffort: env('AI_EFFORT', 'high') as 'low' | 'medium' | 'high' | 'xhigh' | 'max',
 
@@ -124,7 +126,7 @@ export const config = {
 
   /** Re-download loaded OSM road tiles older than this so new/changed streets appear without a restart. */
   graphRefreshHours: num('GRAPH_REFRESH_HOURS', 24),
-  appVersion: env('APP_VERSION', '1.0.19'),
+  appVersion: env('APP_VERSION', '1.0.20'),
   /** Clients older than this are told to update (app stores / reload). */
   minClientVersion: env('MIN_CLIENT_VERSION', '1.0.0'),
 

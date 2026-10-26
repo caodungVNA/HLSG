@@ -8,7 +8,7 @@
 
 ## Xoá dữ liệu
 Nút **Xoá dữ liệu của tôi** (Cài đặt trên app và web) gọi `DELETE /api/device/data`: xoá ngay báo cáo và ảnh, phiếu xác
-nhận, góp ý, bản ghi thiết bị của mã thiết bị đó; app tạo mã thiết bị mới. Giữ lại: tốc độ trung bình theo đoạn đường
+nhận, góp ý, địa điểm gửi còn chờ duyệt, bản ghi thiết bị của mã thiết bị đó; app tạo mã thiết bị mới. Giữ lại: tốc độ trung bình theo đoạn đường
 (không gắn với ai) và một dòng nhật ký quản trị.
 
 ## Phiên bản trên Play

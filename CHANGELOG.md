@@ -4,6 +4,24 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 đánh số phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/). File cài đặt của từng bản nằm ở trang
 [Releases](https://gitlab.com/cttdung2620/TrackerRT/-/releases): APK Android (universal) và APK Wear OS.
 
+## [1.0.20] – 2026-10-26
+
+### Thêm
+- **Thêm địa điểm còn thiếu**: giữ lâu trên bản đồ → *Thêm địa điểm ở đây* (hoặc menu ☰ → *Thêm địa điểm còn thiếu*) để gửi
+  cửa hàng, chung cư, văn phòng, số nhà bản đồ chưa có. Web tự điền địa chỉ của điểm đã chọn. Người duyệt xem ở
+  `/mod/places` (số chờ duyệt hiện trên menu), sửa tên / địa chỉ / vị trí nếu cần rồi duyệt – tìm kiếm thấy ngay trên web,
+  app và đồng hồ. Gửi trùng bị chặn; tên đã có trên bản đồ trong 150 m được đánh dấu "có thể trùng".
+- Có cả trên app Android (giữ lâu trên bản đồ).
+
+### Đổi
+- **AI xác minh nhanh hơn**: Gemini được yêu cầu "nghĩ ngắn" (`AI_REASONING=low`), tối đa 3 lượt gọi cùng lúc thay vì 2,
+  giãn cách 0,8 s thay vì 2,5 s, model bận thì chuyển sang model dự phòng ngay lần đầu thay vì chờ.
+- **Thanh kéo trên điện thoại**: vuốt lên để mở, vuốt xuống để thu; bảng chỉ mở tới **nửa màn hình** (không còn che hết bản
+  đồ) và bám theo ngón tay khi kéo. Bấm vẫn được (cho trình đọc màn hình).
+- **Khởi động web nhẹ hơn ~70 kB** (bỏ react-dom/server – biểu tượng trên bản đồ được tạo bằng hàm nhỏ riêng).
+- Tab ẩn không còn tải lại báo cáo / màu giao thông định kỳ (đỡ pin, đỡ mạng).
+- "Xoá dữ liệu của tôi" xoá cả địa điểm bạn gửi đang chờ duyệt.
+
 ## [1.0.19] – 2026-10-26
 
 ### Thêm

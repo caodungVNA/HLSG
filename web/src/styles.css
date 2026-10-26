@@ -4702,3 +4702,69 @@ button.banner {
     top: calc(16px + var(--safe-t));
   }
 }
+
+/* =========================================================
+   1.0.20 – phone bottom sheet: swipe the grip up / down, opens to half the screen
+   ========================================================= */
+.panel__grip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 26px;
+  margin: -8px -12px 0;
+  position: sticky;
+  top: -8px;
+  z-index: 2;
+  background: inherit;
+  border-radius: inherit;
+  cursor: grab;
+  touch-action: none; /* the swipe moves the sheet, not the page */
+  -webkit-tap-highlight-color: transparent;
+}
+.panel__grip span {
+  width: 44px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--line-strong);
+}
+.panel__grip:active {
+  cursor: grabbing;
+}
+.panel__grip:focus-visible span {
+  outline: 2px solid var(--accent, #4f8cff);
+  outline-offset: 3px;
+}
+@media (max-width: 899px) {
+  .panel.is-open {
+    max-height: min(max(50dvh, 300px), calc(100% - 140px)) !important;
+    overscroll-behavior: contain;
+  }
+}
+
+/* /mod places: suggestions from users */
+.place-list--suggest li.is-on {
+  border-color: var(--accent, #4f8cff);
+  box-shadow: 0 0 0 1px var(--accent, #4f8cff) inset;
+}
+.place-list__main {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.place-list__main small.warn {
+  color: var(--amber, #f5a524);
+}
+.place-list li .place-list__actions {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}

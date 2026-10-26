@@ -1215,6 +1215,16 @@ class LiveMapScreenState extends State<LiveMapScreen> {
               openReport(p);
             },
           ),
+          ListTile(
+            leading: const Icon(Icons.add_business_rounded, color: Brand.blue),
+            title: Text(s.vi ? 'Thêm địa điểm ở đây' : 'Add a place here'),
+            onTap: () {
+              Navigator.of(ctx).pop();
+              showGlassSheet<void>(context,
+                  title: s.vi ? 'Thêm địa điểm còn thiếu' : 'Add a missing place',
+                  builder: (c) => PlaceSuggestForm(at: p, onDone: () => Navigator.of(c).pop()));
+            },
+          ),
         ],
       ),
     );
