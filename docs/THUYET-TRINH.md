@@ -1,5 +1,7 @@
 # TrackerRT – thuyết trình prototype kỹ thuật (dàn ý 11 slide)
 
+Bản PowerPoint tổng quan mới nhất (14 slide, có ghi chú lời nói): [TrackerRT-TongQuan.pptx](TrackerRT-TongQuan.pptx).
+
 Bản trình chiếu: Claude Artifact "TrackerRT – Prototype kỹ thuật". Chi tiết so sánh: [DIEM-KHAC-BIET.md](DIEM-KHAC-BIET.md).
 
 | # | Slide | Nội dung chính | Lời nói gợi ý |
