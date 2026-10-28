@@ -1,6 +1,9 @@
 // Content of the group website (/nhom). Moderators edit it in /mod → "Website nhóm" (stored on the server, read from
-// /api/group); until someone saves, the site shows the defaults below. Anything we do not know yet is null / empty
-// and shows as "(nhóm cập nhật)" – never made up.
+// /api/group); until someone saves, the site shows the defaults below. The defaults come in Vietnamese and English;
+// once the group saves its own content it is shown as authored. Anything unknown is null / empty and shows as
+// "(nhóm cập nhật)" – never made up.
+
+export type Lang = 'vi' | 'en';
 
 export interface Member {
   slug: string;
@@ -36,15 +39,17 @@ export const PRODUCT = {
   repo: 'https://gitlab.com/cttdung2620/TrackerRT',
 };
 
+const MEMBER_ACCENTS = ['#f0533c', '#2f9e5b', '#3478f6', '#9b51e0', '#e8890c'];
+
 export const DEFAULT_CONTENT: GroupContent = {
   group: {
     name: 'Nhóm 8',
     course: 'Kỹ năng mềm · Học kỳ I, năm học 2026/2027',
     school: 'Trường Đại học Khoa học Tự nhiên – ĐHQG-HCM',
     lecturer: 'Thầy Đặng Hoài Thương',
-    motto: 'Đi đúng đường, đến đúng giờ – cùng nhau.',
+    motto: 'Tránh rào chắn metro, đi đâu cũng không lạc.',
     intro:
-      'Nhóm 8 gồm 5 sinh viên cùng thực hiện đồ án cuối kỳ môn Kỹ năng mềm. Sản phẩm của nhóm là HLSG – Hết Lạc Sài Gòn: bản đồ giao thông thời gian thực cho TP. HCM, giúp người dân biết chỗ nào đang rào chắn do thi công metro, tìm đường né và tránh dồn vào cùng một tuyến.',
+      'Nhóm 8 gồm 5 sinh viên cùng thực hiện đồ án cuối kỳ môn Kỹ năng mềm. Sản phẩm của nhóm là HLSG – Hết Lạc Sài Gòn: bản đồ giao thông cho TP. HCM, dự đoán và liên tục cập nhật chỗ nào đang rào chắn do thi công metro, gợi ý đường né và tránh dồn mọi người vào cùng một tuyến.',
     groupPhoto: null,
   },
   members: [
@@ -62,7 +67,7 @@ export const DEFAULT_CONTENT: GroupContent = {
       studentId: null,
       contact: null,
       strengths: null,
-      accent: '#f0533c',
+      accent: MEMBER_ACCENTS[0],
     },
     {
       slug: 'tran-le-diem-quynh',
@@ -74,7 +79,7 @@ export const DEFAULT_CONTENT: GroupContent = {
       studentId: null,
       contact: null,
       strengths: null,
-      accent: '#2f9e5b',
+      accent: MEMBER_ACCENTS[1],
     },
     {
       slug: 'lam-gia-phu',
@@ -86,7 +91,7 @@ export const DEFAULT_CONTENT: GroupContent = {
       studentId: null,
       contact: null,
       strengths: null,
-      accent: '#3478f6',
+      accent: MEMBER_ACCENTS[2],
     },
     {
       slug: 'nguyen-tran-trieu-loc',
@@ -98,7 +103,7 @@ export const DEFAULT_CONTENT: GroupContent = {
       studentId: null,
       contact: null,
       strengths: null,
-      accent: '#9b51e0',
+      accent: MEMBER_ACCENTS[3],
     },
     {
       slug: 'nguyen-cong-phuc-thinh',
@@ -110,7 +115,7 @@ export const DEFAULT_CONTENT: GroupContent = {
       studentId: null,
       contact: null,
       strengths: null,
-      accent: '#e8890c',
+      accent: MEMBER_ACCENTS[4],
     },
   ],
   video: { url: null, caption: '' },
@@ -133,6 +138,138 @@ export const DEFAULT_CONTENT: GroupContent = {
     { channel: 'Email giảng viên', known: true, use: 'Báo cáo tiến độ, hỏi ý kiến (đại diện nhóm gửi)' },
   ],
 };
+
+/** English defaults (shown when the language is English and the group has not saved its own content yet). */
+export const DEFAULT_CONTENT_EN: GroupContent = {
+  group: {
+    name: 'Group 8',
+    course: 'Soft Skills · Semester I, 2026/2027',
+    school: 'University of Science – VNU-HCM',
+    lecturer: 'Mr. Đặng Hoài Thương',
+    motto: 'Dodge the metro works — never lose your way.',
+    intro:
+      'Group 8 is five students doing the final project for the Soft Skills course. Our product is HLSG – HCMC Line Smart Guide: a traffic map for Ho Chi Minh City that predicts and keeps up with where metro construction has closed roads, suggests detours, and spreads traffic so everyone is not funnelled onto one route.',
+    groupPhoto: null,
+  },
+  members: DEFAULT_CONTENT.members.map((m, i) => ({
+    ...m,
+    role: ['Engineering & product', 'Significance · Editing', 'Solution', 'Creativity & novelty', 'Problem statement'][i],
+    part: [
+      '"Engineering": how it works, routing around construction, updates and traffic splitting.',
+      '"Significance": impact on users and society; compiling, proofreading and formatting the report.',
+      '"Solution": the main features and the direction for future work.',
+      '"Creativity & novelty": the edge over Google Maps and Waze.',
+      '"Problem statement": the metro system, the situation, existing solutions and their drawbacks.',
+    ][i],
+    did: [
+      ['Built the product: website, Android app, Wear OS watch, server and data (with the AI tool Claude Code).', 'Owned testing, operations and releasing the versions.', 'Proposed ideas beyond the mindmap: no sign-in, A* routing, abbreviation search, Wear OS…'],
+      ['Proposed the report structure and split the sections.', 'Compiled, reviewed and formatted the final report.'],
+      ['Built the "Solution" branch of the mindmap.', 'Proposed the "light start": the map runs the moment you open the app, extra layers load after (v1.0.24).'],
+      ['Built the "Creativity & novelty" branch of the mindmap.'],
+      ['Built the "Problem statement" branch of the mindmap: metro figures, construction hotspots.'],
+    ][i],
+  })),
+  video: { url: null, caption: '' },
+  photos: [],
+  activities: [],
+  rules: [
+    'Finish your assigned work by the deadline the group agreed on; if late, warn at least 24 hours ahead and propose how to make up for it.',
+    'Reply to group messages within 24 hours (unless you said you were busy).',
+    'Respect each other; critique the work, not the person.',
+    'Decide by majority; on a tie, the person in charge of that part decides.',
+    'Be transparent about AI: state the tool and the part it was used for (see the evidence document).',
+    'Do not copy anyone else’s content without crediting the source.',
+  ],
+  violations: ['1st time: a reminder within the group.', '2nd time: reassign the work and note it in the contribution review.', 'Serious or repeated: report to the lecturer.'],
+  channels: [
+    { channel: 'Group chat', known: false, use: 'Day-to-day talk, assignments, deadline reminders' },
+    { channel: 'Group meetings', known: false, use: 'Agree on content, review progress, prepare the presentation' },
+    { channel: 'GitLab (Wiki, CHANGELOG, commits)', known: true, use: 'Source code, documents, change history' },
+    { channel: 'Lecturer email', known: true, use: 'Progress reports, questions (sent by the group representative)' },
+  ],
+};
+
+export const defaultContent = (lang: Lang) => (lang === 'en' ? DEFAULT_CONTENT_EN : DEFAULT_CONTENT);
+
+/** UI chrome strings for the two languages. */
+export const UI = {
+  nav: {
+    gioiThieu: { vi: 'Giới thiệu', en: 'About' },
+    thanhVien: { vi: 'Thành viên', en: 'Members' },
+    video: { vi: 'Video', en: 'Video' },
+    anh: { vi: 'Ảnh', en: 'Photos' },
+    hoatDong: { vi: 'Hoạt động', en: 'Activities' },
+    hopDong: { vi: 'Hợp đồng', en: 'Contract' },
+    logo: { vi: 'Logo', en: 'Logo' },
+  },
+  kicker: { vi: 'Đồ án cuối kỳ · {course}', en: 'Final project · {course}' },
+  openApp: { vi: 'Mở HLSG ↗', en: 'Open HLSG ↗' },
+  meetMembers: { vi: 'Gặp các thành viên ↓', en: 'Meet the members ↓' },
+  doodle: { vi: 'né rào chắn!', en: 'dodge the works!' },
+  about: { vi: 'Giới thiệu', en: 'About the group' },
+  factCourse: { vi: 'Môn học', en: 'Course' },
+  factSchool: { vi: 'Trường', en: 'University' },
+  factLecturer: { vi: 'Giảng viên', en: 'Lecturer' },
+  factMembers: { vi: 'Thành viên', en: 'Members' },
+  factProduct: { vi: 'Sản phẩm', en: 'Product' },
+  membersCount: { vi: '{n} sinh viên', en: '{n} students' },
+  productPlatforms: { vi: '{name} – web, Android, iPhone, Wear OS', en: '{name} – web, Android, iPhone, Wear OS' },
+  members: { vi: 'Thành viên', en: 'Members' },
+  membersNote: { vi: 'Bấm vào từng người để xem trang chi tiết.', en: 'Tap a person to open their page.' },
+  seeDetail: { vi: 'Xem chi tiết →', en: 'See details →' },
+  videoTitle: { vi: 'Video prototype', en: 'Prototype video' },
+  videoEmpty: { vi: 'Video prototype của HLSG – nhóm sẽ cập nhật sau.', en: 'HLSG prototype video – coming soon.' },
+  videoPlay: { vi: 'Phát video prototype', en: 'Play the prototype video' },
+  videoOpen: { vi: 'Xem video prototype ↗', en: 'Watch the prototype video ↗' },
+  photos: { vi: 'Ảnh hoạt động', en: 'Activity photos' },
+  photosEmpty: { vi: 'Ảnh các buổi làm nhóm, thực hành và thuyết trình – nhóm sẽ cập nhật sau.', en: 'Photos from team work, practice and presentations – coming soon.' },
+  activities: { vi: 'Hoạt động thực hành / làm nhóm', en: 'Practice / team-work sessions' },
+  activitiesEmpty: { vi: 'Các buổi họp, thực hành và làm việc nhóm – nhóm sẽ cập nhật sau.', en: 'Meetings, practice and team work – coming soon.' },
+  contract: { vi: 'Hợp đồng nhóm', en: 'Group contract' },
+  contractAgree: { vi: 'Cả nhóm thống nhất:', en: 'The group agrees:' },
+  contractMore: { vi: '… cùng {n} quy tắc, cách xử lý vi phạm và kế hoạch giao tiếp ({ch}).', en: '… plus {n} rules, how violations are handled, and a communication plan ({ch}).' },
+  contractRead: { vi: 'Đọc hợp đồng đầy đủ →', en: 'Read the full contract →' },
+  logo: { vi: 'Logo', en: 'Logo' },
+  logoGroup: { vi: 'Logo {name}', en: '{name} logo' },
+  logoGroupDesc: {
+    vi: 'Số 8 vẽ tay bằng một nét liền, không nhấc bút – như năm thành viên cùng đi một đường, vòng nào rồi cũng gặp lại nhau.',
+    en: 'A figure 8 drawn in one unbroken hand stroke – like five members on one road, every loop meeting again.',
+  },
+  logoProduct: { vi: 'Logo sản phẩm HLSG', en: 'HLSG product logo' },
+  logoProductDesc: {
+    vi: 'Chữ S của Sài Gòn vẽ thành một lộ trình: từ điểm xuất phát (vòng tròn rỗng) tới điểm đến (chấm đặc) – đi đâu cũng không lạc.',
+    en: 'The "S" of Sài Gòn drawn as a route: from a hollow start to a filled destination – never lose your way.',
+  },
+  back: { vi: '← Trang nhóm', en: '← Group page' },
+  mssv: { vi: 'MSSV', en: 'Student ID' },
+  contact: { vi: 'Liên hệ', en: 'Contact' },
+  strengths: { vi: 'Thế mạnh / sở thích', en: 'Strengths / interests' },
+  partInReport: { vi: 'Phụ trách trong báo cáo', en: 'Part of the report' },
+  contributions: { vi: 'Đóng góp', en: 'Contributions' },
+  contributionsEmpty: { vi: 'Phần đóng góp – nhóm sẽ cập nhật sau.', en: 'Contributions – coming soon.' },
+  otherMembers: { vi: 'Các thành viên khác', en: 'Other members' },
+  todo: { vi: '(nhóm cập nhật)', en: '(to be added)' },
+  contractTitle: { vi: 'Hợp đồng thành lập nhóm', en: 'Group founding contract' },
+  draft: { vi: 'Bản dự thảo – các thành viên đọc, chỉnh sửa và ký xác nhận trước khi nộp.', en: 'Draft – members read, edit and sign before submitting.' },
+  cl1: { vi: '1. Thành lập', en: '1. Formation' },
+  cl1Body: {
+    vi: '{name} được thành lập để thực hiện đồ án cuối kỳ môn {course}, {school}. Mục tiêu: hoàn thành sản phẩm {product} và báo cáo đúng hạn, đúng yêu cầu của giảng viên.',
+    en: '{name} was formed to carry out the final project of {course}, {school}. Goal: finish the product {product} and the report on time and to the lecturer’s requirements.',
+  },
+  cl2: { vi: '2. Thành viên và vai trò', en: '2. Members and roles' },
+  cl3: { vi: '3. Quy tắc làm việc', en: '3. Working rules' },
+  cl4: { vi: '4. Xử lý khi vi phạm', en: '4. Handling violations' },
+  cl5: { vi: '5. Kế hoạch giao tiếp', en: '5. Communication plan' },
+  cl6: { vi: '6. Ký xác nhận', en: '6. Signatures' },
+  thMember: { vi: 'Thành viên', en: 'Member' },
+  thRole: { vi: 'Vai trò', en: 'Role' },
+  thPart: { vi: 'Phụ trách', en: 'Responsible for' },
+  thChannel: { vi: 'Kênh', en: 'Channel' },
+  thUse: { vi: 'Dùng cho', en: 'Used for' },
+  signDate: { vi: 'Ngày: ……/……/2026', en: 'Date: ……/……/2026' },
+  themeToggle: { vi: 'Đổi nền sáng / tối', en: 'Toggle light / dark' },
+  langToggle: { vi: 'English', en: 'Tiếng Việt' },
+} as const;
 
 /** Last two words' initials ("Cao Trần Tiến Dũng" → "TD"). */
 export const initials = (name: string) =>

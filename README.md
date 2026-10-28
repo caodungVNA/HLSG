@@ -2,7 +2,7 @@
 
 > *HLSG: HCMC Line Smart Guide.* Tên cũ: **TrackerRT** (đổi từ bản 1.0.24; kho mã vẫn tên TrackerRT, mã gói Android giữ nguyên).
 
-Bản đồ giao thông **thời gian thực** cho bối cảnh đô thị Việt Nam: đường xá thay đổi liên tục do thi công
+Bản đồ giao thông **dự đoán & cập nhật liên tục** cho bối cảnh đô thị Việt Nam: đường xá thay đổi liên tục do thi công
 metro, nên ứng dụng **cảnh báo các tuyến đang thi công**, **tự tính tuyến khác phù hợp hơn** (A\*), và **tính lượng xe
 đang đi cùng tuyến** để đưa ra phương án khác nhằm **chia tách đám đông**. Cộng đồng đóng góp báo cáo kèm ảnh, **AI duyệt** trước (Google Gemini miễn phí), moderator xác nhận các ca chưa chắc chắn.
 Không cần đăng nhập để dùng bản đồ; đăng nhập Google (tuỳ chọn) để lên **bảng xếp hạng đóng góp**. Hỗ trợ **Tiếng Việt & English**, nền **sáng/tối**.
@@ -78,7 +78,7 @@ nhận báo cáo, tìm kiếm và GPS ngoài ranh giới; bản đồ web/app b�
 
 | Thư mục | Nội dung | Nền tảng |
 |---|---|---|
-| [`server/`](server/) | API + realtime (Socket.IO), định tuyến A\*, phân luồng, giao thông, tìm kiếm, AI duyệt, MongoDB / SQLite | Node.js 24 (Docker) |
+| [`server/`](server/) | API + đẩy trực tiếp (Socket.IO), định tuyến A\*, phân luồng, giao thông, tìm kiếm, AI duyệt, MongoDB / SQLite | Node.js 24 (Docker) |
 | [`web/`](web/) | Website: bản đồ trực tiếp `/`, trình đóng góp `/editor`, **bảng điều khiển moderator** `/mod` | Mọi trình duyệt |
 | [`app/`](app/) | Ứng dụng Flutter: bản đồ, chỉ đường từng bước, đóng góp, **mod app**, cài đặt | Android |
 | [`wear/`](wear/) | Ứng dụng đồng hồ: **bản đồ giao thông**, **chỉ đường + dẫn đường từng bước** (rung trước chỗ rẽ, tự tính lại khi lệch tuyến), cảnh báo quanh đây, báo cáo 1 chạm, Credits; bố cục tự co giãn cho mặt **tròn / vuông** mọi cỡ | **Wear OS** 3+ |

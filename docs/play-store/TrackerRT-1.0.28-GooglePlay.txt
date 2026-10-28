@@ -30,7 +30,7 @@ HLSG – Hết Lạc Sài Gòn: bản đồ số cho công dân TP. Hồ Chí Mi
 Thành phố đang xây dựng metro: nhiều tuyến đường bị rào chắn, thu hẹp hoặc đổi chiều. HLSG giúp bạn biết chỗ nào đang thật sự bị chặn, tìm đường vòng phù hợp và tránh dồn vào cùng một tuyến với mọi người.
 
 NỔI BẬT
-• Cảnh báo công trình, rào chắn metro, đường cấm, ngập nước, tai nạn, kẹt xe – cập nhật theo thời gian thực, có ngày dự kiến kết thúc.
+• Cảnh báo công trình, rào chắn metro, đường cấm, ngập nước, tai nạn, kẹt xe – liên tục cập nhật, có ngày dự kiến kết thúc.
 • Cảnh báo đã kiểm chứng: báo cáo kèm ảnh được AI kiểm tra hai lượt độc lập, đối chiếu với tốc độ giao thông thực tế; trường hợp chưa chắc chắn do người kiểm duyệt quyết định. Báo cáo sai hoặc giả không được đăng.
 • Chia tách đám đông: khi một tuyến sắp đông, ứng dụng gợi ý tuyến khác cho một phần người đi, để không ai cũng bị dồn vào cùng một đường.
 • Chỉ đường thông minh: tối đa 5 phương án (nhanh nhất, ít kẹt nhất, đường lớn dễ đi, ngắn nhất, tuyến khác), tự tránh đoạn đang rào chắn, dẫn đường từng bước bằng giọng nói, cảnh báo camera phạt nguội phía trước.

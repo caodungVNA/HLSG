@@ -522,7 +522,7 @@ const dict = {
   preview: { vi: 'Xem trước', en: 'Preview' },
   updateAvailable: { vi: 'Đã có phiên bản mới – tải lại để cập nhật', en: 'A new version is available – reload to update' },
   reload: { vi: 'Tải lại', en: 'Reload' },
-  dataFresh: { vi: 'Dữ liệu bản đồ cập nhật theo thời gian thực', en: 'Map data updates in real time' },
+  dataFresh: { vi: 'Dữ liệu bản đồ được cập nhật liên tục', en: 'Map data is updated continuously' },
 } as const;
 
 export type DictKey = keyof typeof dict;

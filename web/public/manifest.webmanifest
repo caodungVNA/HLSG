@@ -2,7 +2,7 @@
   "id": "/",
   "name": "HLSG – Hết Lạc Sài Gòn",
   "short_name": "HLSG",
-  "description": "Bản đồ giao thông thời gian thực: né rào chắn metro, chia luồng, cảnh báo đã kiểm chứng.",
+  "description": "Bản đồ giao thông TP. HCM: dự đoán & cập nhật liên tục, né rào chắn metro, chia luồng, cảnh báo đã kiểm chứng.",
   "lang": "vi",
   "start_url": "/?source=homescreen",
   "scope": "/",

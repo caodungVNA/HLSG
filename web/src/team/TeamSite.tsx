@@ -1,16 +1,30 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
-import { media, useGroupContent } from './content';
-import { initials, PRODUCT, videoEmbed, type GroupContent, type Member } from './data';
+import { media, useSavedContent } from './content';
+import { defaultContent, initials, PRODUCT, UI, videoEmbed, type GroupContent, type Lang, type Member } from './data';
 
 /*
- * Group website (/nhom): hand-drawn and minimal – warm paper, one coral ink, a handwriting font for titles, sketchy
- * borders and doodles that draw themselves once on screen. Content comes from /mod ("Website nhóm"); empty parts show a
- * short note until the group fills them in. No WebGL, no animation library: CSS + one IntersectionObserver.
+ * Group website (/nhom): hand-drawn and minimal, in Vietnamese or English, light or dark. Warm paper, one coral ink, a
+ * handwriting font for titles, sketchy borders and doodles that draw themselves once on screen. Content comes from /mod
+ * ("Website nhóm"); empty parts show a short note. No WebGL, no animation library: CSS + one IntersectionObserver.
  */
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const read = (k: string) => {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+const write = (k: string, v: string) => {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* private mode */
+  }
+};
 
 /** Smooth wheel scrolling on desktop (touch keeps the native feel); off when the visitor asked for less motion. */
 let lenis: Lenis | null = null;
@@ -40,11 +54,11 @@ const go = (id: string) => {
 
 /** #/thanh-vien/<slug>, #/hop-dong, or the home page. */
 function useRoute() {
-  const read = () => window.location.hash.replace(/^#\/?/, '');
-  const [route, setRoute] = useState(read);
+  const get = () => window.location.hash.replace(/^#\/?/, '');
+  const [route, setRoute] = useState(get);
   useEffect(() => {
     const on = () => {
-      setRoute(read());
+      setRoute(get());
       window.scrollTo(0, 0);
       lenis?.scrollTo(0, { immediate: true });
     };
@@ -77,10 +91,7 @@ function useReveal(dep: unknown) {
   }, [dep]);
 }
 
-const Todo = () => <span className="t-todo">(nhóm cập nhật)</span>;
-
 /* ---------- doodles (one stroke each, drawn with pathLength=1 so CSS can animate them) ---------- */
-// the underline is stretched to the title's width, so it is revealed with a wipe (dashes would follow the stretch)
 const Squiggle = () => (
   <svg className="t-squiggle" viewBox="0 0 120 14" preserveAspectRatio="none" aria-hidden="true">
     <path d="M2 9 C 18 2, 28 14, 44 8 S 70 2, 86 8 S 108 12, 118 6" />
@@ -127,7 +138,6 @@ function Empty({ children }: { children: ReactNode }) {
     </div>
   );
 }
-
 function Title({ children, id, note }: { children: string; id?: string; note?: string }) {
   return (
     <header className="t-title" id={id} data-reveal>
@@ -141,7 +151,6 @@ function Title({ children, id, note }: { children: string; id?: string; note?: s
     </header>
   );
 }
-
 function Avatar({ m, size }: { m: Member; size: number }) {
   return (
     <span className="t-avatar" style={{ width: size, height: size, '--accent': m.accent, '--s': `${size}px` } as CSSProperties}>
@@ -151,46 +160,114 @@ function Avatar({ m, size }: { m: Member; size: number }) {
   );
 }
 
-const LINKS: [string, string][] = [
-  ['gioi-thieu', 'Giới thiệu'],
-  ['thanh-vien', 'Thành viên'],
-  ['video', 'Video'],
-  ['anh', 'Ảnh'],
-  ['hoat-dong', 'Hoạt động'],
-  ['hop-dong', 'Hợp đồng'],
-  ['logo', 'Logo'],
+export default function TeamSite() {
+  useSmoothPage();
+  const saved = useSavedContent();
+  const route = useRoute();
+
+  const [lang, setLang] = useState<Lang>(() => (read('hlsg.lang') as Lang) || (navigator.language.startsWith('en') ? 'en' : 'vi'));
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => (read('hlsg.theme') as 'light' | 'dark') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.setAttribute('lang', lang);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#17150f' : '#faf6ef');
+  }, [theme, lang]);
+  const t = <K extends keyof typeof UI>(k: K, vars?: Record<string, string | number>) => {
+    const s = (UI[k] as { vi: string; en: string })[lang];
+    return vars ? s.replace(/\{(\w+)\}/g, (_, n) => String(vars[n] ?? '')) : s;
+  };
+
+  // the group's own content if it saved any, otherwise the defaults in the current language
+  const c: GroupContent = saved ?? defaultContent(lang);
+  const member = route.startsWith('thanh-vien/') ? c.members.find((m) => m.slug === route.slice('thanh-vien/'.length)) : undefined;
+  const page = member ? `m:${member.slug}` : route === 'hop-dong' ? 'contract' : 'home';
+  useReveal(`${page}|${lang}|${JSON.stringify(c).length}`);
+  useEffect(() => {
+    document.title = member ? `${member.name} – ${c.group.name}` : page === 'contract' ? `${t('contract')} – ${c.group.name}` : `${c.group.name} – ${PRODUCT.name}`;
+  }, [page, member, c.group.name, lang]);
+
+  const ctx = { c, t, lang };
+  return (
+    <>
+      <Nav {...ctx} theme={theme} onTheme={() => setTheme((v) => (write('hlsg.theme', v === 'dark' ? 'light' : 'dark'), v === 'dark' ? 'light' : 'dark'))} onLang={() => setLang((v) => (write('hlsg.lang', v === 'vi' ? 'en' : 'vi'), v === 'vi' ? 'en' : 'vi'))} />
+      <main className="t-main">
+        {member ? (
+          <MemberPage {...ctx} m={member} />
+        ) : page === 'contract' ? (
+          <ContractPage {...ctx} />
+        ) : (
+          <>
+            <Hero {...ctx} />
+            <Intro {...ctx} />
+            <Members {...ctx} />
+            <Video {...ctx} />
+            <Photos {...ctx} />
+            <Activities {...ctx} />
+            <ContractNote {...ctx} />
+            <Logos {...ctx} />
+          </>
+        )}
+      </main>
+      <Footer {...ctx} />
+    </>
+  );
+}
+
+type T = <K extends keyof typeof UI>(k: K, vars?: Record<string, string | number>) => string;
+interface Ctx {
+  c: GroupContent;
+  t: T;
+  lang: Lang;
+}
+
+const NAV: [string, keyof typeof UI.nav][] = [
+  ['gioi-thieu', 'gioiThieu'],
+  ['thanh-vien', 'thanhVien'],
+  ['video', 'video'],
+  ['anh', 'anh'],
+  ['hoat-dong', 'hoatDong'],
+  ['hop-dong', 'hopDong'],
+  ['logo', 'logo'],
 ];
 
-function Nav({ c }: { c: GroupContent }) {
+function Nav({ c, t, lang, theme, onTheme, onLang }: Ctx & { theme: string; onTheme: () => void; onLang: () => void }) {
   const home = !window.location.hash.startsWith('#/') || window.location.hash === '#/';
   return (
-    <nav className="t-nav" aria-label="Mục lục">
+    <nav className="t-nav" aria-label={t('about')}>
       <a className="t-brand" href="#/">
         <Mark8 size={30} />
         <b>{c.group.name}</b>
       </a>
       <div className="t-nav__links">
-        {LINKS.map(([id, label]) =>
+        {NAV.map(([id, key]) =>
           home ? (
             <button key={id} type="button" onClick={() => go(id)}>
-              {label}
+              {UI.nav[key][lang]}
             </button>
           ) : (
             <a key={id} href="#/" onClick={() => setTimeout(() => go(id), 80)}>
-              {label}
+              {UI.nav[key][lang]}
             </a>
           ),
         )}
+      </div>
+      <div className="t-nav__tools">
+        <button type="button" className="t-icon" onClick={onLang} title={t('langToggle')}>
+          {lang === 'vi' ? 'EN' : 'VI'}
+        </button>
+        <button type="button" className="t-icon" onClick={onTheme} title={t('themeToggle')} aria-label={t('themeToggle')}>
+          {theme === 'dark' ? '☀' : '☾'}
+        </button>
       </div>
     </nav>
   );
 }
 
-function Hero({ c }: { c: GroupContent }) {
+function Hero({ c, t }: Ctx) {
   return (
     <section className="t-hero">
       <div className="t-hero__text" data-reveal>
-        <p className="t-kicker">Đồ án cuối kỳ · {c.group.course}</p>
+        <p className="t-kicker">{t('kicker', { course: c.group.course })}</p>
         <h1>
           <span>
             {c.group.name}
@@ -204,40 +281,40 @@ function Hero({ c }: { c: GroupContent }) {
         <p className="t-hero__motto">“{c.group.motto}”</p>
         <div className="t-hero__cta">
           <a className="t-btn t-btn--ink" href={PRODUCT.url} target="_blank" rel="noreferrer">
-            Mở HLSG ↗
+            {t('openApp')}
           </a>
           <button type="button" className="t-btn" onClick={() => go('thanh-vien')}>
-            Gặp các thành viên ↓
+            {t('meetMembers')}
           </button>
         </div>
       </div>
       <div className="t-hero__art" data-reveal aria-hidden="true">
         <MarkHlsg size={220} />
         <Arrow className="t-hero__arrow" />
-        <span className="t-hero__note">đi đúng đường!</span>
+        <span className="t-hero__note">{t('doodle')}</span>
       </div>
     </section>
   );
 }
 
-function Intro({ c }: { c: GroupContent }) {
+function Intro({ c, t }: Ctx) {
   const facts: [string, ReactNode][] = [
-    ['Môn học', c.group.course],
-    ['Trường', c.group.school],
-    ['Giảng viên', c.group.lecturer],
-    ['Thành viên', `${c.members.length} sinh viên`],
-    ['Sản phẩm', `${PRODUCT.name} – web, Android, iPhone, Wear OS`],
+    [t('factCourse'), c.group.course],
+    [t('factSchool'), c.group.school],
+    [t('factLecturer'), c.group.lecturer],
+    [t('factMembers'), t('membersCount', { n: c.members.length })],
+    [t('factProduct'), t('productPlatforms', { name: PRODUCT.name })],
   ];
   return (
     <section className="t-section">
-      <Title id="gioi-thieu">Giới thiệu</Title>
+      <Title id="gioi-thieu">{t('about')}</Title>
       <div className={`t-intro ${c.group.groupPhoto ? 'has-photo' : ''}`}>
         <p className="t-lead" data-reveal>
           {c.group.intro}
         </p>
         {c.group.groupPhoto && (
           <figure className="t-polaroid t-intro__photo" data-reveal style={{ '--tilt': '2deg' } as CSSProperties}>
-            <img src={media(c.group.groupPhoto)} alt={`Ảnh ${c.group.name}`} loading="lazy" decoding="async" />
+            <img src={media(c.group.groupPhoto)} alt={c.group.name} loading="lazy" decoding="async" />
             <figcaption>{c.group.name}</figcaption>
           </figure>
         )}
@@ -254,11 +331,11 @@ function Intro({ c }: { c: GroupContent }) {
   );
 }
 
-function Members({ c }: { c: GroupContent }) {
+function Members({ c, t }: Ctx) {
   return (
     <section className="t-section">
-      <Title id="thanh-vien" note="Bấm vào từng người để xem trang chi tiết.">
-        Thành viên
+      <Title id="thanh-vien" note={t('membersNote')}>
+        {t('members')}
       </Title>
       <div className="t-members">
         {c.members.map((m) => (
@@ -266,7 +343,7 @@ function Members({ c }: { c: GroupContent }) {
             <Avatar m={m} size={104} />
             <b className="t-member__name">{m.name}</b>
             <span className="t-member__role">{m.role}</span>
-            <span className="t-member__more">Xem chi tiết →</span>
+            <span className="t-member__more">{t('seeDetail')}</span>
           </a>
         ))}
       </div>
@@ -275,25 +352,25 @@ function Members({ c }: { c: GroupContent }) {
 }
 
 /** YouTube loads only after a tap (its player is ~1 MB): until then a thumbnail with a hand-drawn play button. */
-function Video({ c }: { c: GroupContent }) {
+function Video({ c, t }: Ctx) {
   const v = videoEmbed(c.video.url);
   const [play, setPlay] = useState(false);
   return (
     <section className="t-section">
-      <Title id="video">Video prototype</Title>
+      <Title id="video">{t('videoTitle')}</Title>
       {!v ? (
-        <Empty>Video prototype của HLSG – nhóm sẽ cập nhật sau.</Empty>
+        <Empty>{t('videoEmpty')}</Empty>
       ) : (
         <div className="t-video t-sketch" data-reveal>
           {v.kind === 'youtube' && !play ? (
-            <button type="button" className="t-video__poster" onClick={() => setPlay(true)} aria-label="Phát video prototype">
+            <button type="button" className="t-video__poster" onClick={() => setPlay(true)} aria-label={t('videoPlay')}>
               <img src={v.thumb} alt="" loading="lazy" decoding="async" />
               <span className="t-video__play" />
             </button>
           ) : v.kind === 'youtube' || v.kind === 'drive' ? (
             <iframe
               src={v.kind === 'youtube' ? `${v.src}&autoplay=1` : v.src}
-              title="Video prototype HLSG"
+              title={t('videoTitle')}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowFullScreen
               referrerPolicy="strict-origin-when-cross-origin"
@@ -302,7 +379,7 @@ function Video({ c }: { c: GroupContent }) {
             <video src={v.src} controls preload="metadata" playsInline />
           ) : (
             <a className="t-video__link" href={v.src} target="_blank" rel="noreferrer">
-              Xem video prototype ↗
+              {t('videoOpen')}
             </a>
           )}
         </div>
@@ -312,17 +389,17 @@ function Video({ c }: { c: GroupContent }) {
   );
 }
 
-function Photos({ c }: { c: GroupContent }) {
+function Photos({ c, t }: Ctx) {
   return (
     <section className="t-section">
-      <Title id="anh">Ảnh hoạt động</Title>
+      <Title id="anh">{t('photos')}</Title>
       {c.photos.length === 0 ? (
-        <Empty>Ảnh các buổi làm nhóm, thực hành và thuyết trình – nhóm sẽ cập nhật sau.</Empty>
+        <Empty>{t('photosEmpty')}</Empty>
       ) : (
         <div className="t-photos">
           {c.photos.map((p, i) => (
             <figure key={p.src + i} className="t-polaroid" data-reveal style={{ '--tilt': `${((i % 3) - 1) * 1.6}deg` } as CSSProperties}>
-              <img src={media(p.src)} alt={p.caption || `Ảnh hoạt động ${i + 1}`} loading="lazy" decoding="async" />
+              <img src={media(p.src)} alt={p.caption || `${t('photos')} ${i + 1}`} loading="lazy" decoding="async" />
               {p.caption && <figcaption>{p.caption}</figcaption>}
             </figure>
           ))}
@@ -332,12 +409,12 @@ function Photos({ c }: { c: GroupContent }) {
   );
 }
 
-function Activities({ c }: { c: GroupContent }) {
+function Activities({ c, t }: Ctx) {
   return (
     <section className="t-section">
-      <Title id="hoat-dong">Hoạt động thực hành / làm nhóm</Title>
+      <Title id="hoat-dong">{t('activities')}</Title>
       {c.activities.length === 0 ? (
-        <Empty>Các buổi họp, thực hành và làm việc nhóm – nhóm sẽ cập nhật sau.</Empty>
+        <Empty>{t('activitiesEmpty')}</Empty>
       ) : (
         <ol className="t-timeline">
           {c.activities.map((a, i) => (
@@ -353,45 +430,43 @@ function Activities({ c }: { c: GroupContent }) {
   );
 }
 
-function ContractNote({ c }: { c: GroupContent }) {
+function ContractNote({ c, t }: Ctx) {
   return (
     <section className="t-section">
-      <Title id="hop-dong">Hợp đồng nhóm</Title>
+      <Title id="hop-dong">{t('contract')}</Title>
       <div className="t-note" data-reveal>
-        <p className="t-note__head">Cả nhóm thống nhất:</p>
+        <p className="t-note__head">{t('contractAgree')}</p>
         <ol>
           {c.rules.slice(0, 3).map((r) => (
             <li key={r}>{r}</li>
           ))}
         </ol>
-        <p className="t-note__more">
-          … cùng {c.rules.length} quy tắc, cách xử lý vi phạm và kế hoạch giao tiếp ({c.channels.map((x) => x.channel).join(' · ')}).
-        </p>
+        <p className="t-note__more">{t('contractMore', { n: c.rules.length, ch: c.channels.map((x) => x.channel).join(' · ') })}</p>
         <a className="t-btn t-btn--ink" href="#/hop-dong">
-          Đọc hợp đồng đầy đủ →
+          {t('contractRead')}
         </a>
       </div>
     </section>
   );
 }
 
-function Logos({ c }: { c: GroupContent }) {
+function Logos({ c, t }: Ctx) {
   return (
     <section className="t-section">
-      <Title id="logo">Logo</Title>
+      <Title id="logo">{t('logo')}</Title>
       <div className="t-logos">
         <figure className="t-logo t-sketch" data-reveal>
           <Mark8 size={132} />
           <figcaption>
-            <b>Logo {c.group.name}</b>
-            <span>Số 8 vẽ tay bằng một nét liền, không nhấc bút – như năm thành viên cùng đi một đường, vòng nào rồi cũng gặp lại nhau.</span>
+            <b>{t('logoGroup', { name: c.group.name })}</b>
+            <span>{t('logoGroupDesc')}</span>
           </figcaption>
         </figure>
         <figure className="t-logo t-sketch" data-reveal>
           <MarkHlsg size={132} />
           <figcaption>
-            <b>Logo sản phẩm HLSG</b>
-            <span>Chữ S của Sài Gòn vẽ thành một lộ trình: từ điểm xuất phát (vòng tròn rỗng) tới điểm đến (chấm đặc) – đi đâu cũng không lạc.</span>
+            <b>{t('logoProduct')}</b>
+            <span>{t('logoProductDesc')}</span>
           </figcaption>
         </figure>
       </div>
@@ -399,17 +474,18 @@ function Logos({ c }: { c: GroupContent }) {
   );
 }
 
-function MemberPage({ c, m }: { c: GroupContent; m: Member }) {
+function MemberPage({ c, t, m }: Ctx & { m: Member }) {
+  const todo = <span className="t-todo">{t('todo')}</span>;
   const facts: [string, ReactNode][] = [
-    ['MSSV', m.studentId || <Todo />],
-    ['Liên hệ', m.contact || <Todo />],
-    ['Thế mạnh / sở thích', m.strengths || <Todo />],
-    ['Phụ trách trong báo cáo', m.part || <Todo />],
+    [t('mssv'), m.studentId || todo],
+    [t('contact'), m.contact || todo],
+    [t('strengths'), m.strengths || todo],
+    [t('partInReport'), m.part || todo],
   ];
   return (
     <section className="t-section t-profile" style={{ '--accent': m.accent } as CSSProperties}>
       <a className="t-back" href="#/">
-        ← Trang nhóm
+        {t('back')}
       </a>
       <header className="t-profile__head" data-reveal>
         <Avatar m={m} size={150} />
@@ -431,7 +507,7 @@ function MemberPage({ c, m }: { c: GroupContent; m: Member }) {
           </div>
         ))}
       </dl>
-      <Title>Đóng góp</Title>
+      <Title>{t('contributions')}</Title>
       {m.did.length ? (
         <ul className="t-checks" data-reveal>
           {m.did.map((d) => (
@@ -439,9 +515,9 @@ function MemberPage({ c, m }: { c: GroupContent; m: Member }) {
           ))}
         </ul>
       ) : (
-        <Empty>Phần đóng góp – nhóm sẽ cập nhật sau.</Empty>
+        <Empty>{t('contributionsEmpty')}</Empty>
       )}
-      <Title>Các thành viên khác</Title>
+      <Title>{t('otherMembers')}</Title>
       <div className="t-others" data-reveal>
         {c.members
           .filter((x) => x.slug !== m.slug)
@@ -456,23 +532,18 @@ function MemberPage({ c, m }: { c: GroupContent; m: Member }) {
   );
 }
 
-function ContractPage({ c }: { c: GroupContent }) {
+function ContractPage({ c, t }: Ctx) {
+  const todo = <span className="t-todo">{t('todo')}</span>;
   const clauses: [string, ReactNode][] = [
+    [t('cl1'), <p key="p">{t('cl1Body', { name: c.group.name, course: c.group.course, school: c.group.school, product: PRODUCT.name })}</p>],
     [
-      '1. Thành lập',
-      <p key="p">
-        {c.group.name} được thành lập để thực hiện đồ án cuối kỳ môn {c.group.course}, {c.group.school}. Mục tiêu: hoàn thành sản phẩm {PRODUCT.name} và báo cáo đúng hạn,
-        đúng yêu cầu của giảng viên.
-      </p>,
-    ],
-    [
-      '2. Thành viên và vai trò',
+      t('cl2'),
       <table key="t">
         <thead>
           <tr>
-            <th>Thành viên</th>
-            <th>Vai trò</th>
-            <th>Phụ trách</th>
+            <th>{t('thMember')}</th>
+            <th>{t('thRole')}</th>
+            <th>{t('thPart')}</th>
           </tr>
         </thead>
         <tbody>
@@ -487,7 +558,7 @@ function ContractPage({ c }: { c: GroupContent }) {
       </table>,
     ],
     [
-      '3. Quy tắc làm việc',
+      t('cl3'),
       <ol key="r">
         {c.rules.map((r) => (
           <li key={r}>{r}</li>
@@ -495,7 +566,7 @@ function ContractPage({ c }: { c: GroupContent }) {
       </ol>,
     ],
     [
-      '4. Xử lý khi vi phạm',
+      t('cl4'),
       <ol key="v">
         {c.violations.map((r) => (
           <li key={r}>{r}</li>
@@ -503,20 +574,18 @@ function ContractPage({ c }: { c: GroupContent }) {
       </ol>,
     ],
     [
-      '5. Kế hoạch giao tiếp',
+      t('cl5'),
       <table key="c">
         <thead>
           <tr>
-            <th>Kênh</th>
-            <th>Dùng cho</th>
+            <th>{t('thChannel')}</th>
+            <th>{t('thUse')}</th>
           </tr>
         </thead>
         <tbody>
           {c.channels.map((x) => (
             <tr key={x.channel}>
-              <td>
-                {x.channel} {!x.known && <Todo />}
-              </td>
+              <td>{x.channel} {!x.known && todo}</td>
               <td>{x.use}</td>
             </tr>
           ))}
@@ -527,31 +596,31 @@ function ContractPage({ c }: { c: GroupContent }) {
   return (
     <section className="t-section t-contract">
       <a className="t-back" href="#/">
-        ← Trang nhóm
+        {t('back')}
       </a>
       <h1 data-reveal>
         <span>
-          Hợp đồng thành lập nhóm
+          {t('contractTitle')}
           <Squiggle />
         </span>
       </h1>
       <p className="t-draft" data-reveal>
-        Bản dự thảo – các thành viên đọc, chỉnh sửa và ký xác nhận trước khi nộp.
+        {t('draft')}
       </p>
       {clauses.map(([title, body]) => (
-        <div className="t-clause t-sketch" key={title as string} data-reveal>
+        <div className="t-clause t-sketch" key={title} data-reveal>
           <h2>{title}</h2>
           {body}
         </div>
       ))}
       <div className="t-clause t-sketch" data-reveal>
-        <h2>6. Ký xác nhận</h2>
+        <h2>{t('cl6')}</h2>
         <div className="t-signs">
           {c.members.map((m) => (
             <div key={m.slug} className="t-sign">
               <span className="t-sign__line" />
               <b>{m.name}</b>
-              <small>Ngày: ……/……/2026</small>
+              <small>{t('signDate')}</small>
             </div>
           ))}
         </div>
@@ -560,14 +629,14 @@ function ContractPage({ c }: { c: GroupContent }) {
   );
 }
 
-function Footer({ c }: { c: GroupContent }) {
+function Footer({ c, t }: Ctx) {
   return (
     <footer className="t-footer">
       <Mark8 size={36} />
       <p>
         <b>{c.group.name}</b> · {c.group.course}
         <br />
-        {c.group.school} · Giảng viên: {c.group.lecturer}
+        {c.group.school} · {t('factLecturer')}: {c.group.lecturer}
       </p>
       <p className="t-footer__links">
         <a href={PRODUCT.url} target="_blank" rel="noreferrer">
@@ -578,41 +647,5 @@ function Footer({ c }: { c: GroupContent }) {
         </a>
       </p>
     </footer>
-  );
-}
-
-export default function TeamSite() {
-  useSmoothPage();
-  const c = useGroupContent();
-  const route = useRoute();
-  const member = route.startsWith('thanh-vien/') ? c.members.find((m) => m.slug === route.slice('thanh-vien/'.length)) : undefined;
-  const page = member ? `m:${member.slug}` : route === 'hop-dong' ? 'contract' : 'home';
-  useReveal(`${page}|${JSON.stringify(c).length}`);
-  useEffect(() => {
-    document.title = member ? `${member.name} – ${c.group.name}` : page === 'contract' ? `Hợp đồng nhóm – ${c.group.name}` : `${c.group.name} – ${PRODUCT.name}`;
-  }, [page, member, c.group.name]);
-  return (
-    <>
-      <Nav c={c} />
-      <main className="t-main">
-        {member ? (
-          <MemberPage c={c} m={member} />
-        ) : page === 'contract' ? (
-          <ContractPage c={c} />
-        ) : (
-          <>
-            <Hero c={c} />
-            <Intro c={c} />
-            <Members c={c} />
-            <Video c={c} />
-            <Photos c={c} />
-            <Activities c={c} />
-            <ContractNote c={c} />
-            <Logos c={c} />
-          </>
-        )}
-      </main>
-      <Footer c={c} />
-    </>
   );
 }

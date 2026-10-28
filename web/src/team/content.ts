@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DEFAULT_CONTENT, type GroupContent } from './data';
+import type { GroupContent } from './data';
 
 /** On incident404.com (and local dev) the API is same-origin; the GitLab Pages copy reads it from the live site. */
 export const API_BASE = /\.gitlab\.io$/.test(window.location.hostname) ? 'https://incident404.com' : '';
@@ -10,18 +10,18 @@ export const media = (src: string) => (src.startsWith('/uploads/') ? API_BASE + 
 const CACHE = 'hlsg.group';
 
 /**
- * The group website content: what moderators saved in /mod, else the built-in defaults. A copy kept for the session
- * makes moving between pages instant; the network answer replaces it as soon as it arrives.
+ * The content moderators saved in /mod, or null while nobody has (then the caller shows the built-in defaults in the
+ * chosen language). A copy kept for the session makes the first paint instant; the network answer replaces it.
  */
-export function useGroupContent(): GroupContent {
-  const [content, setContent] = useState<GroupContent>(() => {
+export function useSavedContent(): GroupContent | null {
+  const [content, setContent] = useState<GroupContent | null>(() => {
     try {
       const c = sessionStorage.getItem(CACHE);
       if (c) return JSON.parse(c) as GroupContent;
     } catch {
       /* private mode */
     }
-    return DEFAULT_CONTENT;
+    return null;
   });
   useEffect(() => {
     let alive = true;
@@ -29,10 +29,10 @@ export function useGroupContent(): GroupContent {
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { content: GroupContent | null } | null) => {
         if (!alive || !j) return;
-        const next = j.content ?? DEFAULT_CONTENT;
-        setContent(next);
+        setContent(j.content);
         try {
-          sessionStorage.setItem(CACHE, JSON.stringify(next));
+          if (j.content) sessionStorage.setItem(CACHE, JSON.stringify(j.content));
+          else sessionStorage.removeItem(CACHE);
         } catch {
           /* ignore */
         }

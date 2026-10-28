@@ -15,8 +15,31 @@
   --hand: 'Patrick Hand', 'Be Vietnam Pro', system-ui, sans-serif;
   --body: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --pen: 1.75px solid rgba(31, 29, 26, 0.85);
+  --pen-rgb: 31, 29, 26;
+  --pen: 1.75px solid rgba(var(--pen-rgb), 0.85);
+  --dot: rgba(31, 29, 26, 0.07);
+  --nav-bg: rgba(250, 246, 239, 0.9);
+  --tape: rgba(240, 83, 60, 0.22);
   color-scheme: light;
+}
+/* dark: "sổ tay ban đêm" – dark paper, chalky coral ink, same hand-drawn shapes */
+:root[data-theme='dark'] {
+  --paper: #17150f;
+  --paper-2: #211e16;
+  --card: #201d15;
+  --ink: #f3ecde;
+  --ink-2: #cdc4b2;
+  --muted: #9a9080;
+  --line: #413a2c;
+  --coral: #ff7a63;
+  --coral-soft: #3a241d;
+  --note: #2a2214;
+  --pen-rgb: 243, 236, 222;
+  --pen: 1.75px solid rgba(var(--pen-rgb), 0.8);
+  --dot: rgba(243, 236, 222, 0.06);
+  --nav-bg: rgba(23, 21, 15, 0.9);
+  --tape: rgba(255, 122, 99, 0.2);
+  color-scheme: dark;
 }
 
 *,
@@ -29,9 +52,10 @@ body {
   margin: 0;
 }
 body {
-  background: var(--paper) radial-gradient(circle at 1px 1px, rgba(31, 29, 26, 0.07) 1px, transparent 0) 0 0 / 22px 22px;
+  background: var(--paper) radial-gradient(circle at 1px 1px, var(--dot) 1px, transparent 0) 0 0 / 22px 22px;
   color: var(--ink);
   font: 400 16px/1.65 var(--body);
+  transition: background-color 0.3s, color 0.3s;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -97,7 +121,7 @@ img {
   align-items: center;
   gap: 18px;
   padding: 10px max(16px, (100% - 1080px) / 2);
-  background: rgba(250, 246, 239, 0.9);
+  background: var(--nav-bg);
   backdrop-filter: saturate(1.2) blur(8px);
   -webkit-backdrop-filter: saturate(1.2) blur(8px);
   border-bottom: 1.5px dashed var(--line);
@@ -116,11 +140,33 @@ img {
   display: flex;
   gap: 2px;
   margin-left: auto;
+  margin-right: 6px;
   overflow-x: auto;
   scrollbar-width: none;
 }
 .t-nav__links::-webkit-scrollbar {
   display: none;
+}
+.t-nav__tools {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.t-icon {
+  min-width: 38px;
+  height: 38px;
+  padding: 0 8px;
+  border: var(--pen);
+  border-radius: 12px 16px 13px 17px / 16px 12px 17px 13px;
+  background: var(--card);
+  color: var(--ink);
+  font: 400 18px/1 var(--hand);
+  cursor: pointer;
+  transition: transform 0.18s var(--ease), background-color 0.18s, color 0.18s;
+}
+.t-icon:hover {
+  color: var(--coral);
+  transform: rotate(-3deg);
 }
 .t-nav__links button,
 .t-nav__links a {
@@ -511,7 +557,7 @@ img {
 .t-polaroid {
   margin: 0;
   padding: 10px 10px 12px;
-  background: #fff;
+  background: var(--card);
   box-shadow: 0 1px 2px rgba(31, 29, 26, 0.12), 0 10px 24px -12px rgba(31, 29, 26, 0.25);
   transform: rotate(var(--tilt, 0deg));
   transition: transform 0.25s var(--ease);
@@ -588,7 +634,7 @@ img {
   width: 96px;
   height: 24px;
   margin-left: -48px;
-  background: rgba(240, 83, 60, 0.22);
+  background: var(--tape);
   transform: rotate(2deg);
 }
 .t-note__head {

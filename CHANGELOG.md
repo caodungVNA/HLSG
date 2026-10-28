@@ -6,6 +6,16 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Thêm – /nhom: tối/sáng, Việt/Anh, khẩu hiệu mới
+- **/nhom có nền sáng / tối và Tiếng Việt / English** (nút ở thanh trên, nhớ lựa chọn). Chế độ tối là "sổ tay ban đêm":
+  nền giấy sẫm, mực san hô phấn, giữ nguyên nét vẽ tay. Bản tiếng Anh dịch toàn bộ giao diện và nội dung mặc định.
+- **Khẩu hiệu mới gắn với đồ án**: "Tránh rào chắn metro, đi đâu cũng không lạc" – đổi ở /nhom, ảnh xem trước link và
+  doodle trang chủ ("né rào chắn!").
+- Bỏ cách gọi "thời gian thực" ở phần giới thiệu web/README/manifest/Play (không có camera thì là **dự đoán & cập nhật
+  liên tục** từ mô hình giờ cao điểm + TomTom + GPS ẩn danh, nói đúng hơn).
+- SQLite thêm chỉ mục cho votes(device_id) và feedback(status, device_id) cho khớp MongoDB – xoá dữ liệu thiết bị và
+  lọc góp ý nhanh hơn.
+
 ### Đổi – website nhóm /nhom làm lại kiểu vẽ tay
 - **/nhom thiết kế lại hoàn toàn** theo phong cách vẽ tay tối giản: nền giấy, một màu mực san hô, tiêu đề chữ viết tay
   (Patrick Hand, đủ dấu tiếng Việt), khung nét bút, gạch chân và vòng tròn tự "vẽ" khi cuộn tới; thẻ thành viên, trang chi

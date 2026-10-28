@@ -31,8 +31,12 @@ CREATE INDEX IF NOT EXISTS idx_reports_status ON reports(status, lat, lng);
 CREATE INDEX IF NOT EXISTS idx_reports_device ON reports(device_id, created_at);
 CREATE TABLE IF NOT EXISTS votes (report_id TEXT NOT NULL, device_id TEXT NOT NULL, value INTEGER NOT NULL, weight REAL NOT NULL,
   created_at INTEGER NOT NULL, PRIMARY KEY (report_id, device_id));
+-- the PK (report_id, device_id) already covers tallies by report; a device_id index speeds a device's data-deletion
+CREATE INDEX IF NOT EXISTS idx_votes_device ON votes(device_id);
 CREATE TABLE IF NOT EXISTS photo_hashes (hash TEXT PRIMARY KEY, report_id TEXT NOT NULL, verdict TEXT NOT NULL DEFAULT 'unknown', created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS feedback (id TEXT PRIMARY KEY, device_id TEXT NOT NULL, status TEXT NOT NULL, created_at INTEGER NOT NULL, doc TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_feedback_device ON feedback(device_id, created_at);
 CREATE TABLE IF NOT EXISTS audit_log (id TEXT PRIMARY KEY, actor TEXT NOT NULL, action TEXT NOT NULL, target TEXT, data TEXT, ip TEXT, created_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_log(created_at);
 CREATE TABLE IF NOT EXISTS ai_feedback (report_id TEXT PRIMARY KEY, type TEXT NOT NULL, correct INTEGER NOT NULL, mod_decision TEXT NOT NULL,
