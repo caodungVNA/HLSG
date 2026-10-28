@@ -4,10 +4,20 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 đánh số phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/). File cài đặt của từng bản nằm ở trang
 [Releases](https://gitlab.com/cttdung2620/TrackerRT/-/releases): APK Android (universal) và APK Wear OS.
 
+## [1.0.25] – 2026-10-28 (máy chủ + web; app Android / Wear giữ 1.0.24)
+
+### Đổi
+- **Website nhóm làm lại có chuyển động thật** (`/nhom`, GitLab Pages): React + **Lenis** (cuộn mượt cả trang) + **GSAP
+  ScrollTrigger** (chữ, thẻ, mốc thời gian chạy theo vị trí cuộn) + **React Bits** (nền Aurora, SplitText, GradientText,
+  ScrollFloat, ScrollReveal, ChromaGrid cho thẻ thành viên, StarBorder + Magnet cho nút). Trang chi tiết từng thành viên và
+  trang hợp đồng nhóm dùng `#/thanh-vien/<tên>` và `#/hop-dong`. Máy bật "giảm chuyển động" thì hiệu ứng tắt.
+- Bảng xếp hạng: tiêu đề SplitText, điểm GradientText.
+- Tên tiếng Anh viết đúng: **HCMC Line Smart Guide**.
+
 ## [1.0.24] – 2026-10-28
 
 ### Đổi tên
-- **TrackerRT → HLSG – Hết Lạc Sài Gòn** (tiếng Anh: *HLSG: Hcmc Line Smart Guide*) trên web, app Android, Wear OS, trang
+- **TrackerRT → HLSG – Hết Lạc Sài Gòn** (tiếng Anh: *HLSG: HCMC Line Smart Guide*) trên web, app Android, Wear OS, trang
   quyền riêng tư, ảnh xem trước link. **Logo mới**: ghim bản đồ với con đường chữ S từ điểm xuất phát (trắng) tới đích (xanh),
   nền vàng hổ phách – vẽ lại toàn bộ icon, màn hình chờ iPhone, icon Android/Wear. Mã gói và kho mã giữ nguyên (cập nhật đè
   lên bản cũ được). File cài trên Releases đổi thành `HLSG-android-universal.apk`, `HLSG-wearos.apk`.

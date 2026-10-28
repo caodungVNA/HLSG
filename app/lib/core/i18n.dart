@@ -7,7 +7,7 @@ class S {
   String t(String key) => (_dict[key]?[lang]) ?? (_dict[key]?['en']) ?? key;
 
   static const Map<String, Map<String, String>> _dict = {
-    'appTagline': {'vi': 'Hết Lạc Sài Gòn', 'en': 'Hcmc Line Smart Guide'},
+    'appTagline': {'vi': 'Hết Lạc Sài Gòn', 'en': 'HCMC Line Smart Guide'},
     'liveMap': {'vi': 'Bản đồ', 'en': 'Map'},
     'editor': {'vi': 'Đóng góp/Báo cáo', 'en': 'Contribute/Report'},
     'moderator': {'vi': 'Kiểm duyệt', 'en': 'Moderation'},

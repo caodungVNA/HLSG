@@ -5049,3 +5049,13 @@ button.banner {
 :root[data-theme='dark'] .fabs .fab--rank {
   color: #ffb020;
 }
+.lb-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 28px;
+}
+.lb-head h1 {
+  margin: 0;
+  font-size: 30px;
+}

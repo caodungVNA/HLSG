@@ -1,13 +1,13 @@
 # HLSG – Hết Lạc Sài Gòn
 
-> *HLSG: Hcmc Line Smart Guide.* Tên cũ: **TrackerRT** (đổi từ bản 1.0.24; kho mã vẫn tên TrackerRT, mã gói Android giữ nguyên).
+> *HLSG: HCMC Line Smart Guide.* Tên cũ: **TrackerRT** (đổi từ bản 1.0.24; kho mã vẫn tên TrackerRT, mã gói Android giữ nguyên).
 
 Bản đồ giao thông **thời gian thực** cho bối cảnh đô thị Việt Nam: đường xá thay đổi liên tục do thi công
 metro, nên ứng dụng **cảnh báo các tuyến đang thi công**, **tự tính tuyến khác phù hợp hơn** (A\*), và **tính lượng xe
 đang đi cùng tuyến** để đưa ra phương án khác nhằm **chia tách đám đông**. Cộng đồng đóng góp báo cáo kèm ảnh, **AI duyệt** trước (Google Gemini miễn phí), moderator xác nhận các ca chưa chắc chắn.
 Không cần đăng nhập để dùng bản đồ; đăng nhập Google (tuỳ chọn) để lên **bảng xếp hạng đóng góp**. Hỗ trợ **Tiếng Việt & English**, nền **sáng/tối**.
 
-Website nhóm (đồ án Kỹ năng mềm, Nhóm 8): **https://incident404.com/nhom** (bản GitLab Pages dựng từ `web/public/nhom`).
+Website nhóm (đồ án Kỹ năng mềm, Nhóm 8): **https://incident404.com/nhom** và **https://trackerrt-ffdf91.gitlab.io** (React + GSAP + Lenis + React Bits, mã ở `web/team` và `web/src/team`).
 
 Bản đang chạy: **https://incident404.com** (phiên bản hiện tại: `/api/version`).
 

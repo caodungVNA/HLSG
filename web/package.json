@@ -1,15 +1,17 @@
 {
   "name": "trackerrt-web",
-  "version": "1.0.24",
+  "version": "1.0.25",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && vite build -c vite.team.config.ts",
+    "build:team": "vite build -c vite.team.config.ts",
     "preview": "vite preview",
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@gsap/react": "2.1.2",
     "@maplibre/maplibre-gl-leaflet": "^0.1.4",
     "gsap": "3.15.0",
     "leaflet": "1.9.4",

@@ -6,6 +6,8 @@ import { api, ApiError, type ContributorProfile } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useI18n } from '../lib/i18n';
 import { useStaggerIn } from '../lib/motion';
+import GradientText from '../components/reactbits/GradientText';
+import SplitText from '../components/reactbits/SplitText';
 
 interface GoogleId {
   accounts: {
@@ -84,7 +86,11 @@ function ProfileCard({ p, mine }: { p: ContributorProfile; mine?: boolean }) {
         </p>
       </div>
       <div className="lb-profile__points">
-        <b>{p.points}</b>
+        <b>
+          <GradientText colors={['#ffb020', '#2ee6a6', '#ffb020']} animationSpeed={5}>
+            {String(p.points)}
+          </GradientText>
+        </b>
         <span>{t('points')}</span>
       </div>
       <Stats p={p} />
@@ -292,7 +298,10 @@ export default function Leaderboard({ tab = 'board' }: { tab?: 'board' | 'me' | 
         </div>
       </header>
       <main className="lb-main">
-        <h1>🏆 {t('leaderboard')}</h1>
+        <div className="lb-head">
+          <span aria-hidden="true">🏆</span>
+          <SplitText key={t('leaderboard')} text={t('leaderboard')} tag="h1" splitType="chars" effect="rise" trigger="load" delay={35} duration={0.7} />
+        </div>
         <p className="lead">{t('leaderboardIntro')}</p>
         {tab !== 'user' && (
           <Segmented

@@ -267,17 +267,18 @@ release:
       --assets-link "{\"name\":\"HLSG-wearos.apk\",\"url\":\"$PKG/HLSG-wearos.apk\",\"link_type\":\"package\"}"
       --assets-link "{\"name\":\"SHA256SUMS.txt\",\"url\":\"$PKG/SHA256SUMS.txt\",\"link_type\":\"other\"}"
 
-# Group website (web/public/nhom, built by web/scripts/build-team-site.mjs) on GitLab Pages; also served at incident404.com/nhom.
-# Light: a plain copy on a tiny image, only when the site changes.
+# Group website (React + GSAP + Lenis + React Bits, web/team + web/src/team) on GitLab Pages; the same build is served at
+# incident404.com/nhom by the web job. Only when the site changes (or PAGES=1).
 pages:
   stage: deploy
-  image: alpine:3.20
+  image: $NODE_IMAGE
   interruptible: true
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
-      changes: [web/public/nhom/**/*]
+      changes: [web/team/**/*, web/src/team/**/*, web/src/components/reactbits/**/*, web/vite.team.config.ts]
     - if: $PAGES == "1"
   script:
-    - mkdir -p public && cp -r web/public/nhom/. public/
+    - cd web && npm ci --no-audit --no-fund
+    - npx vite build -c vite.team.config.ts --outDir "$CI_PROJECT_DIR/public" --emptyOutDir
   artifacts:
     paths: [public]

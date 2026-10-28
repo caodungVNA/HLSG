@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 export type Lang = 'vi' | 'en';
 
 const dict = {
-  appTagline: { vi: 'Hết Lạc Sài Gòn', en: 'Hcmc Line Smart Guide' },
+  appTagline: { vi: 'Hết Lạc Sài Gòn', en: 'HCMC Line Smart Guide' },
   liveMap: { vi: 'Bản đồ', en: 'Live map' },
   editor: { vi: 'Đóng góp/Báo cáo', en: 'Contribute/Report' },
   moderator: { vi: 'Kiểm duyệt', en: 'Moderation' },

@@ -12,7 +12,7 @@ Phiên bản 1.0.24 – tên mới HLSG (Hết Lạc Sài Gòn):
 • Logo mới.
 
 === RELEASE NOTES – ENGLISH (What's new) (230/500 ký tự) ===
-Version 1.0.24 – new name HLSG (Hcmc Line Smart Guide):
+Version 1.0.24 – new name HLSG (HCMC Line Smart Guide):
 • Contribution leaderboard and personal profile (Google sign-in on the web).
 • Metro construction progress, with press sources.
 • Faster start, smoother map zoom.
@@ -57,7 +57,7 @@ HLSG là đồ án phi lợi nhuận của nhóm 8, môn Kỹ năng mềm, Trư�
 Website: incident404.com
 
 === FULL DESCRIPTION – ENGLISH (2463/4000 ký tự) ===
-HLSG (Hcmc Line Smart Guide) – a digital map for the people of Ho Chi Minh City
+HLSG (HCMC Line Smart Guide) – a digital map for the people of Ho Chi Minh City
 
 The city is building its metro: many streets are fenced off, narrowed or turned one-way. HLSG shows you where the road is really blocked, finds a good way around, and keeps everyone from piling onto the same detour.
 
@@ -97,7 +97,7 @@ Phiên bản 1.0.24 – tên mới HLSG (Hết Lạc Sài Gòn):
 • Logo mới.
 </vi-VN>
 <en-US>
-Version 1.0.24 – new name HLSG (Hcmc Line Smart Guide):
+Version 1.0.24 – new name HLSG (HCMC Line Smart Guide):
 • Contribution leaderboard and personal profile (Google sign-in on the web).
 • Metro construction progress, with press sources.
 • Faster start, smoother map zoom.
