@@ -286,7 +286,7 @@ function Logos() {
         <SpotlightCard className="t-logo" theme="dark" spotlightColor="#2ee6a6">
           <img src="./hlsg.svg" width={140} height={140} alt="Logo HLSG" />
           <b>Logo sản phẩm HLSG</b>
-          <p>Ghim bản đồ (không lạc) với con đường hình chữ S – Sài Gòn – từ điểm xuất phát (trắng) tới đích (xanh).</p>
+          <p>Chữ S của Sài Gòn vẽ thành một tuyến metro có 3 ga: đi từ ga trắng tới ga đích xanh – không bao giờ lạc.</p>
         </SpotlightCard>
       </AnimatedContent>
     </section>

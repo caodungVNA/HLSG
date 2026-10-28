@@ -1279,27 +1279,30 @@ class _Logo extends StatelessWidget {
 class _LogoPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    // HLSG mark (same 64 x 64 grid as web/public/icon.svg): map pin with an S-shaped road through it
+    // HLSG mark (same 64 x 64 grid as web/public/icon.svg): the "S" of Sài Gòn as a metro line with three stations
     final s = size.width / 64;
-    final pin = Path()
-      ..moveTo(32 * s, 57 * s)
-      ..cubicTo(25 * s, 48 * s, 15 * s, 40 * s, 15 * s, 27.5 * s)
-      ..arcToPoint(Offset(49 * s, 27.5 * s), radius: Radius.circular(17 * s))
-      ..cubicTo(49 * s, 40 * s, 39 * s, 48 * s, 32 * s, 57 * s)
-      ..close();
-    canvas.drawPath(pin, Paint()..color = Brand.ink);
-    final road = Path()
-      ..moveTo(22.5 * s, 35 * s)
-      ..cubicTo(34 * s, 35 * s, 30 * s, 20 * s, 41.5 * s, 20 * s);
+    final line = Path()
+      ..moveTo(44 * s, 14 * s)
+      ..lineTo(26 * s, 14 * s)
+      ..arcToPoint(Offset(26 * s, 32 * s), radius: Radius.circular(9 * s), clockwise: false)
+      ..lineTo(38 * s, 32 * s)
+      ..arcToPoint(Offset(38 * s, 50 * s), radius: Radius.circular(9 * s))
+      ..lineTo(20 * s, 50 * s);
     canvas.drawPath(
-        road,
+        line,
         Paint()
-          ..color = Brand.amber
+          ..color = Brand.ink
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 5.5 * s
+          ..strokeWidth = 7 * s
           ..strokeCap = StrokeCap.round);
-    canvas.drawCircle(Offset(22.5 * s, 35 * s), 3.6 * s, Paint()..color = Colors.white);
-    canvas.drawCircle(Offset(41.5 * s, 20 * s), 3.6 * s, Paint()..color = Brand.mint);
+    final ring = Paint()
+      ..color = Brand.ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3 * s;
+    for (final (c, fill) in [(Offset(44 * s, 14 * s), Colors.white), (Offset(32 * s, 32 * s), Colors.white), (Offset(20 * s, 50 * s), Brand.mint)]) {
+      canvas.drawCircle(c, 5 * s, Paint()..color = fill);
+      canvas.drawCircle(c, 5 * s, ring);
+    }
   }
 
   @override

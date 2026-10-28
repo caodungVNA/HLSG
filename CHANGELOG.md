@@ -4,6 +4,13 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 đánh số phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/). File cài đặt của từng bản nằm ở trang
 [Releases](https://gitlab.com/cttdung2620/TrackerRT/-/releases): APK Android (universal) và APK Wear OS.
 
+## [1.0.26] – 2026-10-28
+
+### Đổi
+- **Logo mới**: chữ **S** của Sài Gòn vẽ thành một tuyến metro có 3 ga (từ ga trắng tới ga đích xanh), nền vàng hổ phách –
+  rõ ở cả cỡ 32 px. Thay ở web, icon iPhone / Android / Wear OS, màn hình chờ, ảnh xem trước link, website nhóm.
+- Phát hành song song trên GitLab và GitHub (caodungVNA/TrackerRT).
+
 ## [1.0.25] – 2026-10-28 (máy chủ + web; app Android / Wear giữ 1.0.24)
 
 ### Đổi

@@ -9,13 +9,13 @@ export function Brand({ compact = false }: { compact?: boolean }) {
   const { t } = useI18n();
   return (
     <NavLink to="/" className="brand" aria-label="HLSG – Hết Lạc Sài Gòn">
-      {/* the HLSG mark (web/public/icon.svg): a map pin with an S-shaped road from the start dot to the destination */}
+      {/* the HLSG mark (web/public/icon.svg): the "S" of Sài Gòn drawn as a metro line with three stations */}
       <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true">
         <rect width="64" height="64" rx="15" fill="#ffb020" />
-        <path d="M32 57 C 25 48, 15 40, 15 27.5 A 17 17 0 0 1 49 27.5 C 49 40, 39 48, 32 57 Z" fill="#0b1220" />
-        <path d="M22.5 35 C 34 35, 30 20, 41.5 20" fill="none" stroke="#ffb020" strokeWidth="5.5" strokeLinecap="round" />
-        <circle cx="22.5" cy="35" r="3.6" fill="#fff" />
-        <circle cx="41.5" cy="20" r="3.6" fill="#2ee6a6" />
+        <path d="M44 14 H26 A9 9 0 0 0 26 32 H38 A9 9 0 0 1 38 50 H20" fill="none" stroke="#0b1220" strokeWidth="7" strokeLinecap="round" />
+        <circle cx="44" cy="14" r="5" fill="#fff" stroke="#0b1220" strokeWidth="3" />
+        <circle cx="32" cy="32" r="5" fill="#fff" stroke="#0b1220" strokeWidth="3" />
+        <circle cx="20" cy="50" r="5" fill="#2ee6a6" stroke="#0b1220" strokeWidth="3" />
       </svg>
       {!compact && (
         <span className="brand__text">

@@ -17,11 +17,11 @@ const INK = '#0b1220';
 const AMBER = '#ffb020';
 const MINT = '#2ee6a6';
 
-// The mark: a map pin (never lost) with an S-shaped road through it (Sài Gòn), from the start dot to the destination.
-const pin = `<path d="M32 57 C 25 48, 15 40, 15 27.5 A 17 17 0 0 1 49 27.5 C 49 40, 39 48, 32 57 Z" fill="${INK}"/>
-  <path d="M22.5 35 C 34 35, 30 20, 41.5 20" fill="none" stroke="${AMBER}" stroke-width="5.5" stroke-linecap="round"/>
-  <circle cx="22.5" cy="35" r="3.6" fill="#fff"/>
-  <circle cx="41.5" cy="20" r="3.6" fill="${MINT}"/>`;
+// The mark: the "S" of Sài Gòn drawn as a metro line with three stations, from the start (white) to the destination (mint).
+const pin = `<path d="M44 14 H26 A9 9 0 0 0 26 32 H38 A9 9 0 0 1 38 50 H20" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="44" cy="14" r="5" fill="#fff" stroke="${INK}" stroke-width="3"/>
+  <circle cx="32" cy="32" r="5" fill="#fff" stroke="${INK}" stroke-width="3"/>
+  <circle cx="20" cy="50" r="5" fill="${MINT}" stroke="${INK}" stroke-width="3"/>`;
 /** Square tile; `radius` 0 for icons the OS rounds itself (iOS, Android launchers). */
 const tile = (size, radius = 0, viewBox = '0 0 64 64') =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${size}" height="${size}"><rect width="64" height="64" rx="${radius}" fill="${AMBER}"/>${pin}</svg>`;
@@ -53,7 +53,7 @@ render(path.join(OUT, 'icon-maskable-512.png'), 512, 512, tile(512, 0, '-6 -6 76
 // Android app (flutter_launcher_icons): full icon + adaptive foreground with the pin inside the 66% safe circle
 const APP_ASSETS = path.join(ROOT, 'app', 'assets');
 render(path.join(APP_ASSETS, 'icon.png'), 1024, 1024, tile(1024), AMBER);
-render(path.join(APP_ASSETS, 'icon-foreground.png'), 1024, 1024, pinOnly(1024, '-20 -21 104 104'), 'transparent');
+render(path.join(APP_ASSETS, 'icon-foreground.png'), 1024, 1024, pinOnly(1024, '-20 -20 104 104'), 'transparent');
 
 const word = (px, sub) =>
   `<div style="font-size:${px}px;font-weight:800;letter-spacing:.02em;line-height:1">HLSG</div>` +
