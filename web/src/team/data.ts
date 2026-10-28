@@ -41,7 +41,7 @@ export const MEMBERS: Member[] = [
     studentId: null,
     contact: null,
     strengths: null,
-    accent: '#ffc72c',
+    accent: '#f0533c',
   },
   {
     slug: 'tran-le-diem-quynh',
@@ -53,7 +53,7 @@ export const MEMBERS: Member[] = [
     studentId: null,
     contact: null,
     strengths: null,
-    accent: '#2ee6a6',
+    accent: '#34a853',
   },
   {
     slug: 'lam-gia-phu',
@@ -65,7 +65,7 @@ export const MEMBERS: Member[] = [
     studentId: null,
     contact: null,
     strengths: null,
-    accent: '#0b4ea2',
+    accent: '#3478f6',
   },
   {
     slug: 'nguyen-tran-trieu-loc',
@@ -77,7 +77,7 @@ export const MEMBERS: Member[] = [
     studentId: null,
     contact: null,
     strengths: null,
-    accent: '#f472b6',
+    accent: '#af52de',
   },
   {
     slug: 'nguyen-cong-phuc-thinh',
@@ -89,9 +89,15 @@ export const MEMBERS: Member[] = [
     studentId: null,
     contact: null,
     strengths: null,
-    accent: '#a78bfa',
+    accent: '#ff9f0a',
   },
 ];
+
+/**
+ * Activity photos (group work, practice sessions, presentations). Empty slots for now – the group adds them later:
+ * put the files in web/team/public/anh/ and set src (e.g. 'anh/hop-nhom-1.jpg') and a short caption.
+ */
+export const ACTIVITY_PHOTOS: { src: string | null; caption: string }[] = Array.from({ length: 6 }, () => ({ src: null, caption: '' }));
 
 export const ACTIVITIES: { date: string; title: string; text: string }[] = [
   { date: '16/10/2026', title: 'Chốt nội dung đồ án', text: 'Cả nhóm thống nhất ý tưởng: bản đồ theo dõi thời gian thực, cảnh báo đoạn thi công metro, chọn đường khác, chia tách đám đông. Ghim các nguồn bản đồ để cân nhắc.' },
@@ -130,6 +136,7 @@ export function portrait(m: Member): string {
     .map((w) => w[0])
     .join('')
     .toUpperCase();
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><defs><radialGradient id="g" cx="30%" cy="25%" r="90%"><stop offset="0" stop-color="${m.accent}"/><stop offset="1" stop-color="#0b1220"/></radialGradient></defs><rect width="300" height="300" fill="url(#g)"/><text x="150" y="178" text-anchor="middle" font-family="Be Vietnam Pro, Segoe UI, Arial" font-size="104" font-weight="800" fill="#fff">${ini}</text></svg>`;
+  // calm pastel tile with the initials in the member's colour (minimal look)
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><rect width="300" height="300" fill="#ffffff"/><rect width="300" height="300" fill="${m.accent}" fill-opacity=".13"/><text x="150" y="178" text-anchor="middle" font-family="Be Vietnam Pro, Segoe UI, Arial" font-size="104" font-weight="800" fill="${m.accent}">${ini}</text></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }

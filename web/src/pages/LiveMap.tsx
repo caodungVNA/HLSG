@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FeedbackForm } from '../components/FeedbackForm';
 import { GeoHelp } from '../components/GeoHelp';
@@ -29,6 +29,10 @@ import { SearchBox } from '../components/SearchBox';
 import { SheetGrip } from '../components/SheetGrip';
 import { PlaceSuggestForm } from '../components/PlaceSuggestForm';
 import { MetroProgress } from '../components/MetroProgress';
+// the report button's sparkle (React Bits) loads after start-up; the plain button shows until then
+const ReportButtonFx = lazy(() => import('../components/ReportButtonFx'));
+// the gooey travel-mode tabs load only when directions open (kept out of the start-up bundle)
+const GooeyNav = lazy(() => import('../components/reactbits/GooeyNav'));
 import { useRiseIn, useSmoothScroll, useStaggerIn } from '../lib/motion';
 import { Brand, SiteFooter } from '../components/TopBar';
 import { LanguageSheet, LANGUAGES, SettingsSheet } from '../components/Settings';
@@ -473,6 +477,20 @@ export default function LiveMap() {
       }
     : null;
 
+  const reportButton = (
+    <button
+      className="fab fab--report"
+      onClick={() => {
+        setReportAt(me ?? mapRef.current?.getCenter() ?? null);
+        setShowReport(true);
+      }}
+      aria-label={t('report')}
+    >
+      <IconPlus size={26} />
+      <span>{t('report')}</span>
+    </button>
+  );
+
   return (
     <div className={`screen mode-${mode} ${sheetOpen ? 'sheet-open' : ''} ${panelHidden && !narrow ? 'panel-hidden' : ''} ${layersOpen ? 'layers-open' : ''}`}>
       <MapView
@@ -693,17 +711,10 @@ export default function LiveMap() {
             <IconLocate />
           </button>
         </div>
-        <button
-          className="fab fab--report"
-          onClick={() => {
-            setReportAt(me ?? mapRef.current?.getCenter() ?? null);
-            setShowReport(true);
-          }}
-          aria-label={t('report')}
-        >
-          <IconPlus size={26} />
-          <span>{t('report')}</span>
-        </button>
+        {/* React Bits ClickSpark: small sparks on tap */}
+        <Suspense fallback={reportButton}>
+          <ReportButtonFx>{reportButton}</ReportButtonFx>
+        </Suspense>
       </div>
 
       {(showHeat || overlays.length > 0) && <TrafficLegend live={flow.length} predicted={predicted.length} />}
@@ -821,6 +832,8 @@ export default function LiveMap() {
   );
 }
 
+const PROFILES: Profile[] = ['motorbike', 'car', 'bicycle', 'foot'];
+
 function DirectionsPanel(props: {
   from: Endpoint;
   to: Endpoint;
@@ -877,12 +890,21 @@ function DirectionsPanel(props: {
         </button>
       </div>
       <div className="panel__results" ref={setHost} />
-      <Segmented
+      {/* React Bits GooeyNav: the travel mode tabs */}
+      <Suspense
+        fallback={
+          <Segmented size="sm" value={props.profile} onChange={props.onProfile} options={PROFILES.map((p) => ({ value: p, label: t(`profile_${p}`) }))} />
+        }
+      >
+      <GooeyNav
         size="sm"
-        value={props.profile}
-        onChange={props.onProfile}
-        options={(['motorbike', 'car', 'bicycle', 'foot'] as Profile[]).map((p) => ({ value: p, label: t(`profile_${p}`) }))}
+        theme={document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'}
+        colors={['#f0533c', '#ff8a70']}
+        activeIndex={PROFILES.indexOf(props.profile)}
+        onChange={(i) => props.onProfile(PROFILES[i])}
+        items={PROFILES.map((p) => ({ label: t(`profile_${p}`) }))}
       />
+      </Suspense>
 
       {props.routing && (
         <p className="hint">

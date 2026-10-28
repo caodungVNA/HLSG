@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Brand, Prefs } from '../components/TopBar';
-import { Segmented, Spinner, useToast } from '../components/ui';
+import { Spinner, useToast } from '../components/ui';
+import GooeyNav from '../components/reactbits/GooeyNav';
 import { api, ApiError, type ContributorProfile } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useI18n } from '../lib/i18n';
@@ -269,6 +270,7 @@ function Board() {
 /** /xep-hang (leaderboard), /xep-hang/toi (my profile), /u/:id (someone's public profile). */
 export default function Leaderboard({ tab = 'board' }: { tab?: 'board' | 'me' | 'user' }) {
   const { t } = useI18n();
+  const { theme } = useApp();
   const nav = useNavigate();
   const { id } = useParams();
   const [other, setOther] = useState<ContributorProfile | null | undefined>(undefined);
@@ -298,19 +300,21 @@ export default function Leaderboard({ tab = 'board' }: { tab?: 'board' | 'me' | 
         </div>
       </header>
       <main className="lb-main">
-        <div className="lb-head">
-          <span aria-hidden="true">🏆</span>
-          <SplitText key={t('leaderboard')} text={t('leaderboard')} tag="h1" splitType="chars" effect="rise" trigger="load" delay={35} duration={0.7} />
-        </div>
-        <p className="lead">{t('leaderboardIntro')}</p>
+        <section className="lb-hero">
+          <div className="lb-head">
+            <span aria-hidden="true">🏆</span>
+            <SplitText key={t('leaderboard')} text={t('leaderboard')} tag="h1" splitType="chars" effect="rise" trigger="load" delay={35} duration={0.7} />
+          </div>
+          <p className="lead">{t('leaderboardIntro')}</p>
+        </section>
         {tab !== 'user' && (
-          <Segmented
-            value={tab}
-            onChange={(v) => nav(v === 'me' ? '/xep-hang/toi' : '/xep-hang')}
-            options={[
-              { value: 'board', label: t('leaderboard') },
-              { value: 'me', label: t('myProfile') },
-            ]}
+          // React Bits GooeyNav: the two tabs
+          <GooeyNav
+            theme={theme}
+            colors={['#f0533c', '#ff8a70']}
+            activeIndex={tab === 'me' ? 1 : 0}
+            onChange={(i) => nav(i === 1 ? '/xep-hang/toi' : '/xep-hang')}
+            items={[{ label: t('leaderboard') }, { label: t('myProfile') }]}
           />
         )}
         {tab === 'board' && <Board />}

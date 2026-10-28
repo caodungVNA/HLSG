@@ -11,6 +11,7 @@ import { preloadMotion } from './lib/motion';
 import LiveMap, { BootScreen } from './pages/LiveMap';
 import MaintenancePage, { MaintenanceGate } from './pages/Maintenance';
 import './styles.css';
+import './theme.css';
 
 // The web font stylesheet loads without blocking the first paint (media=print in index.html): switch it on now.
 // (An inline onload handler would be blocked by the Content-Security-Policy.)

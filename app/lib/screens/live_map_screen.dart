@@ -1270,7 +1270,10 @@ class _Logo extends StatelessWidget {
     return Container(
       width: 36,
       height: 36,
-      decoration: BoxDecoration(color: const Color(0xFFFFC72C), borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(11),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1B1F4B), Color(0xFF0A0E1A)]),
+      ),
       child: CustomPaint(painter: _LogoPainter()),
     );
   }
@@ -1279,33 +1282,36 @@ class _Logo extends StatelessWidget {
 class _LogoPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    // HLSG mark (same 64 x 64 grid as web/public/icon.svg): a road sign – black frame, a winding road turning into an arrow
+    // HLSG mark (same 64 x 64 grid as web/public/icon.svg): the S of Sài Gòn as a glowing road with white lane marks
     final s = size.width / 64;
-    const ink = Color(0xFF111111);
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(6 * s, 6 * s, 52 * s, 52 * s), Radius.circular(9 * s)),
-        Paint()
-          ..color = ink
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3.5 * s);
     final road = Path()
-      ..moveTo(22 * s, 50 * s)
-      ..lineTo(22 * s, 40 * s)
-      ..cubicTo(22 * s, 32 * s, 42 * s, 34 * s, 42 * s, 24 * s)
-      ..lineTo(42 * s, 20 * s);
+      ..moveTo(44 * s, 15 * s)
+      ..lineTo(27 * s, 15 * s)
+      ..arcToPoint(Offset(27 * s, 33 * s), radius: Radius.circular(9 * s), clockwise: false)
+      ..lineTo(37 * s, 33 * s)
+      ..arcToPoint(Offset(37 * s, 51 * s), radius: Radius.circular(9 * s))
+      ..lineTo(20 * s, 51 * s);
     canvas.drawPath(
         road,
         Paint()
-          ..color = ink
+          ..shader = const LinearGradient(
+            begin: Alignment.bottomLeft,
+            end: Alignment.topRight,
+            colors: [Color(0xFFFF2E7E), Color(0xFFFF6A2B), Color(0xFFFFC23D)],
+          ).createShader(Offset.zero & size)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 7 * s);
-    canvas.drawPath(
-        Path()
-          ..moveTo(33 * s, 22 * s)
-          ..lineTo(42 * s, 11 * s)
-          ..lineTo(51 * s, 22 * s)
-          ..close(),
-        Paint()..color = ink);
+          ..strokeWidth = 9 * s
+          ..strokeCap = StrokeCap.round);
+    final lane = Paint()
+      ..color = Colors.white.withValues(alpha: 0.9)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6 * s
+      ..strokeCap = StrokeCap.round;
+    for (final metric in road.computeMetrics()) {
+      for (var t = 0.0; t < metric.length; t += 6 * s) {
+        canvas.drawPath(metric.extractPath(t, t + 2.5 * s), lane);
+      }
+    }
   }
 
   @override

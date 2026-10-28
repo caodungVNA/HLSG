@@ -1,0 +1,420 @@
+/* =========================================================================================================
+   HLSG – minimal theme (loaded after styles.css).
+   Calm neutral surfaces, ONE warm coral accent taken from the logo, hairline borders, very soft shadows,
+   no glows and no gradients on controls. Motion is short and subtle (transform / opacity only).
+   ========================================================================================================= */
+:root {
+  --accent: #f0533c;
+  --accent-600: #d8432d;
+  --accent-soft: #fdece8;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --primary: var(--accent);
+  --primary-600: var(--accent-600);
+  --primary-soft: var(--accent-soft);
+  --blue: #3478f6;
+  --amber: #f5a524;
+  --amber-600: #d48806;
+  --amber-ink: #2b1a00;
+  --ink-900: #1c1c1e;
+  --bg: #f5f5f7;
+  --surface: #ffffff;
+  --surface-2: #f2f2f5;
+  --surface-3: #e8e8ed;
+  --text: #1c1c1e;
+  --text-2: #3a3a3c;
+  --muted: #6e6e73;
+  --line: #e5e5ea;
+  --line-strong: #d1d1d6;
+  --radius: 18px;
+  --radius-sm: 12px;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.07);
+  --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.04), 0 16px 40px rgba(0, 0, 0, 0.1);
+}
+:root[data-theme='dark'] {
+  --accent: #ff6a52;
+  --accent-600: #ff806b;
+  --accent-soft: rgba(255, 106, 82, 0.14);
+  --primary: var(--accent);
+  --primary-600: var(--accent-600);
+  --primary-soft: var(--accent-soft);
+  --bg: #0b0b0d;
+  --surface: #1c1c1e;
+  --surface-2: #2c2c2e;
+  --surface-3: #3a3a3c;
+  --text: #f5f5f7;
+  --text-2: #d1d1d6;
+  --muted: #98989d;
+  --line: #2f2f33;
+  --line-strong: #48484a;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 2px 8px rgba(0, 0, 0, 0.4), 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+
+/* ---------- brand ---------- */
+.brand__text b {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.brand__rotate {
+  display: inline-flex;
+  gap: 4px;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 12.5px;
+}
+
+/* ---------- panel / bottom sheet ---------- */
+.panel,
+.mode-explore .panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: var(--shadow-lg);
+}
+@media (max-width: 899px) {
+  .panel {
+    border-radius: 22px 22px 0 0;
+    border-width: 1px 0 0;
+    box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.08);
+  }
+}
+.panel__grip span {
+  width: 38px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--line-strong);
+}
+
+/* ---------- search ---------- */
+.search__field {
+  height: 50px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  box-shadow: none;
+  transition: box-shadow 0.2s var(--ease-out), background-color 0.2s, border-color 0.2s;
+}
+.search__field:focus-within {
+  background: var(--surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.search__field input {
+  font-weight: 500;
+}
+
+/* ---------- buttons ---------- */
+.btn {
+  border-radius: 12px;
+  font-weight: 650;
+  transition: transform 0.15s var(--ease-out), background-color 0.15s, box-shadow 0.15s;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.btn--primary,
+:root[data-theme='dark'] .btn--primary {
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+  box-shadow: none;
+}
+.btn--primary:hover:not(:disabled),
+:root[data-theme='dark'] .btn--primary:hover:not(:disabled) {
+  background: var(--accent-600);
+}
+.btn--ghost {
+  background: var(--surface-2);
+  border: 0;
+}
+.panel__search .btn--icon {
+  border-radius: 14px;
+}
+.icon-btn.menu__btn,
+.panel__search .menu__btn {
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 0;
+  transition: background-color 0.15s, transform 0.15s var(--ease-out);
+}
+.icon-btn.menu__btn:hover {
+  background: var(--surface-3);
+}
+.icon-btn.menu__btn:active {
+  transform: scale(0.95);
+}
+
+/* ---------- section titles, counters ---------- */
+.section-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.section-title .count,
+.count {
+  background: var(--accent-soft);
+  color: var(--accent-600);
+  border: 0;
+  border-radius: 99px;
+  padding: 1px 8px;
+  font-weight: 700;
+}
+
+/* ---------- nearby alerts ---------- */
+.alert-row {
+  border-radius: 14px;
+  transition: background-color 0.15s;
+}
+.alert-row:hover {
+  background: var(--surface-2);
+}
+.alert-row__icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+}
+
+/* ---------- map controls ---------- */
+.fab-stack {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+.fab-stack > .fab + .fab {
+  border-top: 1px solid var(--line);
+}
+.fab {
+  border-radius: 16px;
+  color: var(--text-2);
+  transition: background-color 0.15s, color 0.15s, transform 0.15s var(--ease-out);
+}
+.fab:hover {
+  background: var(--surface-2);
+}
+.fab:active {
+  transform: scale(0.94);
+}
+.fab.is-on {
+  color: var(--accent);
+}
+.leaflet-control-zoom.leaflet-bar,
+.leaflet-touch .leaflet-control-zoom.leaflet-bar {
+  border: 1px solid var(--line) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--shadow) !important;
+  overflow: hidden;
+}
+.leaflet-control-zoom a {
+  background: var(--surface) !important;
+  color: var(--text-2) !important;
+}
+.leaflet-control-zoom a:hover {
+  background: var(--surface-2) !important;
+}
+:root .fabs .fab--rank,
+:root[data-theme='dark'] .fabs .fab--rank {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: #e0a100;
+  box-shadow: var(--shadow);
+  transition: transform 0.15s var(--ease-out);
+}
+.fabs .fab--rank:active {
+  transform: scale(0.94);
+}
+.fab--report,
+.fabs .fab--report,
+:root[data-theme='dark'] .fab--report {
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+  border-radius: 18px;
+  box-shadow: 0 6px 18px rgba(240, 83, 60, 0.28);
+  transition: transform 0.15s var(--ease-out), background-color 0.15s;
+}
+.fab--report:hover {
+  background: var(--accent-600);
+}
+.fab--report:active {
+  transform: scale(0.96);
+}
+
+/* ---------- legend, popovers, menus, sheets, cards ---------- */
+.legend {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  box-shadow: var(--shadow-sm);
+  font-weight: 600;
+}
+.menu__list,
+.popover,
+.popover--layers,
+.ctx {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow-lg);
+  animation: soft-pop 0.18s var(--ease-out);
+}
+.menu__item {
+  border-radius: 10px;
+  font-weight: 550;
+  transition: background-color 0.12s;
+}
+.menu__item:hover {
+  background: var(--surface-2);
+}
+.menu__item svg {
+  color: var(--muted);
+}
+.sheet {
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+}
+.float-card .detail,
+.road-card {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+}
+.chip {
+  border-radius: 99px;
+}
+.install-hint {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+@keyframes soft-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.98) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* phones: the map layers card opens as a sheet above the alert list, never past the top of the screen */
+@media (max-width: 899px) {
+  .popover--layers {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: auto;
+    bottom: calc(150px + var(--safe-b));
+    width: auto;
+    max-width: none;
+    max-height: min(62dvh, 560px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    z-index: 40;
+  }
+}
+
+/* desktop: the layers card grows upwards from the controls (≈140px above the bottom); keep it inside the window and
+   scroll the rest. The controls are scaled with CSS zoom (text size setting), so the limit is divided by that factor;
+   border-box so the padding counts towards it */
+@media (min-width: 900px) {
+  .popover--layers {
+    box-sizing: border-box;
+    max-height: calc((100dvh - 180px) / var(--ui-scale, 1));
+    overscroll-behavior: contain;
+  }
+}
+
+/* rotating place name under the brand */
+.rotating-words {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+.rotating-words__word {
+  display: inline-block;
+  color: var(--accent);
+  font-weight: 650;
+  animation: words-in 0.4s var(--ease-out);
+}
+@keyframes words-in {
+  from {
+    opacity: 0;
+    transform: translateY(60%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- leaderboard ---------- */
+.lb-hero {
+  padding: 6px 0 4px;
+}
+.lb-hero .lb-head {
+  font-size: 28px;
+}
+.lb-page .gooey-nav {
+  align-self: flex-start;
+}
+.lb-item {
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  box-shadow: none;
+  transition: background-color 0.15s;
+}
+.lb-item:hover {
+  background: var(--surface-2);
+}
+.lb-top--1 .lb-item {
+  border-color: #f2c94c;
+}
+.lb-rank {
+  font-size: 20px;
+}
+.lb-top--1 .lb-rank {
+  color: #e0a100;
+}
+.lb-points b {
+  color: var(--accent);
+}
+.lb-profile,
+.lb-signin {
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+.lb-stats div {
+  border-radius: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu__list,
+  .popover,
+  .popover--layers,
+  .ctx,
+  .rotating-words__word {
+    animation: none;
+  }
+}

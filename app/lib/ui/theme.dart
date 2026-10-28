@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 class Brand {
-  // "Biển báo Sài Gòn": road-sign yellow, asphalt black, street-name-plate blue
-  static const ink = Color(0xFF111111);
-  static const amber = Color(0xFFFFC72C); // HLSG road-sign yellow
-  static const amberInk = Color(0xFF111111);
+  // minimal: neutral surfaces and one warm coral accent taken from the logo
+  static const ink = Color(0xFF1C1C1E);
+  static const amber = Color(0xFFF5A524);
+  static const amberInk = Color(0xFF2B1A00);
+  static const accent = Color(0xFFF0533C);
+  static const accentDark = Color(0xFFFF6A52);
   static const mint = Color(0xFF10B981);
   static const blue = Color(0xFF0B4EA2);
   static const blueDark = Color(0xFF3B7BE0);
@@ -57,10 +59,10 @@ class Brand {
 ThemeData buildTheme(Brightness b) {
   final dark = b == Brightness.dark;
   final scheme = ColorScheme.fromSeed(
-    seedColor: Brand.blue,
+    seedColor: Brand.accent,
     brightness: b,
-    surface: dark ? const Color(0xFF141C28) : Colors.white,
-    primary: dark ? Brand.blueDark : Brand.blue,
+    surface: dark ? const Color(0xFF1C1C1E) : Colors.white,
+    primary: dark ? Brand.accentDark : Brand.accent,
     onPrimary: Colors.white,
     secondary: Brand.amber,
   );
@@ -68,7 +70,7 @@ ThemeData buildTheme(Brightness b) {
     useMaterial3: true,
     brightness: b,
     colorScheme: scheme,
-    scaffoldBackgroundColor: dark ? const Color(0xFF0B111B) : const Color(0xFFF4F6F9),
+    scaffoldBackgroundColor: dark ? const Color(0xFF0B0B0D) : const Color(0xFFF5F5F7),
     fontFamily: null, // platform default; Vietnamese diacritics render correctly with system fonts
     visualDensity: VisualDensity.standard,
     filledButtonTheme: FilledButtonThemeData(

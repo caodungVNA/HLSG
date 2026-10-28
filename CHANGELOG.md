@@ -4,6 +4,28 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 đánh số phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/). File cài đặt của từng bản nằm ở trang
 [Releases](https://gitlab.com/cttdung2620/TrackerRT/-/releases): APK Android (universal) và APK Wear OS.
 
+## [1.0.28] – 2026-10-28
+
+### Đổi – giao diện tối giản
+- **Giao diện tối giản**, bỏ phong cách biển báo / neon: nền trung tính (trắng – xám nhạt; chế độ tối là xám than), **một màu
+  nhấn san hô** (#f0533c) lấy từ logo, bóng đổ nhẹ, bo góc mềm; chỉ còn một font (Be Vietnam Pro) nên trang tải nhẹ hơn. Áp
+  dụng cho bản đồ, các tab, bảng xếp hạng, website nhóm và app Android (tab đang mở là một viên màu san hô nhạt; nút
+  *Báo cáo* màu san hô).
+- **Logo mới**: chữ **S** của Sài Gòn thành một con đường (hồng → cam → vàng) có vạch kẻ làn trắng, trên nền trời đêm. Thay ở
+  web, icon iPhone / Android / Wear OS, màn hình chờ, ảnh xem trước link và website nhóm.
+- Bản đồ: dưới tên app có dòng chữ đổi dần "Hết lạc ở Quận 1 / Thủ Đức / Bến Thành…"; nút *Báo cáo* có hiệu ứng tia nhỏ khi
+  bấm (React Bits ClickSpark); chọn phương tiện khi chỉ đường và các tab bảng xếp hạng dùng GooeyNav (React Bits). Các hiệu
+  ứng này tải sau bản đồ nên không làm chậm lúc mở.
+- **Website nhóm** (`/nhom`): giao diện sáng tối giản; mục "Hình ảnh nhóm" đổi thành **"Ảnh hoạt động"** – 6 ô trống để nhóm
+  thêm ảnh các buổi làm nhóm, thực hành, thuyết trình (không lặp lại ảnh đại diện thành viên). Thẻ thành viên màu pastel, không
+  bị làm tối; bỏ font Barlow Condensed không còn dùng.
+
+### Sửa
+- Nút **lớp bản đồ** không bấm được (khung lớp bị cắt mất). Nay mở bình thường: trên điện thoại khung mở phía trên danh sách
+  cảnh báo; trên máy tính khung luôn nằm gọn trong cửa sổ (kể cả khi chọn cỡ chữ lớn) và cuộn được.
+- Lỗi bản đồ `_leaflet_pos` khi rời trang bản đồ quá nhanh (hẹn giờ chạy sau khi bản đồ đã bị gỡ).
+- Màu thanh địa chỉ trình duyệt và màn hình chờ khi cài lên màn hình chính theo bảng màu mới.
+
 ## [1.0.27] – 2026-10-28
 
 ### Đổi – thiết kế "Biển báo Sài Gòn"

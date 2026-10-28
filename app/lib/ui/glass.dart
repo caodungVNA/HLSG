@@ -41,9 +41,13 @@ class Glass extends StatelessWidget {
         color: fill,
         shape: shape,
         borderRadius: borderRadius,
-        // a road-sign plate: thick ink frame and a hard offset shadow (no blur)
-        border: Border.all(color: dark ? Colors.black : const Color(0xFF111111), width: 2.5),
-        boxShadow: elevation <= 0 ? null : [BoxShadow(color: dark ? Colors.black : const Color(0xFF111111), offset: const Offset(3, 3))],
+        // a soft card: hairline border, layered soft shadow
+        border: Border.all(color: dark ? const Color(0xFF2F2F33) : const Color(0xFFE5E5EA)),
+        boxShadow: elevation <= 0
+            ? null
+            : [
+                BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.45 : 0.07), blurRadius: 20, offset: const Offset(0, 6), spreadRadius: -6),
+              ],
       ),
       child: ClipRRect(
         borderRadius: borderRadius ?? BorderRadius.circular(999),
@@ -80,16 +84,15 @@ class GlassTabBar extends StatelessWidget {
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
                     height: 58,
-                    // the open tab is a yellow road-sign plate
+                    // the open tab: a soft coral pill
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
-                      color: i == index ? const Color(0xFFFFC72C) : Colors.transparent,
-                      border: i == index ? Border.all(color: const Color(0xFF111111), width: 2) : null,
+                      borderRadius: BorderRadius.circular(14),
+                      color: i == index ? Brand.accent.withValues(alpha: 0.12) : Colors.transparent,
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(items[i].icon, size: 25, color: i == index ? const Color(0xFF111111) : cs.onSurface.withValues(alpha: 0.65)),
+                        Icon(items[i].icon, size: 25, color: i == index ? Brand.accent : cs.onSurface.withValues(alpha: 0.6)),
                         const SizedBox(height: 2),
                         // long labels ("Đóng góp/Báo cáo") shrink to fit instead of being cut off
                         Padding(
@@ -103,7 +106,7 @@ class GlassTabBar extends StatelessWidget {
                                 fontSize: 12.5,
                                 fontWeight: i == index ? FontWeight.w900 : FontWeight.w600,
                                 letterSpacing: 0.2,
-                                color: i == index ? const Color(0xFF111111) : cs.onSurface.withValues(alpha: 0.7),
+                                color: i == index ? Brand.accent : cs.onSurface.withValues(alpha: 0.65),
                               ),
                             ),
                           ),

@@ -190,8 +190,8 @@ class _HomeShellState extends State<HomeShell> {
                                 GlassCircleButton(
                                   icon: Icons.add_alert_rounded,
                                   tooltip: s.t('report'),
-                                  tint: Brand.amber,
-                                  iconColor: Brand.amberInk,
+                                  tint: Brand.accent,
+                                  iconColor: Colors.white,
                                   onPressed: () {
                                     setState(() => _index = 0);
                                     _mapKey.currentState?.openReport();

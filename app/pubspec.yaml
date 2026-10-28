@@ -1,7 +1,7 @@
 name: trackerrt
 description: "TrackerRT – live traffic map, metro-works alerts, A* routing with crowd balancing, community reports and moderation."
 publish_to: "none"
-version: 1.0.27+25
+version: 1.0.28+26
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -39,10 +39,10 @@ flutter:
 flutter_launcher_icons:
   android: true
   image_path: "assets/icon.png"
-  adaptive_icon_background: "#FFC72C"
+  adaptive_icon_background: "#141836"
   adaptive_icon_foreground: "assets/icon-foreground.png"
   web:
     generate: true
     image_path: "assets/icon.png"
-    background_color: "#FFC72C"
+    background_color: "#141836"
     theme_color: "#0B1220"

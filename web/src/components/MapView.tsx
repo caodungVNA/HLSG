@@ -309,7 +309,9 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
     labelsPane.style.zIndex = '450';
     labelsPane.style.pointerEvents = 'none';
     Object.values(layers.current).forEach((l) => l.addTo(m));
+    let alive = true;
     const emitMove = () => {
+      if (!alive) return; // the map was removed (route change, or React StrictMode re-mounting it in dev)
       const b = m.getBounds();
       cb.current.onMoveEnd?.([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((v) => v.toFixed(5)).join(','), m.getZoom());
     };
@@ -323,8 +325,10 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
     // Keep tiles sharp when the container resizes (side panels, rotation, split view on iPad).
     const ro = new ResizeObserver(() => m.invalidateSize({ debounceMoveend: true }));
     ro.observe(el.current);
-    setTimeout(emitMove, 0);
+    const first = window.setTimeout(emitMove, 0);
     return () => {
+      alive = false;
+      window.clearTimeout(first);
       ro.disconnect();
       m.remove();
       map.current = null;

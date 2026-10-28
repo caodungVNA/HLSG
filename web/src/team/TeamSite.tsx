@@ -13,7 +13,7 @@ import ScrollReveal from '../components/reactbits/ScrollReveal';
 import SplitText from '../components/reactbits/SplitText';
 import SpotlightCard from '../components/reactbits/SpotlightCard';
 import StarBorder from '../components/reactbits/StarBorder';
-import { ACTIVITIES, CHANNELS, GROUP, MEMBERS, portrait, RULES, VIOLATIONS, type Member } from './data';
+import { ACTIVITIES, ACTIVITY_PHOTOS, CHANNELS, GROUP, MEMBERS, portrait, RULES, VIOLATIONS, type Member } from './data';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -71,7 +71,7 @@ function Nav() {
   const links: [string, string][] = [
     ['#gioi-thieu', 'Giới thiệu'],
     ['#thanh-vien', 'Thành viên'],
-    ['#hinh-anh', 'Hình ảnh'],
+    ['#hinh-anh', 'Ảnh hoạt động'],
     ['#hoat-dong', 'Hoạt động'],
     ['#hop-dong-tom-tat', 'Hợp đồng'],
     ['#logo', 'Logo'],
@@ -107,7 +107,7 @@ function Hero() {
   return (
     <section className="t-hero" id="gioi-thieu">
       <div className="t-hero__bg" aria-hidden="true">
-        <Aurora colorStops={['#ffc72c', '#0b4ea2', '#ffc72c']} amplitude={1.1} blend={0.55} speed={0.6} />
+        <Aurora colorStops={['#ffd9cf', '#f0533c', '#ffe7c2']} amplitude={0.8} blend={0.7} speed={0.4} opacity={0.55} lightMode />
       </div>
       <div className="t-hero__content">
         <AnimatedContent trigger="mount" distance={30} duration={0.9} scale={0.8} blur={8}>
@@ -115,7 +115,7 @@ function Hero() {
         </AnimatedContent>
         <SplitText text={GROUP.name} tag="h1" className="t-hero__title" splitType="chars" effect="rise" delay={60} duration={0.9} trigger="load" />
         <div className="t-hero__product">
-          <GradientText colors={['#ffc72c', '#ffffff', '#ffc72c']} animationSpeed={6}>
+          <GradientText colors={['#f0533c', '#ff8a70', '#f0533c']} animationSpeed={7}>
             {GROUP.product.name}
           </GradientText>
           <span className="t-hero__en">{GROUP.product.en}</span>
@@ -123,12 +123,12 @@ function Hero() {
         <SplitText text={GROUP.motto} tag="p" className="t-hero__motto" splitType="words" effect="blur" delay={40} duration={0.8} trigger="load" />
         <div className="t-hero__cta">
           <Magnet magnetStrength={4}>
-            <StarBorder as="a" href={GROUP.product.url} color="#ffc72c" backgroundColor="#111111" textColor="#fff">
+            <StarBorder as="a" href={GROUP.product.url} color="#f0533c" backgroundColor="#1c1c1e" textColor="#fff">
               Mở HLSG ↗
             </StarBorder>
           </Magnet>
           <Magnet magnetStrength={4}>
-            <StarBorder as="button" onClick={() => go('#thanh-vien')} color="#ffffff" backgroundColor="#0b4ea2" textColor="#fff">
+            <StarBorder as="button" onClick={() => go('#thanh-vien')} color="#f0533c" backgroundColor="#ffffff" textColor="#1c1c1e">
               Gặp các thành viên ↓
             </StarBorder>
           </Magnet>
@@ -167,7 +167,7 @@ function Info() {
       </ScrollReveal>
       <AnimatedContent className="t-facts" stagger={0.08} distance={40} duration={0.7}>
         {facts.map(([k, v]) => (
-          <SpotlightCard key={k} className="t-fact" theme="dark" spotlightColor="#ffb020" intensity={0.18}>
+          <SpotlightCard key={k} className="t-fact" theme="light" spotlightColor="#f0533c" intensity={0.18}>
             <small>{k}</small>
             <b>{v}</b>
           </SpotlightCard>
@@ -181,12 +181,13 @@ function Members() {
   return (
     <section className="t-section" id="thanh-vien">
       <SectionTitle>Thành viên</SectionTitle>
-      <p className="t-lead">Rê chuột (hoặc chạm) để làm sáng từng người; bấm vào thẻ để xem trang chi tiết.</p>
+      <p className="t-lead">Bấm vào thẻ để xem trang chi tiết của từng người.</p>
       <ChromaGrid
-        theme="dark"
+        theme="light"
         items={MEMBERS.map((m) => ({ image: portrait(m), title: m.name, subtitle: m.role, accent: m.accent, url: `#/thanh-vien/${m.slug}`, alt: `Ảnh ${m.name}` }))}
         minCardWidth={200}
-        grayscale={0.25}
+        grayscale={0}
+        dim={0}
       />
     </section>
   );
@@ -195,23 +196,13 @@ function Members() {
 function Gallery() {
   return (
     <section className="t-section" id="hinh-anh">
-      <SectionTitle>Hình ảnh nhóm</SectionTitle>
-      <AnimatedContent className="t-gallery" stagger={0.07} distance={50} scale={0.92}>
-        <figure className="t-gallery__group">
-          {GROUP.groupPhoto ? (
-            <img src={GROUP.groupPhoto} alt="Ảnh Nhóm 8" />
-          ) : (
-            <div className="t-ph">
-              <b>Ảnh cả nhóm</b>
-              <Todo />
-              <small>Đặt ảnh vào web/team/public/anh/ rồi sửa groupPhoto trong web/src/team/data.ts</small>
-            </div>
-          )}
-        </figure>
-        {MEMBERS.map((m) => (
-          <figure key={m.slug}>
-            <img src={portrait(m)} alt={`Ảnh ${m.name}`} />
-            <figcaption>{m.name}</figcaption>
+      <SectionTitle>Ảnh hoạt động</SectionTitle>
+      <p className="t-lead">Ảnh các buổi làm nhóm, thực hành và thuyết trình – nhóm cập nhật dần.</p>
+      <AnimatedContent className="t-photos" stagger={0.06} distance={40}>
+        {ACTIVITY_PHOTOS.map((p, i) => (
+          <figure key={i} className={p.src ? '' : 'is-empty'}>
+            {p.src ? <img src={p.src} alt={p.caption || `Ảnh hoạt động ${i + 1}`} loading="lazy" /> : <span className="t-photos__ph">Ảnh {i + 1}</span>}
+            {p.caption && <figcaption>{p.caption}</figcaption>}
           </figure>
         ))}
       </AnimatedContent>
@@ -227,7 +218,7 @@ function Activities() {
         {ACTIVITIES.map((a, i) => (
           <li key={a.date + a.title}>
             <AnimatedContent direction="horizontal" reverse={i % 2 === 1} distance={80} duration={0.8} blur={4}>
-              <SpotlightCard className="t-step" theme="dark" spotlightColor="#2ee6a6" intensity={0.14}>
+              <SpotlightCard className="t-step" theme="light" spotlightColor="#f0533c" intensity={0.14}>
                 <time>{a.date}</time>
                 <b>{a.title}</b>
                 <p>{a.text}</p>
@@ -249,22 +240,22 @@ function ContractSummary() {
     <section className="t-section" id="hop-dong-tom-tat">
       <SectionTitle>Hợp đồng, quy tắc và giao tiếp</SectionTitle>
       <AnimatedContent className="t-cards3" stagger={0.1} distance={40}>
-        <SpotlightCard className="t-card" theme="dark" spotlightColor="#ffb020">
+        <SpotlightCard className="t-card" theme="light" spotlightColor="#f0533c">
           <b>Hợp đồng thành lập</b>
           <p>Mục tiêu, thành viên và vai trò, cam kết của cả nhóm.</p>
         </SpotlightCard>
-        <SpotlightCard className="t-card" theme="dark" spotlightColor="#2ee6a6">
+        <SpotlightCard className="t-card" theme="light" spotlightColor="#f0533c">
           <b>{RULES.length} quy tắc làm việc</b>
           <p>{RULES[0]}</p>
         </SpotlightCard>
-        <SpotlightCard className="t-card" theme="dark" spotlightColor="#5b8cff">
+        <SpotlightCard className="t-card" theme="light" spotlightColor="#f0533c">
           <b>Kế hoạch giao tiếp</b>
           <p>{CHANNELS.map((c) => c.channel).join(' · ')}</p>
         </SpotlightCard>
       </AnimatedContent>
       <p>
         <Magnet magnetStrength={4}>
-          <StarBorder as="a" href="#/hop-dong" color="#ffc72c" backgroundColor="#111111" textColor="#fff">
+          <StarBorder as="a" href="#/hop-dong" color="#f0533c" backgroundColor="#1c1c1e" textColor="#fff">
             Đọc hợp đồng nhóm →
           </StarBorder>
         </Magnet>
@@ -278,15 +269,15 @@ function Logos() {
     <section className="t-section" id="logo">
       <SectionTitle>Logo</SectionTitle>
       <AnimatedContent className="t-logos" stagger={0.15} distance={60} rotate={-4}>
-        <SpotlightCard className="t-logo" theme="dark" spotlightColor="#ffb020">
+        <SpotlightCard className="t-logo" theme="light" spotlightColor="#f0533c">
           <Logo8 size={140} />
           <b>Logo Nhóm 8</b>
-          <p>Tấm biển vàng kiểu biển báo; số 8 vẽ bằng hai vòng đường giao nhau như một nút giao thông, chấm xanh ở giữa là điểm gặp nhau của cả nhóm.</p>
+          <p>Số 8 vẽ bằng hai vòng đường phát sáng neon giao nhau như một nút giao thông; chấm sáng ở giữa là điểm gặp nhau của cả nhóm.</p>
         </SpotlightCard>
-        <SpotlightCard className="t-logo" theme="dark" spotlightColor="#2ee6a6">
+        <SpotlightCard className="t-logo" theme="light" spotlightColor="#f0533c">
           <img src="./hlsg.svg" width={140} height={140} alt="Logo HLSG" />
           <b>Logo sản phẩm HLSG</b>
-          <p>Biển báo vàng của Sài Gòn: con đường uốn khúc biến thành mũi tên chỉ hướng – đi đâu cũng không lạc.</p>
+          <p>Chữ S của Sài Gòn là một con đường phát sáng neon, có vạch kẻ đường – đi đâu cũng không lạc.</p>
         </SpotlightCard>
       </AnimatedContent>
     </section>
@@ -305,7 +296,7 @@ function MemberPage({ m }: { m: Member }) {
     <>
       <section className="t-profile">
         <div className="t-hero__bg" aria-hidden="true">
-          <Aurora colorStops={[m.accent, '#0b1220', m.accent]} amplitude={0.9} blend={0.6} speed={0.5} />
+          <Aurora colorStops={['#ffd9cf', '#f0533c', '#ffe7c2']} amplitude={0.7} blend={0.7} speed={0.4} opacity={0.45} lightMode />
         </div>
         <a className="t-back" href="#/">
           ← Trang nhóm
@@ -316,16 +307,16 @@ function MemberPage({ m }: { m: Member }) {
           </AnimatedContent>
           <div>
             <SplitText key={m.slug} text={m.name} tag="h1" className="t-profile__name" splitType="chars" effect="rise" trigger="load" delay={40} />
-            <GradientText colors={[m.accent, '#ffffff', m.accent]} animationSpeed={5}>
+            <span className="t-profile__role" style={{ color: m.accent }}>
               {m.role}
-            </GradientText>
+            </span>
           </div>
         </div>
       </section>
       <section className="t-section">
         <AnimatedContent className="t-facts" stagger={0.08} distance={30} trigger="mount">
           {facts.map(([k, v]) => (
-            <SpotlightCard key={k} className="t-fact" theme="dark" spotlightColor={m.accent} intensity={0.18}>
+            <SpotlightCard key={k} className="t-fact" theme="light" spotlightColor={m.accent} intensity={0.18}>
               <small>{k}</small>
               <b>{v}</b>
             </SpotlightCard>
@@ -341,10 +332,11 @@ function MemberPage({ m }: { m: Member }) {
         </AnimatedContent>
         <SectionTitle>Các thành viên khác</SectionTitle>
         <ChromaGrid
-          theme="dark"
+          theme="light"
           items={others.map((x) => ({ image: portrait(x), title: x.name, subtitle: x.role, accent: x.accent, url: `#/thanh-vien/${x.slug}` }))}
           minCardWidth={170}
-          grayscale={0.25}
+          grayscale={0}
+          dim={0}
         />
       </section>
     </>

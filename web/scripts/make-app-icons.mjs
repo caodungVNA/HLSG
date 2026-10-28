@@ -13,19 +13,20 @@ const OUT = path.join(WEB, 'public', 'ios');
 const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 fs.mkdirSync(OUT, { recursive: true });
 
-const INK = '#111111';
-const AMBER = '#ffc72c'; // road-sign yellow
+const INK = '#0a0e1a'; // Saigon night
+const AMBER = '#141836'; // night sky behind the glowing road
 const MINT = '#2ee6a6';
 
-// The mark: a Saigon road sign – black frame on the yellow plate, a winding road turning into an arrow (never lost).
-const pin = `<rect x="6" y="6" width="52" height="52" rx="9" fill="none" stroke="${INK}" stroke-width="3.5"/>
-  <path d="M22 50 V40 C22 32 42 34 42 24 V20" fill="none" stroke="${INK}" stroke-width="7"/>
-  <path d="M33 22 L42 11 L51 22 Z" fill="${INK}"/>`;
+// The mark: the "S" of Sài Gòn as a glowing road (neon pink → orange → gold) with white lane marks, on a night sky.
+const ROAD = 'M44 15 H27 A9 9 0 0 0 27 33 H37 A9 9 0 0 1 37 51 H20';
+const defs = (bg = true) =>
+  `<defs>${bg ? '<linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b1f4b"/><stop offset="1" stop-color="#0a0e1a"/></linearGradient>' : ''}<linearGradient id="road" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ff2e7e"/><stop offset=".5" stop-color="#ff6a2b"/><stop offset="1" stop-color="#ffc23d"/></linearGradient></defs>`;
+const pin = `<path d="${ROAD}" fill="none" stroke="url(#road)" stroke-width="9" stroke-linecap="round"/><path d="${ROAD}" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="2.5 3.5" stroke-linecap="round" opacity=".9"/>`;
 /** Square tile; `radius` 0 for icons the OS rounds itself (iOS, Android launchers). */
 const tile = (size, radius = 0, viewBox = '0 0 64 64') =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${size}" height="${size}"><rect width="64" height="64" rx="${radius}" fill="${AMBER}"/>${pin}</svg>`;
-/** The pin alone on a transparent canvas (Android adaptive-icon foreground). */
-const pinOnly = (size, viewBox = '0 0 64 64') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${size}" height="${size}">${pin}</svg>`;
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${size}" height="${size}">${defs()}${radius ? '' : '<rect x="-20" y="-20" width="104" height="104" fill="url(#sky)"/>'}<rect width="64" height="64" rx="${radius}" fill="url(#sky)"/>${pin}</svg>`;
+/** The road alone on a transparent canvas (Android adaptive-icon foreground). */
+const pinOnly = (size, viewBox = '0 0 64 64') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${size}" height="${size}">${defs(false)}${pin}</svg>`;
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hlsg-icons-'));
 function render(file, w, h, body, bg = INK) {
@@ -55,7 +56,7 @@ render(path.join(APP_ASSETS, 'icon.png'), 1024, 1024, tile(1024), AMBER);
 render(path.join(APP_ASSETS, 'icon-foreground.png'), 1024, 1024, pinOnly(1024, '-20 -20 104 104'), 'transparent');
 
 const word = (px, sub) =>
-  `<div style="font-size:${px}px;font-weight:800;letter-spacing:.02em;line-height:1">HLSG</div>` +
+  `<div style="font-size:${px}px;font-weight:900;letter-spacing:.02em;line-height:1.05;color:#ffffff">HLSG</div>` +
   `<div style="font-size:${Math.round(px * 0.36)}px;font-weight:600;color:#c9d3e3;letter-spacing:.01em">${sub}</div>`;
 
 // iPhone launch screens (portrait, device pixels): logo tile + name on the app background
