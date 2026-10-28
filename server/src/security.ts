@@ -28,6 +28,15 @@ const WEB_CSP = [
   "frame-src https://accounts.google.com/gsi/",
   "connect-src 'self' wss: ws: https://tiles.openfreemap.org https://accounts.google.com/gsi/",
 ].join('; ');
+// group website (/nhom): its own scripts only, plus the prototype video player (YouTube privacy mode, Google Drive, or
+// a direct video file)
+const TEAM_CSP = [
+  ...COMMON_CSP,
+  "script-src 'self'",
+  'frame-src https://www.youtube-nocookie.com https://www.youtube.com https://drive.google.com',
+  "media-src 'self' https:",
+  "connect-src 'self'",
+].join('; ');
 const FLUTTER_CSP = [
   ...COMMON_CSP,
   "script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com",
@@ -46,13 +55,17 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
   if (isSecure(req)) res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
 
   if (req.path.startsWith('/uploads/')) {
-    // User-uploaded images: never executable, never framed, downloaded as-is.
+    // User-uploaded images: never executable, never framed, downloaded as-is. They are public pictures, so other
+    // sites may show them (the GitLab Pages copy of the group website shows its photos from here).
     res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; sandbox");
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   } else if (req.path.startsWith('/api/')) {
     res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
     res.setHeader('Cache-Control', res.getHeader('Cache-Control') ?? 'no-store');
   } else if (req.path === '/app' || req.path.startsWith('/app/')) {
     res.setHeader('Content-Security-Policy', FLUTTER_CSP);
+  } else if (req.path === '/nhom' || req.path.startsWith('/nhom/')) {
+    res.setHeader('Content-Security-Policy', TEAM_CSP);
   } else {
     res.setHeader('Content-Security-Policy', WEB_CSP);
   }

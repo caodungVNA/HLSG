@@ -19,6 +19,8 @@ import { aiRetryQueue, HttpError, modDecision, review, submitReport, vote } from
 import { aiKeyCheck, aiStatus } from './moderation/ai-compat.js';
 import { maintenance } from './maintenance.js';
 import { siteSettings } from './site-settings.js';
+import { groupSchema, groupSite } from './group-site.js';
+import { persistPhotos, validateAndStore } from './moderation/photos.js';
 import { inRegion, regionForClients } from './region.js';
 import { AccountError, accountOf, createLinkCode, deleteAccount, linkWithCode, leaderboard, POINTS, profile, rename, setAccountCookie, signInWithGoogle, signOut, unlinkDevice } from './accounts.js';
 import { METRO_PROJECTS, METRO_UPDATED_AT, METRO_VISION } from './metro-projects.js';
@@ -173,7 +175,8 @@ export function apiRouter() {
 
   // Maintenance mode: the public API pauses (503); sign-in, the team API and the moderator API keep working.
   r.use((req, res, next) => {
-    if (!maintenance.on || /^\/(auth|team|mod)(\/|$)/.test(req.path)) return next();
+    // the group website's content stays readable too: /nhom is not part of the map
+    if (!maintenance.on || /^\/(auth|team|mod|group)(\/|$)/.test(req.path)) return next();
     res.status(503).set('Retry-After', '120').json({ error: pick(langOf(req), MSG.maintenance), maintenance: maintenance.public() });
   });
 
@@ -461,6 +464,15 @@ export function apiRouter() {
     res.set('Cache-Control', 'public, max-age=3600');
     res.json({ updatedAt: METRO_UPDATED_AT, projects: METRO_PROJECTS, vision: METRO_VISION });
   });
+  /** Group website content edited in /mod (null until first saved). Public, also read by the GitLab Pages copy. */
+  r.get(
+    '/group',
+    wrap(async (_req, res) => {
+      const g = await groupSite.get();
+      res.set({ 'Cache-Control': 'public, max-age=30', 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' });
+      res.json({ content: g?.content ?? null, updatedAt: g?.updatedAt ?? 0 });
+    }),
+  );
   r.get(
     '/leaderboard',
     wrap(async (req, res) => {
@@ -797,6 +809,48 @@ export function apiRouter() {
   );
 
   mod.get('/site', requirePerm('site.maintenance'), (_req, res) => res.json(siteSettings.get()));
+  // Group website (/nhom): the content moderators edit, and photo uploads for it (same checks as report photos:
+  // real image types only, EXIF / GPS stripped, content-hash names, durable copy in the database).
+  mod.get(
+    '/group',
+    requirePerm('site.group'),
+    wrap(async (_req, res) => {
+      const g = await groupSite.get();
+      res.json({ content: g?.content ?? null, updatedAt: g?.updatedAt ?? 0, updatedBy: g?.updatedBy ?? null });
+    }),
+  );
+  mod.put(
+    '/group',
+    requirePerm('site.group'),
+    wrap(async (req, res) => {
+      const content = groupSchema.parse(req.body);
+      const g = await groupSite.set(content, actor(req));
+      await store.audit.log(actor(req), 'group.update', null, { members: content.members.length, photos: content.photos.length, activities: content.activities.length, video: !!content.video.url }, req.ip ?? null);
+      res.json({ content: g.content, updatedAt: g.updatedAt, updatedBy: g.updatedBy });
+    }),
+  );
+  mod.post(
+    '/group/photo',
+    requirePerm('site.group'),
+    limiter(60_000, 30),
+    upload.single('photo'),
+    wrap(async (req, res) => {
+      const f = req.file;
+      if (!f) return res.status(400).json({ error: langOf(req) === 'en' ? 'No photo' : 'Chưa chọn ảnh' });
+      let stored;
+      try {
+        stored = validateAndStore([{ buffer: f.buffer, size: f.size }]);
+      } catch (err) {
+        const m = (err as { msg?: { vi: string; en: string } }).msg;
+        if (!m) throw err;
+        return res.status(400).json({ error: pick(langOf(req), m) });
+      }
+      await persistPhotos(stored);
+      await store.audit.log(actor(req), 'group.photo', null, { url: stored[0].url }, req.ip ?? null);
+      res.status(201).json({ url: stored[0].url });
+    }),
+  );
+
   mod.put(
     '/site',
     requirePerm('site.maintenance'),

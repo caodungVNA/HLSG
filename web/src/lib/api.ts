@@ -1,3 +1,4 @@
+import type { GroupContent } from '../team/data';
 import { currentLang } from './i18n';
 
 export type ReportType = 'construction' | 'metro_works' | 'closure' | 'accident' | 'jam' | 'flood' | 'hazard' | 'police' | 'speed_camera' | 'map_edit';
@@ -287,6 +288,7 @@ export const PERMISSIONS = [
   'audit.view',
   'site.maintenance',
   'places.manage',
+  'site.group',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number] | 'team.manage';
 
@@ -499,6 +501,13 @@ export const api = {
     whoami: () => request<{ name: string; username: string; role: 'owner' | 'mod'; permissions: Permission[] }>('/api/mod/whoami'),
     maintenance: () => request<Maintenance & { by: string | null }>('/api/mod/maintenance'),
     site: () => request<{ devtoolsGuard: boolean }>('/api/mod/site'),
+    group: () => request<{ content: GroupContent | null; updatedAt: number; updatedBy: string | null }>('/api/mod/group'),
+    setGroup: (body: GroupContent) => request<{ content: GroupContent; updatedAt: number; updatedBy: string | null }>('/api/mod/group', { method: 'PUT', body: json(body) }),
+    groupPhoto: (file: Blob) => {
+      const fd = new FormData();
+      fd.append('photo', file, 'photo.jpg');
+      return request<{ url: string }>('/api/mod/group/photo', { method: 'POST', body: fd });
+    },
     setSite: (body: { devtoolsGuard?: boolean }) => request<{ devtoolsGuard: boolean }>('/api/mod/site', { method: 'PUT', body: json(body) }),
     places: () => request<{ places: CustomPlace[] }>('/api/mod/places'),
     cameras: () => request<{ cameras: Camera[] }>('/api/mod/cameras'),

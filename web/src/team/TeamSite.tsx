@@ -1,47 +1,41 @@
-import { useEffect, useState } from 'react';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
-import AnimatedContent from '../components/reactbits/AnimatedContent';
-import Aurora from '../components/reactbits/Aurora';
-import ChromaGrid from '../components/reactbits/ChromaGrid';
-import GradientText from '../components/reactbits/GradientText';
-import Magnet from '../components/reactbits/Magnet';
-import ScrollFloat from '../components/reactbits/ScrollFloat';
-import ScrollReveal from '../components/reactbits/ScrollReveal';
-import SplitText from '../components/reactbits/SplitText';
-import SpotlightCard from '../components/reactbits/SpotlightCard';
-import StarBorder from '../components/reactbits/StarBorder';
-import { ACTIVITIES, ACTIVITY_PHOTOS, CHANNELS, GROUP, MEMBERS, portrait, RULES, VIOLATIONS, type Member } from './data';
+import { media, useGroupContent } from './content';
+import { initials, PRODUCT, videoEmbed, type GroupContent, type Member } from './data';
 
-gsap.registerPlugin(ScrollTrigger);
+/*
+ * Group website (/nhom): hand-drawn and minimal – warm paper, one coral ink, a handwriting font for titles, sketchy
+ * borders and doodles that draw themselves once on screen. Content comes from /mod ("Website nhóm"); empty parts show a
+ * short note until the group fills them in. No WebGL, no animation library: CSS + one IntersectionObserver.
+ */
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-let lenis: Lenis | null = null;
 
-/** Lenis drives the page scroll; GSAP's ScrollTrigger reads its position on every frame. */
+/** Smooth wheel scrolling on desktop (touch keeps the native feel); off when the visitor asked for less motion. */
+let lenis: Lenis | null = null;
 function useSmoothPage() {
   useEffect(() => {
     if (reduced()) return;
-    lenis = new Lenis({ lerp: 0.1, smoothWheel: true });
-    lenis.on('scroll', ScrollTrigger.update);
-    const tick = (time: number) => lenis?.raf(time * 1000);
-    gsap.ticker.add(tick);
-    gsap.ticker.lagSmoothing(0);
+    lenis = new Lenis({ lerp: 0.12, wheelMultiplier: 1 });
+    let id = 0;
+    const raf = (t: number) => {
+      lenis?.raf(t);
+      id = requestAnimationFrame(raf);
+    };
+    id = requestAnimationFrame(raf);
     return () => {
-      gsap.ticker.remove(tick);
+      cancelAnimationFrame(id);
       lenis?.destroy();
       lenis = null;
     };
   }, []);
 }
-
-const go = (target: string) => {
-  const el = document.querySelector(target);
+const go = (id: string) => {
+  const el = document.getElementById(id);
   if (!el) return;
-  if (lenis) lenis.scrollTo(el as HTMLElement, { offset: -72, duration: 1.2 });
-  else el.scrollIntoView({ behavior: 'smooth' });
+  if (lenis) lenis.scrollTo(el, { offset: -72 });
+  else el.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
 };
 
 /** #/thanh-vien/<slug>, #/hop-dong, or the home page. */
@@ -51,9 +45,8 @@ function useRoute() {
   useEffect(() => {
     const on = () => {
       setRoute(read());
-      if (lenis) lenis.scrollTo(0, { immediate: true });
-      else window.scrollTo(0, 0);
-      requestAnimationFrame(() => ScrollTrigger.refresh());
+      window.scrollTo(0, 0);
+      lenis?.scrollTo(0, { immediate: true });
     };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
@@ -61,433 +54,565 @@ function useRoute() {
   return route;
 }
 
+/** Fades blocks in (and draws their doodles) the first time they scroll into view. */
+function useReveal(dep: unknown) {
+  useEffect(() => {
+    const els = [...document.querySelectorAll<HTMLElement>('[data-reveal]:not(.is-in)')];
+    if (!('IntersectionObserver' in window) || reduced()) {
+      els.forEach((e) => e.classList.add('is-in'));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          e.target.classList.add('is-in');
+          io.unobserve(e.target);
+        }
+      },
+      { rootMargin: '0px 0px -8% 0px', threshold: 0.12 },
+    );
+    els.forEach((e) => io.observe(e));
+    return () => io.disconnect();
+  }, [dep]);
+}
+
 const Todo = () => <span className="t-todo">(nhóm cập nhật)</span>;
 
-function Logo8({ size = 40 }: { size?: number }) {
-  return <img src="./logo.svg" width={size} height={size} alt="Logo Nhóm 8" />;
-}
-
-function Nav() {
-  const links: [string, string][] = [
-    ['#gioi-thieu', 'Giới thiệu'],
-    ['#thanh-vien', 'Thành viên'],
-    ['#hinh-anh', 'Ảnh hoạt động'],
-    ['#hoat-dong', 'Hoạt động'],
-    ['#hop-dong-tom-tat', 'Hợp đồng'],
-    ['#logo', 'Logo'],
-  ];
-  const home = !window.location.hash.startsWith('#/');
+/* ---------- doodles (one stroke each, drawn with pathLength=1 so CSS can animate them) ---------- */
+// the underline is stretched to the title's width, so it is revealed with a wipe (dashes would follow the stretch)
+const Squiggle = () => (
+  <svg className="t-squiggle" viewBox="0 0 120 14" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M2 9 C 18 2, 28 14, 44 8 S 70 2, 86 8 S 108 12, 118 6" />
+  </svg>
+);
+const Scribble = () => (
+  <svg className="t-scribble t-draw" viewBox="0 0 100 100" aria-hidden="true">
+    <path pathLength={1} d="M52 5 C 78 4, 96 23, 95 50 C 94 77, 73 96, 48 95 C 22 94, 4 74, 5 48 C 6 23, 27 6, 58 8" />
+  </svg>
+);
+const Arrow = ({ className = '' }: { className?: string }) => (
+  <svg className={`t-arrow t-draw ${className}`} viewBox="0 0 120 70" aria-hidden="true">
+    <path pathLength={1} d="M6 12 C 30 60, 70 66, 104 40" />
+    <path pathLength={1} d="M90 30 L 106 39 L 94 54" />
+  </svg>
+);
+const Pencil = () => (
+  <svg className="t-pencil" viewBox="0 0 48 48" aria-hidden="true">
+    <path d="M8 40 L 11 30 L 33 8 L 40 15 L 18 37 Z M 29 12 L 36 19 M 8 40 L 18 37" />
+  </svg>
+);
+export function MarkHlsg({ size = 64 }: { size?: number }) {
   return (
-    <header className="t-nav">
-      <a className="t-brand" href="#/">
-        <Logo8 size={38} />
-        <span>
-          <b>{GROUP.name}</b>
-          <small>{GROUP.course}</small>
-        </span>
-      </a>
-      <nav>
-        {links.map(([href, label]) =>
-          home ? (
-            <button key={href} onClick={() => go(href)}>
-              {label}
-            </button>
-          ) : (
-            <a key={href} href={`#/`} onClick={() => setTimeout(() => go(href), 60)}>
-              {label}
-            </a>
-          ),
-        )}
-      </nav>
-    </header>
+    <svg className="t-mark" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+      <path className="t-mark__road" pathLength={1} d="M44 17 C 27 14 26 30 33 32 C 40 34 39 50 20 47" />
+      <circle cx="44" cy="17" r="3.8" className="t-mark__start" />
+      <circle cx="20" cy="47" r="4.6" className="t-mark__end" />
+    </svg>
+  );
+}
+export function Mark8({ size = 64 }: { size?: number }) {
+  return (
+    <svg className="t-mark" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+      <path className="t-mark__road" pathLength={1} d="M32 15 C 22 15 22 29 32 31 C 42 33 42 49 32 49 C 22 49 22 33 32 31 C 42 29 42 15 32 15 Z" />
+    </svg>
   );
 }
 
-function Hero() {
+function Empty({ children }: { children: ReactNode }) {
   return (
-    <section className="t-hero" id="gioi-thieu">
-      <div className="t-hero__bg" aria-hidden="true">
-        <Aurora colorStops={['#ffd9cf', '#f0533c', '#ffe7c2']} amplitude={0.8} blend={0.7} speed={0.4} opacity={0.55} lightMode />
-      </div>
-      <div className="t-hero__content">
-        <AnimatedContent trigger="mount" distance={30} duration={0.9} scale={0.8} blur={8}>
-          <Logo8 size={84} />
-        </AnimatedContent>
-        <SplitText text={GROUP.name} tag="h1" className="t-hero__title" splitType="chars" effect="rise" delay={60} duration={0.9} trigger="load" />
-        <div className="t-hero__product">
-          <GradientText colors={['#f0533c', '#ff8a70', '#f0533c']} animationSpeed={7}>
-            {GROUP.product.name}
-          </GradientText>
-          <span className="t-hero__en">{GROUP.product.en}</span>
-        </div>
-        <SplitText text={GROUP.motto} tag="p" className="t-hero__motto" splitType="words" effect="blur" delay={40} duration={0.8} trigger="load" />
-        <div className="t-hero__cta">
-          <Magnet magnetStrength={4}>
-            <StarBorder as="a" href={GROUP.product.url} color="#f0533c" backgroundColor="#1c1c1e" textColor="#fff">
-              Mở HLSG ↗
-            </StarBorder>
-          </Magnet>
-          <Magnet magnetStrength={4}>
-            <StarBorder as="button" onClick={() => go('#thanh-vien')} color="#f0533c" backgroundColor="#ffffff" textColor="#1c1c1e">
-              Gặp các thành viên ↓
-            </StarBorder>
-          </Magnet>
-        </div>
-      </div>
-      <button className="t-hero__scroll" onClick={() => go('#thong-tin')} aria-label="Cuộn xuống">
-        <span />
-      </button>
-    </section>
-  );
-}
-
-function SectionTitle({ children, id }: { children: string; id?: string }) {
-  return (
-    <div id={id} className="t-title">
-      <ScrollFloat effect="float" splitBy="chars" animationDuration={1} stagger={0.02} textClassName="t-title__text">
-        {children}
-      </ScrollFloat>
+    <div className="t-empty" data-reveal>
+      <Pencil />
+      <p>{children}</p>
     </div>
   );
 }
 
-function Info() {
-  const facts: [string, string][] = [
-    ['Môn học', GROUP.course],
-    ['Trường', GROUP.school],
-    ['Giảng viên', GROUP.lecturer],
-    ['Thành viên', `${MEMBERS.length} sinh viên`],
-    ['Sản phẩm', `${GROUP.product.name} – web, Android, iPhone, Wear OS`],
+function Title({ children, id, note }: { children: string; id?: string; note?: string }) {
+  return (
+    <header className="t-title" id={id} data-reveal>
+      <h2>
+        <span>
+          {children}
+          <Squiggle />
+        </span>
+      </h2>
+      {note && <p className="t-title__note">{note}</p>}
+    </header>
+  );
+}
+
+function Avatar({ m, size }: { m: Member; size: number }) {
+  return (
+    <span className="t-avatar" style={{ width: size, height: size, '--accent': m.accent, '--s': `${size}px` } as CSSProperties}>
+      {m.photo ? <img src={media(m.photo)} alt="" loading="lazy" decoding="async" /> : <b>{initials(m.name)}</b>}
+      <Scribble />
+    </span>
+  );
+}
+
+const LINKS: [string, string][] = [
+  ['gioi-thieu', 'Giới thiệu'],
+  ['thanh-vien', 'Thành viên'],
+  ['video', 'Video'],
+  ['anh', 'Ảnh'],
+  ['hoat-dong', 'Hoạt động'],
+  ['hop-dong', 'Hợp đồng'],
+  ['logo', 'Logo'],
+];
+
+function Nav({ c }: { c: GroupContent }) {
+  const home = !window.location.hash.startsWith('#/') || window.location.hash === '#/';
+  return (
+    <nav className="t-nav" aria-label="Mục lục">
+      <a className="t-brand" href="#/">
+        <Mark8 size={30} />
+        <b>{c.group.name}</b>
+      </a>
+      <div className="t-nav__links">
+        {LINKS.map(([id, label]) =>
+          home ? (
+            <button key={id} type="button" onClick={() => go(id)}>
+              {label}
+            </button>
+          ) : (
+            <a key={id} href="#/" onClick={() => setTimeout(() => go(id), 80)}>
+              {label}
+            </a>
+          ),
+        )}
+      </div>
+    </nav>
+  );
+}
+
+function Hero({ c }: { c: GroupContent }) {
+  return (
+    <section className="t-hero">
+      <div className="t-hero__text" data-reveal>
+        <p className="t-kicker">Đồ án cuối kỳ · {c.group.course}</p>
+        <h1>
+          <span>
+            {c.group.name}
+            <Squiggle />
+          </span>
+        </h1>
+        <p className="t-hero__product">
+          {PRODUCT.name}
+          <small>{PRODUCT.en}</small>
+        </p>
+        <p className="t-hero__motto">“{c.group.motto}”</p>
+        <div className="t-hero__cta">
+          <a className="t-btn t-btn--ink" href={PRODUCT.url} target="_blank" rel="noreferrer">
+            Mở HLSG ↗
+          </a>
+          <button type="button" className="t-btn" onClick={() => go('thanh-vien')}>
+            Gặp các thành viên ↓
+          </button>
+        </div>
+      </div>
+      <div className="t-hero__art" data-reveal aria-hidden="true">
+        <MarkHlsg size={220} />
+        <Arrow className="t-hero__arrow" />
+        <span className="t-hero__note">đi đúng đường!</span>
+      </div>
+    </section>
+  );
+}
+
+function Intro({ c }: { c: GroupContent }) {
+  const facts: [string, ReactNode][] = [
+    ['Môn học', c.group.course],
+    ['Trường', c.group.school],
+    ['Giảng viên', c.group.lecturer],
+    ['Thành viên', `${c.members.length} sinh viên`],
+    ['Sản phẩm', `${PRODUCT.name} – web, Android, iPhone, Wear OS`],
   ];
   return (
-    <section className="t-section" id="thong-tin">
-      <SectionTitle>Thông tin chung</SectionTitle>
-      <ScrollReveal baseOpacity={0.12} enableBlur blurStrength={6} baseRotation={2} textClassName="t-reveal">
-        {GROUP.intro}
-      </ScrollReveal>
-      <AnimatedContent className="t-facts" stagger={0.08} distance={40} duration={0.7}>
+    <section className="t-section">
+      <Title id="gioi-thieu">Giới thiệu</Title>
+      <div className={`t-intro ${c.group.groupPhoto ? 'has-photo' : ''}`}>
+        <p className="t-lead" data-reveal>
+          {c.group.intro}
+        </p>
+        {c.group.groupPhoto && (
+          <figure className="t-polaroid t-intro__photo" data-reveal style={{ '--tilt': '2deg' } as CSSProperties}>
+            <img src={media(c.group.groupPhoto)} alt={`Ảnh ${c.group.name}`} loading="lazy" decoding="async" />
+            <figcaption>{c.group.name}</figcaption>
+          </figure>
+        )}
+      </div>
+      <dl className="t-facts">
         {facts.map(([k, v]) => (
-          <SpotlightCard key={k} className="t-fact" theme="light" spotlightColor="#f0533c" intensity={0.18}>
-            <small>{k}</small>
-            <b>{v}</b>
-          </SpotlightCard>
+          <div className="t-fact t-sketch" key={k} data-reveal>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
         ))}
-      </AnimatedContent>
+      </dl>
     </section>
   );
 }
 
-function Members() {
+function Members({ c }: { c: GroupContent }) {
   return (
-    <section className="t-section" id="thanh-vien">
-      <SectionTitle>Thành viên</SectionTitle>
-      <p className="t-lead">Bấm vào thẻ để xem trang chi tiết của từng người.</p>
-      <ChromaGrid
-        theme="light"
-        items={MEMBERS.map((m) => ({ image: portrait(m), title: m.name, subtitle: m.role, accent: m.accent, url: `#/thanh-vien/${m.slug}`, alt: `Ảnh ${m.name}` }))}
-        minCardWidth={200}
-        grayscale={0}
-        dim={0}
-      />
+    <section className="t-section">
+      <Title id="thanh-vien" note="Bấm vào từng người để xem trang chi tiết.">
+        Thành viên
+      </Title>
+      <div className="t-members">
+        {c.members.map((m) => (
+          <a key={m.slug} className="t-member t-sketch" href={`#/thanh-vien/${m.slug}`} data-reveal style={{ '--accent': m.accent } as CSSProperties}>
+            <Avatar m={m} size={104} />
+            <b className="t-member__name">{m.name}</b>
+            <span className="t-member__role">{m.role}</span>
+            <span className="t-member__more">Xem chi tiết →</span>
+          </a>
+        ))}
+      </div>
     </section>
   );
 }
 
-function Gallery() {
-  // only the photos the group has actually added; while there are none the section stays empty (just a short note),
-  // no placeholder boxes
-  const photos = ACTIVITY_PHOTOS.filter((p) => p.src);
+/** YouTube loads only after a tap (its player is ~1 MB): until then a thumbnail with a hand-drawn play button. */
+function Video({ c }: { c: GroupContent }) {
+  const v = videoEmbed(c.video.url);
+  const [play, setPlay] = useState(false);
   return (
-    <section className="t-section" id="hinh-anh">
-      <SectionTitle>Ảnh hoạt động</SectionTitle>
-      {photos.length === 0 ? (
-        <p className="t-lead t-photos__soon">Ảnh các buổi làm nhóm, thực hành và thuyết trình – nhóm sẽ cập nhật sau.</p>
+    <section className="t-section">
+      <Title id="video">Video prototype</Title>
+      {!v ? (
+        <Empty>Video prototype của HLSG – nhóm sẽ cập nhật sau.</Empty>
       ) : (
-        <AnimatedContent className="t-photos" stagger={0.06} distance={40}>
-          {photos.map((p, i) => (
-            <figure key={i}>
-              <img src={p.src!} alt={p.caption || `Ảnh hoạt động ${i + 1}`} loading="lazy" />
+        <div className="t-video t-sketch" data-reveal>
+          {v.kind === 'youtube' && !play ? (
+            <button type="button" className="t-video__poster" onClick={() => setPlay(true)} aria-label="Phát video prototype">
+              <img src={v.thumb} alt="" loading="lazy" decoding="async" />
+              <span className="t-video__play" />
+            </button>
+          ) : v.kind === 'youtube' || v.kind === 'drive' ? (
+            <iframe
+              src={v.kind === 'youtube' ? `${v.src}&autoplay=1` : v.src}
+              title="Video prototype HLSG"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+            />
+          ) : v.kind === 'file' ? (
+            <video src={v.src} controls preload="metadata" playsInline />
+          ) : (
+            <a className="t-video__link" href={v.src} target="_blank" rel="noreferrer">
+              Xem video prototype ↗
+            </a>
+          )}
+        </div>
+      )}
+      {v && c.video.caption && <p className="t-caption">{c.video.caption}</p>}
+    </section>
+  );
+}
+
+function Photos({ c }: { c: GroupContent }) {
+  return (
+    <section className="t-section">
+      <Title id="anh">Ảnh hoạt động</Title>
+      {c.photos.length === 0 ? (
+        <Empty>Ảnh các buổi làm nhóm, thực hành và thuyết trình – nhóm sẽ cập nhật sau.</Empty>
+      ) : (
+        <div className="t-photos">
+          {c.photos.map((p, i) => (
+            <figure key={p.src + i} className="t-polaroid" data-reveal style={{ '--tilt': `${((i % 3) - 1) * 1.6}deg` } as CSSProperties}>
+              <img src={media(p.src)} alt={p.caption || `Ảnh hoạt động ${i + 1}`} loading="lazy" decoding="async" />
               {p.caption && <figcaption>{p.caption}</figcaption>}
             </figure>
           ))}
-        </AnimatedContent>
+        </div>
       )}
     </section>
   );
 }
 
-function Activities() {
+function Activities({ c }: { c: GroupContent }) {
   return (
-    <section className="t-section" id="hoat-dong">
-      <SectionTitle>Hoạt động thực hành / làm nhóm</SectionTitle>
-      <ol className="t-timeline">
-        {ACTIVITIES.map((a, i) => (
-          <li key={a.date + a.title}>
-            <AnimatedContent direction="horizontal" reverse={i % 2 === 1} distance={80} duration={0.8} blur={4}>
-              <SpotlightCard className="t-step" theme="light" spotlightColor="#f0533c" intensity={0.14}>
-                <time>{a.date}</time>
-                <b>{a.title}</b>
-                <p>{a.text}</p>
-              </SpotlightCard>
-            </AnimatedContent>
-          </li>
-        ))}
-      </ol>
-      <p className="t-note">
-        Toàn bộ lịch sử làm việc (thời gian, nội dung, người chịu trách nhiệm) xem trong <a href={`${GROUP.product.repo}/-/commits/main`}>lịch sử commit</a> và{' '}
-        <a href={`${GROUP.product.repo}/-/blob/main/docs/MINH-CHUNG-DO-AN.md`}>tài liệu minh chứng</a>.
-      </p>
+    <section className="t-section">
+      <Title id="hoat-dong">Hoạt động thực hành / làm nhóm</Title>
+      {c.activities.length === 0 ? (
+        <Empty>Các buổi họp, thực hành và làm việc nhóm – nhóm sẽ cập nhật sau.</Empty>
+      ) : (
+        <ol className="t-timeline">
+          {c.activities.map((a, i) => (
+            <li key={a.date + a.title + i} data-reveal>
+              <time>{a.date}</time>
+              <b>{a.title}</b>
+              {a.text && <p>{a.text}</p>}
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }
 
-function ContractSummary() {
+function ContractNote({ c }: { c: GroupContent }) {
   return (
-    <section className="t-section" id="hop-dong-tom-tat">
-      <SectionTitle>Hợp đồng, quy tắc và giao tiếp</SectionTitle>
-      <AnimatedContent className="t-cards3" stagger={0.1} distance={40}>
-        <SpotlightCard className="t-card" theme="light" spotlightColor="#f0533c">
-          <b>Hợp đồng thành lập</b>
-          <p>Mục tiêu, thành viên và vai trò, cam kết của cả nhóm.</p>
-        </SpotlightCard>
-        <SpotlightCard className="t-card" theme="light" spotlightColor="#f0533c">
-          <b>{RULES.length} quy tắc làm việc</b>
-          <p>{RULES[0]}</p>
-        </SpotlightCard>
-        <SpotlightCard className="t-card" theme="light" spotlightColor="#f0533c">
-          <b>Kế hoạch giao tiếp</b>
-          <p>{CHANNELS.map((c) => c.channel).join(' · ')}</p>
-        </SpotlightCard>
-      </AnimatedContent>
-      <p>
-        <Magnet magnetStrength={4}>
-          <StarBorder as="a" href="#/hop-dong" color="#f0533c" backgroundColor="#1c1c1e" textColor="#fff">
-            Đọc hợp đồng nhóm →
-          </StarBorder>
-        </Magnet>
-      </p>
-    </section>
-  );
-}
-
-function Logos() {
-  return (
-    <section className="t-section" id="logo">
-      <SectionTitle>Logo</SectionTitle>
-      <AnimatedContent className="t-logos" stagger={0.15} distance={60} rotate={-4}>
-        <SpotlightCard className="t-logo" theme="light" spotlightColor="#f0533c">
-          <Logo8 size={140} />
-          <b>Logo Nhóm 8</b>
-          <p>Số 8 vẽ bằng hai vòng đường phát sáng neon giao nhau như một nút giao thông; chấm sáng ở giữa là điểm gặp nhau của cả nhóm.</p>
-        </SpotlightCard>
-        <SpotlightCard className="t-logo" theme="light" spotlightColor="#f0533c">
-          <img src="./hlsg.svg" width={140} height={140} alt="Logo HLSG" />
-          <b>Logo sản phẩm HLSG</b>
-          <p>Chữ S của Sài Gòn là một con đường phát sáng neon, có vạch kẻ đường – đi đâu cũng không lạc.</p>
-        </SpotlightCard>
-      </AnimatedContent>
-    </section>
-  );
-}
-
-function MemberPage({ m }: { m: Member }) {
-  const facts: [string, React.ReactNode][] = [
-    ['MSSV', m.studentId ?? <Todo />],
-    ['Phụ trách trong báo cáo', m.part],
-    ['Liên hệ', m.contact ?? <Todo />],
-    ['Thế mạnh / sở thích', m.strengths ?? <Todo />],
-  ];
-  const others = MEMBERS.filter((x) => x !== m);
-  return (
-    <>
-      <section className="t-profile">
-        <div className="t-hero__bg" aria-hidden="true">
-          <Aurora colorStops={['#ffd9cf', '#f0533c', '#ffe7c2']} amplitude={0.7} blend={0.7} speed={0.4} opacity={0.45} lightMode />
-        </div>
-        <a className="t-back" href="#/">
-          ← Trang nhóm
+    <section className="t-section">
+      <Title id="hop-dong">Hợp đồng nhóm</Title>
+      <div className="t-note" data-reveal>
+        <p className="t-note__head">Cả nhóm thống nhất:</p>
+        <ol>
+          {c.rules.slice(0, 3).map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ol>
+        <p className="t-note__more">
+          … cùng {c.rules.length} quy tắc, cách xử lý vi phạm và kế hoạch giao tiếp ({c.channels.map((x) => x.channel).join(' · ')}).
+        </p>
+        <a className="t-btn t-btn--ink" href="#/hop-dong">
+          Đọc hợp đồng đầy đủ →
         </a>
-        <div className="t-profile__card">
-          <AnimatedContent trigger="mount" scale={0.7} blur={10} duration={0.9}>
-            <img className="t-profile__photo" src={portrait(m)} alt={`Ảnh ${m.name}`} style={{ borderColor: m.accent }} />
-          </AnimatedContent>
-          <div>
-            <SplitText key={m.slug} text={m.name} tag="h1" className="t-profile__name" splitType="chars" effect="rise" trigger="load" delay={40} />
-            <span className="t-profile__role" style={{ color: m.accent }}>
-              {m.role}
-            </span>
-          </div>
-        </div>
-      </section>
-      <section className="t-section">
-        <AnimatedContent className="t-facts" stagger={0.08} distance={30} trigger="mount">
-          {facts.map(([k, v]) => (
-            <SpotlightCard key={k} className="t-fact" theme="light" spotlightColor={m.accent} intensity={0.18}>
-              <small>{k}</small>
-              <b>{v}</b>
-            </SpotlightCard>
-          ))}
-        </AnimatedContent>
-        <SectionTitle>Đóng góp</SectionTitle>
-        <AnimatedContent className="t-list" stagger={0.1} distance={30}>
-          {m.did.map((d) => (
-            <p key={d}>
-              <span style={{ color: m.accent }}>●</span> {d}
-            </p>
-          ))}
-        </AnimatedContent>
-        <SectionTitle>Các thành viên khác</SectionTitle>
-        <ChromaGrid
-          theme="light"
-          items={others.map((x) => ({ image: portrait(x), title: x.name, subtitle: x.role, accent: x.accent, url: `#/thanh-vien/${x.slug}` }))}
-          minCardWidth={170}
-          grayscale={0}
-          dim={0}
-        />
-      </section>
-    </>
+      </div>
+    </section>
   );
 }
 
-function ContractPage() {
+function Logos({ c }: { c: GroupContent }) {
+  return (
+    <section className="t-section">
+      <Title id="logo">Logo</Title>
+      <div className="t-logos">
+        <figure className="t-logo t-sketch" data-reveal>
+          <Mark8 size={132} />
+          <figcaption>
+            <b>Logo {c.group.name}</b>
+            <span>Số 8 vẽ tay bằng một nét liền, không nhấc bút – như năm thành viên cùng đi một đường, vòng nào rồi cũng gặp lại nhau.</span>
+          </figcaption>
+        </figure>
+        <figure className="t-logo t-sketch" data-reveal>
+          <MarkHlsg size={132} />
+          <figcaption>
+            <b>Logo sản phẩm HLSG</b>
+            <span>Chữ S của Sài Gòn vẽ thành một lộ trình: từ điểm xuất phát (vòng tròn rỗng) tới điểm đến (chấm đặc) – đi đâu cũng không lạc.</span>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+  );
+}
+
+function MemberPage({ c, m }: { c: GroupContent; m: Member }) {
+  const facts: [string, ReactNode][] = [
+    ['MSSV', m.studentId || <Todo />],
+    ['Liên hệ', m.contact || <Todo />],
+    ['Thế mạnh / sở thích', m.strengths || <Todo />],
+    ['Phụ trách trong báo cáo', m.part || <Todo />],
+  ];
+  return (
+    <section className="t-section t-profile" style={{ '--accent': m.accent } as CSSProperties}>
+      <a className="t-back" href="#/">
+        ← Trang nhóm
+      </a>
+      <header className="t-profile__head" data-reveal>
+        <Avatar m={m} size={150} />
+        <div>
+          <h1>
+            <span>
+              {m.name}
+              <Squiggle />
+            </span>
+          </h1>
+          <p className="t-profile__role">{m.role}</p>
+        </div>
+      </header>
+      <dl className="t-facts">
+        {facts.map(([k, v]) => (
+          <div className="t-fact t-sketch" key={k} data-reveal>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <Title>Đóng góp</Title>
+      {m.did.length ? (
+        <ul className="t-checks" data-reveal>
+          {m.did.map((d) => (
+            <li key={d}>{d}</li>
+          ))}
+        </ul>
+      ) : (
+        <Empty>Phần đóng góp – nhóm sẽ cập nhật sau.</Empty>
+      )}
+      <Title>Các thành viên khác</Title>
+      <div className="t-others" data-reveal>
+        {c.members
+          .filter((x) => x.slug !== m.slug)
+          .map((x) => (
+            <a key={x.slug} href={`#/thanh-vien/${x.slug}`} className="t-chip" style={{ '--accent': x.accent } as CSSProperties}>
+              <Avatar m={x} size={34} />
+              {x.name}
+            </a>
+          ))}
+      </div>
+    </section>
+  );
+}
+
+function ContractPage({ c }: { c: GroupContent }) {
+  const clauses: [string, ReactNode][] = [
+    [
+      '1. Thành lập',
+      <p key="p">
+        {c.group.name} được thành lập để thực hiện đồ án cuối kỳ môn {c.group.course}, {c.group.school}. Mục tiêu: hoàn thành sản phẩm {PRODUCT.name} và báo cáo đúng hạn,
+        đúng yêu cầu của giảng viên.
+      </p>,
+    ],
+    [
+      '2. Thành viên và vai trò',
+      <table key="t">
+        <thead>
+          <tr>
+            <th>Thành viên</th>
+            <th>Vai trò</th>
+            <th>Phụ trách</th>
+          </tr>
+        </thead>
+        <tbody>
+          {c.members.map((m) => (
+            <tr key={m.slug}>
+              <td>{m.name}</td>
+              <td>{m.role}</td>
+              <td>{m.part}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>,
+    ],
+    [
+      '3. Quy tắc làm việc',
+      <ol key="r">
+        {c.rules.map((r) => (
+          <li key={r}>{r}</li>
+        ))}
+      </ol>,
+    ],
+    [
+      '4. Xử lý khi vi phạm',
+      <ol key="v">
+        {c.violations.map((r) => (
+          <li key={r}>{r}</li>
+        ))}
+      </ol>,
+    ],
+    [
+      '5. Kế hoạch giao tiếp',
+      <table key="c">
+        <thead>
+          <tr>
+            <th>Kênh</th>
+            <th>Dùng cho</th>
+          </tr>
+        </thead>
+        <tbody>
+          {c.channels.map((x) => (
+            <tr key={x.channel}>
+              <td>
+                {x.channel} {!x.known && <Todo />}
+              </td>
+              <td>{x.use}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>,
+    ],
+  ];
   return (
     <section className="t-section t-contract">
       <a className="t-back" href="#/">
         ← Trang nhóm
       </a>
-      <SplitText text="Hợp đồng thành lập nhóm" tag="h1" className="t-contract__title" splitType="words" effect="rise" trigger="load" />
-      <p className="t-draft">BẢN DỰ THẢO – các thành viên đọc, chỉnh sửa và ký xác nhận trước khi nộp.</p>
-      {[
-        [
-          '1. Thành lập',
-          <p key="p">
-            {GROUP.name} được thành lập để thực hiện đồ án cuối kỳ môn {GROUP.course}, {GROUP.school}. Mục tiêu: hoàn thành sản phẩm {GROUP.product.name} và báo cáo đúng hạn, đúng
-            yêu cầu của giảng viên.
-          </p>,
-        ],
-        [
-          '2. Thành viên và vai trò',
-          <table key="t">
-            <thead>
-              <tr>
-                <th>Thành viên</th>
-                <th>Vai trò</th>
-                <th>Phụ trách</th>
-              </tr>
-            </thead>
-            <tbody>
-              {MEMBERS.map((m) => (
-                <tr key={m.slug}>
-                  <td>{m.name}</td>
-                  <td>{m.role}</td>
-                  <td>{m.part}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>,
-        ],
-        [
-          '3. Quy tắc làm việc',
-          <ol key="r">
-            {RULES.map((r) => (
-              <li key={r}>{r}</li>
-            ))}
-          </ol>,
-        ],
-        [
-          '4. Xử lý khi vi phạm',
-          <ol key="v">
-            {VIOLATIONS.map((r) => (
-              <li key={r}>{r}</li>
-            ))}
-          </ol>,
-        ],
-        [
-          '5. Kế hoạch giao tiếp',
-          <table key="c">
-            <thead>
-              <tr>
-                <th>Kênh</th>
-                <th>Dùng cho</th>
-              </tr>
-            </thead>
-            <tbody>
-              {CHANNELS.map((c) => (
-                <tr key={c.channel}>
-                  <td>
-                    {c.channel} {!c.known && <Todo />}
-                  </td>
-                  <td>{c.use}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>,
-        ],
-        [
-          '6. Ký xác nhận',
-          <table key="s" className="t-sign">
-            <thead>
-              <tr>
-                <th>Thành viên</th>
-                <th>Ngày</th>
-                <th>Chữ ký</th>
-              </tr>
-            </thead>
-            <tbody>
-              {MEMBERS.map((m) => (
-                <tr key={m.slug}>
-                  <td>{m.name}</td>
-                  <td />
-                  <td />
-                </tr>
-              ))}
-            </tbody>
-          </table>,
-        ],
-      ].map(([title, body]) => (
-        <AnimatedContent key={title as string} distance={40} duration={0.7}>
-          <div className="t-clause">
-            <h2>{title}</h2>
-            {body}
-          </div>
-        </AnimatedContent>
+      <h1 data-reveal>
+        <span>
+          Hợp đồng thành lập nhóm
+          <Squiggle />
+        </span>
+      </h1>
+      <p className="t-draft" data-reveal>
+        Bản dự thảo – các thành viên đọc, chỉnh sửa và ký xác nhận trước khi nộp.
+      </p>
+      {clauses.map(([title, body]) => (
+        <div className="t-clause t-sketch" key={title as string} data-reveal>
+          <h2>{title}</h2>
+          {body}
+        </div>
       ))}
+      <div className="t-clause t-sketch" data-reveal>
+        <h2>6. Ký xác nhận</h2>
+        <div className="t-signs">
+          {c.members.map((m) => (
+            <div key={m.slug} className="t-sign">
+              <span className="t-sign__line" />
+              <b>{m.name}</b>
+              <small>Ngày: ……/……/2026</small>
+            </div>
+          ))}
+        </div>
+      </div>
     </section>
+  );
+}
+
+function Footer({ c }: { c: GroupContent }) {
+  return (
+    <footer className="t-footer">
+      <Mark8 size={36} />
+      <p>
+        <b>{c.group.name}</b> · {c.group.course}
+        <br />
+        {c.group.school} · Giảng viên: {c.group.lecturer}
+      </p>
+      <p className="t-footer__links">
+        <a href={PRODUCT.url} target="_blank" rel="noreferrer">
+          HLSG ↗
+        </a>
+        <a href={PRODUCT.repo} target="_blank" rel="noreferrer">
+          GitLab ↗
+        </a>
+      </p>
+    </footer>
   );
 }
 
 export default function TeamSite() {
   useSmoothPage();
+  const c = useGroupContent();
   const route = useRoute();
-  const member = route.startsWith('thanh-vien/') ? MEMBERS.find((m) => m.slug === route.slice('thanh-vien/'.length)) : undefined;
+  const member = route.startsWith('thanh-vien/') ? c.members.find((m) => m.slug === route.slice('thanh-vien/'.length)) : undefined;
+  const page = member ? `m:${member.slug}` : route === 'hop-dong' ? 'contract' : 'home';
+  useReveal(`${page}|${JSON.stringify(c).length}`);
+  useEffect(() => {
+    document.title = member ? `${member.name} – ${c.group.name}` : page === 'contract' ? `Hợp đồng nhóm – ${c.group.name}` : `${c.group.name} – ${PRODUCT.name}`;
+  }, [page, member, c.group.name]);
   return (
     <>
-      <Nav />
-      <main key={route}>
+      <Nav c={c} />
+      <main className="t-main">
         {member ? (
-          <MemberPage m={member} />
-        ) : route === 'hop-dong' ? (
-          <ContractPage />
+          <MemberPage c={c} m={member} />
+        ) : page === 'contract' ? (
+          <ContractPage c={c} />
         ) : (
           <>
-            <Hero />
-            <Info />
-            <Members />
-            <Gallery />
-            <Activities />
-            <ContractSummary />
-            <Logos />
+            <Hero c={c} />
+            <Intro c={c} />
+            <Members c={c} />
+            <Video c={c} />
+            <Photos c={c} />
+            <Activities c={c} />
+            <ContractNote c={c} />
+            <Logos c={c} />
           </>
         )}
       </main>
-      <footer className="t-footer">
-        <p>
-          {GROUP.name} · {GROUP.school} · Giảng viên: {GROUP.lecturer}
-        </p>
-        <p>
-          Sản phẩm: <a href={GROUP.product.url}>{GROUP.product.name}</a> · Mã nguồn: <a href={GROUP.product.repo}>GitLab</a> · Hiệu ứng: GSAP, Lenis, React Bits
-        </p>
-      </footer>
+      <Footer c={c} />
     </>
   );
 }

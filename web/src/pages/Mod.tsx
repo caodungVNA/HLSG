@@ -1,4 +1,4 @@
-import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, lazy, memo, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, AvatarEditor } from '../components/Avatar';
 import { IconCheck, IconClose, IconRefresh, IconTrash, ReportGlyph, TYPE_COLOR } from '../components/Icons';
 import { MapView, type HeatCell, type MapViewHandle } from '../components/MapView';
@@ -39,8 +39,10 @@ import { useI18n, type DictKey } from '../lib/i18n';
 import { closeModSocket, getModSocket, useConnectionState } from '../lib/socket';
 import { BootScreen } from './LiveMap';
 
-type View = 'queue' | 'live' | 'all' | 'feedback' | 'ai' | 'devices' | 'audit' | 'publish' | 'places' | 'maintenance' | 'account' | 'team';
-const VIEWS: View[] = ['queue', 'live', 'all', 'feedback', 'ai', 'devices', 'audit', 'publish', 'places', 'maintenance', 'account', 'team'];
+const ModGroup = lazy(() => import('./ModGroup'));
+
+type View = 'queue' | 'live' | 'all' | 'feedback' | 'ai' | 'devices' | 'audit' | 'publish' | 'places' | 'maintenance' | 'group' | 'account' | 'team';
+const VIEWS: View[] = ['queue', 'live', 'all', 'feedback', 'ai', 'devices', 'audit', 'publish', 'places', 'maintenance', 'group', 'account', 'team'];
 
 /** Which permission each screen needs (the server enforces the same on every API route). */
 const VIEW_PERM: Partial<Record<View, Permission>> = {
@@ -54,6 +56,7 @@ const VIEW_PERM: Partial<Record<View, Permission>> = {
   publish: 'reports.publish',
   maintenance: 'site.maintenance',
   places: 'places.manage',
+  group: 'site.group',
 };
 
 const CanCtx = createContext<(p: Permission) => boolean>(() => false);
@@ -148,6 +151,7 @@ export default function Mod() {
       { id: 'publish', label: 'publish' },
       { id: 'places', label: 'places', badge: stats.placeSuggestions },
       { id: 'maintenance', label: 'maintenance', badge: maintenance?.on ? 1 : undefined },
+      { id: 'group', label: 'groupSite' },
       { id: 'team', label: 'team' },
       { id: 'account', label: 'profile' },
     ] as { id: View; label: DictKey; badge?: number }[]
@@ -217,6 +221,11 @@ const ModViews = memo(function ModViews({ active, user, onChanged, onSignedOut }
       {active === 'publish' && <PublishView />}
       {active === 'maintenance' && <MaintenanceView />}
       {active === 'places' && <PlacesView />}
+      {active === 'group' && (
+        <Suspense fallback={<Spinner />}>
+          <ModGroup />
+        </Suspense>
+      )}
       {active === 'team' && <TeamView me={user} />}
       {active === 'account' && <AccountView me={user} onChanged={onChanged} onSignedOut={onSignedOut} />}
     </>

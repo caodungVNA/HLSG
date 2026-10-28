@@ -14,6 +14,7 @@ export const PERMISSIONS = [
   'audit.view', // audit log
   'site.maintenance', // switch maintenance mode on / off
   'places.manage', // add / remove places for search (campuses missing from OpenStreetMap…)
+  'site.group', // edit the group website (/nhom): text, members, photos, prototype video
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number] | 'team.manage';

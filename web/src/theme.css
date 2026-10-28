@@ -422,3 +422,126 @@
     animation: none;
   }
 }
+
+/* /mod → Website nhóm (group website editor) */
+.mg {
+  display: grid;
+  gap: 16px;
+  max-width: 880px;
+}
+.mg__bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  background: var(--bg);
+}
+.mg__bar > div {
+  flex: 1;
+  min-width: 200px;
+}
+.mg__bar h2 {
+  margin: 0;
+}
+.mg__bar .hint {
+  margin: 2px 0 0;
+}
+.mg__card {
+  display: grid;
+  gap: 10px;
+}
+.mg__card h3 {
+  margin: 0 0 4px;
+}
+.mg__item {
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 14px 14px;
+  display: grid;
+  gap: 8px;
+}
+.mg__item legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  padding: 0 6px;
+}
+.mg__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px 12px;
+}
+.mg__tools {
+  display: inline-flex;
+  gap: 4px;
+  font-weight: 400;
+}
+.mg__pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mg__pick img {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.mg__thumb {
+  width: 240px;
+  border-radius: 12px;
+}
+.mg__colors {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.mg__colors button {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  cursor: pointer;
+}
+.mg__colors button.is-on {
+  border-color: var(--text);
+}
+.mg__photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+}
+.mg__photos figure {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.mg__photos img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.mg__row {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr auto auto;
+  gap: 8px;
+  align-items: center;
+}
+.mg__check {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .mg__row {
+    grid-template-columns: 1fr 1fr;
+  }
+}

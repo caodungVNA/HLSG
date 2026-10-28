@@ -6,6 +6,17 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Đổi – website nhóm /nhom làm lại kiểu vẽ tay
+- **/nhom thiết kế lại hoàn toàn** theo phong cách vẽ tay tối giản: nền giấy, một màu mực san hô, tiêu đề chữ viết tay
+  (Patrick Hand, đủ dấu tiếng Việt), khung nét bút, gạch chân và vòng tròn tự "vẽ" khi cuộn tới; thẻ thành viên, trang chi
+  tiết từng người, hợp đồng nhóm có dòng ký tên. Bỏ WebGL / GSAP / các hiệu ứng React Bits nặng: gói tải **363 → 182 kB**
+  (gzip 129 → 58 kB).
+- Mục **Hoạt động thực hành / làm nhóm** để trống (nhóm tự điền), thêm mục mới **Video prototype** (YouTube, Google Drive
+  hoặc file .mp4; YouTube chỉ tải trình phát khi bấm xem).
+- **Sửa nội dung /nhom ngay trong /mod** (mục *Website nhóm*, quyền mới "Sửa website nhóm"): giới thiệu, thành viên + MSSV
+  + ảnh, video, ảnh hoạt động (tải nhiều ảnh, tự thu nhỏ, xoá EXIF/GPS), mốc hoạt động, quy tắc, kênh liên lạc. Lưu ở máy
+  chủ (`/api/group`, vẫn đọc được khi bật bảo trì); bản GitLab Pages cũng đọc nội dung này.
+
 ### Đổi – logo vẽ tay tối giản
 - **Logo mới kiểu vẽ tay**: con đường uốn thành chữ **S** (Sài Gòn) đi từ điểm xuất phát (vòng tròn rỗng) tới điểm đến
   (chấm đặc), một nét mực màu san hô trên nền giấy kem – bỏ hẳn gradient/neon. Thay ở web, icon iPhone / Android / Wear OS,

@@ -325,6 +325,8 @@ const dict = {
   perm_audit_view: { vi: 'Xem nhật ký', en: 'Audit log' },
   perm_site_maintenance: { vi: 'Bật / tắt bảo trì', en: 'Maintenance mode' },
   perm_places_manage: { vi: 'Thêm địa điểm tìm kiếm', en: 'Manage search places' },
+  perm_site_group: { vi: 'Sửa website nhóm (/nhom)', en: 'Edit the group website (/nhom)' },
+  groupSite: { vi: 'Website nhóm', en: 'Group website' },
   places: { vi: 'Địa điểm', en: 'Places' },
   placesHint: {
     vi: 'Thêm nơi OpenStreetMap còn thiếu hoặc ghi sai (vd. cơ sở 3 của một trường). Địa điểm thêm ở đây được ưu tiên trong tìm kiếm trên web, app và đồng hồ.',

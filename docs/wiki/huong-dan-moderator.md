@@ -17,4 +17,9 @@ App Android: Cài đặt → Khu vực kiểm duyệt (hàng chuyển mục nằ
   bản đồ đã có tên giống trong 150 m – thường nên từ chối.
 - **Camera phạt nguội**: chọn điểm → loại + tốc độ; hoặc dán nhiều dòng `vĩ độ, kinh độ, loại, tốc độ, tên`, hoặc GeoJSON.
 - **Bảo trì**: bật / tắt trang bảo trì cho web và app (kèm thông báo, giờ dự kiến).
+- **Website nhóm** (quyền "Sửa website nhóm"): sửa mọi thứ trang https://incident404.com/nhom hiển thị – giới thiệu,
+  thành viên (MSSV, liên hệ, thế mạnh, ảnh, màu), **link video prototype** (YouTube, Google Drive – nhớ bật "Bất kỳ ai có
+  đường liên kết" – hoặc file .mp4), **ảnh hoạt động** (chọn nhiều ảnh một lần; ảnh tự thu nhỏ, xoá thông tin vị trí),
+  **hoạt động thực hành / làm nhóm**, quy tắc, kênh liên lạc. Bấm **Lưu** là /nhom (và bản trên GitLab Pages) đổi ngay.
+  Mục nào để trống thì /nhom hiện "nhóm sẽ cập nhật sau".
 - **Nhóm** (owner): tạo tài khoản, cấp quyền từng người (tối đa 4 moderator). 2FA khuyến khích bật.
