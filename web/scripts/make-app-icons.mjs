@@ -13,15 +13,14 @@ const OUT = path.join(WEB, 'public', 'ios');
 const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 fs.mkdirSync(OUT, { recursive: true });
 
-const INK = '#0b1220';
-const AMBER = '#ffb020';
+const INK = '#111111';
+const AMBER = '#ffc72c'; // road-sign yellow
 const MINT = '#2ee6a6';
 
-// The mark: the "S" of Sài Gòn drawn as a metro line with three stations, from the start (white) to the destination (mint).
-const pin = `<path d="M44 14 H26 A9 9 0 0 0 26 32 H38 A9 9 0 0 1 38 50 H20" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>
-  <circle cx="44" cy="14" r="5" fill="#fff" stroke="${INK}" stroke-width="3"/>
-  <circle cx="32" cy="32" r="5" fill="#fff" stroke="${INK}" stroke-width="3"/>
-  <circle cx="20" cy="50" r="5" fill="${MINT}" stroke="${INK}" stroke-width="3"/>`;
+// The mark: a Saigon road sign – black frame on the yellow plate, a winding road turning into an arrow (never lost).
+const pin = `<rect x="6" y="6" width="52" height="52" rx="9" fill="none" stroke="${INK}" stroke-width="3.5"/>
+  <path d="M22 50 V40 C22 32 42 34 42 24 V20" fill="none" stroke="${INK}" stroke-width="7"/>
+  <path d="M33 22 L42 11 L51 22 Z" fill="${INK}"/>`;
 /** Square tile; `radius` 0 for icons the OS rounds itself (iOS, Android launchers). */
 const tile = (size, radius = 0, viewBox = '0 0 64 64') =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${size}" height="${size}"><rect width="64" height="64" rx="${radius}" fill="${AMBER}"/>${pin}</svg>`;

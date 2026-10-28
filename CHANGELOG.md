@@ -4,6 +4,16 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 đánh số phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/). File cài đặt của từng bản nằm ở trang
 [Releases](https://gitlab.com/cttdung2620/TrackerRT/-/releases): APK Android (universal) và APK Wear OS.
 
+## [1.0.27] – 2026-10-28
+
+### Đổi – thiết kế "Biển báo Sài Gòn"
+- **Logo mới** kiểu biển báo: tấm biển vàng viền đen, con đường uốn khúc biến thành mũi tên chỉ hướng.
+- **Giao diện bản đồ và các tab** làm lại theo bảng hiệu đường phố: vàng biển báo, đen nhựa đường, xanh bảng tên đường cho
+  nút hành động; chữ in đậm hẹp ngang (Barlow Condensed); khung viền dày, bóng đổ cứng như tấm biển; thanh kéo sọc vàng–đen
+  như băng rào chắn; nút *Báo cáo* và 🏆 là biển vàng. App Android: thanh tab và các khung cùng kiểu (tab đang chọn là biển vàng).
+- **Website nhóm** và **bảng xếp hạng** cùng phong cách: tiêu đề trên biển vàng, ngày trên bảng tên đường xanh, dòng thời gian
+  sọc vàng–đen; logo nhóm thành biển vàng có số 8 vẽ bằng hai vòng đường.
+
 ## [1.0.26] – 2026-10-28
 
 ### Đổi

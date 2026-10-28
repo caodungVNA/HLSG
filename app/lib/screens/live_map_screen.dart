@@ -1270,7 +1270,7 @@ class _Logo extends StatelessWidget {
     return Container(
       width: 36,
       height: 36,
-      decoration: BoxDecoration(color: Brand.amber, borderRadius: BorderRadius.circular(11)),
+      decoration: BoxDecoration(color: const Color(0xFFFFC72C), borderRadius: BorderRadius.circular(10)),
       child: CustomPaint(painter: _LogoPainter()),
     );
   }
@@ -1279,30 +1279,33 @@ class _Logo extends StatelessWidget {
 class _LogoPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    // HLSG mark (same 64 x 64 grid as web/public/icon.svg): the "S" of Sài Gòn as a metro line with three stations
+    // HLSG mark (same 64 x 64 grid as web/public/icon.svg): a road sign – black frame, a winding road turning into an arrow
     final s = size.width / 64;
-    final line = Path()
-      ..moveTo(44 * s, 14 * s)
-      ..lineTo(26 * s, 14 * s)
-      ..arcToPoint(Offset(26 * s, 32 * s), radius: Radius.circular(9 * s), clockwise: false)
-      ..lineTo(38 * s, 32 * s)
-      ..arcToPoint(Offset(38 * s, 50 * s), radius: Radius.circular(9 * s))
-      ..lineTo(20 * s, 50 * s);
-    canvas.drawPath(
-        line,
+    const ink = Color(0xFF111111);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(6 * s, 6 * s, 52 * s, 52 * s), Radius.circular(9 * s)),
         Paint()
-          ..color = Brand.ink
+          ..color = ink
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 7 * s
-          ..strokeCap = StrokeCap.round);
-    final ring = Paint()
-      ..color = Brand.ink
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3 * s;
-    for (final (c, fill) in [(Offset(44 * s, 14 * s), Colors.white), (Offset(32 * s, 32 * s), Colors.white), (Offset(20 * s, 50 * s), Brand.mint)]) {
-      canvas.drawCircle(c, 5 * s, Paint()..color = fill);
-      canvas.drawCircle(c, 5 * s, ring);
-    }
+          ..strokeWidth = 3.5 * s);
+    final road = Path()
+      ..moveTo(22 * s, 50 * s)
+      ..lineTo(22 * s, 40 * s)
+      ..cubicTo(22 * s, 32 * s, 42 * s, 34 * s, 42 * s, 24 * s)
+      ..lineTo(42 * s, 20 * s);
+    canvas.drawPath(
+        road,
+        Paint()
+          ..color = ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 7 * s);
+    canvas.drawPath(
+        Path()
+          ..moveTo(33 * s, 22 * s)
+          ..lineTo(42 * s, 11 * s)
+          ..lineTo(51 * s, 22 * s)
+          ..close(),
+        Paint()..color = ink);
   }
 
   @override

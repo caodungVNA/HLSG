@@ -41,7 +41,7 @@ export const MEMBERS: Member[] = [
     studentId: null,
     contact: null,
     strengths: null,
-    accent: '#ffb020',
+    accent: '#ffc72c',
   },
   {
     slug: 'tran-le-diem-quynh',
@@ -65,7 +65,7 @@ export const MEMBERS: Member[] = [
     studentId: null,
     contact: null,
     strengths: null,
-    accent: '#5b8cff',
+    accent: '#0b4ea2',
   },
   {
     slug: 'nguyen-tran-trieu-loc',

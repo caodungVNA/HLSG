@@ -1,1 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="logo" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Logo Nhóm 8"><rect width="64" height="64" rx="16" fill="#0b1220"/><circle cx="32" cy="21" r="10" fill="none" stroke="#ffb020" stroke-width="5"/><circle cx="32" cy="43" r="12" fill="none" stroke="#ffb020" stroke-width="5"/><circle cx="32" cy="31.5" r="3.4" fill="#2ee6a6"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Logo Nhóm 8">
+  <!-- Nhóm 8: a road-sign plate with an "8" drawn as two road loops meeting at an interchange -->
+  <rect width="64" height="64" rx="14" fill="#ffc72c"/>
+  <rect x="6" y="6" width="52" height="52" rx="9" fill="none" stroke="#111" stroke-width="3.5"/>
+  <circle cx="32" cy="22.5" r="8.5" fill="none" stroke="#111" stroke-width="6"/>
+  <circle cx="32" cy="42" r="10.5" fill="none" stroke="#111" stroke-width="6"/>
+  <circle cx="32" cy="31.6" r="3.2" fill="#0b4ea2" stroke="#fff" stroke-width="1.6"/>
+</svg>

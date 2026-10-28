@@ -107,7 +107,7 @@ function Hero() {
   return (
     <section className="t-hero" id="gioi-thieu">
       <div className="t-hero__bg" aria-hidden="true">
-        <Aurora colorStops={['#ffb020', '#2ee6a6', '#5b8cff']} amplitude={1.1} blend={0.55} speed={0.6} />
+        <Aurora colorStops={['#ffc72c', '#0b4ea2', '#ffc72c']} amplitude={1.1} blend={0.55} speed={0.6} />
       </div>
       <div className="t-hero__content">
         <AnimatedContent trigger="mount" distance={30} duration={0.9} scale={0.8} blur={8}>
@@ -115,7 +115,7 @@ function Hero() {
         </AnimatedContent>
         <SplitText text={GROUP.name} tag="h1" className="t-hero__title" splitType="chars" effect="rise" delay={60} duration={0.9} trigger="load" />
         <div className="t-hero__product">
-          <GradientText colors={['#ffb020', '#2ee6a6', '#5b8cff', '#ffb020']} animationSpeed={6}>
+          <GradientText colors={['#ffc72c', '#ffffff', '#ffc72c']} animationSpeed={6}>
             {GROUP.product.name}
           </GradientText>
           <span className="t-hero__en">{GROUP.product.en}</span>
@@ -123,12 +123,12 @@ function Hero() {
         <SplitText text={GROUP.motto} tag="p" className="t-hero__motto" splitType="words" effect="blur" delay={40} duration={0.8} trigger="load" />
         <div className="t-hero__cta">
           <Magnet magnetStrength={4}>
-            <StarBorder as="a" href={GROUP.product.url} color="#ffb020" backgroundColor="#0b1220" textColor="#fff">
+            <StarBorder as="a" href={GROUP.product.url} color="#ffc72c" backgroundColor="#111111" textColor="#fff">
               Mở HLSG ↗
             </StarBorder>
           </Magnet>
           <Magnet magnetStrength={4}>
-            <StarBorder as="button" onClick={() => go('#thanh-vien')} color="#2ee6a6" backgroundColor="#0b1220" textColor="#fff">
+            <StarBorder as="button" onClick={() => go('#thanh-vien')} color="#ffffff" backgroundColor="#0b4ea2" textColor="#fff">
               Gặp các thành viên ↓
             </StarBorder>
           </Magnet>
@@ -264,7 +264,7 @@ function ContractSummary() {
       </AnimatedContent>
       <p>
         <Magnet magnetStrength={4}>
-          <StarBorder as="a" href="#/hop-dong" color="#ffb020" backgroundColor="#0b1220" textColor="#fff">
+          <StarBorder as="a" href="#/hop-dong" color="#ffc72c" backgroundColor="#111111" textColor="#fff">
             Đọc hợp đồng nhóm →
           </StarBorder>
         </Magnet>
@@ -281,12 +281,12 @@ function Logos() {
         <SpotlightCard className="t-logo" theme="dark" spotlightColor="#ffb020">
           <Logo8 size={140} />
           <b>Logo Nhóm 8</b>
-          <p>Số 8 vẽ bằng hai vòng đường giao nhau như một nút giao thông; chấm xanh ở giữa là điểm gặp nhau của cả nhóm.</p>
+          <p>Tấm biển vàng kiểu biển báo; số 8 vẽ bằng hai vòng đường giao nhau như một nút giao thông, chấm xanh ở giữa là điểm gặp nhau của cả nhóm.</p>
         </SpotlightCard>
         <SpotlightCard className="t-logo" theme="dark" spotlightColor="#2ee6a6">
           <img src="./hlsg.svg" width={140} height={140} alt="Logo HLSG" />
           <b>Logo sản phẩm HLSG</b>
-          <p>Chữ S của Sài Gòn vẽ thành một tuyến metro có 3 ga: đi từ ga trắng tới ga đích xanh – không bao giờ lạc.</p>
+          <p>Biển báo vàng của Sài Gòn: con đường uốn khúc biến thành mũi tên chỉ hướng – đi đâu cũng không lạc.</p>
         </SpotlightCard>
       </AnimatedContent>
     </section>

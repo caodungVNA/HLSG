@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
 class Brand {
-  static const ink = Color(0xFF0F172A);
-  static const amber = Color(0xFFFFB020); // HLSG logo amber
-  static const amberInk = Color(0xFF241500);
+  // "Biển báo Sài Gòn": road-sign yellow, asphalt black, street-name-plate blue
+  static const ink = Color(0xFF111111);
+  static const amber = Color(0xFFFFC72C); // HLSG road-sign yellow
+  static const amberInk = Color(0xFF111111);
   static const mint = Color(0xFF10B981);
-  static const blue = Color(0xFF1A56DB);
-  static const blueDark = Color(0xFF5B8CFF);
+  static const blue = Color(0xFF0B4EA2);
+  static const blueDark = Color(0xFF3B7BE0);
   static const ok = Color(0xFF15803D);
   static const danger = Color(0xFFDC2626);
   static const warn = Color(0xFFD97706);
