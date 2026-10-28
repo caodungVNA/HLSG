@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { GridFSBucket, MongoClient, type ObjectId, type Collection, type Db, type Document, type Filter } from 'mongodb';
+import type { Account } from '../accounts.js';
 import type { Report, ReportType } from '../types.js';
 import type { AiFeedbackRow, AuditEntry, AvatarMeta, Device, Feedback, ReportQuery, Session, Store, User } from './types.js';
 
@@ -413,6 +414,16 @@ export class MongoStore implements Store {
       return { mime: (file.metadata as { mime: string }).mime, data: Buffer.concat(chunks) };
     },
     has: async (name) => (await this.db.collection('photos.files').countDocuments({ _id: s(name) as unknown as never }, { limit: 1 })) > 0,
+  };
+
+  accounts: Store['accounts'] = {
+    all: async () => (await this.c<Account>('accounts').find({}).toArray()).map((d) => strip<Account>(d)!),
+    save: async (a) => {
+      await this.c<Account>('accounts').replaceOne({ _id: s(a.id) }, { ...a }, { upsert: true });
+    },
+    delete: async (id) => {
+      await this.c<Account>('accounts').deleteOne({ _id: s(id) });
+    },
   };
 
   settings: Store['settings'] = {

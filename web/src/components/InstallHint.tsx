@@ -19,7 +19,7 @@ const isStandalone = () =>
 const inAppBrowser = () => /Zalo|FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\//i.test(navigator.userAgent);
 
 /**
- * "Install TrackerRT" hint on the live map: the app on iPhone is the web app added to the home screen (full screen,
+ * "Install HLSG" hint on the live map: the app on iPhone is the web app added to the home screen (full screen,
  * own icon and launch screen), so iOS visitors get the two steps; Android / desktop Chrome get a real install button.
  * Shown once per device until closed; never inside the installed app or on /mod.
  */
@@ -68,7 +68,7 @@ export function InstallHint() {
     }
     if (navigator.share) {
       setShared(true);
-      await navigator.share({ title: 'TrackerRT', url: location.origin + '/' }).catch(() => {});
+      await navigator.share({ title: 'HLSG – Hết Lạc Sài Gòn', url: location.origin + '/' }).catch(() => {});
     }
   };
   return (

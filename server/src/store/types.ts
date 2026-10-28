@@ -1,4 +1,5 @@
 import type { Bbox } from '../geo.js';
+import type { Account } from '../accounts.js';
 import type { Report, ReportStatus, ReportType } from '../types.js';
 
 export interface Device {
@@ -197,6 +198,12 @@ export interface Store {
     has(name: string): Promise<boolean>;
   };
   /** Small site-wide settings (e.g. maintenance mode), stored as JSON. */
+  /** Contributor accounts (Google sign-in, leaderboard). */
+  accounts: {
+    all(): Promise<Account[]>;
+    save(a: Account): Promise<void>;
+    delete(id: string): Promise<void>;
+  };
   settings: {
     get(key: string): Promise<unknown | null>;
     set(key: string, value: unknown): Promise<void>;

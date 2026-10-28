@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">TrackerRT</string>
+    <string name="app_name">HLSG</string>
     <string name="nearby">Cảnh báo quanh đây</string>
     <string name="none">Không có cảnh báo gần bạn</string>
     <string name="report">Báo cáo</string>
@@ -13,7 +13,7 @@
     <string name="locating">Đang xác định vị trí…</string>
     <string name="unreachable">Chưa kết nối được máy chủ – đang thử lại</string>
     <string name="maintenance_title">Đang bảo trì</string>
-    <string name="maintenance">TrackerRT đang được nâng cấp. Vui lòng quay lại sau ít phút.</string>
+    <string name="maintenance">HLSG đang được nâng cấp. Vui lòng quay lại sau ít phút.</string>
     <string name="type_jam">Kẹt xe</string>
     <string name="type_accident">Tai nạn</string>
     <string name="type_hazard">Nguy hiểm</string>

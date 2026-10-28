@@ -20,8 +20,7 @@ export const loadGsap = () =>
 /** Fetch GSAP when the browser is idle after start-up, so the first animation is ready in time. */
 export function preloadMotion() {
   if (reducedMotion()) return;
-  const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-  if (idle) idle(() => void loadGsap(), { timeout: 4000 });
+  if ('requestIdleCallback' in window) window.requestIdleCallback(() => void loadGsap(), { timeout: 4000 });
   else setTimeout(() => void loadGsap(), 2500);
 }
 

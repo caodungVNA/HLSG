@@ -7,7 +7,7 @@ class S {
   String t(String key) => (_dict[key]?[lang]) ?? (_dict[key]?['en']) ?? key;
 
   static const Map<String, Map<String, String>> _dict = {
-    'appTagline': {'vi': 'Giao thông thời gian thực', 'en': 'Live traffic'},
+    'appTagline': {'vi': 'Hết Lạc Sài Gòn', 'en': 'Hcmc Line Smart Guide'},
     'liveMap': {'vi': 'Bản đồ', 'en': 'Map'},
     'editor': {'vi': 'Đóng góp/Báo cáo', 'en': 'Contribute/Report'},
     'moderator': {'vi': 'Kiểm duyệt', 'en': 'Moderation'},
@@ -82,7 +82,7 @@ class S {
     'mapTypeMap': {'vi': 'Bản đồ', 'en': 'Map'},
     'mapTypeSatellite': {'vi': 'Vệ tinh', 'en': 'Satellite'},
     'trafficLayers': {'vi': 'Giao thông', 'en': 'Traffic'},
-    'trafficLive': {'vi': 'Giao thông trực tiếp (TrackerRT)', 'en': 'Live traffic (TrackerRT)'},
+    'trafficLive': {'vi': 'Giao thông trực tiếp (HLSG)', 'en': 'Live traffic (HLSG)'},
     'trafficLiveHint': {
       'vi': 'Tô màu từ tốc độ GPS ẩn danh của người dùng, so với mức bình thường của khung giờ này.',
       'en': 'Coloured from anonymous GPS speeds, compared with what is normal at this hour.'
@@ -124,18 +124,18 @@ class S {
       'en': 'Device location is off. Turn on “Location” (GPS) in settings, then try again.'
     },
     'geoHelpForever': {
-      'vi': 'TrackerRT đã bị chặn quyền vị trí. Mở cài đặt ứng dụng → Quyền → Vị trí → “Cho phép khi dùng ứng dụng”.',
-      'en': 'Location is blocked for TrackerRT. Open app settings → Permissions → Location → “Allow while using the app”.'
+      'vi': 'HLSG đã bị chặn quyền vị trí. Mở cài đặt ứng dụng → Quyền → Vị trí → “Cho phép khi dùng ứng dụng”.',
+      'en': 'Location is blocked for HLSG. Open app settings → Permissions → Location → “Allow while using the app”.'
     },
     'geoHelpDeniedApp': {
-      'vi': 'TrackerRT cần quyền vị trí để chỉ đường từ chỗ bạn và báo cáo đúng nơi. Bấm “Thử lại” rồi chọn “Cho phép”.',
-      'en': 'TrackerRT needs location to route from where you are and to place reports. Tap “Try again”, then “Allow”.'
+      'vi': 'HLSG cần quyền vị trí để chỉ đường từ chỗ bạn và báo cáo đúng nơi. Bấm “Thử lại” rồi chọn “Cho phép”.',
+      'en': 'HLSG needs location to route from where you are and to place reports. Tap “Try again”, then “Allow”.'
     },
     'geoHelpSignal': {'vi': 'Chưa bắt được GPS. Ra gần cửa sổ hoặc ngoài trời rồi thử lại.', 'en': 'No GPS fix yet. Move near a window or outdoors and try again.'},
     'geoOpenSettings': {'vi': 'Mở cài đặt', 'en': 'Open settings'},
     'geoTryAgain': {'vi': 'Thử lại', 'en': 'Try again'},
     'maintenance': {'vi': 'Bảo trì', 'en': 'Maintenance'},
-    'maintenanceTitle': {'vi': 'TrackerRT đang bảo trì', 'en': 'TrackerRT is under maintenance'},
+    'maintenanceTitle': {'vi': 'HLSG đang bảo trì', 'en': 'HLSG is under maintenance'},
     'maintenanceDefault': {
       'vi': 'Chúng tôi đang nâng cấp hệ thống để bản đồ chạy nhanh và chính xác hơn. Vui lòng quay lại sau ít phút.',
       'en': 'We are upgrading the system to make the map faster and more accurate. Please check back in a few minutes.'
@@ -160,7 +160,7 @@ class S {
     'roadByDay': {'vi': 'Theo thứ trong tuần', 'en': 'By weekday'},
     'roadWeek': {'vi': 'TB 7 ngày', 'en': '7-day avg'},
     'roadMonth': {'vi': 'TB 30 ngày', 'en': '30-day avg'},
-    'roadLearned': {'vi': 'Học từ GPS ẩn danh của người dùng TrackerRT trên đoạn đường này.', 'en': 'Learned from anonymous TrackerRT GPS on this road.'},
+    'roadLearned': {'vi': 'Học từ GPS ẩn danh của người dùng HLSG trên đoạn đường này.', 'en': 'Learned from anonymous HLSG GPS on this road.'},
     'roadModel': {
       'vi': 'Chưa đủ dữ liệu đo cho đoạn này: dùng mô hình giờ cao điểm TP.HCM theo loại đường (sẽ tự chính xác dần).',
       'en': 'Not enough measurements here yet: Ho Chi Minh City rush-hour model for this road type (improves on its own).'

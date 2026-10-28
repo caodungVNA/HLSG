@@ -84,6 +84,8 @@ export const config = {
   aiEnabled: env('AI_REVIEW', 'on') !== 'off',
   aiEffort: env('AI_EFFORT', 'high') as 'low' | 'medium' | 'high' | 'xhigh' | 'max',
 
+  /** Google OAuth client id (Sign in with Google) for contributor accounts; empty = sign-in hidden. Public, not a secret. */
+  googleClientId: env('GOOGLE_CLIENT_ID'),
   mapboxToken: env('MAPBOX_TOKEN'),
   googleMapsKey: env('GOOGLE_MAPS_KEY'),
   /** TomTom Traffic Flow tiles (live congestion colours). Free developer tier available at developer.tomtom.com. */

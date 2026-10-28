@@ -8,16 +8,18 @@ import { LanguageSheet, SettingsSheet } from './Settings';
 export function Brand({ compact = false }: { compact?: boolean }) {
   const { t } = useI18n();
   return (
-    <NavLink to="/" className="brand" aria-label="TrackerRT">
+    <NavLink to="/" className="brand" aria-label="HLSG – Hết Lạc Sài Gòn">
+      {/* the HLSG mark (web/public/icon.svg): a map pin with an S-shaped road from the start dot to the destination */}
       <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true">
-        <rect width="64" height="64" rx="14" fill="var(--primary)" />
-        <path d="M17 47 L29 17 L35 31 L47 17" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="47" cy="17" r="5" fill="var(--amber)" />
-        <circle cx="17" cy="47" r="4.5" fill="#fff" />
+        <rect width="64" height="64" rx="15" fill="#ffb020" />
+        <path d="M32 57 C 25 48, 15 40, 15 27.5 A 17 17 0 0 1 49 27.5 C 49 40, 39 48, 32 57 Z" fill="#0b1220" />
+        <path d="M22.5 35 C 34 35, 30 20, 41.5 20" fill="none" stroke="#ffb020" strokeWidth="5.5" strokeLinecap="round" />
+        <circle cx="22.5" cy="35" r="3.6" fill="#fff" />
+        <circle cx="41.5" cy="20" r="3.6" fill="#2ee6a6" />
       </svg>
       {!compact && (
         <span className="brand__text">
-          <b>TrackerRT</b>
+          <b>HLSG</b>
           <small>{t('appTagline')}</small>
         </span>
       )}

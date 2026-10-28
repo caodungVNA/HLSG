@@ -40,10 +40,10 @@ export const MSG = {
   noRoute: { vi: 'Không tìm được tuyến đường giữa hai điểm', en: 'No route found between these points' },
   tooFar: { vi: 'Khoảng cách quá xa để tính đường', en: 'The trip is too long to route' },
   outsideRegion: {
-    vi: 'TrackerRT hiện chỉ phục vụ khu vực TP. Hồ Chí Minh (gồm Bình Dương và Bà Rịa – Vũng Tàu cũ).',
-    en: 'TrackerRT currently serves Ho Chi Minh City only (incl. former Binh Duong and Ba Ria – Vung Tau).',
+    vi: 'HLSG hiện chỉ phục vụ khu vực TP. Hồ Chí Minh (gồm Bình Dương và Bà Rịa – Vũng Tàu cũ).',
+    en: 'HLSG currently serves Ho Chi Minh City only (incl. former Binh Duong and Ba Ria – Vung Tau).',
   },
-  maintenance: { vi: 'TrackerRT đang bảo trì, vui lòng quay lại sau.', en: 'TrackerRT is under maintenance, please come back later.' },
+  maintenance: { vi: 'HLSG đang bảo trì, vui lòng quay lại sau.', en: 'HLSG is under maintenance, please come back later.' },
   placeAlreadySuggested: { vi: 'Địa điểm này đã được gửi và đang chờ duyệt.', en: 'This place was already suggested and is waiting for review.' },
   rateLimited: { vi: 'Bạn thao tác quá nhanh, thử lại sau.', en: 'Too many requests, please try again later.' },
 } satisfies Record<string, Msg>;

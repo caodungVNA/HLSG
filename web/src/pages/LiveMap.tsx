@@ -14,6 +14,7 @@ import {
   IconSliders,
   IconSun,
   IconPlus,
+  IconTrophy,
   IconRoute,
   IconSwap,
   IconVolume,
@@ -43,6 +44,9 @@ import { getSocket } from '../lib/socket';
 
 type Mode = 'explore' | 'directions' | 'navigate';
 type Endpoint = { text: string; pos: LatLng | null; isMe?: boolean };
+
+/** Stable empty list (a new [] on every render would redraw the overlay tiles). */
+const NO_OVERLAYS: TrafficOverlay[] = [];
 
 export default function LiveMap() {
   const { t, lang } = useI18n();
@@ -104,6 +108,25 @@ export default function LiveMap() {
       return dflt;
     }
   };
+  /**
+   * Light start (idea: Phú): the first seconds only bring up the base map and the alerts. Traffic colours, metro lines,
+   * speed signs and third-party traffic tiles join once the map is drawn and the browser is idle (or at the first
+   * touch), so opening the app never stutters.
+   */
+  const [warm, setWarm] = useState(false);
+  useEffect(() => {
+    if (warm) return;
+    const go = () => setWarm(true);
+    // Safari has no requestIdleCallback: a plain timer there
+    const idle = 'requestIdleCallback' in window;
+    const t = idle ? window.requestIdleCallback(go, { timeout: 2500 }) : window.setTimeout(go, 1500);
+    window.addEventListener('pointerdown', go, { once: true });
+    return () => {
+      if (idle) window.cancelIdleCallback(t);
+      else window.clearTimeout(t);
+      window.removeEventListener('pointerdown', go);
+    };
+  }, [warm]);
   const [showMetro, setShowMetro] = useState(() => readFlag('trt.metro', true));
   const [showBus, setShowBus] = useState(() => readFlag('trt.bus', false));
   const setFlag = (k: string, set: (v: boolean) => void) => (on: boolean) => {
@@ -116,10 +139,11 @@ export default function LiveMap() {
   };
   const [transitData, setTransitData] = useState<{ metro?: { lines: TransitLine[]; stops: TransitStop[] }; bus?: { lines: TransitLine[]; stops: TransitStop[] } }>({});
   useEffect(() => {
-    // each mode loaded once, when first switched on
+    // each mode loaded once, when first switched on (and not before the light start is over)
+    if (!warm) return;
     if (showMetro && !transitData.metro) api.transit(['metro', 'rail']).then((r) => setTransitData((d) => ({ ...d, metro: r }))).catch(() => {});
     if (showBus && !transitData.bus) api.transit(['bus']).then((r) => setTransitData((d) => ({ ...d, bus: r }))).catch(() => {});
-  }, [showMetro, showBus, transitData.metro, transitData.bus]);
+  }, [warm, showMetro, showBus, transitData.metro, transitData.bus]);
   const [showSigns, setShowSigns] = useState(() => readFlag('trt.signs', true));
   // Street zoom only: bus stops (when buses are on) and speed-limit signs of the area in view.
   const [busStops, setBusStops] = useState<TransitStop[]>([]);
@@ -131,10 +155,10 @@ export default function LiveMap() {
     return () => clearTimeout(tm);
   }, [bbox, street, showBus]);
   useEffect(() => {
-    if (!bbox || !street || !showSigns) return setSigns([]);
+    if (!bbox || !street || !showSigns || !warm) return setSigns([]);
     const tm = setTimeout(() => api.speedSigns(bbox).then((r) => setSigns(r.signs)).catch(() => {}), 350);
     return () => clearTimeout(tm);
-  }, [bbox, street, showSigns]);
+  }, [bbox, street, showSigns, warm]);
   const mapLabels = useMemo(
     () => ({ line: t('transitLineHint'), stop: t('transitStop'), station: t('transitStationTitle'), limit: t('signLimit'), source: t('signSource'), from: '', to: '' }),
     [t],
@@ -454,10 +478,10 @@ export default function LiveMap() {
         provider={provider}
         initial={config.defaultCenter}
         reports={reportList}
-        flow={showHeat ? flow : []}
+        flow={showHeat && warm ? flow : []}
         cameras={mode === 'navigate' ? (activeRoute?.cameras ?? []) : []}
-        predicted={showHeat && mode !== 'navigate' ? predicted : []}
-        overlays={overlays}
+        predicted={showHeat && warm && mode !== 'navigate' ? predicted : []}
+        overlays={warm ? overlays : NO_OVERLAYS}
         routes={mode === 'explore' ? [] : (plan?.routes ?? [])}
         selectedRoute={selected}
         navigating={mode === 'navigate'}
@@ -635,6 +659,11 @@ export default function LiveMap() {
       )}
 
       <div className="fabs">
+        {mode === 'explore' && (
+          <a className="fab fab--rank" href="/xep-hang" aria-label={t('leaderboard')} title={t('leaderboard')}>
+            <IconTrophy />
+          </a>
+        )}
         <div className="fab-stack" ref={layersRef}>
           <button className="fab" onClick={() => setLayersOpen((o) => !o)} aria-label={t('layers')} title={t('layers')} aria-expanded={layersOpen}>
             <IconLayers />
@@ -997,6 +1026,9 @@ function AppMenu({ onFeedback, onAddPlace }: { onFeedback: () => void; onAddPlac
             <button className="menu__item" role="menuitem" onClick={pick(onFeedback)}>
               <IconChat size={18} /> {t('feedback')}
             </button>
+            <a className="menu__item" href="/xep-hang" role="menuitem">
+              <IconTrophy size={18} /> {t('leaderboard')}
+            </a>
             <button className="menu__item" role="menuitem" onClick={pick(onAddPlace)}>
               <IconPlus size={18} /> {t('placeSuggest')}
             </button>

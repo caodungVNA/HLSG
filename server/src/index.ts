@@ -13,6 +13,7 @@ import { backfillPhotos, loadStoredPhoto, PHOTO_NAME } from './moderation/photos
 import { setupRealtime } from './realtime.js';
 import { graphStore } from './routing/store.js';
 import { loadPlaces, setCustomPlaces, type CustomPlace } from './search.js';
+import { loadAccounts } from './accounts.js';
 import { initLearnedPlaces } from './maps.js';
 import { checkAiKey } from './moderation/ai-compat.js';
 import { checkTomtomKey } from './routing/live-sources.js';
@@ -100,7 +101,7 @@ if (fs.existsSync(path.join(config.webDist, 'index.html'))) {
     res.sendFile(path.join(config.webDist, 'index.html'));
   });
 } else {
-  app.get('/', (_req, res) => res.type('text').send('TrackerRT API is running. Build the web app (web/) to serve the UI here.'));
+  app.get('/', (_req, res) => res.type('text').send('HLSG (Hết Lạc Sài Gòn) API is running. Build the web app (web/) to serve the UI here.'));
 }
 
 const server = http.createServer(app);
@@ -114,6 +115,7 @@ async function main() {
   await prepareFirstRunSetup();
   await maintenance.load();
   await siteSettings.load();
+  await loadAccounts();
   if (maintenance.on) console.log('[maintenance] ON – public site shows /maintenance until a moderator turns it off');
 
   setupRealtime(server);

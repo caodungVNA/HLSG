@@ -137,6 +137,17 @@ export interface PlaceSuggestion {
   reviewedBy: string | null;
 }
 
+/** A contributor on the leaderboard / a public profile (never an e-mail address). */
+export interface ContributorProfile {
+  id: string;
+  name: string;
+  picture: string | null;
+  points: number;
+  stats: { reports: number; confirms: number; places: number };
+  rank: number | null;
+  joinedAt: number;
+}
+
 export interface Maintenance {
   on: boolean;
   message: string | null;
@@ -157,6 +168,8 @@ export interface AppConfig {
   maintenance?: Maintenance;
   /** block F12 / right-click inspect on the public site (switched in /mod) */
   devtoolsGuard?: boolean;
+  /** Sign in with Google for the contribution leaderboard (null = sign-in not set up on this server). */
+  googleClientId?: string | null;
   /** Service area (Ho Chi Minh City after the 2025 merger). */
   region?: { name: string; nameEn: string; bbox: { s: number; n: number; w: number; e: number }; outline: [number, number][][] };
 }
@@ -403,6 +416,16 @@ export const api = {
   maintenance: () => request<Maintenance>('/api/maintenance'),
   road: (p: LatLng, radiusM: number) => request<{ road: RoadInfo | null }>(`/api/road?lat=${p.lat}&lng=${p.lng}&r=${Math.round(radiusM)}`),
   cameras: (bbox: string) => request<{ cameras: Camera[] }>(`/api/cameras?bbox=${bbox}`),
+  leaderboard: (limit = 50) =>
+    request<{ total: number; top: ContributorProfile[]; points: { reports: number; confirms: number; places: number } }>(`/api/leaderboard?limit=${limit}`),
+  contributor: (id: string) => request<{ profile: ContributorProfile }>(`/api/accounts/${encodeURIComponent(id)}`),
+  myAccount: () => request<{ account: ContributorProfile | null }>('/api/account/me'),
+  googleSignIn: (credential: string, linkCode?: string) =>
+    request<{ account: ContributorProfile }>('/api/account/google', { method: 'POST', body: json({ credential, linkCode }) }),
+  linkAppDevice: (code: string) => request<{ linked: boolean; account: ContributorProfile }>('/api/account/link', { method: 'POST', body: json({ code }) }),
+  renameAccount: (name: string) => request<{ account: ContributorProfile }>('/api/account/me', { method: 'PATCH', body: json({ name }) }),
+  signOutAccount: () => request<{ ok: boolean }>('/api/account/logout', { method: 'POST' }),
+  deleteAccount: () => request<{ ok: boolean }>('/api/account/me', { method: 'DELETE' }),
   suggestPlace: (body: { name: string; address?: string; note?: string; lat: number; lng: number }) =>
     request<{ suggestion: { id: string; name: string; status: string } }>('/api/places/suggest', { method: 'POST', body: json(body) }),
   eraseMyData: () => request<{ ok: boolean; reports: number; feedback: number }>('/api/device/data', { method: 'DELETE' }),

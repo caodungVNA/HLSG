@@ -77,6 +77,9 @@ interface GlMap {
  * the download starts right at page load (preloadVectorMap) in parallel with the app instead of after the first render.
  */
 export const preloadVectorMap = () => void loadVector();
+/** Phones and tablets: touch screens with 2–3x pixel density, where every extra pixel drawn costs a smooth zoom. */
+const COARSE = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+
 let vectorLoader: Promise<(style: string, attribution: string) => L.Layer> | null = null;
 function loadVector() {
   vectorLoader ??= Promise.all([
@@ -92,9 +95,13 @@ function loadVector() {
         style,
         attribution,
         interactive: false,
-        // keep labels crisp while the Leaflet map animates
-        updateInterval: 16,
+        // keep labels crisp while the Leaflet map animates (phones: every other frame, half the GPU work while zooming)
+        updateInterval: COARSE ? 32 : 16,
         padding: 0.15,
+        // a 3x phone screen drew 9x the pixels of 1x on every zoom step; 1.5x still looks sharp on a moving map
+        pixelRatio: Math.min(window.devicePixelRatio || 1, COARSE ? 1.5 : 2),
+        fadeDuration: 0,
+        maxTileCacheSize: COARSE ? 120 : 300,
       });
   });
   return vectorLoader;
@@ -287,6 +294,8 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
       zoomDelta: 1,
       wheelPxPerZoomLevel: 60,
       wheelDebounceTime: 15,
+      // phones: report pins hide during the zoom animation instead of each being moved frame by frame
+      markerZoomAnimation: !COARSE,
       maxZoom: MAX_ZOOM,
       worldCopyJump: true,
     }).setView([props.initial.lat, props.initial.lng], props.initial.zoom);
@@ -555,7 +564,10 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
         maxZoom: MAX_ZOOM,
         opacity: o.opacity ?? 1,
         crossOrigin: true,
-        updateWhenIdle: false,
+        // phones load these tiles once the map stops, not in the middle of a pinch
+        updateWhenIdle: COARSE,
+        updateWhenZooming: false,
+        keepBuffer: COARSE ? 1 : 2,
       }).addTo(m),
     );
   }, [props.overlays]);
@@ -576,18 +588,33 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
   }, [props.predicted]);
 
   // Roads coloured from live GPS: a light casing keeps green/yellow/red readable on any base map.
+  // Live frames arrive every few seconds: a frame equal to the one on screen is skipped, and a new one waits until the
+  // user stops zooming or panning (redrawing thousands of roads mid-gesture was the zoom stutter on phones).
+  const flowShown = useRef('');
   useEffect(() => {
-    const g = layers.current.flow;
-    g.clearLayers();
+    const m = map.current;
     const segs = props.flow ?? [];
-    if (!segs.length) return;
-    // casing first, then the colours, so neighbouring segments join into one continuous line
-    L.polyline(segs.map((f) => f.p), { color: '#ffffff', weight: 9, opacity: 0.8, lineCap: 'round', lineJoin: 'round', interactive: false, pane: 'overlay' }).addTo(g);
-    const byLevel: [number, number][][][] = [[], [], []];
-    for (const f of segs) byLevel[f.l]?.push(f.p);
-    byLevel.forEach((lines, l) => {
-      if (lines.length) L.polyline(lines, { color: FLOW_COLORS[l], weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false, pane: 'overlay' }).addTo(g);
-    });
+    // levels of every road + where a sample of them start: same picture = same signature
+    let sig = String(segs.length);
+    for (let i = 0; i < segs.length; i += 1) sig += i % 64 === 0 ? `${segs[i].l}${segs[i].p[0]?.[0]},${segs[i].p[0]?.[1]};` : segs[i].l;
+    if (sig === flowShown.current) return;
+    const draw = () => {
+      flowShown.current = sig;
+      const g = layers.current.flow;
+      g.clearLayers();
+      if (!segs.length) return;
+      // casing first, then the colours, so neighbouring segments join into one continuous line
+      L.polyline(segs.map((f) => f.p), { color: '#ffffff', weight: 9, opacity: 0.8, lineCap: 'round', lineJoin: 'round', smoothFactor: 2, interactive: false, pane: 'overlay' }).addTo(g);
+      const byLevel: [number, number][][][] = [[], [], []];
+      for (const f of segs) byLevel[f.l]?.push(f.p);
+      byLevel.forEach((lines, l) => {
+        if (lines.length) L.polyline(lines, { color: FLOW_COLORS[l], weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round', smoothFactor: 2, interactive: false, pane: 'overlay' }).addTo(g);
+      });
+    };
+    const moving = m && ((m as unknown as { _animatingZoom?: boolean })._animatingZoom || (m as unknown as { dragging?: { moving: () => boolean } }).dragging?.moving());
+    if (!m || !moving) return draw();
+    m.once('moveend', draw);
+    return () => void m.off('moveend', draw);
   }, [props.flow]);
 
   // The road shown in the road card: outlined so it is clear which street the numbers are about.

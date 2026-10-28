@@ -78,7 +78,10 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     // Safety net against missed realtime events: full resync every 60 s.
     _resync = Timer.periodic(const Duration(seconds: 60), (_) => _loadReports());
     _predictedTimer = Timer.periodic(const Duration(minutes: 2), (_) => _loadPredicted());
-    _loadTransit();
+    // Light start: metro / bus lines join once the map is up, not during the first frames.
+    Future<void>.delayed(const Duration(milliseconds: 1800), () {
+      if (mounted) _loadTransit();
+    });
     try {
       _tts = FlutterTts();
     } catch (_) {
@@ -679,7 +682,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('TrackerRT', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, letterSpacing: -0.3)),
+                  const Text('HLSG', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, letterSpacing: -0.3)),
                   Text(s.t('appTagline'), style: TextStyle(fontSize: 11.5, color: Theme.of(context).hintColor)),
                 ],
               ),
@@ -1257,7 +1260,7 @@ class _Logo extends StatelessWidget {
     return Container(
       width: 36,
       height: 36,
-      decoration: BoxDecoration(color: Brand.ink, borderRadius: BorderRadius.circular(11)),
+      decoration: BoxDecoration(color: Brand.amber, borderRadius: BorderRadius.circular(11)),
       child: CustomPaint(painter: _LogoPainter()),
     );
   }
@@ -1266,19 +1269,27 @@ class _Logo extends StatelessWidget {
 class _LogoPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
+    // HLSG mark (same 64 x 64 grid as web/public/icon.svg): map pin with an S-shaped road through it
     final s = size.width / 64;
-    final path = Path()
-      ..moveTo(18 * s, 46 * s)
-      ..cubicTo(24 * s, 30 * s, 40 * s, 34 * s, 46 * s, 18 * s);
+    final pin = Path()
+      ..moveTo(32 * s, 57 * s)
+      ..cubicTo(25 * s, 48 * s, 15 * s, 40 * s, 15 * s, 27.5 * s)
+      ..arcToPoint(Offset(49 * s, 27.5 * s), radius: Radius.circular(17 * s))
+      ..cubicTo(49 * s, 40 * s, 39 * s, 48 * s, 32 * s, 57 * s)
+      ..close();
+    canvas.drawPath(pin, Paint()..color = Brand.ink);
+    final road = Path()
+      ..moveTo(22.5 * s, 35 * s)
+      ..cubicTo(34 * s, 35 * s, 30 * s, 20 * s, 41.5 * s, 20 * s);
     canvas.drawPath(
-        path,
+        road,
         Paint()
           ..color = Brand.amber
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 6 * s
+          ..strokeWidth = 5.5 * s
           ..strokeCap = StrokeCap.round);
-    canvas.drawCircle(Offset(46 * s, 18 * s), 6 * s, Paint()..color = Brand.mint);
-    canvas.drawCircle(Offset(18 * s, 46 * s), 4 * s, Paint()..color = Colors.white);
+    canvas.drawCircle(Offset(22.5 * s, 35 * s), 3.6 * s, Paint()..color = Colors.white);
+    canvas.drawCircle(Offset(41.5 * s, 20 * s), 3.6 * s, Paint()..color = Brand.mint);
   }
 
   @override

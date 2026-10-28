@@ -257,6 +257,8 @@ class TrtMap extends StatelessWidget {
           ValueListenableBuilder<List<FlowSegment>>(
             valueListenable: predicted!,
             builder: (_, segs, __) => PolylineLayer(
+              // fewer points per road while zooming out: thousands of roads redraw on every frame of a pinch
+              simplificationTolerance: 1.2,
               polylines: [
                 for (final f in segs)
                   // solid and thin: dashes cost a lot to draw for thousands of roads
@@ -268,6 +270,7 @@ class TrtMap extends StatelessWidget {
           ValueListenableBuilder<List<FlowSegment>>(
             valueListenable: flow!,
             builder: (_, segs, __) => PolylineLayer(
+              simplificationTolerance: 1.2,
               polylines: [
                 for (final f in segs) Polyline(points: f.points, strokeWidth: 9, color: const Color(0xCCFFFFFF)),
                 for (final f in segs) Polyline(points: f.points, strokeWidth: 5, color: f.color),

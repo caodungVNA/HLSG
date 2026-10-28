@@ -29,6 +29,7 @@ window.addEventListener('load', preloadMotion);
 
 const Editor = lazy(() => import('./pages/Editor'));
 const Mod = lazy(() => import('./pages/Mod'));
+const Leaderboard = lazy(() => import('./pages/Leaderboard'));
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -42,6 +43,9 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="/" element={<LiveMap />} />
                   <Route path="/editor" element={<Editor />} />
                   <Route path="/mod/*" element={<Mod />} />
+                  <Route path="/xep-hang" element={<Leaderboard tab="board" />} />
+                  <Route path="/xep-hang/toi" element={<Leaderboard tab="me" />} />
+                  <Route path="/u/:id" element={<Leaderboard tab="user" />} />
                   <Route path="/maintenance" element={<MaintenancePage />} />
                   <Route path="*" element={<LiveMap />} />
                 </Routes>

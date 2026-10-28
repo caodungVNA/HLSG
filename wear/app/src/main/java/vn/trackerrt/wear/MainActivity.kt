@@ -601,7 +601,7 @@ private fun HomeScreen(
     onOpen: (Alert) -> Unit,
 ) {
     ScalingLazyColumn(state = state, modifier = Modifier.fillMaxSize(), contentPadding = screen.listPadding) {
-        item { ListHeader { Text("TrackerRT", fontWeight = FontWeight.Bold, fontSize = screen.sp(15f), color = Amber) } }
+        item { ListHeader { Text("HLSG", fontWeight = FontWeight.Bold, fontSize = screen.sp(15f), color = Amber) } }
         item { ActionChip(screen, "🗺", stringResource(R.string.map), onClick = onMap) }
         item { ActionChip(screen, "➤", stringResource(R.string.directions), onClick = onDirections) }
         item { ActionChip(screen, "＋", stringResource(R.string.report), primary = true, onClick = onReport) }
@@ -655,7 +655,7 @@ private fun HomeScreen(
 private fun CreditsScreen(screen: WatchScreen) {
     ScalingLazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = screen.listPadding, horizontalAlignment = Alignment.CenterHorizontally) {
         item { ListHeader { Text("ⓘ " + stringResource(R.string.credits), fontWeight = FontWeight.Bold, fontSize = screen.sp(14f), color = Amber) } }
-        item { Text("TrackerRT " + BuildConfig.VERSION_NAME, fontWeight = FontWeight.Bold, fontSize = screen.sp(14f), textAlign = TextAlign.Center) }
+        item { Text("HLSG " + BuildConfig.VERSION_NAME, fontWeight = FontWeight.Bold, fontSize = screen.sp(14f), textAlign = TextAlign.Center) }
         item {
             Text(
                 stringResource(R.string.credits_text),

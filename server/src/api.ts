@@ -20,6 +20,7 @@ import { aiKeyCheck, aiStatus } from './moderation/ai-compat.js';
 import { maintenance } from './maintenance.js';
 import { siteSettings } from './site-settings.js';
 import { inRegion, regionForClients } from './region.js';
+import { AccountError, accountOf, createLinkCode, deleteAccount, linkWithCode, leaderboard, POINTS, profile, rename, setAccountCookie, signInWithGoogle, signOut, unlinkDevice } from './accounts.js';
 import { decideSuggestion, eraseSuggestions, pendingSuggestions, readSuggestions, suggestPlace, SuggestionError } from './place-suggestions.js';
 import { addCustomPlace, searchPlaces, setCustomPlaces, type CustomPlace } from './search.js';
 import { bboxForTrip, lookupRoute, planRoutes, RouteError } from './routing/router.js';
@@ -159,6 +160,7 @@ export function apiRouter() {
         defaultCenter: { lat: 10.7769, lng: 106.7009, zoom: 13 },
         maintenance: maintenance.public(),
         devtoolsGuard: siteSettings.get().devtoolsGuard,
+        googleClientId: config.googleClientId || null,
       });
     }),
   );
@@ -454,6 +456,7 @@ export function apiRouter() {
       const active = await store.reports.list({ deviceId: id, limit: 5000 });
       const done = await store.eraseDevice(id);
       await eraseSuggestions(id);
+      await unlinkDevice(id);
       for (const name of done.photos) {
         await store.photos?.delete(name).catch(() => {});
         await fs.promises.unlink(path.join(config.uploadDir, path.basename(name))).catch(() => {});
@@ -463,6 +466,98 @@ export function apiRouter() {
       await store.audit.log('device', 'device.erase', id.slice(0, 8), { reports: done.reports, feedback: done.feedback, votes: done.votes, photos: done.photos.length }, null);
       res.set('Cache-Control', 'no-store');
       res.json({ ok: true, reports: done.reports, feedback: done.feedback, votes: done.votes, photos: done.photos.length });
+    }),
+  );
+
+  // ---- contributor accounts: Google sign-in, leaderboard, public profiles ----
+  const accountErr = (res: Response, err: unknown) => {
+    if (!(err instanceof AccountError)) throw err;
+    res.status(err.status).json({ error: err.code, code: err.code });
+  };
+  r.get(
+    '/leaderboard',
+    wrap(async (req, res) => {
+      res.set('Cache-Control', 'no-cache');
+      res.json({ ...leaderboard(Math.min(Number(req.query.limit) || 50, 100)), points: POINTS });
+    }),
+  );
+  r.get(
+    '/accounts/:id',
+    wrap(async (req, res) => {
+      const p = profile(String(req.params.id ?? ''));
+      if (!p) return res.status(404).json({ error: pick(langOf(req), MSG.notFound) });
+      res.json({ profile: p });
+    }),
+  );
+  r.get(
+    '/account/me',
+    wrap(async (req, res) => {
+      res.set('Cache-Control', 'no-store');
+      const a = accountOf(req);
+      res.json({ account: a ? profile(a.id) : null });
+    }),
+  );
+  r.post(
+    '/account/google',
+    requireDevice,
+    limiter(60 * 60_000, 20),
+    wrap(async (req, res) => {
+      const b = z.object({ credential: z.string().min(20).max(4096), linkCode: z.string().max(64).optional() }).strict().parse(req.body);
+      try {
+        const { account, token } = await signInWithGoogle(b.credential, req.device!.id);
+        await linkWithCode(account, b.linkCode);
+        setAccountCookie(req, res, token);
+        res.json({ account: profile(account.id) });
+      } catch (err) {
+        accountErr(res, err);
+      }
+    }),
+  );
+  // the Android app: a one-time code for signing in on the website (see accounts.ts)
+  r.post(
+    '/account/link-code',
+    requireDevice,
+    limiter(60 * 60_000, 20),
+    wrap(async (req, res) => {
+      res.set('Cache-Control', 'no-store');
+      res.json({ code: createLinkCode(req.device!.id) });
+    }),
+  );
+  r.post(
+    '/account/link',
+    wrap(async (req, res) => {
+      const a = accountOf(req);
+      if (!a) return res.status(401).json({ error: 'SIGNED_OUT', code: 'SIGNED_OUT' });
+      const b = z.object({ code: z.string().max(64) }).strict().parse(req.body);
+      res.json({ linked: await linkWithCode(a, b.code), account: profile(a.id) });
+    }),
+  );
+  r.patch(
+    '/account/me',
+    wrap(async (req, res) => {
+      const a = accountOf(req);
+      if (!a) return res.status(401).json({ error: 'SIGNED_OUT', code: 'SIGNED_OUT' });
+      const b = z.object({ name: z.string().trim().min(2).max(40) }).strict().parse(req.body);
+      await rename(a, b.name);
+      res.json({ account: profile(a.id) });
+    }),
+  );
+  r.post(
+    '/account/logout',
+    wrap(async (req, res) => {
+      await signOut(req, res);
+      res.json({ ok: true });
+    }),
+  );
+  r.delete(
+    '/account/me',
+    wrap(async (req, res) => {
+      const a = accountOf(req);
+      if (!a) return res.status(401).json({ error: 'SIGNED_OUT', code: 'SIGNED_OUT' });
+      await deleteAccount(a);
+      setAccountCookie(req, res, '', 0);
+      await store.audit.log('account', 'account.delete', a.id.slice(0, 8), null, null);
+      res.json({ ok: true });
     }),
   );
 

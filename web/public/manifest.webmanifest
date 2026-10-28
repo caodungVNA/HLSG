@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "TrackerRT - Bản đồ số TP. HCM",
-  "short_name": "TrackerRT",
+  "name": "HLSG – Hết Lạc Sài Gòn",
+  "short_name": "HLSG",
   "description": "Bản đồ giao thông thời gian thực: né rào chắn metro, chia luồng, cảnh báo đã kiểm chứng.",
   "lang": "vi",
   "start_url": "/?source=homescreen",

@@ -133,7 +133,7 @@ class SettingsScreen extends StatelessWidget {
                     padding: const EdgeInsets.all(12),
                     // Page footer: version, then the project credit (the only place it appears).
                     child: Text(
-                      'TrackerRT ${snap.data?.version ?? ''} · device ${st.deviceId.substring(0, 8)}\n'
+                      'HLSG ${snap.data?.version ?? ''} · device ${st.deviceId.substring(0, 8)}\n'
                       '© ${s.t('creditLine')} ${s.t('creditMembers')} ${kTeam.join(', ')}.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Theme.of(context).hintColor, fontSize: 11.5, height: 1.5),

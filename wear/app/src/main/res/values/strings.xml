@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">TrackerRT</string>
+    <string name="app_name">HLSG</string>
     <string name="nearby">Nearby alerts</string>
     <string name="none">No alerts nearby</string>
     <string name="report">Report</string>
@@ -13,7 +13,7 @@
     <string name="locating">Finding your location…</string>
     <string name="unreachable">Cannot reach the server – retrying</string>
     <string name="maintenance_title">Under maintenance</string>
-    <string name="maintenance">TrackerRT is being upgraded. Please check back soon.</string>
+    <string name="maintenance">HLSG is being upgraded. Please check back soon.</string>
     <string name="type_jam">Traffic jam</string>
     <string name="type_accident">Accident</string>
     <string name="type_hazard">Road hazard</string>

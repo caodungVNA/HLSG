@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import type { Account } from '../accounts.js';
 import type { Report, ReportStatus } from '../types.js';
 import type { AiFeedbackRow, AuditEntry, Device, Feedback, ReportQuery, Session, Store, User } from './types.js';
 
@@ -43,6 +44,7 @@ CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE TABLE IF NOT EXISTS avatars (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, created_at INTEGER NOT NULL, data BLOB NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_avatars_user ON avatars(user_id, created_at);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, doc TEXT NOT NULL);
 `);
   }
 
@@ -354,6 +356,16 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, 
     this.run('DELETE FROM devices WHERE id = ?', deviceId);
     return { reports, votes, feedback, photos };
   }
+
+  accounts: Store['accounts'] = {
+    all: async () => this.all('SELECT doc FROM accounts').map((r) => pj<Account | null>(r.doc, null)).filter((a): a is Account => a !== null),
+    save: async (a) => {
+      this.run('INSERT INTO accounts (id, doc) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET doc=excluded.doc', a.id, j(a));
+    },
+    delete: async (id) => {
+      this.run('DELETE FROM accounts WHERE id=?', id);
+    },
+  };
 
   settings: Store['settings'] = {
     get: async (key) => {

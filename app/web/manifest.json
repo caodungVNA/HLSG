@@ -3,7 +3,7 @@
     "short_name": "trackerrt",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0B1220",
+    "background_color": "#FFB020",
     "theme_color": "#0B1220",
     "description": "A new Flutter project.",
     "orientation": "portrait-primary",

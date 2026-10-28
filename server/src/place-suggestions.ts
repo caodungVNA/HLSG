@@ -3,6 +3,7 @@ import { bus } from './events.js';
 import { haversine } from './geo.js';
 import { addCustomPlace, searchPlaces, type CustomPlace } from './search.js';
 import { store } from './store/index.js';
+import { credit } from './accounts.js';
 
 /**
  * Places and addresses suggested by app users (a new shop, an apartment block, a lane the map does not name).
@@ -117,6 +118,7 @@ export async function decideSuggestion(
     if (places.length >= 5000) throw new SuggestionError(409, 'TOO_MANY_PLACES');
     await store.settings.set('customPlaces', [...places, place]);
     addCustomPlace(place); // into the live search index without rebuilding it
+    if (s.deviceId) credit(s.deviceId, 'places');
   }
   await write(list);
   bus.emit('queue:changed');

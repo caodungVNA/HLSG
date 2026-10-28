@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 export type Lang = 'vi' | 'en';
 
 const dict = {
-  appTagline: { vi: 'Giao thông thời gian thực', en: 'Live traffic' },
+  appTagline: { vi: 'Hết Lạc Sài Gòn', en: 'Hcmc Line Smart Guide' },
   liveMap: { vi: 'Bản đồ', en: 'Live map' },
   editor: { vi: 'Đóng góp/Báo cáo', en: 'Contribute/Report' },
   moderator: { vi: 'Kiểm duyệt', en: 'Moderation' },
@@ -25,7 +25,7 @@ const dict = {
     vi: 'Đề xuất để chia tải: nhiều người đang đi tuyến nhanh nhất.',
     en: 'Suggested to spread traffic: many drivers are on the fastest route.',
   },
-  othersOnRoute: { vi: 'người dùng TrackerRT đang đi tuyến này', en: 'TrackerRT drivers on this route' },
+  othersOnRoute: { vi: 'người dùng HLSG đang đi tuyến này', en: 'HLSG drivers on this route' },
   hazardsOnRoute: { vi: 'cảnh báo trên tuyến', en: 'alerts on route' },
   passesClosure: { vi: 'Đi qua đoạn đang bị chặn', en: 'Passes a closed road' },
   min: { vi: 'phút', en: 'min' },
@@ -110,8 +110,8 @@ const dict = {
   geoHelpTitle: { vi: 'Bật định vị', en: 'Turn on location' },
   geoHelpLead: { vi: 'Chưa lấy được vị trí của bạn. Hãy thử:', en: 'Your location is not available yet. Try this:' },
   geoHelpDeniedLead: {
-    vi: 'Trình duyệt đang chặn quyền vị trí cho TrackerRT. Bật lại như sau rồi bấm “Thử lại”:',
-    en: 'The browser is blocking location for TrackerRT. Turn it back on, then tap “Try again”:',
+    vi: 'Trình duyệt đang chặn quyền vị trí cho HLSG. Bật lại như sau rồi bấm “Thử lại”:',
+    en: 'The browser is blocking location for HLSG. Turn it back on, then tap “Try again”:',
   },
   geoHelpIos: {
     vi: 'iPhone / iPad: Cài đặt → Quyền riêng tư & Bảo mật → Dịch vụ định vị → bật, rồi chọn Safari (hoặc Chrome) → “Khi dùng ứng dụng”. Trong Safari: bấm “aA” trên thanh địa chỉ → Cài đặt trang web → Vị trí → Cho phép.',
@@ -189,7 +189,7 @@ const dict = {
   roadByDay: { vi: 'Theo thứ trong tuần', en: 'By weekday' },
   roadWeek: { vi: 'TB 7 ngày', en: '7-day avg' },
   roadMonth: { vi: 'TB 30 ngày', en: '30-day avg' },
-  roadLearned: { vi: 'Học từ GPS ẩn danh của người dùng TrackerRT trên đoạn đường này.', en: 'Learned from anonymous TrackerRT GPS on this road.' },
+  roadLearned: { vi: 'Học từ GPS ẩn danh của người dùng HLSG trên đoạn đường này.', en: 'Learned from anonymous HLSG GPS on this road.' },
   roadModel: {
     vi: 'Chưa đủ dữ liệu đo cho đoạn này: dùng mô hình giờ cao điểm TP.HCM theo loại đường (sẽ tự chính xác dần).',
     en: 'Not enough measurements here yet: Ho Chi Minh City rush-hour model for this road type (improves on its own).',
@@ -203,7 +203,7 @@ const dict = {
   camAhead: { vi: '{kind} phía trước {d}', en: '{kind} in {d}' },
   camLimit: { vi: 'giới hạn {n} km/h', en: 'limit {n} km/h' },
   camSource_osm: { vi: 'OpenStreetMap', en: 'OpenStreetMap' },
-  camSource_trackerrt: { vi: 'TrackerRT', en: 'TrackerRT' },
+  camSource_trackerrt: { vi: 'HLSG', en: 'HLSG' },
   camSource_official: { vi: 'Nguồn chính thức', en: 'Official source' },
   camLoading: { vi: 'Đang tải hình…', en: 'Loading frame…' },
   camOffline: { vi: 'Camera tạm mất tín hiệu', en: 'Camera offline for now' },
@@ -216,7 +216,7 @@ const dict = {
   camRoads: { vi: 'Các đường dẫn tới / đi ra', en: 'Roads it leads to' },
   camHere: { vi: 'tại camera', en: 'at the camera' },
   privacyPolicy: { vi: 'Quyền riêng tư', en: 'Privacy' },
-  installTitle: { vi: 'Cài TrackerRT như một ứng dụng', en: 'Install TrackerRT as an app' },
+  installTitle: { vi: 'Cài HLSG như một ứng dụng', en: 'Install HLSG as an app' },
   installIos1: { vi: 'Bấm', en: 'Tap' },
   installShare: { vi: 'Chia sẻ', en: 'Share' },
   installIos2: { vi: 'rồi chọn “Thêm vào MH chính”.', en: 'then “Add to Home Screen”.' },
@@ -270,7 +270,7 @@ const dict = {
   camerasPaste: { vi: 'Dán danh sách', en: 'Paste a list' },
   camerasImport: { vi: 'Nhập danh sách', en: 'Import list' },
   camerasAdded: { vi: 'Đã thêm {n} camera', en: '{n} camera(s) added' },
-  trafficLive: { vi: 'Giao thông trực tiếp (TrackerRT)', en: 'Live traffic (TrackerRT)' },
+  trafficLive: { vi: 'Giao thông trực tiếp (HLSG)', en: 'Live traffic (HLSG)' },
   trafficLiveHint: {
     vi: 'Tô màu từ tốc độ GPS ẩn danh của người dùng, so với mức bình thường của khung giờ này.',
     en: 'Coloured from anonymous GPS speeds, compared with what is normal at this hour.',
@@ -335,6 +335,32 @@ const dict = {
   placePick: { vi: 'Bấm lên bản đồ để chọn vị trí', en: 'Tap the map to set the position' },
   placeAdd: { vi: 'Thêm địa điểm', en: 'Add place' },
   placeAdded: { vi: 'Đã thêm – tìm kiếm cập nhật ngay', en: 'Added – search is updated' },
+  leaderboard: { vi: 'Bảng xếp hạng', en: 'Leaderboard' },
+  leaderboardIntro: {
+    vi: 'Những người góp phần giúp Sài Gòn hết lạc: báo cáo được duyệt, xác nhận "vẫn còn", địa điểm được thêm.',
+    en: 'The people helping Saigon find its way: approved reports, "still there" confirmations, added places.',
+  },
+  myProfile: { vi: 'Hồ sơ của tôi', en: 'My profile' },
+  pointsRule: { vi: 'Báo cáo được duyệt +{r} · Xác nhận +{c} · Địa điểm được duyệt +{p}', en: 'Approved report +{r} · Confirmation +{c} · Approved place +{p}' },
+  points: { vi: 'điểm', en: 'points' },
+  rankNo: { vi: 'Hạng {n}', en: 'Rank {n}' },
+  unranked: { vi: 'Chưa có hạng', en: 'Not ranked yet' },
+  statReports: { vi: 'Báo cáo được duyệt', en: 'Approved reports' },
+  statConfirms: { vi: 'Lượt xác nhận', en: 'Confirmations' },
+  statPlaces: { vi: 'Địa điểm được thêm', en: 'Places added' },
+  joined: { vi: 'Tham gia {date}', en: 'Joined {date}' },
+  leaderboardEmpty: { vi: 'Chưa có ai trên bảng. Đăng nhập rồi gửi báo cáo đầu tiên để mở màn!', en: 'Nobody here yet. Sign in and send the first report!' },
+  signInWhy: {
+    vi: 'Đăng nhập Google để có tên trên bảng xếp hạng và hồ sơ riêng. Không đăng nhập vẫn dùng bản đồ bình thường. Email của bạn không bao giờ hiện công khai.',
+    en: 'Sign in with Google to get your name on the leaderboard and a profile. The map works without it. Your e-mail is never shown.',
+  },
+  signInOff: { vi: 'Máy chủ chưa bật đăng nhập Google (thiếu GOOGLE_CLIENT_ID).', en: 'Google sign-in is not set up on this server (GOOGLE_CLIENT_ID missing).' },
+  deleteAccount: { vi: 'Xoá tài khoản', en: 'Delete account' },
+  deleteAccountConfirm: {
+    vi: 'Xoá tài khoản? Tên, ảnh và điểm sẽ bị xoá; các báo cáo bạn đã gửi vẫn ở trên bản đồ nhưng không còn gắn tên.',
+    en: 'Delete the account? Name, picture and points are removed; your reports stay on the map without your name.',
+  },
+  backToMap: { vi: 'Về bản đồ', en: 'Back to the map' },
   placeSuggest: { vi: 'Thêm địa điểm còn thiếu', en: 'Add a missing place' },
   placeSuggestHere: { vi: 'Thêm địa điểm ở đây', en: 'Add a place here' },
   placeSuggestHint: {
@@ -353,7 +379,7 @@ const dict = {
   placeRejected: { vi: 'Đã từ chối', en: 'Rejected' },
   placesEmpty: { vi: 'Chưa có địa điểm nào được thêm.', en: 'No places added yet.' },
   maintenance: { vi: 'Bảo trì', en: 'Maintenance' },
-  maintenanceTitle: { vi: 'TrackerRT đang bảo trì', en: 'TrackerRT is under maintenance' },
+  maintenanceTitle: { vi: 'HLSG đang bảo trì', en: 'HLSG is under maintenance' },
   maintenanceDefault: {
     vi: 'Chúng tôi đang nâng cấp hệ thống để bản đồ chạy nhanh và chính xác hơn. Vui lòng quay lại sau ít phút.',
     en: 'We are upgrading the system to make the map faster and more accurate. Please check back in a few minutes.',

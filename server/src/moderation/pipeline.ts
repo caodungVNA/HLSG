@@ -10,6 +10,7 @@ import { aiReview, aiVerify } from './ai.js';
 import { COMMUNITY_EXPIRE_SCORE, decide, TRAFFIC_CHECKABLE, voteWeight, type Corroboration, type Decision, type DecisionInput } from './decide.js';
 import { calibration, formatPrecedents, precedentsFor, recordFeedback, recordOutcome } from './learning.js';
 import { loadStoredPhoto, persistPhotos, validateAndStore } from './photos.js';
+import { credit } from '../accounts.js';
 
 export class HttpError extends Error {
   constructor(
@@ -149,7 +150,10 @@ async function applyOutcome(r: Report, d: Decision) {
   r.status = d.status;
   r.verifiedBy = d.verifiedBy;
   r.flags = d.flags;
-  if (d.status === 'active' && !wasActive) r.expiresAt = expiryFor(r.type);
+  if (d.status === 'active' && !wasActive) {
+    r.expiresAt = expiryFor(r.type);
+    if (r.source === 'user') credit(r.deviceId, 'reports');
+  }
   if (d.status === 'rejected') {
     await store.devices.adjustTrust(r.deviceId, -0.05, 'bad');
     await store.photoHashes.setVerdict(r.photoHashes, 'rejected');
@@ -274,7 +278,10 @@ export async function vote(reportId: string, device: Device, value: 1 | -1, lat:
   if (r.status === 'rejected' || r.status === 'expired') throw new HttpError(409, MSG.reportInactive);
 
   const distKm = lat === null || lng === null ? null : haversine(lat, lng, r.lat, r.lng) / 1000;
+  // a first "still there" on a live alert counts for the leaderboard (changing one's vote does not count twice)
+  const firstConfirm = value === 1 && r.status === 'active' && !(await store.votes.forReport(r.id)).some((v) => v.deviceId === device.id);
   await store.votes.upsert(r.id, device.id, value, voteWeight(device.trust, distKm));
+  if (firstConfirm) credit(device.id, 'confirms');
   const t = await store.votes.tally(r.id);
   r.upvotes = t.up;
   r.downvotes = t.down;
@@ -353,7 +360,10 @@ export async function modDecision(reportId: string, modName: string, decision: '
         : patch?.expiresInHours
           ? Date.now() + patch.expiresInHours * 3_600_000
           : expiryFor(r.type);
-    if (!wasActive) await store.devices.adjustTrust(r.deviceId, 0.05, 'ok');
+    if (!wasActive) {
+      await store.devices.adjustTrust(r.deviceId, 0.05, 'ok');
+      if (r.source === 'user') credit(r.deviceId, 'reports');
+    }
     await store.photoHashes.setVerdict(r.photoHashes, 'ok');
   } else {
     r.status = 'rejected';

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 class Brand {
   static const ink = Color(0xFF0F172A);
-  static const amber = Color(0xFFF59E0B);
+  static const amber = Color(0xFFFFB020); // HLSG logo amber
   static const amberInk = Color(0xFF241500);
   static const mint = Color(0xFF10B981);
   static const blue = Color(0xFF1A56DB);

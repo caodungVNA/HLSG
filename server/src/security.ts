@@ -15,13 +15,19 @@ const COMMON_CSP = [
   // Map tiles come from whichever provider is configured (OSM, Esri, Mapbox, Google, Goong, Map4D).
   "img-src 'self' data: blob: https:",
   "font-src 'self' data: https://fonts.gstatic.com",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  // Sign in with Google (contributor accounts) brings its own button styles
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
 ];
 
-// vector base map (style, tiles, fonts, icons) comes from OpenFreeMap
-const WEB_CSP = [...COMMON_CSP, "script-src 'self'", "connect-src 'self' wss: ws: https://tiles.openfreemap.org"].join('; ');
+// vector base map (style, tiles, fonts, icons) comes from OpenFreeMap; Sign in with Google: its script, popup frame and checks
+const WEB_CSP = [
+  ...COMMON_CSP,
+  "script-src 'self' https://accounts.google.com/gsi/client",
+  "frame-src https://accounts.google.com/gsi/",
+  "connect-src 'self' wss: ws: https://tiles.openfreemap.org https://accounts.google.com/gsi/",
+].join('; ');
 const FLUTTER_CSP = [
   ...COMMON_CSP,
   "script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com",
@@ -33,7 +39,8 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'geolocation=(self), camera=(self), microphone=(), payment=(), usb=(), interest-cohort=()');
-  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  // allow-popups: the Sign in with Google window must be able to report back to this page
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
   res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
   res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
   if (isSecure(req)) res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
