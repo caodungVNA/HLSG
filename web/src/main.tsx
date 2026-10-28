@@ -7,6 +7,7 @@ import { InstallHint } from './components/InstallHint';
 import { AppProvider } from './lib/app';
 import { I18nProvider } from './lib/i18n';
 import { preloadVectorMap } from './components/MapView';
+import { preloadMotion } from './lib/motion';
 import LiveMap, { BootScreen } from './pages/LiveMap';
 import MaintenancePage, { MaintenanceGate } from './pages/Maintenance';
 import './styles.css';
@@ -23,6 +24,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 
 // the map library downloads while React starts (not after the first map render)
 if (!location.pathname.startsWith('/maintenance')) preloadVectorMap();
+// GSAP for the small UI animations, fetched when the browser is idle after start-up
+window.addEventListener('load', preloadMotion);
 
 const Editor = lazy(() => import('./pages/Editor'));
 const Mod = lazy(() => import('./pages/Mod'));

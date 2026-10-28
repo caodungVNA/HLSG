@@ -4,6 +4,18 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 đánh số phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/). File cài đặt của từng bản nằm ở trang
 [Releases](https://gitlab.com/cttdung2620/TrackerRT/-/releases): APK Android (universal) và APK Wear OS.
 
+## [1.0.23] – 2026-10-28 (web; app Android / Wear giữ 1.0.21)
+
+### Thêm
+- **Hiệu ứng chuyển động với GSAP, Lenis và React Bits** (chỉ trên web):
+  - **Lenis**: cuộn mượt bằng con lăn chuột / bàn di ở bảng bên trái (máy tính) và các trang `/mod`; điện thoại giữ cách
+    cuộn gốc của máy.
+  - **GSAP**: cảnh báo quanh đây trượt vào lần lượt (chỉ dòng mới, cập nhật trực tiếp không làm cả danh sách nhảy), thẻ
+    chi tiết báo cáo nhô lên khi mở.
+  - **React Bits**: `FadeContent` – mỗi mục trong `/mod` hiện dần khi mở; `SpotlightCard` – ô thống kê `/mod` có
+    vệt sáng theo con trỏ; `ShinyText` – tiêu đề thẻ cài đặt, trang bảo trì và số báo cáo chờ duyệt có vệt sáng lướt qua.
+- GSAP và Lenis tải riêng khi trình duyệt rảnh, lúc mở web chỉ thêm ~4 kB (gzip). Máy bật "giảm chuyển động" thì tắt hết hiệu ứng.
+
 ## [1.0.22] – 2026-10-26 (máy chủ + web; app Android / Wear giữ 1.0.21)
 
 ### Sửa

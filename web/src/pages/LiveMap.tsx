@@ -27,6 +27,7 @@ import { ReportForm } from '../components/ReportForm';
 import { SearchBox } from '../components/SearchBox';
 import { SheetGrip } from '../components/SheetGrip';
 import { PlaceSuggestForm } from '../components/PlaceSuggestForm';
+import { useRiseIn, useSmoothScroll, useStaggerIn } from '../lib/motion';
 import { Brand, SiteFooter } from '../components/TopBar';
 import { LanguageSheet, LANGUAGES, SettingsSheet } from '../components/Settings';
 import { Segmented, Sheet, Spinner, useMediaQuery, useToast } from '../components/ui';
@@ -160,6 +161,9 @@ export default function LiveMap() {
   const [showReport, setShowReport] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [placeAt, setPlaceAt] = useState<LatLng | null>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const alertListRef = useRef<HTMLUListElement>(null);
+  const focusCardRef = useRef<HTMLDivElement>(null);
   const [ctxMenu, setCtxMenu] = useState<{
     p: LatLng;
     x: number;
@@ -425,6 +429,11 @@ export default function LiveMap() {
     return [...reportList].sort((a, b) => haversine(c, a) - haversine(c, b)).slice(0, 30);
   }, [reportList, me, bbox]);
 
+  // motion: smooth wheel scrolling in the desktop panel, alerts sliding in, the report card rising into place
+  useSmoothScroll(panelRef, !narrow && mode !== 'navigate');
+  useStaggerIn(alertListRef, [nearby]);
+  useRiseIn(focusCardRef, focus?.id ?? null);
+
   if (!config) return <BootScreen />;
 
   const step = activeRoute && nav ? activeRoute.steps[Math.min(nav.stepIndex + 1, activeRoute.steps.length - 1)] : null;
@@ -478,7 +487,7 @@ export default function LiveMap() {
       />
 
       {mode !== 'navigate' && (
-        <aside className={`panel ${sheetOpen ? 'is-open' : ''}`}>
+        <aside ref={panelRef} className={`panel ${sheetOpen ? 'is-open' : ''}`}>
           {narrow && <SheetGrip open={sheetOpen} onChange={setSheetOpen} label={t(sheetOpen ? 'hidePanel' : 'showPanel')} />}
           {mode === 'explore' ? (
             <>
@@ -519,7 +528,7 @@ export default function LiveMap() {
                 {nearby.length === 0 ? (
                   <p className="empty">{t('noAlerts')}</p>
                 ) : (
-                  <ul className="alert-list">
+                  <ul className="alert-list" ref={alertListRef}>
                     {nearby.map((r) => (
                       <li key={r.id}>
                         <button
@@ -730,7 +739,7 @@ export default function LiveMap() {
       )}
 
       {focus && (
-        <div className="float-card">
+        <div className="float-card" ref={focusCardRef}>
           <ReportDetail
             report={reports.get(focus.id) ?? focus}
             config={config}

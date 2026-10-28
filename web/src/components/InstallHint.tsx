@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useI18n } from '../lib/i18n';
 import { IconClose } from './Icons';
+import ShinyText from './reactbits/ShinyText';
 
 const KEY = 'trt.installHintOff';
 
@@ -75,7 +76,12 @@ export function InstallHint() {
       <button className="install-hint__main" onClick={() => void install()}>
         <img src="/ios/apple-touch-icon.png" alt="" width={36} height={36} />
         <span>
-          <b>{t('installTitle')}</b>
+          <b>
+            {/* React Bits ShinyText: a light sweeps across the title now and then */}
+            <ShinyText color="var(--text)" shineColor="var(--amber)" speed={2.4} delay={3}>
+              {t('installTitle')}
+            </ShinyText>
+          </b>
           {ios ? (
             <small>
               {shared ? t('installIosPick') : t('installIos1')}{' '}

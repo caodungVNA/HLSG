@@ -3,6 +3,7 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { LanguageButton } from '../components/Settings';
 import { Brand, SiteFooter } from '../components/TopBar';
 import { Spinner } from '../components/ui';
+import ShinyText from '../components/reactbits/ShinyText';
 import { api, type Maintenance } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useDevtoolsGuard } from '../lib/guard';
@@ -50,7 +51,11 @@ export default function MaintenancePage() {
           <path d="M40 64h40M36 74h48" stroke="var(--text)" strokeWidth="5" strokeLinecap="round" opacity=".85" />
           <path d="M26 88h68" stroke="var(--text)" strokeWidth="6" strokeLinecap="round" />
         </svg>
-        <h1>{t('maintenanceTitle')}</h1>
+        <h1>
+          <ShinyText color="var(--text)" shineColor="var(--amber)" speed={3} delay={1}>
+            {t('maintenanceTitle')}
+          </ShinyText>
+        </h1>
         <p className="maint-page__msg">{state?.message || t('maintenanceDefault')}</p>
         {until && <p className="maint-page__until">{t('maintenanceUntil', { time: until })}</p>}
         <p className="hint">{t('maintenanceAuto')}</p>

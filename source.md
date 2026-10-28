@@ -55,6 +55,9 @@ và theo điều khoản / giấy phép nào. Ngày truy cập: tháng 10/2026.
 | 28 | Osmium Tool | https://osmcode.org/osmium-tool/ | GPL-3.0 (công cụ dựng dữ liệu, không đóng gói vào sản phẩm) |
 | 29 | osm-pbf-parser | https://github.com/substack/osm-pbf-parser | MIT |
 | 30 | overturemaps-py | https://github.com/OvertureMaps/overturemaps-py | MIT |
+| 51 | GSAP 3 (GreenSock) – hiệu ứng chuyển động trên web | https://github.com/greensock/GSAP | Standard "no charge" license (miễn phí) |
+| 52 | Lenis – cuộn mượt bằng con lăn chuột / bàn di | https://github.com/darkroomengineering/lenis | MIT |
+| 53 | React Bits – component hiệu ứng (FadeContent, SpotlightCard, ShinyText) | https://github.com/DavidHDev/react-bits | MIT + Commons Clause |
 
 ## 5. Thuật toán và tiêu chuẩn
 

@@ -5,6 +5,10 @@ import { MapView, type HeatCell, type MapViewHandle } from '../components/MapVie
 import { ReportForm } from '../components/ReportForm';
 import { Brand, Prefs } from '../components/TopBar';
 import { Segmented, Spinner, useToast } from '../components/ui';
+import FadeContent from '../components/reactbits/FadeContent';
+import ShinyText from '../components/reactbits/ShinyText';
+import SpotlightCard from '../components/reactbits/SpotlightCard';
+import { useSmoothScroll } from '../lib/motion';
 import QRCode from 'qrcode';
 import {
   api,
@@ -61,6 +65,9 @@ export default function Mod() {
   const { t } = useI18n();
   const { config, maintenance } = useApp();
   const [user, setUser] = useState<ModUser | null>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  // smooth wheel scrolling of the moderator screens (Lenis); rendered only once signed in, so it follows the user
+  useSmoothScroll(mainRef, !!user);
   const [checked, setChecked] = useState(false);
   const [setupRequired, setSetupRequired] = useState(false);
   // The open screen lives in the address (/mod/places …), so F5 or a bookmark comes back to it.
@@ -176,14 +183,17 @@ export default function Mod() {
             <Prefs />
           </div>
         </aside>
-        <main className="mod__main">
+        <main className="mod__main" ref={mainRef}>
           {maintenance?.on && (
             <button className="banner banner--warn mod__maint" onClick={() => can('site.maintenance') && setView('maintenance')}>
               {t('maintenanceOnBanner')}
             </button>
           )}
           {canLive && <StatsRow stats={stats} />}
-          <ModViews active={active} user={user} onChanged={refreshState} onSignedOut={signedOut} />
+          {/* each screen fades in when opened (React Bits FadeContent, on GSAP) */}
+          <FadeContent key={active} trigger="mount" duration={0.35} initialOpacity={0} className="mod__view">
+            <ModViews active={active} user={user} onChanged={refreshState} onSignedOut={signedOut} />
+          </FadeContent>
         </main>
       </div>
     </CanCtx.Provider>
@@ -831,6 +841,7 @@ function MemberCard({
 
 function StatsRow({ stats }: { stats: Record<string, number> }) {
   const { t } = useI18n();
+  const { theme } = useApp();
   const items: [DictKey, number | undefined, string?][] = [
     ['stats_review', (stats.reportsNeedsReview ?? 0) + (stats.reportsPending ?? 0), 'amber'],
     ['stats_active', stats.reportsActive],
@@ -843,10 +854,27 @@ function StatsRow({ stats }: { stats: Record<string, number> }) {
   return (
     <div className="stats">
       {items.map(([k, v, tone]) => (
-        <div key={k} className={`stat ${tone ? `stat--${tone}` : ''}`}>
-          <b>{v ?? '—'}</b>
+        // React Bits SpotlightCard: a soft light follows the pointer over the tile (desktop)
+        <SpotlightCard
+          key={k}
+          theme={theme}
+          intensity={0.12}
+          spotlightSize={180}
+          className={`stat ${tone ? `stat--${tone}` : ''}`}
+          style={
+            {
+              padding: '14px 16px',
+              borderRadius: 16,
+              border: 0,
+              '--spotlight-card-surface': 'var(--surface)',
+              '--spotlight-card-border': 'var(--line)',
+              '--spotlight-card-shadow': 'none',
+            } as React.CSSProperties
+          }
+        >
+          <b>{k === 'stats_review' && (v ?? 0) > 0 ? <ShinyText color="var(--amber-600)" shineColor="#fff3c4" speed={2.5} delay={1.5}>{String(v)}</ShinyText> : (v ?? '—')}</b>
           <span>{t(k)}</span>
-        </div>
+        </SpotlightCard>
       ))}
     </div>
   );

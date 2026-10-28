@@ -4768,3 +4768,11 @@ button.banner {
   flex: none;
   gap: 4px;
 }
+
+/* /mod: the fading wrapper of each screen keeps the column layout of .mod__main */
+.mod__view {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
