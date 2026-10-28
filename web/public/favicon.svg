@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- HLSG tab icon: bold for 16px – coral tile, white S-route. -->
+  <rect width="64" height="64" rx="14" fill="#f0533c"/>
+  <path d="M44 17 C 27 14 26 30 33 32 C 40 34 39 50 20 47" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="44" cy="17" r="4.1" fill="#f0533c" stroke="#fff" stroke-width="3.2"/>
+  <circle cx="20" cy="47" r="4.9" fill="#fff"/>
+</svg>
