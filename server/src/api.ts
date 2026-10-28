@@ -30,7 +30,6 @@ import { transitIn, transitStopsIn, type TransitMode } from './transit.js';
 import { speedSignsIn } from './speed-limits.js';
 import { incidentStats } from './incidents.js';
 import { predictedArterials } from './routing/arterials.js';
-import { segPoints, snap } from './routing/graph.js';
 import { graphStore } from './routing/store.js';
 import { hourOfWeek, traffic } from './routing/traffic.js';
 import { store, type Device } from './store/index.js';
@@ -319,25 +318,6 @@ export function apiRouter() {
     }),
   );
 
-  /** Road card: the road nearest to a tapped point, its state now and its usual / measured congestion. */
-  r.get(
-    '/road',
-    limiter(60_000, 60),
-    wrap(async (req, res) => {
-      const lat = Number(req.query.lat);
-      const lng = Number(req.query.lng);
-      if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inRegion(lat, lng)) return res.status(400).json({ error: 'lat,lng inside the city required' });
-      const d = 0.01;
-      const g = await Promise.race([graphStore.ensure({ s: lat - d, n: lat + d, w: lng - d, e: lng + d }).catch(() => graphStore.graph), new Promise<null>((r) => setTimeout(() => r(null), 4000))]);
-      const graph = g ?? graphStore.graph;
-      if (!graph) return res.status(503).json({ error: pick(langOf(req), MSG.graphUnavailable) });
-      if (traffic.graph !== graph) traffic.attach(graph);
-      const sn = snap(graph, lat, lng, null, Math.min(80, Math.max(15, Number(req.query.r) || 40)));
-      if (!sn) return res.json({ road: null });
-      res.set('Cache-Control', 'no-store');
-      res.json({ road: { ...traffic.roadInfo(graph, sn.seg), at: { lat: sn.lat, lng: sn.lng }, points: segPoints(graph, sn.seg) } });
-    }),
-  );
 
   /** Metro / rail / bus lines (and metro stations) crossing a box. */
   r.get(

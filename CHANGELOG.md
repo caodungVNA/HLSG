@@ -4,6 +4,19 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 đánh số phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/). File cài đặt của từng bản nằm ở trang
 [Releases](https://gitlab.com/cttdung2620/TrackerRT/-/releases): APK Android (universal) và APK Wear OS.
 
+## [Chưa phát hành]
+
+### Đổi – bản đồ mở gọn, nhẹ hơn
+- Khi mở bản đồ: **tắt sẵn lớp metro và biển báo tốc độ** (vẫn bật một chạm trong nút lớp, lựa chọn được ghi nhớ) để trang mở
+  nhanh và kéo/di mượt hơn trên mọi nền tảng. Lớp giao thông trực tiếp vẫn bật nhưng chỉ vẽ sau khi bản đồ hiện xong.
+- **Bỏ hẳn thẻ "Đoạn đường"** (hiện khi chạm vào một con đường) cùng thao tác chạm-vào-đường, trên cả web và app Android –
+  cho bản đồ gọn, nhẹ và kéo mượt hơn. Gỡ luôn API `/api/road` không còn dùng.
+
+### Sửa
+- Nút **"Bật bảo trì"** trong /mod bị chữ đỏ trên nền đỏ (không đọc được) do một quy tắc CSS của bảng xếp hạng lọt sang; nay
+  chữ trắng rõ ràng (ảnh hưởng cả nút *Từ chối*, *Dừng chỉ đường*, *Xoá dữ liệu*).
+- Website nhóm `/nhom`: mục **Ảnh hoạt động** để trống thật sự (chỉ còn một dòng ghi chú), bỏ 6 ô giữ chỗ cho tới khi nhóm thêm ảnh.
+
 ## [1.0.28] – 2026-10-28
 
 ### Đổi – giao diện tối giản

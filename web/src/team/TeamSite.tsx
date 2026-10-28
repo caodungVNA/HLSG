@@ -194,18 +194,24 @@ function Members() {
 }
 
 function Gallery() {
+  // only the photos the group has actually added; while there are none the section stays empty (just a short note),
+  // no placeholder boxes
+  const photos = ACTIVITY_PHOTOS.filter((p) => p.src);
   return (
     <section className="t-section" id="hinh-anh">
       <SectionTitle>Ảnh hoạt động</SectionTitle>
-      <p className="t-lead">Ảnh các buổi làm nhóm, thực hành và thuyết trình – nhóm cập nhật dần.</p>
-      <AnimatedContent className="t-photos" stagger={0.06} distance={40}>
-        {ACTIVITY_PHOTOS.map((p, i) => (
-          <figure key={i} className={p.src ? '' : 'is-empty'}>
-            {p.src ? <img src={p.src} alt={p.caption || `Ảnh hoạt động ${i + 1}`} loading="lazy" /> : <span className="t-photos__ph">Ảnh {i + 1}</span>}
-            {p.caption && <figcaption>{p.caption}</figcaption>}
-          </figure>
-        ))}
-      </AnimatedContent>
+      {photos.length === 0 ? (
+        <p className="t-lead t-photos__soon">Ảnh các buổi làm nhóm, thực hành và thuyết trình – nhóm sẽ cập nhật sau.</p>
+      ) : (
+        <AnimatedContent className="t-photos" stagger={0.06} distance={40}>
+          {photos.map((p, i) => (
+            <figure key={i}>
+              <img src={p.src!} alt={p.caption || `Ảnh hoạt động ${i + 1}`} loading="lazy" />
+              {p.caption && <figcaption>{p.caption}</figcaption>}
+            </figure>
+          ))}
+        </AnimatedContent>
+      )}
     </section>
   );
 }

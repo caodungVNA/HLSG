@@ -200,21 +200,6 @@ export interface RouteStep {
 }
 
 /** Road card data: state now, usual pattern (168 hour-of-week speed ratios), worst times, measured averages. */
-export interface RoadInfo {
-  key: string;
-  name: string | null;
-  free: number;
-  now: { level: 0 | 1 | 2; live: boolean; speed: number | null; expected: number };
-  learned: boolean;
-  week: number[];
-  today: number;
-  byDay: number[];
-  peaks: { day: number; hour: number; ratio: number; level: 0 | 1 | 2 }[];
-  week7: { speed: number; ratio: number; samples: number } | null;
-  month30: { speed: number; ratio: number; samples: number } | null;
-  points: [number, number][];
-}
-
 /** Traffic camera: speed / red-light enforcement or traffic surveillance. */
 export interface Camera {
   id: string;
@@ -429,7 +414,6 @@ const json = (body: unknown) => JSON.stringify(body);
 export const api = {
   config: () => request<AppConfig>('/api/config'),
   maintenance: () => request<Maintenance>('/api/maintenance'),
-  road: (p: LatLng, radiusM: number) => request<{ road: RoadInfo | null }>(`/api/road?lat=${p.lat}&lng=${p.lng}&r=${Math.round(radiusM)}`),
   cameras: (bbox: string) => request<{ cameras: Camera[] }>(`/api/cameras?bbox=${bbox}`),
   metroProjects: () => request<MetroProjects>('/api/metro/projects'),
   leaderboard: (limit = 50) =>

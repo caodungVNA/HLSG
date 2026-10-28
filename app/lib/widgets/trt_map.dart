@@ -28,7 +28,6 @@ class TrtMap extends StatelessWidget {
     this.onLineTap,
     this.onStopTap,
     this.onSignTap,
-    this.highlight = const [],
     this.overlays = const [],
     this.routes = const [],
     this.selectedRoute = 0,
@@ -58,8 +57,6 @@ class TrtMap extends StatelessWidget {
   /// Roads coloured from live GPS; only the coloured layer rebuilds when it changes.
   final ValueListenable<List<FlowSegment>>? flow;
 
-  /// The road shown in the road card (outlined).
-  final List<LatLng> highlight;
 
   /// Traffic cameras (badge; speed cameras show their limit like a road sign).
   final List<Camera> cameras;
@@ -318,11 +315,6 @@ class TrtMap extends StatelessWidget {
               maxNativeZoom: provider.maxZoom.clamp(1, 20).toInt(),
               retinaMode: url.contains('{r}') && RetinaMode.isHighDensity(context),
             ),
-        if (highlight.length >= 2)
-          PolylineLayer(polylines: [
-            Polyline(points: highlight, strokeWidth: 13, color: const Color(0x8C0B1220)),
-            Polyline(points: highlight, strokeWidth: 7, color: const Color(0xFF38BDF8)),
-          ]),
         if (speedSigns.isNotEmpty)
           MarkerLayer(markers: [
             for (final sg in speedSigns)

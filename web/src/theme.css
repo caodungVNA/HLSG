@@ -288,8 +288,7 @@
   border: 1px solid var(--line);
   box-shadow: var(--shadow-lg);
 }
-.float-card .detail,
-.road-card {
+.float-card .detail {
   border-radius: 18px;
   border: 1px solid var(--line);
   box-shadow: var(--shadow-lg);

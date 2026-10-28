@@ -18,7 +18,6 @@ import '../ui/glass.dart';
 import '../ui/theme.dart';
 import '../widgets/forms.dart';
 import '../widgets/metro_progress.dart';
-import '../widgets/road_card.dart';
 import '../widgets/trt_map.dart';
 
 enum MapMode { explore, directions, navigate }
@@ -274,29 +273,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
       ];
   List<TransitStop> get _transitStops => [if (_services.settings.showMetro) ...?_transit['metro']?.stops];
 
-  List<LatLng> _roadLine = const [];
-
-  /// Tap a road (neighbourhood zoom): its state now and when it is usually busy.
-  Future<void> _openRoad(LatLng p) async {
-    final zoom = _map.camera.zoom;
-    if (zoom < 13) return;
-    final s = _services.settings.s;
-    Map<String, dynamic>? road;
-    try {
-      road = await _services.api.road(p, (25 * (1 << (16 - zoom).clamp(0, 2).round())).toDouble().clamp(20, 80));
-    } catch (_) {
-      return;
-    }
-    if (!mounted || road == null) return;
-    setState(() => _roadLine = ((road!['points'] as List?) ?? const []).map((q) => LatLng(((q as List)[0] as num).toDouble(), (q[1] as num).toDouble())).toList());
-    await showGlassSheet<void>(
-      context,
-      title: (road['name'] as String?)?.isNotEmpty == true ? road['name'] as String : s.t('roadUnnamed'),
-      builder: (_) => RoadCard(road: road!, s: s),
-    );
-    if (mounted) setState(() => _roadLine = const []);
-  }
-  final _warnedCams = <String>{};
+    final _warnedCams = <String>{};
   Timer? _navRefresh;
 
   Future<void> _loadPredicted() async {
@@ -596,8 +573,6 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             onUserGesture: () => _follow ? setState(() => _follow = false) : null,
             onReportTap: (r) => setState(() => _focus = r),
             onLongPress: (p) => _showPointMenu(p),
-            onTap: _mode == MapMode.navigate ? null : _openRoad,
-            highlight: _roadLine,
           ),
         ),
         if (_mode != MapMode.navigate) _topBar(s, pad),

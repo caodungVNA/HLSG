@@ -2,7 +2,6 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { createPortal } from 'react-dom';
 import { FeedbackForm } from '../components/FeedbackForm';
 import { GeoHelp } from '../components/GeoHelp';
-import { RoadCard } from '../components/RoadCard';
 import {
   IconChat,
   IconLayers,
@@ -37,7 +36,7 @@ import { useRiseIn, useSmoothScroll, useStaggerIn } from '../lib/motion';
 import { Brand, SiteFooter } from '../components/TopBar';
 import { LanguageSheet, LANGUAGES, SettingsSheet } from '../components/Settings';
 import { Segmented, Sheet, Spinner, useMediaQuery, useToast } from '../components/ui';
-import { api, ApiError, reportText, type LatLng, type PlanResult, type Profile, type Report, type TrafficOverlay, type Camera, type RoadInfo, type TransitLine, type TransitStop, type SpeedSign } from '../lib/api';
+import { api, ApiError, reportText, type LatLng, type PlanResult, type Profile, type Report, type TrafficOverlay, type Camera, type TransitLine, type TransitStop, type SpeedSign } from '../lib/api';
 import { useApp } from '../lib/app';
 import { fmtAgo, fmtClock, fmtDistance, fmtDuration, haversine } from '../lib/format';
 import { getOnce, useGeolocation, useGeoPermission, type GeoProblem } from '../lib/geo';
@@ -90,20 +89,6 @@ export default function LiveMap() {
       return next;
     });
   const [voice, setVoice] = useState(true);
-  // Road card: tap a road (neighbourhood zoom) to see its state and when it is usually busy.
-  const [road, setRoad] = useState<{ loading: boolean; info: RoadInfo | null } | null>(null);
-  const roadReq = useRef(0);
-  const openRoad = (p: LatLng) => {
-    const zoom = mapRef.current?.getZoom() ?? 0;
-    if (zoom < 13) return;
-    const id = ++roadReq.current;
-    setRoad((cur) => ({ loading: true, info: cur?.info ?? null }));
-    // tap tolerance in metres grows as the map zooms out
-    api
-      .road(p, Math.min(80, 25 * 2 ** Math.max(0, 16 - zoom)))
-      .then((r) => id === roadReq.current && setRoad({ loading: false, info: r.road }))
-      .catch(() => id === roadReq.current && setRoad({ loading: false, info: null }));
-  };
   // Public transport layers: metro on by default, buses off (168 routes would hide the traffic colours).
   const readFlag = (k: string, dflt: boolean) => {
     try {
@@ -132,7 +117,7 @@ export default function LiveMap() {
       window.removeEventListener('pointerdown', go);
     };
   }, [warm]);
-  const [showMetro, setShowMetro] = useState(() => readFlag('trt.metro', true));
+  const [showMetro, setShowMetro] = useState(() => readFlag('trt.metro', false));
   const [showBus, setShowBus] = useState(() => readFlag('trt.bus', false));
   const setFlag = (k: string, set: (v: boolean) => void) => (on: boolean) => {
     set(on);
@@ -149,7 +134,7 @@ export default function LiveMap() {
     if (showMetro && !transitData.metro) api.transit(['metro', 'rail']).then((r) => setTransitData((d) => ({ ...d, metro: r }))).catch(() => {});
     if (showBus && !transitData.bus) api.transit(['bus']).then((r) => setTransitData((d) => ({ ...d, bus: r }))).catch(() => {});
   }, [warm, showMetro, showBus, transitData.metro, transitData.bus]);
-  const [showSigns, setShowSigns] = useState(() => readFlag('trt.signs', true));
+  const [showSigns, setShowSigns] = useState(() => readFlag('trt.signs', false));
   // Street zoom only: bus stops (when buses are on) and speed-limit signs of the area in view.
   const [busStops, setBusStops] = useState<TransitStop[]>([]);
   const [signs, setSigns] = useState<SpeedSign[]>([]);
@@ -521,12 +506,10 @@ export default function LiveMap() {
         speedSigns={signs}
         labels={mapLabels}
         onRouteClick={(i) => setSelected(i)}
-        onMapClick={(p) => {
+        onMapClick={() => {
           setCtxMenu(null);
           setLayersOpen(false);
-          if (mode !== 'navigate') openRoad(p);
         }}
-        highlight={road?.info?.points ?? null}
         onContextMenu={(p, s) => setCtxMenu({ p, x: s.x, y: s.y })}
       />
 
@@ -724,9 +707,6 @@ export default function LiveMap() {
         <button className="banner banner--warn" onClick={() => setGeoHelp(geoError)}>
           {t('geoDenied')}
         </button>
-      )}
-      {road && mode !== 'navigate' && (
-        <RoadCard road={road.info} loading={road.loading} onClose={() => setRoad(null)} />
       )}
       {geoHelp && (
         <GeoHelp

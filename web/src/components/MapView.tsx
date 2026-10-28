@@ -32,7 +32,6 @@ interface Props {
   /** road segments coloured from live GPS (green / yellow / red) */
   flow?: FlowSegment[];
   /** road shown in the road card */
-  highlight?: [number, number][] | null;
   /** traffic cameras (shown from neighbourhood zoom) */
   cameras?: Camera[];
   /** metro / bus lines and metro stations to draw */
@@ -252,7 +251,6 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
     stops: L.layerGroup(),
     signs: L.layerGroup(),
     predicted: L.layerGroup(),
-    highlight: L.layerGroup(),
     draft: L.layerGroup(),
   });
   const cb = useRef(props);
@@ -620,16 +618,6 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
     m.once('moveend', draw);
     return () => void m.off('moveend', draw);
   }, [props.flow]);
-
-  // The road shown in the road card: outlined so it is clear which street the numbers are about.
-  useEffect(() => {
-    const g = layers.current.highlight;
-    g.clearLayers();
-    const p = props.highlight;
-    if (!p || p.length < 2) return;
-    L.polyline(p, { color: '#0b1220', weight: 14, opacity: 0.55, lineCap: 'round', interactive: false, pane: 'overlay' }).addTo(g);
-    L.polyline(p, { color: '#38bdf8', weight: 7, opacity: 1, lineCap: 'round', interactive: false, pane: 'overlay' }).addTo(g);
-  }, [props.highlight]);
 
   // Routes: unselected alternatives first, selected on top with a casing for contrast on any basemap.
   useEffect(() => {

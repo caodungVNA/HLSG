@@ -242,62 +242,6 @@ export class TrafficState {
   }
 
   /**
-   * Everything known about one road segment for the road card: live state, the usual pattern by hour and weekday
-   * (learned from GPS when there is enough history, otherwise the city model), the usual worst times, and the
-   * measured daily averages of the last week / month.
-   */
-  roadInfo(g: Graph, seg: number, now = Date.now()) {
-    const key = g.segKey[seg];
-    const free = baseSpeedKmh(g, seg, 'motorbike') || baseSpeedKmh(g, seg, 'car') || 25;
-    const b = this.baseline.get(key);
-    const learnedHours = b ? b.c.reduce((n, c) => n + (c >= BASELINE_MIN_SAMPLES ? 1 : 0), 0) : 0;
-    const ratioAt = (how: number) => {
-      const learned = b && b.c[how] >= BASELINE_MIN_SAMPLES ? b.s[how] : null;
-      return Math.max(0.05, Math.min(1, learned !== null ? learned / free : typicalFactor(g.segClass[seg], how)));
-    };
-    const lvl = (r: number) => (r < 0.5 ? 2 : r < 0.75 ? 1 : 0);
-    const week = Array.from({ length: 168 }, (_, h) => Math.round(ratioAt(h) * 100) / 100);
-    const today = Math.floor(hourOfWeek(now) / 24);
-    // weekday average over waking hours (6 h – 22 h)
-    const byDay = Array.from({ length: 7 }, (_, d) => {
-      let s = 0;
-      for (let h = 6; h < 22; h++) s += week[d * 24 + h];
-      return Math.round((s / 16) * 100) / 100;
-    });
-    const peaks = week
-      .map((r, how) => ({ day: Math.floor(how / 24), hour: how % 24, ratio: r }))
-      .filter((p) => p.hour >= 6 && p.hour < 22)
-      .sort((a, c) => a.ratio - c.ratio)
-      .slice(0, 4)
-      .map((p) => ({ ...p, level: lvl(p.ratio) }));
-    const live = this.levelOf(g, seg, now);
-    const obs = this.obsSpeed[seg];
-    const dayNow = Math.floor((now + 7 * 3_600_000) / 86_400_000);
-    const dm = this.daily.get(key);
-    const avg = (days: number) => {
-      if (!dm) return null;
-      let s = 0, n = 0;
-      for (const [d, [v, c]] of dm) if (d > dayNow - days) (s += v * c), (n += c);
-      return n ? { speed: Math.round(s / n), ratio: Math.round((s / n / free) * 100) / 100, samples: n } : null;
-    };
-    return {
-      key,
-      name: g.names[g.segName[seg]] || null,
-      cls: g.segClass[seg],
-      free: Math.round(free),
-      now: { level: live.level, live: live.live, speed: obs > 0 ? Math.round(obs) : null, expected: Math.round(this.expectedSpeed(g, seg, free, now).speed) },
-      learned: learnedHours >= 24,
-      week,
-      today,
-      byDay,
-      peaks,
-      week7: avg(7),
-      month30: avg(30),
-      daily: dm ? [...dm].sort((a, c) => a[0] - c[0]).slice(-30).map(([d, [v, c]]) => ({ day: d, speed: Math.round(v), samples: c })) : [],
-    };
-  }
-
-  /**
    * Expected speed on a segment at a given time (km/h) when nobody is measuring it right now:
    * learned history for that road and hour if available, otherwise the typical city pattern.
    */

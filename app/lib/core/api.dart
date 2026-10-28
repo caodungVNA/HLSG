@@ -101,13 +101,6 @@ class Api {
   Future<AppConfig> config() async => AppConfig.fromJson(await get('/api/config') as Map<String, dynamic>);
   Future<MaintenanceInfo> maintenance() async => MaintenanceInfo.fromJson((await get('/api/maintenance') as Map).cast<String, dynamic>());
 
-  /// Road card: the road nearest to [p] with its usual / measured congestion (null when no road is there).
-  Future<Map<String, dynamic>?> road(LatLng p, double radiusM) async {
-    final res = await get('/api/road?lat=${p.latitude}&lng=${p.longitude}&r=${radiusM.round()}') as Map;
-    final r = res['road'];
-    return r is Map ? Map<String, dynamic>.from(r) : null;
-  }
-
   /// "Delete my data": everything this device sent is removed from the server.
   Future<void> eraseMyData() => delete('/api/device/data');
 
