@@ -46,7 +46,6 @@ export default function MaintenancePage() {
           <LanguageButton className="lang-row lang-row--compact" />
         </div>
         <svg className="maint-page__art" viewBox="0 0 120 120" aria-hidden="true">
-          <circle cx="60" cy="60" r="56" fill="var(--surface-2)" />
           <path d="M32 84 50 36h20l18 48" fill="none" stroke="var(--amber)" strokeWidth="7" strokeLinejoin="round" />
           <path d="M40 64h40M36 74h48" stroke="var(--text)" strokeWidth="5" strokeLinecap="round" opacity=".85" />
           <path d="M26 88h68" stroke="var(--text)" strokeWidth="6" strokeLinecap="round" />

@@ -25,6 +25,8 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
   cảnh báo; trên máy tính khung luôn nằm gọn trong cửa sổ (kể cả khi chọn cỡ chữ lớn) và cuộn được.
 - Lỗi bản đồ `_leaflet_pos` khi rời trang bản đồ quá nhanh (hẹn giờ chạy sau khi bản đồ đã bị gỡ).
 - Màu thanh địa chỉ trình duyệt và màn hình chờ khi cài lên màn hình chính theo bảng màu mới.
+- Trang bảo trì: tên và khẩu hiệu căn trái cạnh logo (trước bị căn giữa); biểu tượng không còn nền tròn (app Android: từ
+  bản sau).
 
 ## [1.0.27] – 2026-10-28
 

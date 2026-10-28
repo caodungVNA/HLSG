@@ -54,6 +54,11 @@
 }
 
 /* ---------- brand ---------- */
+/* name and tagline always start at the logo, even inside centred cards (maintenance page) */
+.brand__text {
+  text-align: left;
+  align-items: flex-start;
+}
 .brand__text b {
   font-size: 21px;
   font-weight: 800;

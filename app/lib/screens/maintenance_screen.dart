@@ -66,12 +66,8 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 96,
-                    height: 96,
-                    decoration: BoxDecoration(color: Brand.amber.withValues(alpha: 0.15), shape: BoxShape.circle),
-                    child: const Icon(Icons.construction_rounded, size: 52, color: Brand.amber),
-                  ),
+                  // the icon alone, no round background (minimal look)
+                  const Icon(Icons.construction_rounded, size: 72, color: Brand.amber),
                   const SizedBox(height: 16),
                   Text(s.t('maintenanceTitle'),
                       textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
