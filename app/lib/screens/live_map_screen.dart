@@ -1247,7 +1247,7 @@ class _Logo extends StatelessWidget {
       height: 36,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(11),
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1B1F4B), Color(0xFF0A0E1A)]),
+        color: const Color(0xFFFAF4EC), // warm paper
       ),
       child: CustomPaint(painter: _LogoPainter()),
     );
@@ -1257,36 +1257,27 @@ class _Logo extends StatelessWidget {
 class _LogoPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    // HLSG mark (same 64 x 64 grid as web/public/icon.svg): the S of Sài Gòn as a glowing road with white lane marks
+    // HLSG mark (same 64 x 64 grid as web/public/icon.svg): a hand-drawn route shaped like the S of Sài Gòn, from a
+    // hollow start to a filled destination – coral ink on paper, no gradient.
+    const coral = Color(0xFFF0533C);
+    const paper = Color(0xFFFAF4EC);
     final s = size.width / 64;
-    final road = Path()
-      ..moveTo(44 * s, 15 * s)
-      ..lineTo(27 * s, 15 * s)
-      ..arcToPoint(Offset(27 * s, 33 * s), radius: Radius.circular(9 * s), clockwise: false)
-      ..lineTo(37 * s, 33 * s)
-      ..arcToPoint(Offset(37 * s, 51 * s), radius: Radius.circular(9 * s))
-      ..lineTo(20 * s, 51 * s);
+    final route = Path()
+      ..moveTo(44 * s, 17 * s)
+      ..cubicTo(27 * s, 14 * s, 26 * s, 30 * s, 33 * s, 32 * s)
+      ..cubicTo(40 * s, 34 * s, 39 * s, 50 * s, 20 * s, 47 * s);
     canvas.drawPath(
-        road,
+        route,
         Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.bottomLeft,
-            end: Alignment.topRight,
-            colors: [Color(0xFFFF2E7E), Color(0xFFFF6A2B), Color(0xFFFFC23D)],
-          ).createShader(Offset.zero & size)
+          ..color = coral
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 9 * s
-          ..strokeCap = StrokeCap.round);
-    final lane = Paint()
-      ..color = Colors.white.withValues(alpha: 0.9)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6 * s
-      ..strokeCap = StrokeCap.round;
-    for (final metric in road.computeMetrics()) {
-      for (var t = 0.0; t < metric.length; t += 6 * s) {
-        canvas.drawPath(metric.extractPath(t, t + 2.5 * s), lane);
-      }
-    }
+          ..strokeWidth = 5 * s
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round);
+    // hollow start (origin) and filled destination
+    canvas.drawCircle(Offset(44 * s, 17 * s), 3.8 * s, Paint()..color = paper);
+    canvas.drawCircle(Offset(44 * s, 17 * s), 3.8 * s, Paint()..color = coral..style = PaintingStyle.stroke..strokeWidth = 3 * s);
+    canvas.drawCircle(Offset(20 * s, 47 * s), 4.6 * s, Paint()..color = coral);
   }
 
   @override

@@ -10,22 +10,12 @@ export function Brand({ compact = false }: { compact?: boolean }) {
   const { t } = useI18n();
   return (
     <NavLink to="/" className="brand" aria-label="HLSG – Hết Lạc Sài Gòn">
-      {/* the HLSG mark (web/public/icon.svg): the S of Sài Gòn as a glowing road on a night sky */}
+      {/* the HLSG mark (web/public/icon.svg): a hand-drawn route shaped like the S of Sài Gòn, coral on paper */}
       <svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true">
-        <defs>
-          <linearGradient id="brand-sky" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#1b1f4b" />
-            <stop offset="1" stopColor="#0a0e1a" />
-          </linearGradient>
-          <linearGradient id="brand-road" x1="0" y1="1" x2="1" y2="0">
-            <stop offset="0" stopColor="#ff2e7e" />
-            <stop offset=".5" stopColor="#ff6a2b" />
-            <stop offset="1" stopColor="#ffc23d" />
-          </linearGradient>
-        </defs>
-        <rect width="64" height="64" rx="15" fill="url(#brand-sky)" />
-        <path d="M44 15 H27 A9 9 0 0 0 27 33 H37 A9 9 0 0 1 37 51 H20" fill="none" stroke="url(#brand-road)" strokeWidth="9" strokeLinecap="round" />
-        <path d="M44 15 H27 A9 9 0 0 0 27 33 H37 A9 9 0 0 1 37 51 H20" fill="none" stroke="#fff" strokeWidth="1.6" strokeDasharray="2.5 3.5" strokeLinecap="round" opacity=".9" />
+        <rect width="64" height="64" rx="15" fill="#faf4ec" />
+        <path d="M44 17 C 27 14 26 30 33 32 C 40 34 39 50 20 47" fill="none" stroke="#f0533c" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="44" cy="17" r="3.8" fill="#faf4ec" stroke="#f0533c" strokeWidth="3" />
+        <circle cx="20" cy="47" r="4.6" fill="#f0533c" />
       </svg>
       {!compact && (
         <span className="brand__text">

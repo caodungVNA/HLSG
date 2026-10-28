@@ -13,29 +13,32 @@ const OUT = path.join(WEB, 'public', 'ios');
 const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 fs.mkdirSync(OUT, { recursive: true });
 
-const INK = '#0a0e1a'; // Saigon night
-const AMBER = '#141836'; // night sky behind the glowing road
-const MINT = '#2ee6a6';
+const PAPER = '#faf4ec'; // warm paper tile
+const CORAL = '#f0533c'; // the one accent (the logo ink)
+const INK = '#1c1c1e'; // text on the paper launch screens
+const MUTED = '#6e6e73';
 
-// The mark: the "S" of Sài Gòn as a glowing road (neon pink → orange → gold) with white lane marks, on a night sky.
-const ROAD = 'M44 15 H27 A9 9 0 0 0 27 33 H37 A9 9 0 0 1 37 51 H20';
-const defs = (bg = true) =>
-  `<defs>${bg ? '<linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b1f4b"/><stop offset="1" stop-color="#0a0e1a"/></linearGradient>' : ''}<linearGradient id="road" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ff2e7e"/><stop offset=".5" stop-color="#ff6a2b"/><stop offset="1" stop-color="#ffc23d"/></linearGradient></defs>`;
-const pin = `<path d="${ROAD}" fill="none" stroke="url(#road)" stroke-width="9" stroke-linecap="round"/><path d="${ROAD}" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="2.5 3.5" stroke-linecap="round" opacity=".9"/>`;
+// The mark: the "S" of Sài Gòn drawn by hand as a route, from a hollow start to a filled destination. Coral ink, no
+// gradient, no glow – minimal.
+const ROUTE = 'M44 17 C 27 14 26 30 33 32 C 40 34 39 50 20 47';
+const mark = (originFill) =>
+  `<path d="${ROUTE}" fill="none" stroke="${CORAL}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>` +
+  `<circle cx="44" cy="17" r="3.8" fill="${originFill}" stroke="${CORAL}" stroke-width="3"/>` +
+  `<circle cx="20" cy="47" r="4.6" fill="${CORAL}"/>`;
 /** Square tile; `radius` 0 for icons the OS rounds itself (iOS, Android launchers). */
 const tile = (size, radius = 0, viewBox = '0 0 64 64') =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${size}" height="${size}">${defs()}${radius ? '' : '<rect x="-20" y="-20" width="104" height="104" fill="url(#sky)"/>'}<rect width="64" height="64" rx="${radius}" fill="url(#sky)"/>${pin}</svg>`;
-/** The road alone on a transparent canvas (Android adaptive-icon foreground). */
-const pinOnly = (size, viewBox = '0 0 64 64') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${size}" height="${size}">${defs(false)}${pin}</svg>`;
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${size}" height="${size}">${radius ? '' : `<rect x="-20" y="-20" width="104" height="104" fill="${PAPER}"/>`}<rect width="64" height="64" rx="${radius}" fill="${PAPER}"/>${mark(PAPER)}</svg>`;
+/** The route alone on a transparent canvas (Android adaptive-icon foreground); the start ring stays hollow. */
+const markOnly = (size, viewBox = '0 0 64 64') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${size}" height="${size}">${mark('none')}</svg>`;
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hlsg-icons-'));
-function render(file, w, h, body, bg = INK) {
+function render(file, w, h, body, bg = PAPER) {
   const html = path.join(tmp, `${path.basename(file)}.html`);
   fs.writeFileSync(
     html,
     `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:${w}px;height:${h}px;overflow:hidden;background:${bg}}
     .c{width:${w}px;height:${h}px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${Math.round(h * 0.022)}px;
-    font-family:"Segoe UI",Arial,sans-serif;color:#fff;text-align:center}</style></head><body><div class="c">${body}</div></body></html>`,
+    font-family:"Segoe UI",Arial,sans-serif;color:${INK};text-align:center}</style></head><body><div class="c">${body}</div></body></html>`,
   );
   const args = ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', `--window-size=${w},${h}`, `--screenshot=${file}`];
   if (bg === 'transparent') args.push('--default-background-color=00000000');
@@ -43,21 +46,21 @@ function render(file, w, h, body, bg = INK) {
   console.log(path.relative(ROOT, file), `${w}x${h}`, `${Math.round(fs.statSync(file).size / 1024)} KB`);
 }
 
-// home-screen icons: full-bleed tile (iOS and Android round the corners themselves); maskable keeps the pin in the
+// home-screen icons: full-bleed tile (iOS and Android round the corners themselves); maskable keeps the mark in the
 // central 80% safe zone
-render(path.join(OUT, 'apple-touch-icon.png'), 180, 180, tile(180), AMBER);
-render(path.join(OUT, 'icon-192.png'), 192, 192, tile(192), AMBER);
-render(path.join(OUT, 'icon-512.png'), 512, 512, tile(512), AMBER);
-render(path.join(OUT, 'icon-maskable-512.png'), 512, 512, tile(512, 0, '-6 -6 76 76'), AMBER);
+render(path.join(OUT, 'apple-touch-icon.png'), 180, 180, tile(180), PAPER);
+render(path.join(OUT, 'icon-192.png'), 192, 192, tile(192), PAPER);
+render(path.join(OUT, 'icon-512.png'), 512, 512, tile(512), PAPER);
+render(path.join(OUT, 'icon-maskable-512.png'), 512, 512, tile(512, 0, '-6 -6 76 76'), PAPER);
 
-// Android app (flutter_launcher_icons): full icon + adaptive foreground with the pin inside the 66% safe circle
+// Android app (flutter_launcher_icons): full icon + adaptive foreground with the mark inside the 66% safe circle
 const APP_ASSETS = path.join(ROOT, 'app', 'assets');
-render(path.join(APP_ASSETS, 'icon.png'), 1024, 1024, tile(1024), AMBER);
-render(path.join(APP_ASSETS, 'icon-foreground.png'), 1024, 1024, pinOnly(1024, '-20 -20 104 104'), 'transparent');
+render(path.join(APP_ASSETS, 'icon.png'), 1024, 1024, tile(1024), PAPER);
+render(path.join(APP_ASSETS, 'icon-foreground.png'), 1024, 1024, markOnly(1024, '-20 -20 104 104'), 'transparent');
 
 const word = (px, sub) =>
-  `<div style="font-size:${px}px;font-weight:900;letter-spacing:.02em;line-height:1.05;color:#ffffff">HLSG</div>` +
-  `<div style="font-size:${Math.round(px * 0.36)}px;font-weight:600;color:#c9d3e3;letter-spacing:.01em">${sub}</div>`;
+  `<div style="font-size:${px}px;font-weight:900;letter-spacing:.02em;line-height:1.05;color:${INK}">HLSG</div>` +
+  `<div style="font-size:${Math.round(px * 0.36)}px;font-weight:600;color:${MUTED};letter-spacing:.01em">${sub}</div>`;
 
 // iPhone launch screens (portrait, device pixels): logo tile + name on the app background
 const SCREENS = [

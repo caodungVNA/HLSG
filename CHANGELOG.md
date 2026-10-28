@@ -6,6 +6,11 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Đổi – logo vẽ tay tối giản
+- **Logo mới kiểu vẽ tay**: con đường uốn thành chữ **S** (Sài Gòn) đi từ điểm xuất phát (vòng tròn rỗng) tới điểm đến
+  (chấm đặc), một nét mực màu san hô trên nền giấy kem – bỏ hẳn gradient/neon. Thay ở web, icon iPhone / Android / Wear OS,
+  màn hình chờ, ảnh xem trước link, thanh tiêu đề và logo trong app. **Logo Nhóm 8** là số **8** vẽ tay một nét cùng phong cách.
+
 ### Đổi – bản đồ mở gọn, nhẹ hơn
 - Khi mở bản đồ: **tắt sẵn lớp metro và biển báo tốc độ** (vẫn bật một chạm trong nút lớp, lựa chọn được ghi nhớ) để trang mở
   nhanh và kéo/di mượt hơn trên mọi nền tảng. Lớp giao thông trực tiếp vẫn bật nhưng chỉ vẽ sau khi bản đồ hiện xong.

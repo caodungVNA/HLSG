@@ -1,11 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Logo Nhóm 8">
-  <!-- Nhóm 8: an "8" drawn as two glowing road loops meeting at an interchange, on the HLSG night sky -->
-  <defs>
-    <linearGradient id="n8-sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b1f4b"/><stop offset="1" stop-color="#0a0e1a"/></linearGradient>
-    <linearGradient id="n8-road" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ff2e7e"/><stop offset=".5" stop-color="#ff6a2b"/><stop offset="1" stop-color="#ffc23d"/></linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="15" fill="url(#n8-sky)"/>
-  <circle cx="32" cy="21.5" r="9" fill="none" stroke="url(#n8-road)" stroke-width="6.5"/>
-  <circle cx="32" cy="42" r="11" fill="none" stroke="url(#n8-road)" stroke-width="6.5"/>
-  <circle cx="32" cy="31" r="3.4" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Nhóm 8: a hand-drawn figure-8 drawn in one continuous stroke, coral ink on warm paper. -->
+  <rect width="64" height="64" rx="15" fill="#faf4ec"/>
+  <path d="M32 15 C 22 15 22 29 32 31 C 42 33 42 49 32 49 C 22 49 22 33 32 31 C 42 29 42 15 32 15 Z" fill="none" stroke="#f0533c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
