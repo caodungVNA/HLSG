@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useI18n } from '../lib/i18n';
 import { IconClose } from './Icons';
 import ShinyText from './reactbits/ShinyText';
+import { useApp } from '../lib/app';
 
 const KEY = 'trt.installHintOff';
 
@@ -25,6 +26,8 @@ const inAppBrowser = () => /Zalo|FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\//i.t
  */
 export function InstallHint() {
   const { t } = useI18n();
+  // ShinyText mixes real colours (CSS variables do not work inside its gradients)
+  const { theme } = useApp();
   const { pathname } = useLocation();
   const [prompt, setPrompt] = useState<InstallPromptEvent | null>(null);
   const [shared, setShared] = useState(false);
@@ -78,7 +81,7 @@ export function InstallHint() {
         <span>
           <b>
             {/* React Bits ShinyText: a light sweeps across the title now and then */}
-            <ShinyText color="var(--text)" shineColor="var(--amber)" speed={2.4} delay={3}>
+            <ShinyText color={theme === 'dark' ? '#e8edf4' : '#0f172a'} shineColor="#ffb020" speed={2.4} delay={3}>
               {t('installTitle')}
             </ShinyText>
           </b>

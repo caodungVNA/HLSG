@@ -872,7 +872,7 @@ function StatsRow({ stats }: { stats: Record<string, number> }) {
             } as React.CSSProperties
           }
         >
-          <b>{k === 'stats_review' && (v ?? 0) > 0 ? <ShinyText color="var(--amber-600)" shineColor="#fff3c4" speed={2.5} delay={1.5}>{String(v)}</ShinyText> : (v ?? '—')}</b>
+          <b>{k === 'stats_review' && (v ?? 0) > 0 ? <ShinyText color="#c98400" shineColor="#fff3c4" speed={2.5} delay={1.5}>{String(v)}</ShinyText> : (v ?? '—')}</b>
           <span>{t(k)}</span>
         </SpotlightCard>
       ))}

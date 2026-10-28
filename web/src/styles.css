@@ -5034,3 +5034,18 @@ button.banner {
   color: var(--primary);
   font-weight: 600;
 }
+
+/* leaderboard button above the map controls: same card look as the layers / location stack */
+.fabs .fab--rank {
+  align-self: flex-end;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  color: #c98400;
+}
+:root[data-theme='dark'] .fabs .fab--rank {
+  color: #ffb020;
+}

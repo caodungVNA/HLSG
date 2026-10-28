@@ -52,7 +52,7 @@ export default function MaintenancePage() {
           <path d="M26 88h68" stroke="var(--text)" strokeWidth="6" strokeLinecap="round" />
         </svg>
         <h1>
-          <ShinyText color="var(--text)" shineColor="var(--amber)" speed={3} delay={1}>
+          <ShinyText color={document.documentElement.dataset.theme === 'dark' ? '#e8edf4' : '#0f172a'} shineColor="#ffb020" speed={3} delay={1}>
             {t('maintenanceTitle')}
           </ShinyText>
         </h1>
