@@ -13,7 +13,7 @@ import { bus } from './events.js';
 import { haversine, parseBbox } from './geo.js';
 import { tomtomBudgetLeft, tomtomEnabled, tomtomSpeeds, tomtomStats } from './routing/live-sources.js';
 import { langOf, MSG, pick } from './i18n.js';
-import { geocode, geocoderStats, reverseGeocode, tileProviders, trafficOverlays, vectorStyles } from './maps.js';
+import { geocode, geocoderStats, reverseGeocode, tileProviders, trafficOverlays, vectorStyles, vietmapStatus } from './maps.js';
 import { calibration, MIN_SAMPLES } from './moderation/learning.js';
 import { aiRetryQueue, HttpError, modDecision, review, submitReport, vote } from './moderation/pipeline.js';
 import { aiKeyCheck, aiStatus } from './moderation/ai-compat.js';
@@ -21,6 +21,7 @@ import { maintenance } from './maintenance.js';
 import { siteSettings } from './site-settings.js';
 import { inRegion, regionForClients } from './region.js';
 import { AccountError, accountOf, createLinkCode, deleteAccount, linkWithCode, leaderboard, POINTS, profile, rename, setAccountCookie, signInWithGoogle, signOut, unlinkDevice } from './accounts.js';
+import { METRO_PROJECTS, METRO_UPDATED_AT, METRO_VISION } from './metro-projects.js';
 import { decideSuggestion, eraseSuggestions, pendingSuggestions, readSuggestions, suggestPlace, SuggestionError } from './place-suggestions.js';
 import { addCustomPlace, searchPlaces, setCustomPlaces, type CustomPlace } from './search.js';
 import { bboxForTrip, lookupRoute, planRoutes, RouteError } from './routing/router.js';
@@ -131,6 +132,7 @@ export function apiRouter() {
       aiKey: aiKeyCheck,
       aiSpeed: { model: aiStatus.model, lastMs: aiStatus.lastMs, avgMs: aiStatus.avgMs, fallbacks: aiStatus.fallbacks },
       geocoders: geocoderStats,
+      vietmap: vietmapStatus(),
       incidents: incidentStats,
       tomtom: tomtomStats(),
       online: traffic.onlineCount,
@@ -474,6 +476,11 @@ export function apiRouter() {
     if (!(err instanceof AccountError)) throw err;
     res.status(err.status).json({ error: err.code, code: err.code });
   };
+  // construction status of the metro lines (press sources; see metro-projects.ts)
+  r.get('/metro/projects', (_req, res) => {
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.json({ updatedAt: METRO_UPDATED_AT, projects: METRO_PROJECTS, vision: METRO_VISION });
+  });
   r.get(
     '/leaderboard',
     wrap(async (req, res) => {

@@ -122,6 +122,10 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
    | `GOOGLE_MAPS_KEY` | (tuỳ chọn) Google Map Tiles API: bản đồ + ảnh vệ tinh Google + lớp giao thông trực tiếp |
    | `TOMTOM_API_KEY` | (tuỳ chọn) giao thông trực tiếp TomTom: lớp phủ trên bản đồ + tốc độ thực dọc tuyến khi chỉ đường (gói miễn phí 2.500 lượt/ngày) |
    | `TOMTOM_DAILY_LIMIT` | số lượt TomTom tối đa mỗi ngày cho tốc độ dọc tuyến (mặc định `2000`) |
+   | `VIETMAP_API_KEY` | (tuỳ chọn) **services key** của Vietmap (maps.vietmap.vn → Console): thêm nguồn tìm kiếm + tra địa chỉ theo địa giới 2025. Đánh dấu bí mật |
+   | `VIETMAP_DAILY_LIMIT` | số lượt gọi Vietmap tối đa mỗi ngày (mặc định `1000`; một lần tìm = 1 autocomplete + tối đa 3 tra toạ độ) |
+   | `GOOGLE_CLIENT_ID` | (tuỳ chọn) OAuth Client ID loại *Web application* (Google Cloud Console → APIs & Services → Credentials); *Authorized JavaScript origins*: `https://incident404.com`. Bật nút "Đăng nhập Google" ở bảng xếp hạng. Không phải bí mật |
+   | `AI_REASONING` | mức "suy nghĩ" của Gemini khi duyệt ảnh (mặc định `low` – nhanh; `off` = không gửi) |
    | `CAMERAS_FEED_URL` | (tuỳ chọn) danh sách camera giao thông chính thức dạng GeoJSON (điểm; thuộc tính `kind` = speed / red_light / traffic, `maxspeed`, `name`), nhập lại mỗi 6 giờ |
    | `OFFICIAL_FEED_URL` | (tuỳ chọn) GeoJSON thông báo chính thức (thi công, cấm đường…) – tự nhập thành cảnh báo nguồn *chính thức* |
 

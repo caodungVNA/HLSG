@@ -28,6 +28,7 @@ import { ReportForm } from '../components/ReportForm';
 import { SearchBox } from '../components/SearchBox';
 import { SheetGrip } from '../components/SheetGrip';
 import { PlaceSuggestForm } from '../components/PlaceSuggestForm';
+import { MetroProgress } from '../components/MetroProgress';
 import { useRiseIn, useSmoothScroll, useStaggerIn } from '../lib/motion';
 import { Brand, SiteFooter } from '../components/TopBar';
 import { LanguageSheet, LANGUAGES, SettingsSheet } from '../components/Settings';
@@ -185,6 +186,7 @@ export default function LiveMap() {
   const [showReport, setShowReport] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [placeAt, setPlaceAt] = useState<LatLng | null>(null);
+  const [showMetroInfo, setShowMetroInfo] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
   const alertListRef = useRef<HTMLUListElement>(null);
   const focusCardRef = useRef<HTMLDivElement>(null);
@@ -537,7 +539,7 @@ export default function LiveMap() {
                 <button className="btn btn--primary btn--icon" onClick={() => openDirections()} aria-label={t('directions')} title={t('directions')}>
                   <IconRoute size={20} />
                 </button>
-                <AppMenu onFeedback={() => setShowFeedback(true)} onAddPlace={() => setPlaceAt(mapRef.current?.getCenter() ?? me ?? config.defaultCenter)} />
+                <AppMenu onFeedback={() => setShowFeedback(true)} onMetro={() => setShowMetroInfo(true)} onAddPlace={() => setPlaceAt(mapRef.current?.getCenter() ?? me ?? config.defaultCenter)} />
               </div>
               <div className="panel__results" ref={setSearchHost} />
               {!narrow && (
@@ -805,6 +807,11 @@ export default function LiveMap() {
           <FeedbackForm at={me} onDone={() => setShowFeedback(false)} />
         </Sheet>
       )}
+      {showMetroInfo && (
+        <Sheet title={t('metroProgress')} onClose={() => setShowMetroInfo(false)}>
+          <MetroProgress />
+        </Sheet>
+      )}
       {placeAt && (
         <Sheet title={t('placeSuggest')} onClose={() => setPlaceAt(null)}>
           <PlaceSuggestForm at={placeAt} onDone={() => setPlaceAt(null)} />
@@ -985,7 +992,7 @@ function TrafficBar({ runs }: { runs: NonNullable<PlanResult['routes'][number]['
 }
 
 /** One menu for everything that is not the map: contribute, my reports, feedback, language, theme, settings. */
-function AppMenu({ onFeedback, onAddPlace }: { onFeedback: () => void; onAddPlace: () => void }) {
+function AppMenu({ onFeedback, onAddPlace, onMetro }: { onFeedback: () => void; onAddPlace: () => void; onMetro: () => void }) {
   const { t, lang } = useI18n();
   const { theme, setTheme } = useApp();
   const [open, setOpen] = useState(false);
@@ -1025,6 +1032,9 @@ function AppMenu({ onFeedback, onAddPlace }: { onFeedback: () => void; onAddPlac
             </a>
             <button className="menu__item" role="menuitem" onClick={pick(onFeedback)}>
               <IconChat size={18} /> {t('feedback')}
+            </button>
+            <button className="menu__item" role="menuitem" onClick={pick(onMetro)}>
+              <IconRoute size={18} /> {t('metroProgress')}
             </button>
             <a className="menu__item" href="/xep-hang" role="menuitem">
               <IconTrophy size={18} /> {t('leaderboard')}

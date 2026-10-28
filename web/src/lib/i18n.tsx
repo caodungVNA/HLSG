@@ -336,6 +336,16 @@ const dict = {
   placeAdd: { vi: 'Thêm địa điểm', en: 'Add place' },
   placeAdded: { vi: 'Đã thêm – tìm kiếm cập nhật ngay', en: 'Added – search is updated' },
   leaderboard: { vi: 'Bảng xếp hạng', en: 'Leaderboard' },
+  metroProgress: { vi: 'Tiến độ các tuyến metro', en: 'Metro construction progress' },
+  metroIntro: {
+    vi: 'Tổng hợp từ báo chí (cập nhật {date}); bấm "Nguồn" để xem bài gốc. Chỗ các nguồn chưa thống nhất được ghi rõ.',
+    en: 'Compiled from the press (updated {date}); open "Sources" for the articles. Where reports disagree, it says so.',
+  },
+  metro_operating: { vi: 'Đang khai thác', en: 'In service' },
+  metro_construction: { vi: 'Đang thi công', en: 'Under construction' },
+  metro_preparing: { vi: 'Đang giải phóng mặt bằng', en: 'Clearing land' },
+  metro_planned: { vi: 'Chuẩn bị khởi công', en: 'Planned' },
+  sources: { vi: 'Nguồn', en: 'Sources' },
   leaderboardIntro: {
     vi: 'Những người góp phần giúp Sài Gòn hết lạc: báo cáo được duyệt, xác nhận "vẫn còn", địa điểm được thêm.',
     en: 'The people helping Saigon find its way: approved reports, "still there" confirmations, added places.',

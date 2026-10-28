@@ -4977,3 +4977,60 @@ button.banner {
     font-size: 11.5px;
   }
 }
+
+/* metro construction progress (menu → Tiến độ các tuyến metro) */
+.metro {
+  display: grid;
+  gap: 12px;
+}
+.metro__line {
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  display: grid;
+  gap: 8px;
+}
+.metro__line header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.metro__line h3 {
+  margin: 0;
+  font-size: 16px;
+  flex: 1;
+  min-width: 180px;
+}
+.metro__dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--c);
+  flex: none;
+}
+.metro__facts,
+.metro__line details ul {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+}
+.metro__timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 12px;
+  border-left: 2px solid var(--c);
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.metro__timeline b {
+  font-variant-numeric: tabular-nums;
+  margin-right: 6px;
+}
+.metro__line summary {
+  cursor: pointer;
+  color: var(--primary);
+  font-weight: 600;
+}

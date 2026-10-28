@@ -171,6 +171,11 @@ Các ý sau không có trong mindmap; được **Cao Trần Tiến Dũng** đề
 | Đăng Google Play: khoá phát hành, chính sách quyền riêng tư, xoá dữ liệu | 25–26/10 | v1.0.17 – v1.0.18 |
 | Song ngữ cảnh báo và kết quả AI; tên miền incident404.com; app Android nhẹ hơn (R8) | 26/10 | v1.0.18 |
 | Bỏ lớp camera giao thông (thành phố không mở dữ liệu), giữ báo cáo camera phạt nguội | 26/10 | v1.0.18 |
+| Người dùng gửi địa điểm còn thiếu, người duyệt kiểm tra; AI báo kết quả ngay cho người gửi | 26/10 | v1.0.20 – v1.0.22 |
+| Đổi tên **HLSG – Hết Lạc Sài Gòn**, logo mới; bảng xếp hạng đóng góp + đăng nhập Google; tiến độ metro; Vietmap; website nhóm | 28/10 | v1.0.24 |
+
+**Ý tưởng của thành viên khác (ghi nhận theo tin nhắn nhóm):** "Khi mở ban đầu, tắt hết tính năng để map chạy và khởi động
+được tối ưu hơn, tránh delay, giật lag" – **Lâm Gia Phú** (28/10) → *khởi động nhẹ*, v1.0.24.
 
 ## 7. Chuẩn bị cho buổi báo cáo
 

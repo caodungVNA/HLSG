@@ -4,6 +4,32 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 đánh số phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/). File cài đặt của từng bản nằm ở trang
 [Releases](https://gitlab.com/cttdung2620/TrackerRT/-/releases): APK Android (universal) và APK Wear OS.
 
+## [1.0.24] – 2026-10-28
+
+### Đổi tên
+- **TrackerRT → HLSG – Hết Lạc Sài Gòn** (tiếng Anh: *HLSG: Hcmc Line Smart Guide*) trên web, app Android, Wear OS, trang
+  quyền riêng tư, ảnh xem trước link. **Logo mới**: ghim bản đồ với con đường chữ S từ điểm xuất phát (trắng) tới đích (xanh),
+  nền vàng hổ phách – vẽ lại toàn bộ icon, màn hình chờ iPhone, icon Android/Wear. Mã gói và kho mã giữ nguyên (cập nhật đè
+  lên bản cũ được). File cài trên Releases đổi thành `HLSG-android-universal.apk`, `HLSG-wearos.apk`.
+
+### Thêm
+- **Bảng xếp hạng đóng góp** (`/xep-hang`) với **đăng nhập Google** và **hồ sơ cá nhân** (`/xep-hang/toi`, hồ sơ công khai
+  `/u/<id>`): điểm cho báo cáo được duyệt (+10), xác nhận "vẫn còn" (+2), địa điểm được duyệt (+15). Nút 🏆 trên bản đồ, mục
+  trong menu, tab *Xếp hạng* trong app Android (đăng nhập qua web bằng mã liên kết một lần). Sửa tên hiển thị, đăng xuất,
+  xoá tài khoản. Không lưu email.
+- **Tiến độ các tuyến metro** (tuyến 1 đang khai thác, tuyến 2 đang thi công, Bến Thành – Cần Giờ, tuyến 6, Thủ Thiêm – Long
+  Thành), mỗi mục kèm nguồn báo chí; web: menu ☰, app: nút lớp bản đồ.
+- **Vietmap** làm thêm nguồn tìm kiếm và tra địa chỉ (bật bằng `VIETMAP_API_KEY`, có hạn mức lượt gọi mỗi ngày).
+- **Website nhóm** (`/nhom` và GitLab Pages): thông tin chung, trang từng thành viên, hình ảnh, hoạt động, hợp đồng – quy tắc –
+  kế hoạch giao tiếp (bản dự thảo), logo nhóm.
+
+### Đổi
+- **Khởi động nhẹ** (ý tưởng: Lâm Gia Phú): mở app là bản đồ chạy ngay; màu giao thông, metro, biển tốc độ, lớp TomTom bật sau
+  khi bản đồ đã lên.
+- **Zoom mượt hơn trên điện thoại và web**: bản đồ vector vẽ ít điểm ảnh hơn trên màn hình mật độ cao, màu giao thông không vẽ
+  lại khi không đổi hoặc khi đang zoom, ghim ẩn trong lúc zoom, ô TomTom tải khi bản đồ dừng; app: giản lược nét đường.
+- Màu thương hiệu vàng hổ phách theo logo; bo góc mềm hơn.
+
 ## [1.0.23] – 2026-10-28 (web; app Android / Wear giữ 1.0.21)
 
 ### Thêm

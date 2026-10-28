@@ -17,6 +17,7 @@ import '../core/services.dart';
 import '../ui/glass.dart';
 import '../ui/theme.dart';
 import '../widgets/forms.dart';
+import '../widgets/metro_progress.dart';
 import '../widgets/road_card.dart';
 import '../widgets/trt_map.dart';
 
@@ -1110,6 +1111,15 @@ class LiveMapScreenState extends State<LiveMapScreen> {
                 services.settings.providerId = id;
                 setLocal(() {});
                 setState(() {});
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.subway_rounded, color: Color(0xFFE11D48)),
+              title: Text(s.vi ? 'Tiến độ các tuyến metro' : 'Metro construction progress'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                showGlassSheet<void>(context, title: s.vi ? 'Tiến độ các tuyến metro' : 'Metro construction progress', builder: (_) => const MetroProgress());
               },
             ),
             const SizedBox(height: 8),

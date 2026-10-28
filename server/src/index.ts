@@ -92,6 +92,11 @@ if (fs.existsSync(path.join(config.webDist, 'index.html'))) {
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(config.webDist, 'privacy.html'));
   });
+  // group website (web/public/nhom): plain static pages, the folder index served for /nhom and /nhom/
+  app.get(['/nhom', '/nhom/'], (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(config.webDist, 'nhom', 'index.html'));
+  });
   app.get(['/delete-data', '/xoa-du-lieu'], (_req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(config.webDist, 'delete-data.html'));

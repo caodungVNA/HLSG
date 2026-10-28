@@ -1,9 +1,13 @@
-# TrackerRT
+# HLSG – Hết Lạc Sài Gòn
+
+> *HLSG: Hcmc Line Smart Guide.* Tên cũ: **TrackerRT** (đổi từ bản 1.0.24; kho mã vẫn tên TrackerRT, mã gói Android giữ nguyên).
 
 Bản đồ giao thông **thời gian thực** cho bối cảnh đô thị Việt Nam: đường xá thay đổi liên tục do thi công
 metro, nên ứng dụng **cảnh báo các tuyến đang thi công**, **tự tính tuyến khác phù hợp hơn** (A\*), và **tính lượng xe
 đang đi cùng tuyến** để đưa ra phương án khác nhằm **chia tách đám đông**. Cộng đồng đóng góp báo cáo kèm ảnh, **AI duyệt** trước (Google Gemini miễn phí), moderator xác nhận các ca chưa chắc chắn.
-Không cần đăng nhập. Hỗ trợ **Tiếng Việt & English**, nền **sáng/tối**.
+Không cần đăng nhập để dùng bản đồ; đăng nhập Google (tuỳ chọn) để lên **bảng xếp hạng đóng góp**. Hỗ trợ **Tiếng Việt & English**, nền **sáng/tối**.
+
+Website nhóm (đồ án Kỹ năng mềm, Nhóm 8): **https://incident404.com/nhom** (bản GitLab Pages dựng từ `web/public/nhom`).
 
 Bản đang chạy: **https://incident404.com** (phiên bản hiện tại: `/api/version`).
 
@@ -20,6 +24,10 @@ Ranh giới lấy từ OpenStreetMap (relation 1973756) tại `server/src/region
 nhận báo cáo, tìm kiếm và GPS ngoài ranh giới; bản đồ web/app bị khoá trong thành phố và tô mờ phần bên ngoài.
 
 ## Tính năng chính
+
+- **Mới ở 1.0.24**: tên và logo mới **HLSG**; **khởi động nhẹ** (mở là bản đồ chạy ngay, các lớp phụ bật sau – ý tưởng của
+  Lâm Gia Phú); zoom mượt hơn trên điện thoại; **bảng xếp hạng đóng góp** + hồ sơ (đăng nhập Google, `/xep-hang`, `/u/<id>`);
+  **tiến độ các tuyến metro** (menu ☰, có nguồn báo chí); tìm kiếm thêm nguồn **Vietmap** (khi có `VIETMAP_API_KEY`).
 
 - **Bản đồ chiếm trọn màn hình**: một ô tìm kiếm duy nhất, danh sách gợi ý trải rộng hết khung; trên điện thoại là bảng kéo
   từ dưới lên. Không có thành phần nào đè lên nhau ở mọi kích thước màn hình (kiểm tra 360 → 1440 px).

@@ -137,6 +137,21 @@ export interface PlaceSuggestion {
   reviewedBy: string | null;
 }
 
+/** Metro construction status (press sources). */
+export interface MetroProjects {
+  updatedAt: string;
+  projects: {
+    id: string;
+    name: { vi: string; en: string };
+    status: 'operating' | 'construction' | 'preparing' | 'planned';
+    colour: string;
+    facts: { vi: string; en: string }[];
+    milestones: { date: string; vi: string; en: string }[];
+    sources: { title: string; url: string }[];
+  }[];
+  vision: { vi: string; en: string; source: { title: string; url: string } };
+}
+
 /** A contributor on the leaderboard / a public profile (never an e-mail address). */
 export interface ContributorProfile {
   id: string;
@@ -416,6 +431,7 @@ export const api = {
   maintenance: () => request<Maintenance>('/api/maintenance'),
   road: (p: LatLng, radiusM: number) => request<{ road: RoadInfo | null }>(`/api/road?lat=${p.lat}&lng=${p.lng}&r=${Math.round(radiusM)}`),
   cameras: (bbox: string) => request<{ cameras: Camera[] }>(`/api/cameras?bbox=${bbox}`),
+  metroProjects: () => request<MetroProjects>('/api/metro/projects'),
   leaderboard: (limit = 50) =>
     request<{ total: number; top: ContributorProfile[]; points: { reports: number; confirms: number; places: number } }>(`/api/leaderboard?limit=${limit}`),
   contributor: (id: string) => request<{ profile: ContributorProfile }>(`/api/accounts/${encodeURIComponent(id)}`),

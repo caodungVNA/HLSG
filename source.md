@@ -57,6 +57,8 @@ và theo điều khoản / giấy phép nào. Ngày truy cập: tháng 10/2026.
 | 30 | overturemaps-py | https://github.com/OvertureMaps/overturemaps-py | MIT |
 | 51 | GSAP 3 (GreenSock) – hiệu ứng chuyển động trên web | https://github.com/greensock/GSAP | Standard "no charge" license (miễn phí) |
 | 52 | Lenis – cuộn mượt bằng con lăn chuột / bàn di | https://github.com/darkroomengineering/lenis | MIT |
+| 54 | Vietmap Maps API (autocomplete, place, reverse v4) – nguồn tìm kiếm bổ sung | https://maps.vietmap.vn/docs/map-api/overview/ | Dịch vụ có khoá API (gói theo đăng ký) |
+| 55 | Google Identity Services (Sign in with Google) – tài khoản bảng xếp hạng | https://developers.google.com/identity/gsi/web | Điều khoản Google APIs |
 | 53 | React Bits – component hiệu ứng (FadeContent, SpotlightCard, ShinyText) | https://github.com/DavidHDev/react-bits | MIT + Commons Clause |
 
 ## 5. Thuật toán và tiêu chuẩn
@@ -93,3 +95,17 @@ và theo điều khoản / giấy phép nào. Ngày truy cập: tháng 10/2026.
 | 48 | GitLab. https://gitlab.com | Lưu mã nguồn, CI/CD, Release, Wiki |
 | 49 | Vibe Host (tinhgon.xyz) | Máy chủ chạy website và API |
 | 50 | Android Studio, Android SDK, Wear OS emulator. https://developer.android.com/studio | Build và thử ứng dụng điện thoại, đồng hồ |
+
+## 8. Tiến độ xây dựng metro (dữ liệu trong ứng dụng, cập nhật 28/10/2026)
+
+| # | Nguồn | Dùng cho |
+|---|---|---|
+| 56 | Nhân Dân – metro Bến Thành – Suối Tiên hơn 20,5 triệu lượt khách. https://nhandan.vn/tuyen-metro-ben-thanh-suoi-tien-thu-hut-hon-205-trieu-luot-hanh-khach-di-lai-post934653.html | Tuyến 1 |
+| 57 | VTC News – hơn 222.000 lượt khách trong 3 ngày Tết. https://vtcnews.vn/hon-222-000-luot-khach-di-metro-ben-thanh-suoi-tien-trong-3-ngay-tet-ar1003850.html | Tuyến 1 |
+| 58 | Hà Nội Online – khởi công tuyến metro số 2. https://hanoionline.vn/khoi-cong-tuyen-metro-so-2-ben-thanh-tham-luong-246381625.htm | Tuyến 2 |
+| 59 | Tuổi Trẻ – tổng thầu THACO – China Railway thi công metro số 2. https://tuoitre.vn/tong-thau-thaco-china-railway-dang-thi-cong-metro-so-2-ben-thanh-tham-luong-ra-sao-100260921165416114.htm | Tuyến 2 |
+| 60 | VOV Giao thông – tăng tốc hạng mục đầu tiên metro số 2. https://vovgiaothong.vn/newsaudio/tang-toc-thi-cong-hang-muc-dau-tien-tuyen-metro-so-2-ben-thanh-tham-luong-d52374.html | Tuyến 2 |
+| 61 | VOV – hạn bàn giao mặt bằng metro Bến Thành – Cần Giờ. https://vov.vn/kinh-te/tphcm-chot-han-ban-giao-mat-bang-metro-ben-thanh-can-gio-truoc-ngay-29-post1313724.vov | Bến Thành – Cần Giờ |
+| 62 | PLO – khởi công metro số 6 cuối năm 2026. https://plo.vn/tphcm-phan-dau-khoi-cong-metro-so-6-vao-cuoi-nam-2026-post911611.html | Tuyến 6 |
+| 63 | VietnamNet – 7 tuyến metro trọng điểm. https://vietnamnet.vn/lo-dien-7-tuyen-metro-trong-diem-dua-tphcm-can-moc-200km-duong-sat-do-thi-2523188.html | Thủ Thiêm – Long Thành |
+| 64 | Znews – 19 tuyến metro, 700 km vào năm 2045. https://znews.vn/tphcm-dat-muc-tieu-co-19-tuyen-metro-voi-700-km-vao-nam-2045-post1660889.html | Định hướng |

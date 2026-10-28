@@ -9,7 +9,12 @@
 ## Xoá dữ liệu
 Nút **Xoá dữ liệu của tôi** (Cài đặt trên app và web) gọi `DELETE /api/device/data`: xoá ngay báo cáo và ảnh, phiếu xác
 nhận, góp ý, địa điểm gửi còn chờ duyệt, bản ghi thiết bị của mã thiết bị đó; app tạo mã thiết bị mới. Giữ lại: tốc độ trung bình theo đoạn đường
-(không gắn với ai) và một dòng nhật ký quản trị.
+(không gắn với ai) và một dòng nhật ký quản trị. Thiết bị cũng được gỡ khỏi tài khoản bảng xếp hạng (nếu có).
+
+## Tài khoản bảng xếp hạng (1.0.24, tuỳ chọn)
+Đăng nhập Google **trên web** (`/xep-hang`): lưu mã định danh Google, tên + chữ cái đầu của họ (sửa được), ảnh đại diện,
+điểm và số đóng góp. **Không lưu email.** Nút **Xoá tài khoản** xoá ngay các thông tin này; báo cáo vẫn ở lại, ẩn danh.
+App Android không đăng nhập Google trực tiếp (chỉ mở web với mã liên kết một lần), nên mục *Data safety* của app không đổi.
 
 ## Phiên bản trên Play
 - App điện thoại và đồng hồ dùng chung một trang Play (`vn.trackerrt.trackerrt`).

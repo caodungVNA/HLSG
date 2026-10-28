@@ -151,6 +151,8 @@ học** vào chỉ mục (trừ Esri). Địa chỉ có số nhà phải khớp 
 - **Nhiều cơ sở**: kết quả cùng một trường (khác hậu tố "cơ sở …", "CS …") được gom cạnh nhau, cơ sở chính trước.
 - **Địa điểm do moderator thêm** (lưu trong `settings.customPlaces`, quyền `places.manage`) được thêm thẳng vào chỉ mục
   đang chạy (không dựng lại toàn bộ ~180 nghìn mục).
+- **Vietmap** (khi có `VIETMAP_API_KEY`): autocomplete v4 → tra toạ độ (place v4) cho 3 kết quả đầu, chạy song song với các nguồn
+  khác trong giới hạn 2,5 s; reverse v4 đứng đầu khi tra địa chỉ một điểm. Có hạn mức lượt gọi mỗi ngày; kết quả không lưu lại.
 - **Địa điểm người dùng gửi** (`POST /api/places/suggest`, tối đa 10/ngày/thiết bị, lưu ở `settings.placeSuggestions`):
   chờ moderator duyệt (`/api/mod/place-suggestions`); khi gửi, server đánh dấu `duplicateOf` nếu chỉ mục đã có tên giống
   trong bán kính 150 m. Duyệt → thành địa điểm moderator; "Xoá dữ liệu của tôi" xoá các gợi ý còn chờ.
@@ -191,3 +193,31 @@ hình bảo trì; cả hai kiểm tra lại mỗi 30 s và tự quay về bản 
 Socket.IO, phòng theo vùng (ô 0,1°) → mỗi client chỉ nhận cảnh báo/giao thông nơi đang xem. Sự kiện:
 `report:upsert`, `report:remove`, `traffic` (ô mật độ ~220 m, 3 s/lần), `reroute:suggested`; moderator thêm
 `queue:changed`, `stats`, `traffic:all`. Vị trí người dùng **chỉ nằm trong RAM** và hết hạn sau 2 phút.
+
+## Tài khoản đóng góp và bảng xếp hạng (1.0.24)
+
+- **Đăng nhập Google** (tuỳ chọn, `GOOGLE_CLIENT_ID`): trình duyệt nhận ID token từ Google Identity Services; máy chủ kiểm
+  tra qua `oauth2.googleapis.com/tokeninfo` (đúng `aud`, `iss`, còn hạn), tạo phiên riêng (cookie `hlsg_acct`,
+  HttpOnly, 90 ngày, lưu bản băm SHA-256). Không lưu email; tên công khai = tên + chữ cái đầu của họ, sửa được.
+- **Điểm**: báo cáo chuyển sang *đang hiện* (AI, cộng đồng hay moderator duyệt) +10 · lần đầu xác nhận "vẫn còn" một cảnh báo
+  đang hiện +2 · địa điểm gợi ý được duyệt +15. Điểm cộng cho mọi thiết bị đã liên kết với tài khoản; khi liên kết lần đầu,
+  các báo cáo đã duyệt trước đó của thiết bị cũng được tính.
+- **App Android**: không đăng nhập Google trong app; tab *Xếp hạng* xin **mã liên kết một lần** (10 phút) rồi mở web, nên báo
+  cáo từ app vẫn tính cho đúng tài khoản. Không ai liên kết được thiết bị của người khác.
+- Tài khoản nạp hết vào RAM khi khởi động (bảng `accounts` SQLite / collection `accounts` MongoDB). "Xoá dữ liệu của tôi"
+  gỡ thiết bị khỏi tài khoản; "Xoá tài khoản" xoá tên, ảnh, điểm (báo cáo vẫn ở lại, ẩn danh).
+- API: `GET /api/leaderboard`, `GET /api/accounts/:id`, `GET|PATCH|DELETE /api/account/me`, `POST /api/account/google`,
+  `POST /api/account/logout`, `POST /api/account/link-code`, `POST /api/account/link`.
+
+## Tiến độ metro (1.0.24)
+
+`server/src/metro-projects.ts`: trạng thái từng tuyến (đang khai thác / thi công / giải phóng mặt bằng / chuẩn bị), mốc thời
+gian và **nguồn báo chí** cho từng mục (thành phố chưa có dữ liệu mở); `GET /api/metro/projects`. Web: menu ☰ → *Tiến độ các
+tuyến metro*; app: nút lớp bản đồ → *Tiến độ các tuyến metro*. Cập nhật bằng cách sửa file và `METRO_UPDATED_AT`.
+
+## Khởi động nhẹ và hiệu năng bản đồ (1.0.24)
+
+- Vài giây đầu chỉ có bản đồ nền + cảnh báo; màu giao thông, metro, biển tốc độ, lớp TomTom bật khi trình duyệt rảnh
+  (`requestIdleCallback`, tối đa 2,5 s) hoặc ngay lần chạm đầu tiên. App Android: tuyến metro/xe buýt tải sau 1,8 s.
+- Điện thoại: bản đồ vector vẽ ở mật độ điểm ảnh ≤ 1,5x, cập nhật mỗi 32 ms khi đang kéo; ghim ẩn trong lúc zoom; ô TomTom
+  tải khi bản đồ dừng; khung màu giao thông giống khung đang hiện thì bỏ qua, khung mới đợi người dùng zoom/kéo xong mới vẽ.

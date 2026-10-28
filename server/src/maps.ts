@@ -272,6 +272,63 @@ async function goongSearch(q: string, lat?: number, lng?: number): Promise<Place
   return out;
 }
 
+/**
+ * Vietmap Maps API v4 (Vietnamese map data, 2025 two-tier addresses): autocomplete gives names and a ref_id, the place
+ * lookup gives the coordinates, done for the first 3 hits only. A daily call budget keeps it inside the free quota;
+ * like Esri, its answers are not kept as learned places.
+ */
+const VIETMAP = 'https://maps.vietmap.vn/api';
+const vietmapUse = { day: '', calls: 0 };
+function vietmapTake(n: number): boolean {
+  const day = new Date().toISOString().slice(0, 10);
+  if (vietmapUse.day !== day) Object.assign(vietmapUse, { day, calls: 0 });
+  if (vietmapUse.calls + n > config.vietmapDailyLimit) return false;
+  vietmapUse.calls += n;
+  return true;
+}
+export const vietmapStatus = () => ({ enabled: !!config.vietmapKey, usedToday: vietmapUse.calls, limit: config.vietmapDailyLimit });
+
+async function vietmapSearch(q: string, lat?: number, lng?: number): Promise<Place[]> {
+  if (!vietmapTake(1)) return [];
+  const key = encodeURIComponent(config.vietmapKey);
+  const focus = lat !== undefined && lng !== undefined ? `&focus=${lat},${lng}` : '';
+  const hits = await getJson<{ ref_id: string; name?: string; display?: string; address?: string }[]>(
+    `${VIETMAP}/autocomplete/v4?apikey=${key}&text=${encodeURIComponent(q)}&display_type=1${focus}`,
+    {},
+    2200,
+  );
+  const top = (Array.isArray(hits) ? hits : []).filter((h) => h.ref_id).slice(0, 3);
+  if (!top.length || !vietmapTake(top.length)) return [];
+  const details = await Promise.all(
+    top.map((h) =>
+      getJson<{ lat?: number; lng?: number; name?: string; display?: string; address?: string }>(`${VIETMAP}/place/v4?apikey=${key}&refid=${encodeURIComponent(h.ref_id)}`, {}, 2200).catch(
+        () => null,
+      ),
+    ),
+  );
+  const out: Place[] = [];
+  top.forEach((h, i) => {
+    const d = details[i];
+    if (typeof d?.lat !== 'number' || typeof d?.lng !== 'number') return;
+    const name = (h.name || d.name || h.display || '').trim();
+    if (!name) return;
+    out.push({ name, address: (h.address || d.address || '').trim(), lat: d.lat, lng: d.lng, source: 'vietmap' });
+  });
+  return out;
+}
+
+async function vietmapReverse(lat: number, lng: number): Promise<Place | null> {
+  if (!config.vietmapKey || !vietmapTake(1)) return null;
+  const j = await getJson<{ name?: string; display?: string; address?: string }[]>(
+    `${VIETMAP}/reverse/v4?apikey=${encodeURIComponent(config.vietmapKey)}&lat=${lat}&lng=${lng}&display_type=1`,
+    {},
+    2500,
+  );
+  const r = Array.isArray(j) ? j[0] : null;
+  const name = (r?.name || r?.display?.split(',')[0] || '').trim();
+  return r && name ? { name, address: (r.display || r.address || '').trim(), lat, lng, source: 'vietmap' } : null;
+}
+
 async function mapboxSearch(q: string, lat?: number, lng?: number): Promise<Place[]> {
   const prox = lat !== undefined && lng !== undefined ? `&proximity=${lng},${lat}` : '';
   const j = await getJson<{ features?: { text: string; place_name: string; center: [number, number] }[] }>(
@@ -478,6 +535,7 @@ async function onlineSearch(q: string, lat?: number, lng?: number): Promise<Plac
   const variants = queryVariants(q);
   const jobs: Promise<Place[]>[] = [];
   if (config.goongApiKey) jobs.push(timed('goong', () => goongSearch(variants[0], lat, lng)));
+  if (config.vietmapKey && geocoderUp('vietmap')) jobs.push(timed('vietmap', () => vietmapSearch(variants[0], lat, lng)));
   if (config.mapboxToken) jobs.push(timed('mapbox', () => mapboxSearch(variants[0], lat, lng)));
   if (config.googleMapsKey) jobs.push(timed('google', () => googleSearch(variants[0], lat, lng)));
   if (tomtomEnabled() && geocoderUp('tomtom')) jobs.push(timed('tomtom', () => tomtomSearch(variants[0], lat, lng)));
@@ -624,7 +682,7 @@ let learnedSave: (() => Promise<void>) | null = null;
 function learnFromOnline(list: Place[]) {
   // shops, buildings and exact addresses alike: next time they are found offline
   // (not Esri's: its anonymous terms forbid storing results)
-  const fresh = list.filter((p) => p.name.trim().length >= 2 && !p.source.startsWith('esri'));
+  const fresh = list.filter((p) => p.name.trim().length >= 2 && !p.source.startsWith('esri') && p.source !== 'vietmap');
   if (learnPlaces(fresh.map((p) => ({ name: p.name, address: p.address, lat: p.lat, lng: p.lng })))) learnedDirty = true;
 }
 
@@ -644,6 +702,9 @@ export function initLearnedPlaces(load: () => Promise<unknown>, save: (list: unk
 export async function reverseGeocode(lat: number, lng: number): Promise<Place | null> {
   const key = `rev|${lat.toFixed(4)}|${lng.toFixed(4)}`;
   const r = await cached(key, async () => {
+    // Vietmap first when configured: Vietnamese addresses already in the 2025 ward → city format
+    const vm = await vietmapReverse(lat, lng).catch(() => null);
+    if (vm) return [vm];
     if (config.goongApiKey) {
       try {
         const j = await getJson<{ results?: { formatted_address: string; name?: string }[] }>(
