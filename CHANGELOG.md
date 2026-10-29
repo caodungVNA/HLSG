@@ -6,6 +6,21 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Đổi – thiết kế "Paper Atlas" cho /gioi-thieu, /nhom, bản đồ và app Android
+- **/gioi-thieu** làm lại hoàn toàn: nền giấy ấm, chữ mực, một tuyến màu san hô. Màn hình đầu là **bản đồ thành phố vẽ bằng SVG
+  chạy theo thao tác cuộn**: lộ trình tự vẽ → rào chắn metro hiện ra, tuyến vòng qua → các đường đổi màu dự đoán kẹt → chia
+  người đi sang 2 tuyến (chấm chạy dọc tuyến); 4 đoạn chữ thay nhau hiện. Sau đó: cảnh báo đã kiểm chứng (ảnh bản đồ thật + 3
+  bước), 3 con số, lời mời mở bản đồ. Có **sáng / tối** và Việt / Anh. **Bỏ hai video nền (hơn 24 MB)**, cả trang chỉ còn
+  ~54 kB JS gzip + ảnh 200 kB; vòng vẽ ngủ khi không có gì chuyển động (khuất màn hình, tab ẩn); "giảm chuyển động" thì hiện
+  bản đồ hoàn chỉnh và chữ theo thứ tự.
+- **/nhom** làm lại, gọn hơn: màn hình đầu là **spotlight từng thành viên** (chọn ở hàng avatar, phím mũi tên được), nền và
+  chữ đổi mượt theo người; tiếp theo là sản phẩm, video prototype, hợp đồng nhóm. Ảnh và hoạt động **chỉ hiện khi nhóm đã
+  thêm** trong /mod; bỏ phần Logo (file logo vẫn ở `/brand`). Bỏ Lenis (cuộn gốc của trình duyệt, nhẹ hơn), bỏ font Patrick Hand.
+- **Bản đồ (web)**: bảng màu giấy ấm thay xám kiểu Apple ở cả sáng và tối, font **Inter Tight** (một file biến thiên cho mọi
+  độ đậm, thay 5 file Be Vietnam Pro), bóng đổ ấm. Bố cục và tính năng giữ nguyên.
+- **App Android**: cùng bảng màu giấy ấm (nền, thẻ, ô nhập, viền) – có hiệu lực từ bản phát hành sau.
+- Cập nhật DESIGN.md theo hệ thiết kế mới.
+
 ### Sửa – rà soát thiết kế bằng Impeccable (critique /gioi-thieu, audit /nhom)
 - **/gioi-thieu**: thêm ảnh bản đồ HLSG thật (WebP 200 KB) ngay dưới tiêu đề phần tính năng; nút "Xem video prototype" chỉ hiện khi
   nhóm đã có video, chưa có thì là "Gặp Nhóm 8"; video hero không tải trên điện thoại; nội dung hiện nhanh hơn (~1,3 giây);

@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 
 class Brand {
-  // minimal: neutral surfaces and one warm coral accent taken from the logo
-  static const ink = Color(0xFF1C1C1E);
+  // "Paper Atlas" like the web: warm paper surfaces, near-black ink and one coral accent taken from the logo
+  static const ink = Color(0xFF0D0C0B);
+  static const paper = Color(0xFFF2F0EC);
+  static const paperDark = Color(0xFF0F0E0D);
+  static const card = Color(0xFFFBFAF7);
+  static const cardDark = Color(0xFF1A1917);
   static const amber = Color(0xFFF5A524);
   static const amberInk = Color(0xFF2B1A00);
   static const accent = Color(0xFFF0533C);
@@ -61,7 +65,15 @@ ThemeData buildTheme(Brightness b) {
   final scheme = ColorScheme.fromSeed(
     seedColor: Brand.accent,
     brightness: b,
-    surface: dark ? const Color(0xFF1C1C1E) : Colors.white,
+    surface: dark ? Brand.cardDark : Brand.card,
+    onSurface: dark ? Brand.paper : Brand.ink,
+    outline: dark ? const Color(0xFF45413C) : const Color(0xFFD3CDC2),
+    outlineVariant: dark ? const Color(0xFF2D2A27) : const Color(0xFFE7E3DB),
+    surfaceContainerLowest: dark ? Brand.paperDark : Colors.white,
+    surfaceContainerLow: dark ? const Color(0xFF1F1E1B) : const Color(0xFFF7F5F1),
+    surfaceContainer: dark ? const Color(0xFF252321) : const Color(0xFFF0EEE9),
+    surfaceContainerHigh: dark ? const Color(0xFF2B2926) : const Color(0xFFEAE7E1),
+    surfaceContainerHighest: dark ? const Color(0xFF312E2B) : const Color(0xFFE6E3DC),
     primary: dark ? Brand.accentDark : Brand.accent,
     onPrimary: Colors.white,
     secondary: Brand.amber,
@@ -70,7 +82,7 @@ ThemeData buildTheme(Brightness b) {
     useMaterial3: true,
     brightness: b,
     colorScheme: scheme,
-    scaffoldBackgroundColor: dark ? const Color(0xFF0B0B0D) : const Color(0xFFF5F5F7),
+    scaffoldBackgroundColor: dark ? Brand.paperDark : Brand.paper,
     fontFamily: null, // platform default; Vietnamese diacritics render correctly with system fonts
     visualDensity: VisualDensity.standard,
     filledButtonTheme: FilledButtonThemeData(
@@ -86,11 +98,11 @@ ThemeData buildTheme(Brightness b) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: dark ? const Color(0xFF1A2433) : Colors.white,
+      fillColor: dark ? Brand.cardDark : Brand.card,
       border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: dark ? const Color(0xFF34435A) : const Color(0xFFCBD3DD))),
+          borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: dark ? const Color(0xFF45413C) : const Color(0xFFD3CDC2))),
       enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: dark ? const Color(0xFF34435A) : const Color(0xFFCBD3DD))),
+          borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: dark ? const Color(0xFF45413C) : const Color(0xFFD3CDC2))),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(

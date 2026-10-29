@@ -1,6 +1,6 @@
 /* =========================================================================================================
-   HLSG – minimal theme (loaded after styles.css).
-   Calm neutral surfaces, ONE warm coral accent taken from the logo, hairline borders, very soft shadows,
+   HLSG – minimal theme (loaded after styles.css), "Paper Atlas" like /gioi-thieu and /nhom.
+   Warm paper surfaces and near-black ink, ONE coral accent taken from the logo, hairline borders, very soft shadows,
    no glows and no gradients on controls. Motion is short and subtle (transform / opacity only).
    ========================================================================================================= */
 :root {
@@ -16,21 +16,21 @@
   --amber: #f5a524;
   --amber-600: #d48806;
   --amber-ink: #2b1a00;
-  --ink-900: #1c1c1e;
-  --bg: #f5f5f7;
-  --surface: #ffffff;
-  --surface-2: #f2f2f5;
-  --surface-3: #e8e8ed;
-  --text: #1c1c1e;
-  --text-2: #3a3a3c;
-  --muted: #6e6e73;
-  --line: #e5e5ea;
-  --line-strong: #d1d1d6;
+  --ink-900: #0d0c0b;
+  --bg: #f2f0ec;
+  --surface: #fbfaf7;
+  --surface-2: #f0eee9;
+  --surface-3: #e6e3dc;
+  --text: #0d0c0b;
+  --text-2: #36332f;
+  --muted: #6c675f;
+  --line: #e7e3db;
+  --line-strong: #d3cdc2;
   --radius: 18px;
   --radius-sm: 12px;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.07);
-  --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.04), 0 16px 40px rgba(0, 0, 0, 0.1);
+  --shadow-sm: 0 1px 2px rgba(40, 30, 20, 0.06);
+  --shadow: 0 1px 2px rgba(40, 30, 20, 0.05), 0 6px 20px rgba(40, 30, 20, 0.08);
+  --shadow-lg: 0 2px 6px rgba(40, 30, 20, 0.05), 0 16px 40px rgba(40, 30, 20, 0.12);
 }
 :root[data-theme='dark'] {
   --accent: #ff6a52;
@@ -39,15 +39,15 @@
   --primary: var(--accent);
   --primary-600: var(--accent-600);
   --primary-soft: var(--accent-soft);
-  --bg: #0b0b0d;
-  --surface: #1c1c1e;
-  --surface-2: #2c2c2e;
-  --surface-3: #3a3a3c;
-  --text: #f5f5f7;
-  --text-2: #d1d1d6;
-  --muted: #98989d;
-  --line: #2f2f33;
-  --line-strong: #48484a;
+  --bg: #0f0e0d;
+  --surface: #1a1917;
+  --surface-2: #252321;
+  --surface-3: #312e2b;
+  --text: #f2f0ec;
+  --text-2: #d6d2ca;
+  --muted: #9d978d;
+  --line: #2d2a27;
+  --line-strong: #45413c;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.45);
   --shadow-lg: 0 2px 8px rgba(0, 0, 0, 0.4), 0 20px 50px rgba(0, 0, 0, 0.55);
@@ -61,8 +61,8 @@
 }
 .brand__text b {
   font-size: 21px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-weight: 700;
+  letter-spacing: -0.03em;
   color: var(--text);
 }
 .brand__rotate {

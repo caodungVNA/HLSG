@@ -1,4 +1,4 @@
-// Applies the saved (or system) light / dark theme before the page paints. Same key as TeamSite.tsx.
+// Applies the saved (or system) light / dark theme before the page paints. Same key on /nhom and /gioi-thieu.
 (function () {
   var t = null;
   try {

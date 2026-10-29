@@ -42,7 +42,7 @@ class Glass extends StatelessWidget {
         shape: shape,
         borderRadius: borderRadius,
         // a soft card: hairline border, layered soft shadow
-        border: Border.all(color: dark ? const Color(0xFF2F2F33) : const Color(0xFFE5E5EA)),
+        border: Border.all(color: dark ? const Color(0xFF2D2A27) : const Color(0xFFE7E3DB)),
         boxShadow: elevation <= 0
             ? null
             : [

@@ -271,6 +271,14 @@ export const UI = {
   signDate: { vi: 'Ngày: ……/……/2026', en: 'Date: ……/……/2026' },
   themeToggle: { vi: 'Nền tối', en: 'Dark theme' },
   langToggle: { vi: 'English', en: 'Tiếng Việt' },
+  heroTitle: { vi: '{name}: {n} sinh viên, một bản đồ cho mùa thi công metro.', en: '{name}: {n} students, one map for the metro years.' },
+  pickMember: { vi: 'Chọn thành viên', en: 'Choose a member' },
+  showMember: { vi: 'Xem {name}', en: 'Show {name}' },
+  seeProfile: { vi: 'Xem hồ sơ', en: 'See profile' },
+  productTitle: { vi: 'Sản phẩm của nhóm', en: 'What we built' },
+  contractRow: { vi: '{n} quy tắc làm việc, cách xử lý vi phạm và kế hoạch giao tiếp của nhóm.', en: '{n} working rules, how violations are handled, and the group’s communication plan.' },
+  contractOpen: { vi: 'Đọc hợp đồng', en: 'Read the contract' },
+  videoSoon: { vi: 'Video demo HLSG sẽ được nhóm đăng tại đây.', en: 'The HLSG demo video will be posted here.' },
 } as const;
 
 /** Last two words' initials ("Cao Trần Tiến Dũng" → "TD"). */

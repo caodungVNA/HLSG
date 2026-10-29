@@ -83,7 +83,7 @@ giờ mà không phải lạc vào đoạn bị chặn, và cảnh báo trên b�
   đặc). Logo Nhóm 8: số **8** vẽ tay một nét. File gốc trong `web/public/brand/`.
 - Giọng điệu: thẳng, thiết thực, nói rõ giới hạn của dữ liệu; không phóng đại.
 - Những hướng người dùng đã **từ chối** (không quay lại): kính mờ kiểu Liquid Glass trên giao diện bản đồ (2026-10-17), phong
-  cách biển báo đường phố, neon (2026-10-28). Trang `/gioi-thieu` dùng liquid glass theo yêu cầu riêng của người dùng.
+  cách biển báo đường phố, neon (2026-10-28). Từ 2026-10-29 cả bản đồ, `/gioi-thieu` và `/nhom` dùng chung thiết kế "Paper Atlas" (giấy ấm, mực, một màu san hô); `/gioi-thieu` không còn liquid glass hay video nền.
 - Người dùng nhiều lần nhận xét thiết kế "xấu", "giống AI": tránh mẫu giao diện chung chung, cần có cá tính rõ.
 
 ## Evidence on Hand

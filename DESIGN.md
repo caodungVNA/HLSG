@@ -1,6 +1,6 @@
 ---
 name: HLSG – Hết Lạc Sài Gòn
-description: Traffic map for Ho Chi Minh City during metro construction; calm neutral surfaces with one coral accent.
+description: Traffic map for Ho Chi Minh City during metro construction; "Paper Atlas" – warm paper, near-black ink, one coral accent.
 colors:
   accent: "#f0533c"
   accent-deep: "#d8432d"
@@ -17,95 +17,72 @@ colors:
   flow-free: "#16a34a"
   flow-slow: "#f59e0b"
   flow-jam: "#dc2626"
-  ink: "#1c1c1e"
-  bg: "#f5f5f7"
-  surface: "#ffffff"
-  surface-2: "#f2f2f5"
-  surface-3: "#e8e8ed"
-  text: "#1c1c1e"
-  text-2: "#3a3a3c"
-  muted: "#6e6e73"
-  line: "#e5e5ea"
-  line-strong: "#d1d1d6"
-  bg-dark: "#0b0b0d"
-  surface-dark: "#1c1c1e"
-  surface-2-dark: "#2c2c2e"
-  surface-3-dark: "#3a3a3c"
-  text-dark: "#f5f5f7"
-  text-2-dark: "#d1d1d6"
-  muted-dark: "#98989d"
-  line-dark: "#2f2f33"
-  line-strong-dark: "#48484a"
-  team-paper: "#faf6ef"
-  team-paper-2: "#f3ece0"
-  team-card: "#fffdf8"
-  team-ink: "#1f1d1a"
-  team-ink-2: "#4a463f"
-  team-muted: "#7a746a"
-  team-line: "#d9cfbf"
-  team-coral: "#f0533c"
-  team-coral-soft: "#fde4dc"
-  team-note: "#fff3dc"
-  team-paper-dark: "#17150f"
-  team-card-dark: "#201d15"
-  team-ink-dark: "#f3ecde"
-  team-coral-dark: "#ff7a63"
-  landing-black: "#000000"
-  landing-white: "#ffffff"
-  landing-glass: "rgba(255, 255, 255, 0.01)"
+  ink: "#0d0c0b"
+  bg: "#f2f0ec"
+  surface: "#fbfaf7"
+  surface-2: "#f0eee9"
+  surface-3: "#e6e3dc"
+  text: "#0d0c0b"
+  text-2: "#36332f"
+  muted: "#6c675f"
+  line: "#e7e3db"
+  line-strong: "#d3cdc2"
+  bg-dark: "#0f0e0d"
+  surface-dark: "#1a1917"
+  surface-2-dark: "#252321"
+  surface-3-dark: "#312e2b"
+  text-dark: "#f2f0ec"
+  text-2-dark: "#d6d2ca"
+  muted-dark: "#9d978d"
+  line-dark: "#2d2a27"
+  line-strong-dark: "#45413c"
+  atlas-paper: "#f2f0ec"
+  atlas-card: "#fbfaf7"
+  atlas-ink: "#0d0c0b"
+  atlas-coral-ink: "#c4381f"
+  atlas-land: "#ebe8e1"
+  atlas-road: "#ffffff"
+  atlas-water: "#c8d4d2"
+  atlas-paper-dark: "#0f0e0d"
+  atlas-ink-dark: "#f2f0ec"
+  atlas-land-dark: "#161513"
   brand-paper: "#faf4ec"
 typography:
   title:
-    fontFamily: "Be Vietnam Pro, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    fontFamily: "Inter Tight, Be Vietnam Pro, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
     fontSize: "21px"
     fontWeight: 800
     letterSpacing: "-0.01em"
   headline:
-    fontFamily: "Be Vietnam Pro, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    fontFamily: "Inter Tight, Be Vietnam Pro, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
     fontSize: "19px"
     fontWeight: 750
     letterSpacing: "-0.01em"
   body:
-    fontFamily: "Be Vietnam Pro, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    fontFamily: "Inter Tight, Be Vietnam Pro, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
     fontSize: "16px"
     fontWeight: 400
     lineHeight: 1.5
   button:
-    fontFamily: "Be Vietnam Pro, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    fontFamily: "Inter Tight, Be Vietnam Pro, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
     fontSize: "14.5px"
     fontWeight: 650
   label:
-    fontFamily: "Be Vietnam Pro, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    fontFamily: "Inter Tight, Be Vietnam Pro, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
     fontSize: "13px"
     fontWeight: 700
     letterSpacing: "0.06em"
-  team-display:
-    fontFamily: "Patrick Hand, Be Vietnam Pro, system-ui, sans-serif"
-    fontSize: "clamp(72px, 13vw, 140px)"
+  atlas-display:
+    fontFamily: "Inter Tight, Be Vietnam Pro, system-ui, sans-serif"
+    fontSize: "clamp(36px, 5.4vw, 86px)"
     fontWeight: 400
-    lineHeight: 1.05
-    letterSpacing: "0.005em"
-  team-headline:
-    fontFamily: "Patrick Hand, Be Vietnam Pro, system-ui, sans-serif"
-    fontSize: "clamp(36px, 5.4vw, 54px)"
-    fontWeight: 400
-    lineHeight: 1.05
-  team-body:
-    fontFamily: "Be Vietnam Pro, system-ui, -apple-system, Segoe UI, sans-serif"
+    lineHeight: 1.04
+    letterSpacing: "-0.035em"
+  atlas-body:
+    fontFamily: "Inter Tight, Be Vietnam Pro, system-ui, sans-serif"
     fontSize: "16px"
     fontWeight: 400
-    lineHeight: 1.65
-  landing-display:
-    fontFamily: "Playfair Display, Noto Serif, Times New Roman, Times, serif"
-    fontSize: "clamp(46px, 7.4vw, 88px)"
-    fontWeight: 400
-    lineHeight: 0.95
-    letterSpacing: "-2.5px"
-  landing-body:
-    fontFamily: "Barlow, system-ui, sans-serif"
-    fontSize: "clamp(14px, 1.4vw, 16px)"
-    fontWeight: 300
-    lineHeight: 1.45
+    lineHeight: 1.55
 rounded:
   row: "10px"
   control: "12px"
@@ -114,14 +91,13 @@ rounded:
   card: "18px"
   panel: "22px"
   pill: "99px"
-  landing-card: "20px"
+  atlas-frame: "20px"
 spacing:
   xs: "4px"
   sm: "8px"
   md: "12px"
   lg: "16px"
-  team-section: "56px"
-  landing-section: "96px"
+  atlas-section: "clamp(84px, 10vw, 140px)"
 components:
   button-primary:
     backgroundColor: "{colors.accent}"
@@ -187,44 +163,33 @@ components:
   menu-item-hover:
     backgroundColor: "{colors.surface-2}"
     rounded: "{rounded.row}"
-  team-button:
-    backgroundColor: "{colors.team-card}"
-    textColor: "{colors.team-ink}"
-    padding: "10px 20px"
-  team-button-ink:
-    backgroundColor: "{colors.team-ink}"
-    textColor: "{colors.team-paper}"
-  team-button-ink-hover:
-    backgroundColor: "{colors.team-coral}"
-  landing-cta-solid:
-    backgroundColor: "{colors.landing-white}"
-    textColor: "{colors.landing-black}"
+  atlas-pill:
+    backgroundColor: "{colors.atlas-ink}"
+    textColor: "{colors.atlas-paper}"
     rounded: "{rounded.pill}"
-    padding: "8px 14px"
-  landing-glass-card:
-    backgroundColor: "{colors.landing-glass}"
-    textColor: "{colors.landing-white}"
-    rounded: "{rounded.landing-card}"
-    padding: "24px"
+    padding: "0 20px"
+    height: "40px"
+  atlas-pill-hover:
+    backgroundColor: "{colors.accent}"
 ---
 
 # Design System: HLSG – Hết Lạc Sài Gòn
 
 ## Overview
 
-**Creative North Star: "The Calm Map, One Coral Pin"**
+**Creative North Star: "Paper Atlas"**
 
-The primary product, the map at incident404.com, is an operating tool that people check on a phone right before or while riding a motorbike through metro works. The system serves that glance. Surfaces are neutral, close to white in light mode and close to black in dark mode. Hairline borders separate them, shadows are very soft, and the only saturated colour on any control is the coral of the logo. Traffic green, amber and red belong to the map data, not to the chrome. Motion is short (0.12–0.2s) and moves only transform and opacity. The source states this intent directly at the top of `web/src/theme.css`: "Calm neutral surfaces, ONE warm coral accent taken from the logo, hairline borders, very soft shadows, no glows and no gradients on controls."
+Every HLSG surface is a sheet of a city atlas: warm paper (`#f2f0ec`), near-black ink (`#0d0c0b`) and one coral route, the colour of the logo. The map at incident404.com is an operating tool that people check on a phone right before or while riding a motorbike through metro works, so on the map the system serves that glance: solid paper cards with hairline borders and soft warm shadows float over the tiles, and the only saturated colour on any control is coral. Traffic green, amber and red belong to the map data, not to the chrome. Motion is short (0.12–0.2s) and moves only transform and opacity.
 
-The map is the content; every control floats over it as a solid card. Density is moderate and touch-first: controls are 42–52px tall, and a user-facing Text size setting scales every control layer with CSS `zoom` through `--ui-scale` (1 / 1.15 / 1.3, and 0.15 smaller on phones) while the map itself stays unscaled. Light and dark are full peers, switched by `data-theme` on `<html>`.
+The map is the content; every control floats over it as a solid card. Density is moderate and touch-first: controls are 42–52px tall, and a user-facing Text size setting scales every control layer with CSS `zoom` through `--ui-scale` (1 / 1.15 / 1.3, and 0.15 smaller on phones) while the map itself stays unscaled. Light and dark are full peers, switched by `data-theme` on `<html>`; dark mode is "night paper" (`#0f0e0d`) with paper-coloured ink.
 
-Two other web surfaces deliberately use a different visual world and keep their own tokens, prefixed `team-` and `landing-` in the frontmatter. **The group website `/nhom`** ("Group Notebook") is hand-drawn and minimal: warm paper with a dot grid, coral ink, Patrick Hand titles, sketchy uneven-corner pen borders, and doodles that draw themselves once. **The product landing `/gioi-thieu`** ("Night Trailer") is dark and cinematic: pure black, white text, background videos under a dark veil, liquid-glass panels, Playfair Display italic headlines and Barlow body, with blur-in motion. The coral accent and the hand-drawn S-route logo are the only things the three share. Rejected directions that must not return: liquid glass on the map UI, road-sign styling, neon.
+The two marketing surfaces share the same paper, ink, coral and typeface, and spend more on motion and scale. **The product landing `/gioi-thieu`** opens on a scroll-scrubbed story drawn as an inline-SVG city map (no video): the route draws itself, a metro barrier appears, the route bends around it, roads take forecast colours, then riders split over two routes, while four short panels cross-fade over it. **The group website `/nhom`** opens on a member spotlight: one person at a time, chosen from a row of avatars, with the backdrop tint, a huge initials monogram (or the uploaded portrait) and the words cross-fading. Rejected directions that must not return: liquid glass on the map UI, road-sign styling, neon; the earlier hand-drawn notebook (`/nhom`) and dark cinematic video trailer (`/gioi-thieu`) were replaced on 2026-10-29.
 
 **Key Characteristics:**
-- One accent (coral) on neutral surfaces; status colours appear only on chips and on the map.
+- One accent (coral) on warm paper surfaces; status colours appear only on chips and on the map.
 - Solid cards with 1px hairline borders and soft, low-opacity shadows; no gradients or glows on controls.
 - Generous, Apple-like radii: 12px controls, 14px fields, 16px FABs, 18px cards, 22px panels and sheets.
-- Be Vietnam Pro in every weight from 400 to 900, so Vietnamese diacritics always render in one face.
+- Inter Tight, one variable file for every weight from 400 to 900, with full Vietnamese diacritics; Be Vietnam Pro is the fallback.
 - Text-size setting scales the controls with `zoom`, never the map.
 - Short, subtle motion; everything honours `prefers-reduced-motion`.
 
@@ -255,9 +220,11 @@ The palette is neutral grey surfaces with a single warm coral, re-tuned brighter
 - **Chips:** `ok-green`, `warn-amber`, `danger-red` and focus blue, each shown as a 14–18% `color-mix` tint with full-strength text.
 - **Traffic flow on the map:** `flow-free`, `flow-slow`, `flow-jam` (`FLOW_COLORS` in `MapView.tsx`). Route previews use the slow amber as an 8px halo at 0.3 opacity under a 3px dashed line.
 
-### Sub-surface palettes
-- **Group Notebook (`/nhom`):** Warm Paper (`team-paper`) with a 22px dot grid at 7% ink, Cream Card (`team-card`), Pen Ink (`team-ink`), Sepia Line (`team-line`), the same Logo Coral (`team-coral`) for squiggle underlines, tape and the ink-button hover, and Sticky Note (`team-note`). Dark mode ("sổ tay ban đêm", night notebook) uses dark paper `team-paper-dark`, cream ink `team-ink-dark` and chalky coral `team-coral-dark`.
-- **Night Trailer (`/gioi-thieu`):** pure black (`landing-black`), white text at 60–92% opacity steps, and glass at 1% white (`landing-glass`). Its only solid colour is the white CTA pill. It does not use coral on controls.
+### Marketing surfaces (`/gioi-thieu`, `/nhom`)
+- **Paper and ink:** paper `atlas-paper` with a faint SVG grain, cards `atlas-card`, ink `atlas-ink` at 100% / 68% / 38% opacity steps for text, secondary text and faint marks, hairlines at 14% ink. Dark mode swaps paper and ink (`atlas-paper-dark`, `atlas-ink-dark`).
+- **The pill:** the primary call to action is an ink pill with paper text; on hover it turns coral. Coral text uses `atlas-coral-ink` (`#c4381f`) on paper so it passes AA.
+- **The drawn city (`/gioi-thieu`):** land `atlas-land`, white roads with a warm casing, a rotated street grid, water `atlas-water`, sage parks, metro line 1 as a dashed ink line with station rings. The route is coral, the alternative route is ink, forecast colours are the map's own flow green / amber / red.
+- **Member tint (`/nhom`):** each member keeps an accent colour from the content; it is used only as a 9–14% tint of the paper behind them and for their initials, never on controls.
 - **Brand assets** (`web/public/brand/`): the coral logo mark sits on Brand Paper (`brand-paper`).
 
 ### Named Rules
@@ -267,8 +234,8 @@ The palette is neutral grey surfaces with a single warm coral, re-tuned brighter
 
 ## Typography
 
-**Display Font:** Be Vietnam Pro (with system-ui, -apple-system, Segoe UI, Roboto)
-**Body Font:** Be Vietnam Pro, weights 400/600/700/800/900 loaded with `display=swap`
+**Display Font:** Inter Tight (with Be Vietnam Pro, system-ui, -apple-system, Segoe UI, Roboto)
+**Body Font:** Inter Tight, variable weight 400–900, loaded without blocking the first paint (`display=swap`)
 **Label/Mono Font:** ui-monospace, JetBrains Mono, Consolas (code only)
 
 **Character:** A single humanist sans in many weights. Hierarchy comes from weight (550–800) and a few pixel sizes, not from a second family. Fractional weights (550, 650, 750) are deliberate.
@@ -282,9 +249,8 @@ The palette is neutral grey surfaces with a single warm coral, re-tuned brighter
 - **Label** (700, 13px, 0.06em, uppercase): section titles in the side panel, in muted grey.
 - **Caption** (500, 12.5px): rotating tagline under the brand. Chips 12px at 650.
 
-### Sub-surface type
-- **Group Notebook:** Patrick Hand at weight 400 for every title, button, nav link and handwritten note. Hero 72–140px, section titles 36–54px, both at line-height 1.05; buttons 21px; member names 24px. Body is Be Vietnam Pro 16px/1.65, lead text 17–19px/1.75 capped at 68ch.
-- **Night Trailer:** Playfair Display *italic* 400 for headlines (hero 46–88px, section 48–96px, line-height 0.95, -2.5px tracking). It replaced Instrument Serif because Instrument Serif has no Vietnamese glyphs. Fallbacks are Noto Serif and Times, never Georgia, which breaks stacked marks. Body is Barlow 300 at 14–16px/1.45; nav and CTAs use Barlow 500–600.
+### Marketing type
+Inter Tight at weight 400 for every headline, tracked to -0.035em (never tighter than -0.04em), line-height 1.04 so stacked Vietnamese marks never touch the line above. Landing hero 40–86px, section titles 32–68px, closing line 38–92px; `/nhom` spotlight title 36–82px. Body 15.5–18.5px at 1.55–1.7, secondary text at 68% ink, measure capped at 44–60ch. Labels, links and buttons at 500.
 
 ### Named Rules
 **The Full Diacritics Rule.** Every font must render Vietnamese stacked marks natively. A font without Vietnamese glyphs is not used, however good it looks.
@@ -297,8 +263,8 @@ The map fills the viewport. All UI floats above it in a few fixed layers: top ba
 - **Scaling:** control layers use `zoom: var(--ui-scale)` (1 / 1.15 / 1.3), and `calc(var(--ui-scale) - 0.15)` on phones. The desktop layers popover divides its max height by `--ui-scale`.
 - **Rhythm:** gaps of 4, 6, 8, 10, 12 and 16px; card padding 16px; 12px edge gutters on phones.
 - **Moderation (`/mod`):** a 248px sidebar plus content grid; the group-site editor caps at 880px.
-- **Group Notebook:** content column `min(1080px, 100% - 32px)`, sections 56px apart, sticky blurred nav with a dashed bottom rule; mobile changes at 760px.
-- **Night Trailer:** full-viewport video hero (`100svh`, min 680px), fixed nav 16px from the top with 32px side padding, sections with 96px top padding; changes at 900px and 767px.
+- **`/gioi-thieu`:** fixed chrome with a paper fade, then a 470vh story section (430vh on phones) whose stage is sticky at 100svh. On desktop the panel text sits in the left 38% and the camera frames the map in the right 56%; below 900px the text sits at the top and the map fills the lower half. Then a verified-alerts block (screenshot left, three numbered steps right, three facts underneath), a centred closing call to action and the footer.
+- **`/nhom`:** a full-viewport member spotlight (title top-left, the member's part of the report top-right, avatar row and a meta line at the bottom), then blocks of at most 1240px with 84–140px between them: product, prototype video, photos and activities only once the group has added them, and a one-line link to the group contract.
 
 ## Elevation & Depth
 
@@ -311,7 +277,7 @@ Hybrid but quiet. Structure comes from tonal layering (mist background, white ca
 - **Coral lift** (`box-shadow: 0 6px 18px rgba(240,83,60,0.28)`): the Report FAB only. It is the single tinted shadow in the app.
 - **Focus halo** (`box-shadow: 0 0 0 4px` coral wash): search field focus.
 
-Sub-surfaces: the Group Notebook uses offset "paper" shadows with no blur (`4px 5px 0` coral-soft on member-card hover, `6px 8px 0 -2px rgba(31,29,26,0.08)` on the contract sheet) and a soft photo shadow `0 1px 2px rgba(31,29,26,0.12), 0 10px 24px -12px rgba(31,29,26,0.25)`. The Night Trailer uses backdrop blur instead of shadow: `blur(4px)` for light glass and `blur(50px)` for strong glass. Each has an inset `0 1px 1px` white top highlight and a 1.4px masked gradient rim.
+Marketing surfaces: the screenshot frame uses a soft long shadow (`0 2px 6px` plus `0 30px 60px -30px` at 35% ink); everything else is flat paper separated by hairlines. No glass, no blur on controls.
 
 ### Named Rules
 **The No-Glow Rule.** No glows, gradients or backdrop blur on map controls. Depth on the map is a solid card, a hairline and a soft shadow.
@@ -320,7 +286,7 @@ Sub-surfaces: the Group Notebook uses offset "paper" shadows with no blur (`4px 
 
 The map UI is softly rounded and consistent. Rows are 10px (menu items 10px, nav links 11px), buttons 12px, fields and icon buttons 14px, FABs and leaderboard rows 16px, cards and popovers 18px, panels and sheets 22px, and legends, chips and counters are full pills (99px). A small 38px icon tile in a list uses 12px. Borders are 1px hairlines, with 1.5px on the editor's fieldsets. Nothing is sharp-cornered and nothing is clipped into custom silhouettes.
 
-The Group Notebook deliberately breaks symmetry. Sketch cards use elliptical uneven corners (`14px 22px 16px 24px / 22px 14px 24px 16px`), rotated through three variants with `:nth-child`. Borders are a 1.75px pen line at 80–85% ink, and avatars are slightly lopsided circles (`48% 52% 50% 50% / 52% 48% 52% 48%`). The Night Trailer uses pills (999px) for nav, badges and CTAs, and 20px for glass cards.
+The marketing surfaces use pills (999px) for calls to action, icon buttons and member chips, 18–20px for the screenshot and the video frame, 24px for the member portrait tile and full circles for avatars.
 
 ## Components
 
@@ -365,18 +331,14 @@ Tactile and plain: a flat fill, a small press-scale, no shadow.
 ### Toasts
 Ink pill-card (14px corners, 12px 16px padding, 14px/550 white text) with the Overlay shadow. Success and warning add a 4px left stripe (mint or amber); errors use a red fill.
 
-### Group Notebook components
-- **Hand button:** Patrick Hand 21px on cream card, pen border, uneven corners. Hover tilts it -1.2° and lifts it 2px (0.18s). The ink variant fills with ink and turns coral on hover.
-- **Sketch card:** cream card, pen border, one of three uneven corner sets. It fades up 16px over 0.6s when revealed.
-- **Squiggle underline:** a coral 3.2px hand-drawn stroke under title words, wiped in by a clip-path over 0.9s. Doodles and the logo road draw in with `stroke-dashoffset` over 1.1s.
-- **Focus:** 2px *dashed* coral outline with a 3px offset.
-
-### Night Trailer components
-- **Liquid glass panel:** 1% white with luminosity blend, 4px or 50px backdrop blur, an inset top highlight and a masked gradient rim. 20px corners for cards, 999px for the nav pill.
-- **Solid CTA:** white pill with black 600 text; hover is 85% white.
-- **Blur-in headline:** words rise 50px from `blur(10px)` over 0.7s ease-out. Blocks rise 20px from blur over 0.8s.
-- **Video hero:** muted, autoplaying, lazy-loaded video under a radial black veil (15% to 55%), plus a stronger vertical veil (up to 80%) behind the capability cards.
-- **Focus:** 2px outline at 80% white.
+### Paper Atlas components (`/gioi-thieu`, `/nhom`)
+- **Chrome:** fixed, transparent over a paper fade; logo mark plus name at 17px/600, quiet links at 68% ink, 38px round icon buttons (language, theme) with a hairline, and the ink pill. A 2px coral reading-progress hairline on `/gioi-thieu`.
+- **Ink pill:** 40px (50px large), 999px, ink fill, paper text at 500; hover lifts 2px and turns coral, press scales to 0.97.
+- **Text link:** 500 weight with a 1.5px hairline underline 5px below; the underline turns coral on hover and a trailing arrow moves 3px.
+- **Story stage:** an inline SVG redrawn by one requestAnimationFrame loop that sleeps whenever nothing moves (off screen, settled, tab hidden). Progress eases toward the scroll position (factor 0.12); the camera interpolates framed rectangles; route strokes, markers and labels keep their on-screen size at any zoom. Reduced motion shows the finished map and the panels in reading order.
+- **Member spotlight:** layers cross-fade over 0.7s; the monogram or portrait settles from 5–8% offset over 1.4s; name and part re-enter with a 0.5s rise and 4px blur. Arrow keys move along the avatar row; the active avatar has a 3.5px ink ring and a dot above.
+- **Reveal:** blocks rise 18px and fade in once over 0.8s; the landing screenshot opens with a clip-path wipe; steps arrive with a short stagger and a 6px blur.
+- **Focus:** 2px coral outline, 3px offset.
 
 ## Do's and Don'ts
 
@@ -387,12 +349,12 @@ Ink pill-card (14px corners, 12px 16px padding, 14px/550 white text) with the Ov
 - **Do** add any new control layer to the `zoom: var(--ui-scale)` list so the Text size setting reaches it, and leave the map unscaled.
 - **Do** define every new colour token for both `:root` and `:root[data-theme='dark']`.
 - **Do** switch reduced motion off for every new animation under `prefers-reduced-motion: reduce`.
-- **Do** keep each sub-surface inside its own token set: `team.css` variables for `/nhom`, `landing.css` classes for `/gioi-thieu`.
+- **Do** keep the marketing tokens in `landing.css` and `team.css` identical (same names and values) so `/gioi-thieu` and `/nhom` stay one world.
 
 ### Don't:
-- **Don't** put liquid glass, backdrop blur, glows or gradients on the map UI (rejected 2026-10-17); glass belongs only to `/gioi-thieu`.
+- **Don't** put liquid glass, backdrop blur, glows or gradients on any control (rejected 2026-10-17).
 - **Don't** use road-sign styling (yellow/black chevrons, sign plates) or neon on any surface (rejected 2026-10-28).
 - **Don't** introduce a second accent hue on map controls, or use traffic green/amber/red as decoration.
 - **Don't** reintroduce the old blue primary (`#1a56db`) or the ink/amber primary buttons from the top of `styles.css`; `theme.css` supersedes them.
 - **Don't** use a font that lacks Vietnamese glyphs, or fall back to Georgia for Vietnamese headings.
-- **Don't** bring Patrick Hand, sketchy borders, Playfair Display or background video into the map app.
+- **Don't** bring back background video, sketchy hand-drawn borders, Patrick Hand or Playfair Display (replaced 2026-10-29); motion on the marketing pages is drawn, not downloaded.
