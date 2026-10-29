@@ -50,6 +50,9 @@ const go = (id: string) => {
   if (!el) return;
   if (lenis) lenis.scrollTo(el, { offset: -72 });
   else el.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
+  // keyboard and screen-reader users continue from the section they jumped to
+  el.setAttribute('tabindex', '-1');
+  el.focus({ preventScroll: true });
 };
 
 /** #/thanh-vien/<slug>, #/hop-dong, or the home page. */
@@ -61,6 +64,13 @@ function useRoute() {
       setRoute(get());
       window.scrollTo(0, 0);
       lenis?.scrollTo(0, { immediate: true });
+      requestAnimationFrame(() => {
+        const h = document.querySelector<HTMLElement>('main h1');
+        if (h) {
+          h.setAttribute('tabindex', '-1');
+          h.focus({ preventScroll: true });
+        }
+      });
     };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
@@ -106,6 +116,22 @@ const Arrow = ({ className = '' }: { className?: string }) => (
   <svg className={`t-arrow t-draw ${className}`} viewBox="0 0 120 70" aria-hidden="true">
     <path pathLength={1} d="M6 12 C 30 60, 70 66, 104 40" />
     <path pathLength={1} d="M90 30 L 106 39 L 94 54" />
+  </svg>
+);
+const ExtIcon = () => (
+  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M7 17 L17 7 M8 7 h9 v9" />
+  </svg>
+);
+const SunIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="4.2" />
+    <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" />
+  </svg>
+);
+const MoonIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
   </svg>
 );
 const Pencil = () => (
@@ -233,7 +259,7 @@ const NAV: [string, keyof typeof UI.nav][] = [
 function Nav({ c, t, lang, theme, onTheme, onLang }: Ctx & { theme: string; onTheme: () => void; onLang: () => void }) {
   const home = !window.location.hash.startsWith('#/') || window.location.hash === '#/';
   return (
-    <nav className="t-nav" aria-label={t('about')}>
+    <nav className="t-nav" aria-label={t('navLabel')}>
       <a className="t-brand" href="#/">
         <Mark8 size={30} />
         <b>{c.group.name}</b>
@@ -252,11 +278,11 @@ function Nav({ c, t, lang, theme, onTheme, onLang }: Ctx & { theme: string; onTh
         )}
       </div>
       <div className="t-nav__tools">
-        <button type="button" className="t-icon" onClick={onLang} title={t('langToggle')}>
+        <button type="button" className="t-icon" onClick={onLang} title={t('langToggle')} aria-label={t('langToggle')} lang={lang === 'vi' ? 'en' : 'vi'}>
           {lang === 'vi' ? 'EN' : 'VI'}
         </button>
-        <button type="button" className="t-icon" onClick={onTheme} title={t('themeToggle')} aria-label={t('themeToggle')}>
-          {theme === 'dark' ? '☀' : '☾'}
+        <button type="button" className="t-icon" onClick={onTheme} title={t('themeToggle')} aria-label={t('themeToggle')} aria-pressed={theme === 'dark'}>
+          {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
         </button>
       </div>
     </nav>
@@ -267,7 +293,6 @@ function Hero({ c, t }: Ctx) {
   return (
     <section className="t-hero">
       <div className="t-hero__text" data-reveal>
-        <p className="t-kicker">{t('kicker', { course: c.group.course })}</p>
         <h1>
           <span>
             {c.group.name}
@@ -278,10 +303,11 @@ function Hero({ c, t }: Ctx) {
           {PRODUCT.name}
           <small>{PRODUCT.en}</small>
         </p>
+        <p className="t-hero__course">{t('courseLine', { course: c.group.course })}</p>
         <p className="t-hero__motto">“{c.group.motto}”</p>
         <div className="t-hero__cta">
           <a className="t-btn t-btn--ink" href={PRODUCT.url} target="_blank" rel="noreferrer">
-            {t('openApp')}
+            {t('openApp')} <ExtIcon />
           </a>
           <button type="button" className="t-btn" onClick={() => go('thanh-vien')}>
             {t('meetMembers')}
@@ -640,10 +666,11 @@ function Footer({ c, t }: Ctx) {
       </p>
       <p className="t-footer__links">
         <a href={PRODUCT.url} target="_blank" rel="noreferrer">
-          HLSG ↗
+          HLSG <ExtIcon />
         </a>
+        <a href="/gioi-thieu/">{t('productPage')}</a>
         <a href={PRODUCT.repo} target="_blank" rel="noreferrer">
-          GitLab ↗
+          GitLab <ExtIcon />
         </a>
       </p>
     </footer>

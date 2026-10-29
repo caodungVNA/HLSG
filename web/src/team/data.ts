@@ -202,8 +202,10 @@ export const UI = {
     hopDong: { vi: 'Hợp đồng', en: 'Contract' },
     logo: { vi: 'Logo', en: 'Logo' },
   },
-  kicker: { vi: 'Đồ án cuối kỳ · {course}', en: 'Final project · {course}' },
-  openApp: { vi: 'Mở HLSG ↗', en: 'Open HLSG ↗' },
+  navLabel: { vi: 'Mục lục trang', en: 'Page sections' },
+  productPage: { vi: 'Trang giới thiệu', en: 'Product page' },
+  courseLine: { vi: 'Đồ án cuối kỳ · {course}', en: 'Final project · {course}' },
+  openApp: { vi: 'Mở HLSG', en: 'Open HLSG' },
   meetMembers: { vi: 'Gặp các thành viên ↓', en: 'Meet the members ↓' },
   doodle: { vi: 'né rào chắn!', en: 'dodge the works!' },
   about: { vi: 'Giới thiệu', en: 'About the group' },
@@ -267,7 +269,7 @@ export const UI = {
   thChannel: { vi: 'Kênh', en: 'Channel' },
   thUse: { vi: 'Dùng cho', en: 'Used for' },
   signDate: { vi: 'Ngày: ……/……/2026', en: 'Date: ……/……/2026' },
-  themeToggle: { vi: 'Đổi nền sáng / tối', en: 'Toggle light / dark' },
+  themeToggle: { vi: 'Nền tối', en: 'Dark theme' },
   langToggle: { vi: 'English', en: 'Tiếng Việt' },
 } as const;
 

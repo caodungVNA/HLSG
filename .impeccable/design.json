@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-29T04:42:31Z",
+  "title": "Design System: HLSG – Hết Lạc Sài Gòn",
+  "extensions": {
+    "colorMeta": {
+      "accent": { "role": "primary", "displayName": "Logo Coral", "canonical": "#f0533c", "tonalRamp": ["#3d120b", "#6b1f13", "#a02f1d", "#d8432d", "#f0533c", "#f6876f", "#fbc3b6", "#fdece8"] },
+      "accent-dark": { "role": "primary", "displayName": "Lit Coral (dark mode)", "canonical": "#ff6a52", "tonalRamp": ["#40140c", "#701f12", "#a8301c", "#e04a33", "#ff6a52", "#ff806b", "#ffb3a6", "#ffe3de"] },
+      "focus-blue": { "role": "secondary", "displayName": "Focus Blue", "canonical": "#3478f6", "tonalRamp": ["#0b1d40", "#12306b", "#1c4aa3", "#2862d6", "#3478f6", "#6d9ef8", "#aec8fb", "#e3edfe"] },
+      "rank-gold": { "role": "tertiary", "displayName": "Rank Gold", "canonical": "#e0a100", "tonalRamp": ["#3a2900", "#5e4300", "#8a6300", "#b88300", "#e0a100", "#f2c94c", "#f8e0a0", "#fdf4dc"] },
+      "bg": { "role": "neutral", "displayName": "Mist", "canonical": "#f5f5f7" },
+      "surface": { "role": "neutral", "displayName": "Card White", "canonical": "#ffffff" },
+      "surface-2": { "role": "neutral", "displayName": "Field Grey", "canonical": "#f2f2f5" },
+      "surface-3": { "role": "neutral", "displayName": "Pressed Grey", "canonical": "#e8e8ed" },
+      "text": { "role": "neutral", "displayName": "Ink", "canonical": "#1c1c1e", "tonalRamp": ["#0b0b0d", "#1c1c1e", "#3a3a3c", "#6e6e73", "#98989d", "#d1d1d6", "#e5e5ea", "#f5f5f7"] },
+      "line": { "role": "neutral", "displayName": "Hairline", "canonical": "#e5e5ea" },
+      "team-paper": { "role": "neutral", "displayName": "Warm Paper (/nhom)", "canonical": "#faf6ef", "tonalRamp": ["#17150f", "#211e16", "#413a2c", "#7a746a", "#d9cfbf", "#f3ece0", "#faf6ef", "#fffdf8"] },
+      "team-coral": { "role": "primary", "displayName": "Coral Ink (/nhom)", "canonical": "#f0533c" },
+      "team-note": { "role": "neutral", "displayName": "Sticky Note (/nhom)", "canonical": "#fff3dc" },
+      "landing-black": { "role": "neutral", "displayName": "Trailer Black (/gioi-thieu)", "canonical": "#000000" },
+      "landing-glass": { "role": "neutral", "displayName": "Liquid Glass (/gioi-thieu)", "canonical": "rgba(255, 255, 255, 0.01)" },
+      "brand-paper": { "role": "neutral", "displayName": "Brand Paper", "canonical": "#faf4ec" }
+    },
+    "typographyMeta": {
+      "title": { "displayName": "Brand Title", "purpose": "HLSG name in the top bar." },
+      "headline": { "displayName": "Sheet Headline", "purpose": "Sheet headers; leaderboard hero is 28px." },
+      "body": { "displayName": "Body", "purpose": "Panel and sheet text on the map app." },
+      "button": { "displayName": "Button", "purpose": "All buttons; 13px small, 16px large." },
+      "label": { "displayName": "Section Label", "purpose": "Uppercase muted section titles in the side panel." },
+      "team-display": { "displayName": "Notebook Hero (/nhom)", "purpose": "Patrick Hand hero heading on the group website." },
+      "team-headline": { "displayName": "Notebook Section (/nhom)", "purpose": "Patrick Hand section titles with a coral squiggle underline." },
+      "team-body": { "displayName": "Notebook Body (/nhom)", "purpose": "Be Vietnam Pro body copy on paper." },
+      "landing-display": { "displayName": "Trailer Headline (/gioi-thieu)", "purpose": "Playfair Display italic hero and section headlines, blur-in by word." },
+      "landing-body": { "displayName": "Trailer Body (/gioi-thieu)", "purpose": "Barlow light body over video." }
+    },
+    "shadows": [
+      { "name": "hairline-lift", "value": "0 1px 2px rgba(0, 0, 0, 0.05)", "purpose": "Legend pill. Dark: 0 1px 2px rgba(0,0,0,0.4)." },
+      { "name": "float", "value": "0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.07)", "purpose": "FAB stack, zoom control, rank FAB, top bar. Dark: 0 1px 2px rgba(0,0,0,0.35), 0 8px 24px rgba(0,0,0,0.45)." },
+      { "name": "overlay", "value": "0 2px 6px rgba(0, 0, 0, 0.04), 0 16px 40px rgba(0, 0, 0, 0.1)", "purpose": "Panel, menus, popovers, sheets, detail cards, toasts. Dark: 0 2px 8px rgba(0,0,0,0.4), 0 20px 50px rgba(0,0,0,0.55)." },
+      { "name": "bottom-sheet", "value": "0 -8px 30px rgba(0, 0, 0, 0.08)", "purpose": "Side panel when it becomes a bottom sheet below 900px." },
+      { "name": "coral-lift", "value": "0 6px 18px rgba(240, 83, 60, 0.28)", "purpose": "Report FAB only." },
+      { "name": "focus-halo", "value": "0 0 0 4px var(--accent-soft)", "purpose": "Search field focus." },
+      { "name": "team-paper-offset", "value": "4px 5px 0 var(--coral-soft)", "purpose": "/nhom member card hover." },
+      { "name": "team-sheet-offset", "value": "6px 8px 0 -2px rgba(31, 29, 26, 0.08)", "purpose": "/nhom contract sheet." },
+      { "name": "landing-glass-strong", "value": "4px 4px 4px rgba(0, 0, 0, 0.05), inset 0 1px 1px rgba(255, 255, 255, 0.15)", "purpose": "/gioi-thieu strong glass, with backdrop-filter: blur(50px)." },
+      { "name": "landing-glass", "value": "inset 0 1px 1px rgba(255, 255, 255, 0.1)", "purpose": "/gioi-thieu light glass, with backdrop-filter: blur(4px)." }
+    ],
+    "motion": [
+      { "name": "ease-out", "value": "cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "Default easing for map UI and /nhom (--ease-out / --ease)." },
+      { "name": "duration-fast", "value": "0.12s–0.15s", "purpose": "Hover backgrounds, press scale (0.94–0.97)." },
+      { "name": "duration-base", "value": "0.18s–0.2s", "purpose": "soft-pop popovers, search focus, sheet/toast rise." },
+      { "name": "rotating-word", "value": "0.4s", "purpose": "Rotating place name under the brand." },
+      { "name": "map-zoom", "value": "0.16s", "purpose": "Leaflet zoom animation." },
+      { "name": "team-reveal", "value": "0.6s", "purpose": "/nhom blocks fade up 16px; doodles draw 1.1s, squiggle wipe 0.9s." },
+      { "name": "landing-blur-in", "value": "0.7s–0.8s ease-out", "purpose": "/gioi-thieu words and blocks rise from blur(10px)." }
+    ],
+    "breakpoints": [
+      { "name": "xs", "value": "380px" },
+      { "name": "team-mobile", "value": "760px" },
+      { "name": "landing-mobile", "value": "767px" },
+      { "name": "panel", "value": "900px" },
+      { "name": "wide", "value": "1180px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one coral action per view.",
+      "html": "<button class=\"ds-btn-primary\">Chỉ đường</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--accent, #f0533c); color: #fff; font: 650 14.5px/1 'Be Vietnam Pro', system-ui, sans-serif; cursor: pointer; transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s; } .ds-btn-primary:hover { background: var(--accent-600, #d8432d); } .ds-btn-primary:active { transform: scale(0.97); } .ds-btn-primary:focus-visible { outline: 2px solid var(--blue, #3478f6); outline-offset: 2px; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Secondary action on a grey fill.",
+      "html": "<button class=\"ds-btn-ghost\">Huỷ</button>",
+      "css": ".ds-btn-ghost { display: inline-flex; align-items: center; justify-content: center; height: 42px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--surface-2, #f2f2f5); color: var(--text, #1c1c1e); font: 650 14.5px/1 'Be Vietnam Pro', system-ui, sans-serif; cursor: pointer; transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s; } .ds-btn-ghost:hover { background: var(--surface-3, #e8e8ed); } .ds-btn-ghost:active { transform: scale(0.97); } .ds-btn-ghost:focus-visible { outline: 2px solid var(--blue, #3478f6); outline-offset: 2px; }"
+    },
+    {
+      "name": "Report FAB",
+      "kind": "custom",
+      "refersTo": "fab-report",
+      "description": "The single loud object on the map; the only tinted shadow.",
+      "html": "<button class=\"ds-fab-report\" aria-label=\"Báo cáo\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg></button>",
+      "css": ".ds-fab-report { width: 60px; height: 60px; display: grid; place-items: center; border: 0; border-radius: 18px; background: var(--accent, #f0533c); color: #fff; box-shadow: 0 6px 18px rgba(240, 83, 60, 0.28); cursor: pointer; transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s; } .ds-fab-report:hover { background: var(--accent-600, #d8432d); } .ds-fab-report:active { transform: scale(0.96); } .ds-fab-report:focus-visible { outline: 2px solid var(--blue, #3478f6); outline-offset: 2px; }"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "search-field",
+      "description": "Grey at rest, white with coral border and halo on focus.",
+      "html": "<label class=\"ds-search\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-3.5-3.5\"/></svg><input placeholder=\"Tìm địa điểm, hagl, pmh…\" /></label>",
+      "css": ".ds-search { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 14px; border-radius: 14px; background: var(--surface-2, #f2f2f5); border: 1px solid transparent; color: var(--muted, #6e6e73); transition: box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s, border-color 0.2s; } .ds-search:focus-within { background: var(--surface, #fff); border-color: var(--accent, #f0533c); box-shadow: 0 0 0 4px var(--accent-soft, #fdece8); } .ds-search input { flex: 1; border: 0; outline: none; background: none; font: 500 16px/1.5 'Be Vietnam Pro', system-ui, sans-serif; color: var(--text, #1c1c1e); }"
+    },
+    {
+      "name": "Status Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Neutral pill; status variants are a tint of the status colour.",
+      "html": "<span class=\"ds-chip\">Đang chờ</span> <span class=\"ds-chip ds-chip--ok\">Đã xác nhận</span> <span class=\"ds-count\">12</span>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 99px; font: 650 12px/1 'Be Vietnam Pro', system-ui, sans-serif; background: var(--surface-3, #e8e8ed); color: var(--text-2, #3a3a3c); } .ds-chip--ok { background: color-mix(in srgb, #15803d 16%, transparent); color: #15803d; } .ds-count { display: inline-block; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft, #fdece8); color: var(--accent-600, #d8432d); font: 700 13px/1.4 'Be Vietnam Pro', system-ui, sans-serif; }"
+    },
+    {
+      "name": "Floating Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Solid white card over the map with hairline and Overlay shadow.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card__label\">CẢNH BÁO GẦN BẠN</div><h3 class=\"ds-card__title\">Rào chắn metro – Lê Lợi</h3><p class=\"ds-card__body\">Dự kiến kết thúc 12/2026.</p></div>",
+      "css": ".ds-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; max-width: 360px; background: var(--surface, #fff); border: 1px solid var(--line, #e5e5ea); border-radius: 18px; box-shadow: 0 2px 6px rgba(0,0,0,0.04), 0 16px 40px rgba(0,0,0,0.1); font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: var(--text, #1c1c1e); } .ds-card__label { font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--muted, #6e6e73); } .ds-card__title { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; } .ds-card__body { margin: 0; font-size: 16px; line-height: 1.5; color: var(--text-2, #3a3a3c); }"
+    },
+    {
+      "name": "Tabs",
+      "kind": "nav",
+      "refersTo": "tab-active",
+      "description": "Grey track, coral active tab.",
+      "html": "<div class=\"ds-tabs\"><button class=\"ds-tab is-on\">Bản đồ</button><button class=\"ds-tab\">Xếp hạng</button></div>",
+      "css": ".ds-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface-2, #f2f2f5); } .ds-tab { height: 42px; padding: 0 16px; border: 0; border-radius: 9px; background: none; color: var(--muted, #6e6e73); font: 600 15.5px/1 'Be Vietnam Pro', system-ui, sans-serif; cursor: pointer; transition: background-color 0.15s, color 0.15s; } .ds-tab:hover { color: var(--text, #1c1c1e); } .ds-tab.is-on { background: var(--accent, #f0533c); color: #fff; } .ds-tab:focus-visible { outline: 2px solid var(--blue, #3478f6); outline-offset: 2px; }"
+    },
+    {
+      "name": "Notebook Hand Button (/nhom)",
+      "kind": "button",
+      "refersTo": "team-button-ink",
+      "description": "Group website: Patrick Hand ink button with uneven pen-drawn corners.",
+      "html": "<a class=\"ds-t-btn\" href=\"#\">Xem sản phẩm →</a>",
+      "css": ".ds-t-btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 20px; font: 400 21px/1.1 'Patrick Hand', 'Be Vietnam Pro', sans-serif; color: #faf6ef; background: #1f1d1a; border: 1.75px solid rgba(31, 29, 26, 0.85); border-radius: 12px 18px 14px 20px / 18px 12px 20px 14px; text-decoration: none; transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s; } .ds-t-btn:hover { background: #f0533c; border-color: #f0533c; transform: rotate(-1.2deg) translateY(-2px); } .ds-t-btn:active { transform: scale(0.97); } .ds-t-btn:focus-visible { outline: 2px dashed #f0533c; outline-offset: 3px; }"
+    },
+    {
+      "name": "Liquid Glass Card (/gioi-thieu)",
+      "kind": "card",
+      "refersTo": "landing-glass-card",
+      "description": "Landing only: strong glass over video with a gradient rim.",
+      "html": "<div class=\"ds-glass-wrap\"><div class=\"ds-glass\"><h3 class=\"ds-glass__title\">Tránh rào chắn</h3><p class=\"ds-glass__body\">Chỉ đường tự né đoạn đang thi công.</p></div></div>",
+      "css": ".ds-glass-wrap { padding: 32px; background: linear-gradient(135deg, #1b2a3a, #000); } .ds-glass { position: relative; overflow: hidden; padding: 24px; border-radius: 20px; background: rgba(255, 255, 255, 0.01); background-blend-mode: luminosity; backdrop-filter: blur(50px); -webkit-backdrop-filter: blur(50px); box-shadow: 4px 4px 4px rgba(0,0,0,0.05), inset 0 1px 1px rgba(255,255,255,0.15); color: #fff; } .ds-glass::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.4px; background: linear-gradient(180deg, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0.2) 20%, rgba(255,255,255,0) 40%, rgba(255,255,255,0) 60%, rgba(255,255,255,0.2) 80%, rgba(255,255,255,0.5) 100%); -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; } .ds-glass__title { margin: 0; font: italic 400 34px/1 'Playfair Display', 'Noto Serif', serif; } .ds-glass__body { margin: 10px 0 0; font: 300 14px/1.45 'Barlow', system-ui, sans-serif; color: rgba(255,255,255,0.9); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Calm Map, One Coral Pin",
+    "overview": "The primary product, the map at incident404.com, is an operating tool that people check on a phone right before or while riding a motorbike through metro works. The system serves that glance. Surfaces are neutral, close to white in light mode and close to black in dark mode. Hairline borders separate them, shadows are very soft, and the only saturated colour on any control is the coral of the logo. Traffic green, amber and red belong to the map data, not to the chrome. Motion is short (0.12–0.2s) and moves only transform and opacity. The source states this intent directly at the top of `web/src/theme.css`: \"Calm neutral surfaces, ONE warm coral accent taken from the logo, hairline borders, very soft shadows, no glows and no gradients on controls.\"\n\nThe map is the content; every control floats over it as a solid card. Density is moderate and touch-first: controls are 42–52px tall, and a user-facing Text size setting scales every control layer with CSS `zoom` through `--ui-scale` (1 / 1.15 / 1.3, and 0.15 smaller on phones) while the map itself stays unscaled. Light and dark are full peers, switched by `data-theme` on `<html>`.\n\nTwo other web surfaces deliberately use a different visual world and keep their own tokens, prefixed `team-` and `landing-` in the frontmatter. **The group website `/nhom`** (\"Group Notebook\") is hand-drawn and minimal: warm paper with a dot grid, coral ink, Patrick Hand titles, sketchy uneven-corner pen borders, and doodles that draw themselves once. **The product landing `/gioi-thieu`** (\"Night Trailer\") is dark and cinematic: pure black, white text, background videos under a dark veil, liquid-glass panels, Playfair Display italic headlines and Barlow body, with blur-in motion. The coral accent and the hand-drawn S-route logo are the only things the three share. Rejected directions that must not return: liquid glass on the map UI, road-sign styling, neon.",
+    "keyCharacteristics": [
+      "One accent (coral) on neutral surfaces; status colours appear only on chips and on the map.",
+      "Solid cards with 1px hairline borders and soft, low-opacity shadows; no gradients or glows on controls.",
+      "Generous, Apple-like radii: 12px controls, 14px fields, 16px FABs, 18px cards, 22px panels and sheets.",
+      "Be Vietnam Pro in every weight from 400 to 900, so Vietnamese diacritics always render in one face.",
+      "Text-size setting scales the controls with `zoom`, never the map.",
+      "Short, subtle motion; everything honours `prefers-reduced-motion`."
+    ],
+    "rules": [
+      { "name": "The One Coral Rule", "body": "Coral is the only saturated colour on map chrome. A second hue on a control (other than status chips and focus blue) is a bug.", "section": "colors" },
+      { "name": "The Data Owns Colour Rule", "body": "Green, amber and red mean traffic or report status. Never use them for decoration or brand.", "section": "colors" },
+      { "name": "The Full Diacritics Rule", "body": "Every font must render Vietnamese stacked marks natively. A font without Vietnamese glyphs is not used, however good it looks.", "section": "typography" },
+      { "name": "The No-Glow Rule", "body": "No glows, gradients or backdrop blur on map controls. Depth on the map is a solid card, a hairline and a soft shadow.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do use coral (`accent`) for the one primary action per view and for \"on\" states; use `accent-deep` for its hover.",
+      "Do float map UI as solid white (or `surface-dark`) cards with a 1px hairline and the Float or Overlay shadow.",
+      "Do keep transitions between 0.12s and 0.2s on `cubic-bezier(0.22, 1, 0.36, 1)`, animating only transform, opacity, background-color and box-shadow; press feedback is scale 0.94–0.97.",
+      "Do add any new control layer to the `zoom: var(--ui-scale)` list so the Text size setting reaches it, and leave the map unscaled.",
+      "Do define every new colour token for both `:root` and `:root[data-theme='dark']`.",
+      "Do switch reduced motion off for every new animation under `prefers-reduced-motion: reduce`.",
+      "Do keep each sub-surface inside its own token set: `team.css` variables for `/nhom`, `landing.css` classes for `/gioi-thieu`."
+    ],
+    "donts": [
+      "Don't put liquid glass, backdrop blur, glows or gradients on the map UI (rejected 2026-10-17); glass belongs only to `/gioi-thieu`.",
+      "Don't use road-sign styling (yellow/black chevrons, sign plates) or neon on any surface (rejected 2026-10-28).",
+      "Don't introduce a second accent hue on map controls, or use traffic green/amber/red as decoration.",
+      "Don't reintroduce the old blue primary (`#1a56db`) or the ink/amber primary buttons from the top of `styles.css`; `theme.css` supersedes them.",
+      "Don't use a font that lacks Vietnamese glyphs, or fall back to Georgia for Vietnamese headings.",
+      "Don't bring Patrick Hand, sketchy borders, Playfair Display or background video into the map app."
+    ]
+  }
+}

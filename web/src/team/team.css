@@ -7,7 +7,10 @@
   --card: #fffdf8;
   --ink: #1f1d1a;
   --ink-2: #4a463f;
-  --muted: #7a746a;
+  --muted: #6b655c;
+  /* coral / draft for TEXT (AA on paper); the bright coral stays for strokes and dots */
+  --coral-ink: #c4381f;
+  --draft-ink: #a3321f;
   --line: #d9cfbf;
   --coral: #f0533c;
   --coral-soft: #fde4dc;
@@ -39,6 +42,8 @@
   --dot: rgba(243, 236, 222, 0.06);
   --nav-bg: rgba(23, 21, 15, 0.9);
   --tape: rgba(255, 122, 99, 0.2);
+  --coral-ink: #ff7a63;
+  --draft-ink: #ffb0a0;
   color-scheme: dark;
 }
 
@@ -69,6 +74,29 @@ img {
 :focus-visible {
   outline: 2px dashed var(--coral);
   outline-offset: 3px;
+}
+::selection {
+  background: var(--coral-soft);
+  color: var(--ink);
+}
+html {
+  scrollbar-color: var(--line) var(--paper);
+  accent-color: var(--coral);
+}
+/* text in a member's colour: darkened in light, lightened in dark so it always reads (AA) */
+.t-member,
+.t-profile,
+.t-avatar,
+.t-chip {
+  --accent-ink: color-mix(in srgb, var(--accent, var(--coral)) 72%, #000);
+}
+:root[data-theme='dark'] :is(.t-member, .t-profile, .t-avatar, .t-chip) {
+  --accent-ink: color-mix(in srgb, var(--accent, var(--coral)) 70%, #fff);
+}
+/* section jumps land below the sticky nav */
+.t-title,
+.t-section > h1 {
+  scroll-margin-top: 84px;
 }
 
 .t-main {
@@ -141,6 +169,8 @@ img {
   gap: 2px;
   margin-left: auto;
   margin-right: 6px;
+  padding: 6px 4px;
+  margin-block: -6px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -164,8 +194,16 @@ img {
   cursor: pointer;
   transition: transform 0.18s var(--ease), background-color 0.18s, color 0.18s;
 }
+.t-icon {
+  display: inline-grid;
+  place-items: center;
+}
+.t-icon svg {
+  width: 18px;
+  height: 18px;
+}
 .t-icon:hover {
-  color: var(--coral);
+  color: var(--coral-ink);
   transform: rotate(-3deg);
 }
 .t-nav__links button,
@@ -183,7 +221,7 @@ img {
 }
 .t-nav__links button:hover,
 .t-nav__links a:hover {
-  color: var(--coral);
+  color: var(--coral-ink);
   background: var(--coral-soft);
 }
 
@@ -247,6 +285,10 @@ img {
   cursor: pointer;
   transition: transform 0.18s var(--ease), background-color 0.18s, color 0.18s;
 }
+.t-btn svg {
+  width: 16px;
+  height: 16px;
+}
 .t-btn:hover {
   transform: rotate(-1.2deg) translateY(-2px);
 }
@@ -258,8 +300,8 @@ img {
   color: var(--paper);
 }
 .t-btn--ink:hover {
-  background: var(--coral);
-  border-color: var(--coral);
+  background: var(--coral-ink);
+  border-color: var(--coral-ink);
 }
 
 /* ---------- logo marks ---------- */
@@ -311,6 +353,12 @@ img {
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
+  color: var(--muted);
+}
+.t-hero__course {
+  margin: 10px 0 0;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--muted);
 }
 .t-hero__motto {
@@ -400,7 +448,7 @@ img {
 }
 .t-member:hover {
   transform: translateY(-4px) rotate(-0.8deg);
-  box-shadow: 4px 5px 0 var(--coral-soft);
+  box-shadow: 0 14px 28px -16px rgba(var(--pen-rgb), 0.35);
 }
 .t-member .t-avatar {
   margin-bottom: 12px;
@@ -415,7 +463,7 @@ img {
 .t-member__more {
   margin-top: 8px;
   font: 400 18px/1 var(--hand);
-  color: var(--accent, var(--coral));
+  color: var(--accent-ink);
 }
 
 .t-avatar {
@@ -434,7 +482,7 @@ img {
 }
 .t-avatar b {
   font: 400 calc(var(--s, 100px) * 0.4) / 1 var(--hand);
-  color: var(--accent, var(--coral));
+  color: var(--accent-ink);
 }
 .t-scribble {
   position: absolute;
@@ -509,6 +557,9 @@ img {
 }
 .t-video__poster:hover img {
   opacity: 1;
+}
+.t-video__poster:focus-visible {
+  outline-offset: -6px;
 }
 .t-video__play {
   position: absolute;
@@ -602,7 +653,7 @@ img {
 }
 .t-timeline time {
   font: 400 18px/1 var(--hand);
-  color: var(--coral);
+  color: var(--coral-ink);
 }
 .t-timeline b {
   display: block;
@@ -622,7 +673,7 @@ img {
   background: var(--note);
   border: var(--pen);
   border-radius: 6px 10px 8px 12px;
-  box-shadow: 6px 8px 0 -2px rgba(31, 29, 26, 0.08);
+  box-shadow: 0 12px 30px -18px rgba(var(--pen-rgb), 0.35);
   transform: rotate(-0.8deg);
 }
 .t-note::before {
@@ -691,7 +742,7 @@ img {
   text-decoration: none;
 }
 .t-back:hover {
-  color: var(--coral);
+  color: var(--coral-ink);
 }
 .t-profile__head {
   display: flex;
@@ -709,7 +760,7 @@ img {
   margin: 14px 0 0;
   font-size: 18px;
   font-weight: 600;
-  color: var(--accent, var(--coral));
+  color: var(--accent-ink);
 }
 .t-checks {
   list-style: none;
@@ -724,12 +775,15 @@ img {
   color: var(--ink-2);
 }
 .t-checks li::before {
-  content: '✓';
+  content: '';
   position: absolute;
   left: 2px;
-  top: -4px;
-  font: 400 26px/1 var(--hand);
-  color: var(--accent, var(--coral));
+  top: 3px;
+  width: 20px;
+  height: 20px;
+  background: var(--accent-ink);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 13 C 6 14 8 17 9 19 C 12 13 15 8 21 4' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 13 C 6 14 8 17 9 19 C 12 13 15 8 21 4' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .t-others {
   display: flex;
@@ -767,7 +821,7 @@ img {
   padding: 6px 14px;
   background: var(--coral-soft);
   border-radius: 8px;
-  color: #a3321f;
+  color: var(--draft-ink);
   font-weight: 600;
   font-size: 14px;
 }
@@ -847,7 +901,10 @@ img {
   font: 400 20px/1 var(--hand);
 }
 .t-footer__links a {
-  color: var(--coral);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--coral-ink);
   text-decoration: none;
 }
 
@@ -921,6 +978,20 @@ img {
 
 /* ---------- phones ---------- */
 @media (max-width: 760px) {
+  .t-nav {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .t-nav__tools {
+    margin-left: auto;
+  }
+  .t-nav__links {
+    order: 3;
+    width: calc(100% + 8px);
+    margin: 0 -4px -6px;
+    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+  }
   .t-section {
     padding-top: 44px;
   }

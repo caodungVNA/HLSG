@@ -6,6 +6,17 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Sửa – rà soát thiết kế bằng Impeccable (critique /gioi-thieu, audit /nhom)
+- **/gioi-thieu**: thêm ảnh bản đồ HLSG thật (WebP 200 KB) ngay dưới tiêu đề phần tính năng; nút "Xem video prototype" chỉ hiện khi
+  nhóm đã có video, chưa có thì là "Gặp Nhóm 8"; video hero không tải trên điện thoại; nội dung hiện nhanh hơn (~1,3 giây);
+  bỏ nhãn "// Tính năng" và nhãn "Mới"; khẩu hiệu đúng thương hiệu; ghi rõ tên đầy đủ HLSG; logo san hô; nút "Mở bản đồ" trên
+  điện thoại và lời kêu gọi cuối trang; dòng chữ dự phòng khi tắt JavaScript.
+- **/nhom** (WCAG AA): chữ màu san hô, màu từng thành viên, chữ xám và nhãn "dự thảo" ở nền tối đều đủ độ tương phản; trên
+  điện thoại menu có hàng riêng, vuốt ngang được, có hiệu ứng mờ dần báo còn mục; viền focus không bị cắt; nút EN/VI và nút
+  sáng/tối có nhãn cho trình đọc màn hình; nhảy tới mục thì focus theo; không còn chớp nền sáng khi mở ở chế độ tối; icon vẽ
+  bằng SVG thay ký tự ☀ ☾ ✓ ↗; bỏ nhãn trên tiêu đề, bóng đổ mềm; bớt một font.
+- Thêm **DESIGN.md** (hệ thống thiết kế: app bản đồ + hai giao diện phụ /nhom và /gioi-thieu) và **PRODUCT.md** (bối cảnh sản phẩm).
+
 ### Thêm – trang giới thiệu HLSG `/gioi-thieu`
 - Trang landing mới **https://incident404.com/gioi-thieu** kiểu điện ảnh tối (thiết kế từ MotionSites): video nền mờ dần vào /
   ra khi lặp, khung **liquid glass** (nền gần trong suốt + viền gradient bằng CSS mask), tiêu đề hiện dần từng chữ (blur-in).

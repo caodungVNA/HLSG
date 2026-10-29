@@ -19,18 +19,24 @@ const T = {
   navGroup: { vi: 'Nhóm 8', en: 'Group 8' },
   navCode: { vi: 'Mã nguồn', en: 'Source' },
   openMap: { vi: 'Mở bản đồ', en: 'Open the map' },
-  badgeNew: { vi: 'Mới', en: 'New' },
-  badge: { vi: 'Bản đồ cho mùa thi công metro TP. HCM', en: 'A map for Ho Chi Minh City’s metro years' },
-  headline: { vi: 'Né rào chắn metro, đi đâu cũng không lạc', en: 'Dodge the metro works, never lose your way' },
+  badge: { vi: 'HLSG – Hết Lạc Sài Gòn · bản đồ cho mùa thi công metro', en: 'HLSG – HCMC Line Smart Guide · a map for the metro years' },
+  headline: { vi: 'Tránh rào chắn metro, đi đâu cũng không lạc', en: 'Dodge the metro works — never lose your way' },
   sub: {
     vi: 'HLSG dự đoán đoạn nào sắp kẹt, chỗ nào đang rào chắn vì thi công metro, rồi gợi ý đường né và chia luồng để không ai bị dồn vào cùng một tuyến. Miễn phí, không cần đăng nhập.',
     en: 'HLSG predicts which stretches are about to jam and where metro works have closed the road, then suggests detours and spreads traffic so nobody gets funnelled onto the same route. Free, no sign-in.',
   },
   watch: { vi: 'Xem video prototype', en: 'Watch the prototype' },
+  meetTeam: { vi: 'Gặp Nhóm 8', en: 'Meet Group 8' },
+  shotAlt: {
+    vi: 'Bản đồ HLSG ở nền tối: mỗi đoạn đường tô xanh, vàng hoặc đỏ so với chính nó vào khung giờ này, tuyến metro số 1 và nút Báo cáo',
+    en: 'The HLSG map in dark mode: each road coloured green, amber or red against its own usual traffic at this hour, metro line 1 and the Report button',
+  },
+  shotCaption: { vi: 'Bản đồ HLSG thật: đường càng cam là càng đông hơn thường lệ vào giờ này.', en: 'The real HLSG map: the more orange a road, the busier it is than usual for this hour.' },
+  endTitle: { vi: 'Mở bản đồ, không cần đăng nhập', en: 'Open the map — no sign-in' },
+  privacy: { vi: 'Quyền riêng tư', en: 'Privacy' },
   stat1: { vi: 'Địa điểm tìm được ngay, kể cả viết tắt và không dấu', en: 'Places found instantly, even abbreviated or without accents' },
   stat2: { vi: 'Phương án tuyến cho mỗi chuyến, tự tránh rào chắn', en: 'Route options per trip, avoiding closures' },
   trust: { vi: 'Một bản đồ, chạy trên mọi nền tảng', en: 'One map, on every platform' },
-  capsLabel: { vi: '// Tính năng', en: '// Features' },
   capsTitle: { vi: 'Bản đồ cho mùa\nthi công metro', en: 'A map built for\nthe metro years' },
   c1: { vi: 'Dự đoán kẹt xe', en: 'Congestion forecast' },
   c1Tags: { vi: ['Giờ cao điểm', 'TomTom', 'GPS ẩn danh', 'Xanh – vàng – đỏ'], en: ['Rush hours', 'TomTom', 'Anonymous GPS', 'Green – amber – red'] },
@@ -99,9 +105,9 @@ const ShieldIcon = () => (
 );
 const Mark = () => (
   <svg viewBox="0 0 64 64" width="26" height="26" aria-hidden="true">
-    <path d="M44 17 C 27 14 26 30 33 32 C 40 34 39 50 20 47" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-    <circle cx="44" cy="17" r="3.8" fill="none" stroke="#fff" strokeWidth="3" />
-    <circle cx="20" cy="47" r="4.6" fill="#fff" />
+    <path d="M44 17 C 27 14 26 30 33 32 C 40 34 39 50 20 47" fill="none" stroke="#f0533c" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="44" cy="17" r="3.8" fill="none" stroke="#f0533c" strokeWidth="3" />
+    <circle cx="20" cy="47" r="4.6" fill="#f0533c" />
   </svg>
 );
 
@@ -255,9 +261,17 @@ export default function Landing() {
   });
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.title = lang === 'en' ? 'HLSG – Dodge the metro works, never lose your way' : 'HLSG – Né rào chắn metro, đi đâu cũng không lạc';
+    document.title = lang === 'en' ? 'HLSG – Dodge the metro works — never lose your way' : 'HLSG – Tránh rào chắn metro, đi đâu cũng không lạc';
   }, [lang]);
   const t = <K extends keyof typeof T>(k: K) => T[k][lang] as (typeof T)[K]['vi'];
+  // the prototype video lives on /nhom (edited in /mod); until it exists the link says what is really there
+  const [hasVideo, setHasVideo] = useState(false);
+  useEffect(() => {
+    fetch('/api/group')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { content?: { video?: { url?: string | null } } | null } | null) => setHasVideo(!!j?.content?.video?.url))
+      .catch(() => {});
+  }, []);
   const toggle = () =>
     setLang((v) => {
       const next = v === 'vi' ? 'en' : 'vi';
@@ -273,7 +287,7 @@ export default function Landing() {
     <>
       {/* ---------------- Hero ---------------- */}
       <section className="hero">
-        <FadingVideo src={HERO_VIDEO} className="hero__video" style={{ width: '120%', height: '120%' }} />
+        <FadingVideo src={HERO_VIDEO} className="hero__video" style={{ width: '120%', height: '120%' }} desktopOnly />
         <div className="hero__shade" />
 
         <nav className="nav">
@@ -284,35 +298,38 @@ export default function Landing() {
             <a href="#tinh-nang">{t('navFeatures')}</a>
             <a href={APP}>{t('navMap')}</a>
             <a href="/nhom/">{t('navGroup')}</a>
-            <a href={REPO} target="_blank" rel="noreferrer">
-              {t('navCode')}
+            <a href={REPO} target="_blank" rel="noreferrer" className="nav__ext">
+              {t('navCode')} <ArrowUpRight />
             </a>
             <a className="nav__cta" href={APP}>
               {t('openMap')} <ArrowUpRight />
             </a>
           </div>
+          <a className="nav__cta-m" href={APP}>
+            {t('openMap')} <ArrowUpRight />
+          </a>
           <button type="button" className="nav__lang liquid-glass" onClick={toggle} aria-label={lang === 'vi' ? 'English' : 'Tiếng Việt'}>
             {lang === 'vi' ? 'EN' : 'VI'}
           </button>
         </nav>
 
         <div className="hero__main">
-          <In delay={0.4} className="badge liquid-glass">
-            <b>{t('badgeNew')}</b> {t('badge')}
+          <In delay={0.15} className="badge liquid-glass">
+            <i aria-hidden="true" /> {t('badge')}
           </In>
           <BlurText key={lang} text={t('headline')} className="hero__title font-heading" />
-          <In delay={0.8} as="p" className="hero__sub">
+          <In delay={0.45} as="p" className="hero__sub">
             {t('sub')}
           </In>
-          <In delay={1.1} className="hero__ctas">
+          <In delay={0.6} className="hero__ctas">
             <a className="btn-glass liquid-glass-strong" href={APP}>
               {t('openMap')} <ArrowUpRight />
             </a>
             <a className="btn-plain" href="/nhom/">
-              <Play /> {t('watch')}
+              {hasVideo ? <Play /> : null} {hasVideo ? t('watch') : t('meetTeam')}
             </a>
           </In>
-          <In delay={1.3} className="stats">
+          <In delay={0.75} className="stats">
             <div className="stat liquid-glass">
               <PinIcon />
               <b className="font-heading">180k+</b>
@@ -326,7 +343,7 @@ export default function Landing() {
           </In>
         </div>
 
-        <In delay={1.4} className="trust">
+        <In delay={0.85} className="trust">
           <span className="liquid-glass">{t('trust')}</span>
           <ul>
             {['Web', 'Android', 'iPhone', 'Wear OS'].map((p) => (
@@ -344,18 +361,27 @@ export default function Landing() {
         <div className="caps__shade" />
         <div className="caps__inner">
           <header>
-            <p className="caps__label">{t('capsLabel')}</p>
             <BlurText key={lang} as="h2" text={t('capsTitle')} className="caps__title font-heading" />
           </header>
+          <figure className="shot">
+            <img src="./map-hlsg.webp" width={1440} height={900} alt={t('shotAlt')} loading="lazy" decoding="async" />
+            <figcaption>{t('shotCaption')}</figcaption>
+          </figure>
           <div className="caps__grid">
             <Card i={0} icon={<TrafficIcon />} title={t('c1')} tags={t('c1Tags')} body={t('c1Body')} />
             <Card i={1} icon={<RouteIcon />} title={t('c2')} tags={t('c2Tags')} body={t('c2Body')} />
             <Card i={2} icon={<ShieldIcon />} title={t('c3')} tags={t('c3Tags')} body={t('c3Body')} />
           </div>
+          <div className="end">
+            <h2 className="end__title font-heading">{t('endTitle')}</h2>
+            <a className="end__btn" href={APP}>
+              {t('openMap')} <ArrowUpRight />
+            </a>
+          </div>
           <footer className="foot">
             <span>{t('foot')}</span>
             <span>
-              <a href="/nhom/">{t('navGroup')}</a> · <a href={APP}>{t('navMap')}</a>
+              <a href="/nhom/">{t('navGroup')}</a> · <a href={APP}>{t('navMap')}</a> · <a href="/privacy">{t('privacy')}</a>
             </span>
           </footer>
         </div>
