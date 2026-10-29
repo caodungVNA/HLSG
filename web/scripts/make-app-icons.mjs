@@ -1,5 +1,5 @@
 // Renders every raster form of the HLSG (Hết Lạc Sài Gòn) logo with the installed Chrome in headless mode:
-// iPhone home-screen icons and launch screens (iOS needs PNGs), the link-preview image, and the Android app icon sources.
+// iPhone home-screen icons and launch screens (iOS needs PNGs) and the Android app icon sources.
 // usage: node web/scripts/make-app-icons.mjs
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -84,9 +84,7 @@ for (const [w, h, cw, ch, dpr] of SCREENS) {
   );
 }
 
-// link preview (Zalo, Messenger, Facebook, iMessage, Telegram…): 1200 x 630, logo and name inside the middle 520 x 520
-// so apps that crop to a square or a small thumbnail still show the whole logo
-render(path.join(WEB, 'public', 'og-image.png'), 1200, 630, `${tile(230, 14)}<div style="height:6px"></div>${word(64, 'Hết Lạc Sài Gòn')}<div style="font-size:30px;font-weight:600;color:${CORAL};margin-top:2px">Bỏ qua sự phức tạp – Đơn giản hoá</div>`);
+// the link-preview image (og-image.png) has its own script: web/scripts/make-og-image.mjs
 
 // the <link> tags index.html needs (already there; printed in case the list of sizes changes)
 console.log('\n' + links.join('\n'));

@@ -9,8 +9,11 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 ### Đổi – /info: trang giới thiệu và website nhóm gộp làm một
 - **https://incident404.com/info** thay cho `/gioi-thieu` và `/nhom` (địa chỉ cũ và `/about` tự chuyển về; link cũ tới trang
   thành viên `#/thanh-vien/…` vẫn mở đúng). Bản sao trên GitLab Pages cũng là trang này.
-- Slogan mới: **"Bỏ qua sự phức tạp – Đơn giản hoá."** (EN *"Cut through the clutter – simplify."*) – tiêu đề trang, ảnh xem
-  trước link, PRODUCT/README.
+- Slogan mới: **"Bỏ qua sự phức tạp – Đơn giản hoá."** (EN *"Cut through the clutter – simplify."*) – ô cuối trang, tiêu đề
+  tab, ảnh xem trước link, PRODUCT/README. Tiêu đề đầu trang gọn hơn: **"Biết đường trước khi đi."** (*"Know the road before
+  you go."*).
+- **Ảnh xem trước link** (og-image) làm lại theo kiểu Bento: ô logo + slogan + 3 nhãn tính năng, ô điện thoại với tuyến vòng qua
+  rào chắn và thẻ cảnh báo đã kiểm chứng; script riêng `web/scripts/make-og-image.mjs`.
 - Ô biểu đồ giờ kẹt thay bằng ô **đồng hồ Wear OS**: đếm ngược tới chỗ rẽ rồi rung (lắc + vòng sóng). Tiêu đề hiện từng chữ từ
   mờ sang rõ; các ô nghiêng nhẹ theo con trỏ chuột (máy tính); các ô nhóm hiện lần lượt khi cuộn tới.
 - Bỏ "Mã nguồn", "Gặp Nhóm 8" và link GitLab trên trang; thanh trên cùng: Sản phẩm · Nhóm 8 · Xếp hạng.

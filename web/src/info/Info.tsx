@@ -22,8 +22,8 @@ const T = {
   openMap: { vi: 'Mở bản đồ', en: 'Open the map' },
   themeDark: { vi: 'Nền tối', en: 'Dark theme' },
   langOther: { vi: 'English', en: 'Tiếng Việt' },
-  h1a: { vi: 'Bỏ qua sự phức tạp.', en: 'Cut through the clutter.' },
-  h1b: { vi: 'Đơn giản hoá.', en: 'Simplify.' },
+  h1a: { vi: 'Biết đường', en: 'Know the road' },
+  h1b: { vi: 'trước khi đi.', en: 'before you go.' },
   sub: {
     vi: 'HLSG biết chỗ nào đang rào, đoạn nào sắp kẹt, rồi đưa bạn đi đường khác.',
     en: 'HLSG knows what is fenced off and what is about to jam, then takes you another way.',
