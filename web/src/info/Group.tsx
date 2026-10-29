@@ -3,9 +3,9 @@ import { media, useSavedContent } from '../team/content';
 import { defaultContent, initials, PRODUCT, UI, videoEmbed, type GroupContent, type Lang, type Member } from '../team/data';
 
 /*
- * The Nhóm 8 part of /info: the group bento (group card, facts, one card per member tinted with their colour, the
- * prototype video, the contract), the member pages (#/thanh-vien/<slug>) and the group contract (#/hop-dong). Content
- * comes from /mod ("Website nhóm"); parts the group has not filled in yet (photos, activities) stay hidden.
+ * The Nhóm 8 part of /info: the group section (who we are, one row per member, prototype video, activity photos and
+ * sessions, contract), the member pages (#/thanh-vien/<slug>) and the group contract (#/hop-dong). Content comes from
+ * /mod ("Website nhóm"); parts the group has not filled in yet show a short note.
  */
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -114,60 +114,60 @@ export interface Ctx {
   lang: Lang;
 }
 
-/** The group on the /info home page: one bento of the group, its members, the prototype video and the contract. */
+/** The group on the /info home page, editorial style: who we are, one row per member, the prototype video, the
+ * activity photos and sessions (with an empty note until the group adds them in /mod) and the contract. */
 export function GroupSection({ c, t, lang }: Ctx) {
   return (
-    <section className="grp" id="nhom" aria-labelledby="nhom-title">
-      <div className="bento" data-reveal>
-      <section className="gcard c-hero" data-tilt>
-        <h2 id="nhom-title">{c.group.name}</h2>
-        <p className="c-hero__motto">{c.group.motto}</p>
-        <p className="card__sub">{t('courseLine', { course: c.group.course })}</p>
-        <span className="c-hero__mark" aria-hidden="true">
-          <Mark8 size={220} />
-        </span>
-      </section>
+    <section className="ed" id="nhom" aria-labelledby="nhom-title">
+      <header className="ed__head" data-reveal>
+        <h2 id="nhom-title" className="ed__title">
+          <span>{c.group.name}</span>
+          <span>{lang === 'en' ? 'the people' : 'những người'}</span>
+          <span className="ed__grey">{lang === 'en' ? 'behind HLSG' : 'làm ra HLSG'}</span>
+        </h2>
+        <div className="ed__note">
+          <p>{c.group.intro}</p>
+          <p className="ed__meta">
+            {c.group.course}
+            <br />
+            {c.group.school} · {c.group.lecturer}
+          </p>
+        </div>
+      </header>
 
-      <section className="gcard c-facts" data-tilt>
-        <dl className="gfacts">
-          <div>
-            <dt>{t('factSchool')}</dt>
-            <dd>{c.group.school}</dd>
-          </div>
-          <div>
-            <dt>{t('factLecturer')}</dt>
-            <dd>{c.group.lecturer}</dd>
-          </div>
-          <div>
-            <dt>{t('factMembers')}</dt>
-            <dd>{t('membersCount', { n: c.members.length })}</dd>
-          </div>
-        </dl>
-      </section>
-
-      {c.members.map((m, i) => (
-        <a key={m.slug} className="gcard c-member" data-tilt href={`#/thanh-vien/${m.slug}`} style={{ '--a': m.accent, '--i': i } as CSSProperties}>
-          <Avatar m={m} size={64} />
-          <b>{m.name}</b>
-          <span className="c-member__role">{m.role}</span>
-          <span className="c-member__go">
-            {t('seeProfile')} <ArrowRight />
-          </span>
-        </a>
-      ))}
+      <ol className="ed__rows">
+        {c.members.map((m, i) => (
+          <li key={m.slug} data-reveal style={{ '--d': `${i * 70}ms` } as CSSProperties}>
+            <a className="ed__row" href={`#/thanh-vien/${m.slug}`} style={{ '--a': m.accent } as CSSProperties}>
+              <span className="ed__who">
+                <Avatar m={m} size={48} />
+                <span>
+                  <b>{m.name}</b>
+                  <small>{m.role}</small>
+                </span>
+              </span>
+              <span className="ed__part">{m.part}</span>
+              <span className="ed__go">
+                {t('seeProfile')} <ArrowRight />
+              </span>
+            </a>
+          </li>
+        ))}
+      </ol>
 
       <Video c={c} t={t} lang={lang} />
+      <Photos c={c} t={t} lang={lang} />
+      <Activities c={c} t={t} lang={lang} />
 
-      <a className="gcard c-contract" data-tilt href="#/hop-dong">
-        <b>{t('contract')}</b>
-        <span>{t('contractRow', { n: c.rules.length })}</span>
-        <span className="c-member__go">
+      <a className="ed__contract" href="#/hop-dong" data-reveal>
+        <span>
+          <b>{t('contract')}</b>
+          <small>{t('contractRow', { n: c.rules.length })}</small>
+        </span>
+        <span className="ed__go">
           {t('contractOpen')} <ArrowRight />
         </span>
       </a>
-      </div>
-      {c.photos.length > 0 && <Photos c={c} t={t} lang={lang} />}
-      {c.activities.length > 0 && <Activities c={c} t={t} lang={lang} />}
     </section>
   );
 }
@@ -177,8 +177,8 @@ function Video({ c, t }: Ctx) {
   const v = videoEmbed(c.video.url);
   const [play, setPlay] = useState(false);
   return (
-    <section className="gcard c-video" id="video">
-      <h2>{t('videoTitle')}</h2>
+    <section className="ed__block" id="video" data-reveal>
+      <h3 className="ed__h">{t('videoTitle')}</h3>
       <div className={`frame ${v ? '' : 'frame--empty'}`}>
         {!v ? (
           <div className="frame__empty">
@@ -215,39 +215,43 @@ function Video({ c, t }: Ctx) {
 
 function Photos({ c, t }: Ctx) {
   return (
-    <section className="block" id="anh">
-      <h2 className="block__title" data-reveal>
-        {t('photos')}
-      </h2>
-      <div className="photos">
-        {c.photos.map((p, i) => (
-          <figure key={p.src + i} className="photo" data-reveal>
-            <img src={media(p.src)} alt={p.caption || `${t('photos')} ${i + 1}`} loading="lazy" decoding="async" />
-            {p.caption && <figcaption>{p.caption}</figcaption>}
-          </figure>
-        ))}
-      </div>
+    <section className="ed__block" id="anh" data-reveal>
+      <h3 className="ed__h">{t('photos')}</h3>
+      {c.photos.length === 0 ? (
+        <p className="ed__empty">{t('photosEmpty')}</p>
+      ) : (
+        <div className="photos">
+          {c.photos.map((p, i) => (
+            <figure key={p.src + i} className="photo">
+              <img src={media(p.src)} alt={p.caption || `${t('photos')} ${i + 1}`} loading="lazy" decoding="async" />
+              {p.caption && <figcaption>{p.caption}</figcaption>}
+            </figure>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
 
 function Activities({ c, t }: Ctx) {
   return (
-    <section className="block" id="hoat-dong">
-      <h2 className="block__title" data-reveal>
-        {t('activities')}
-      </h2>
-      <ol className="timeline">
-        {c.activities.map((a, i) => (
-          <li key={a.date + a.title + i} data-reveal>
-            <time>{a.date}</time>
-            <div>
-              <b>{a.title}</b>
-              {a.text && <p>{a.text}</p>}
-            </div>
-          </li>
-        ))}
-      </ol>
+    <section className="ed__block" id="hoat-dong" data-reveal>
+      <h3 className="ed__h">{t('activities')}</h3>
+      {c.activities.length === 0 ? (
+        <p className="ed__empty">{t('activitiesEmpty')}</p>
+      ) : (
+        <ol className="timeline">
+          {c.activities.map((a, i) => (
+            <li key={a.date + a.title + i}>
+              <time>{a.date}</time>
+              <div>
+                <b>{a.title}</b>
+                {a.text && <p>{a.text}</p>}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }

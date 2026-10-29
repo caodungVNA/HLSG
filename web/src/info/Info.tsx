@@ -1,19 +1,23 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { API_BASE } from '../team/content';
 import { ContractPage, GroupSection, MemberPage, useGroup, useReveal, useRoute } from './Group';
 
 /*
- * /info – the HLSG product page and the Nhóm 8 group website in one page, "Bento" style.
- * A product mosaic of pastel cards, each one a working slice of HLSG (phones where the route bends around a metro
- * barrier, verified alerts sliding in, a watch that buzzes before the turn, search typing itself, the platforms), then
- * live metro progress, the three checks and the leaderboard, then the group. Member pages and the contract are hash
- * routes (#/thanh-vien/<slug>, #/hop-dong). One entrance on load, small loops that pause off screen, cards that tilt
- * toward a mouse pointer; no animation library.
+ * /info – the HLSG product page and the Nhóm 8 group website in one page.
+ * The first part is cinematic: a top-down aerial of a train sits sticky behind the content and the scroll scrubs it
+ * (MotionSites "freight scroll hero"): the camera climbs over the train while the headline rises up the track and five
+ * HLSG features pass on both sides, then the clouds take over and the page turns into an editorial light section (live
+ * metro progress and leaderboard, the group, the prototype video, activity photos and sessions, the contract).
+ * The video is never played, only seeked; one rAF loop that sleeps when the scene is off screen.
  */
 
 type Lang = 'vi' | 'en';
 type Theme = 'light' | 'dark';
 const APP = 'https://incident404.com/';
+const CDN = 'https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/';
+const CLIP_1080 = `${CDN}e02bb27f-80d8-445f-a03e-1b609dac4261.mp4`;
+const CLIP_720 = `${CDN}e8eb434f-d097-4b1b-b9e6-c8b46fa43040.mp4`;
+const POSTER = `${CDN}5e018553-cb8a-420a-819f-fcdfa08e5df0.jpg`;
 
 const T = {
   navProduct: { vi: 'Sản phẩm', en: 'Product' },
@@ -22,65 +26,80 @@ const T = {
   openMap: { vi: 'Mở bản đồ', en: 'Open the map' },
   themeDark: { vi: 'Nền tối', en: 'Dark theme' },
   langOther: { vi: 'English', en: 'Tiếng Việt' },
-  h1a: { vi: 'Biết đường', en: 'Know the road' },
-  h1b: { vi: 'trước khi đi.', en: 'before you go.' },
-  sub: {
-    vi: 'HLSG biết chỗ nào đang rào, đoạn nào sắp kẹt, rồi đưa bạn đi đường khác.',
-    en: 'HLSG knows what is fenced off and what is about to jam, then takes you another way.',
+  headline: { vi: ['Biết đường', 'trước khi đi,', 'né cả rào', 'chắn metro.'], en: ['Know the road', 'before you go,', 'around every', 'metro barrier.'] },
+  scroll: { vi: 'Cuộn xuống', en: 'Scroll down' },
+  liveTitle: { vi: ['Bản đồ', 'cho mùa', 'thi công metro'], en: ['A map', 'for the', 'metro years'] },
+  liveNote: {
+    vi: 'Dự đoán và cập nhật liên tục từ lịch sử giao thông, TomTom, GPS ẩn danh và cảnh báo của cộng đồng đã được kiểm chứng.',
+    en: 'Predicted and updated continuously from traffic history, TomTom, anonymous GPS and verified community alerts.',
   },
-  pillDetour: { vi: 'Đã né rào chắn', en: 'Barrier avoided' },
-  pillChecked: { vi: 'AI đã kiểm chứng', en: 'Checked by AI' },
-  alertsLabel: { vi: 'Cảnh báo đã kiểm chứng', en: 'Verified alerts' },
-  now: { vi: 'vừa xong', en: 'just now' },
-  devicesTitle: { vi: 'Một bản đồ,\nmọi thiết bị.', en: 'One map,\nevery device.' },
-  devicesSub: { vi: 'Sáng / tối, Việt / Anh.', en: 'Light or dark, Vietnamese or English.' },
-  watchTag: { vi: 'Wear OS', en: 'Wear OS' },
-  watchTitle: { vi: 'Rung trước\nchỗ rẽ', en: 'A buzz before\nevery turn' },
-  watchSub: { vi: 'Dẫn đường trên đồng hồ, không cần nhìn điện thoại.', en: 'Turn-by-turn on your wrist, phone stays in your pocket.' },
-  watchTurn: { vi: 'Rẽ phải', en: 'Turn right' },
-  watchStreet: { vi: 'vào Lê Lợi', en: 'onto Lê Lợi' },
-  searchTitle: { vi: 'Tìm kiểu\nngười Việt', en: 'Search the\nVietnamese way' },
-  searchHint: { vi: 'không dấu, viết tắt, số nhà, phường mới', en: 'no accents, abbreviations, house numbers, new wards' },
   metroTitle: { vi: 'Tiến độ metro', en: 'Metro progress' },
-  metroSub: { vi: 'Theo nguồn báo chí, cập nhật trong bản đồ.', en: 'From press sources, updated in the map.' },
-  checksTitle: { vi: 'Ba lớp kiểm chứng', en: 'Three checks' },
+  metroSrc: { vi: 'theo nguồn báo chí', en: 'from press sources' },
   ranksTitle: { vi: 'Bảng xếp hạng', en: 'Leaderboard' },
-  ranksSub: { vi: 'Đăng nhập Google, gửi báo cáo, lên bảng.', en: 'Sign in with Google, send reports, climb the board.' },
+  ranksSrc: { vi: 'đăng nhập Google để lên bảng', en: 'sign in with Google to join' },
   ranksEmpty: { vi: 'Bảng đang chờ người đầu tiên.', en: 'Waiting for the first contributor.' },
   points: { vi: 'điểm', en: 'pts' },
   seeAll: { vi: 'Xem bảng', en: 'See the board' },
-  groupTitle: { vi: 'Những người làm ra HLSG', en: 'The people behind HLSG' },
   endTitle: { vi: 'Bỏ qua sự phức tạp.\nĐơn giản hoá.', en: 'Cut through the clutter.\nSimplify.' },
   privacy: { vi: 'Quyền riêng tư', en: 'Privacy' },
   foot: { vi: 'Đồ án Kỹ năng mềm · Nhóm 8 · ĐH Khoa học Tự nhiên – ĐHQG-HCM', en: 'Soft Skills project · Group 8 · University of Science – VNU-HCM' },
 } as const;
-type TFn = (k: keyof typeof T) => string;
+type Key = Exclude<keyof typeof T, 'headline' | 'liveTitle'>;
 
-const ALERTS = {
-  vi: [
-    ['Rào chắn metro', 'Thu hẹp 1 làn, nên đi đường song song', 'var(--c-works)'],
-    ['Kẹt xe', 'Đông hơn thường lệ vào giờ này', 'var(--c-jam)'],
-    ['Ngập nước', 'Ngập nửa bánh xe, 3 người đã xác nhận', 'var(--c-flood)'],
-  ],
-  en: [
-    ['Metro works', 'One lane closed, take the parallel road', 'var(--c-works)'],
-    ['Traffic jam', 'Busier than usual for this hour', 'var(--c-jam)'],
-    ['Flooding', 'Half a wheel deep, confirmed by 3 people', 'var(--c-flood)'],
-  ],
-} as const;
-const QUERIES = ['hcmue', '227 nguyen van cu', 'cho ben thanh', 'bv cho ray q5', 'landmark 81'];
-const CHECKS = {
-  vi: [
-    ['Ảnh tại chỗ', 'xoá vị trí và thông tin máy'],
-    ['AI kiểm tra hai lượt', 'và đối chiếu tốc độ thực tế'],
-    ['Cộng đồng + kiểm duyệt viên', 'báo cáo giả không được đăng'],
-  ],
-  en: [
-    ['Photo on the spot', 'location and device data stripped'],
-    ['Two AI checks', 'plus real traffic speeds'],
-    ['Community + moderators', 'fake reports are never published'],
-  ],
-} as const;
+/* the five features passing on both sides of the train (rows 1–2 mirrored, the fifth centred) */
+const FEATURES: { icon: ReactNode; vi: [string, string]; en: [string, string] }[] = [
+  {
+    icon: (
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="4" y="11" width="24" height="9" rx="2" fill="none" stroke="currentColor" strokeWidth="2.2" />
+        <path d="M9 11l-4 9M16 11l-4 9M23 11l-4 9M28 13l-2 5" stroke="currentColor" strokeWidth="2.2" />
+        <path d="M8 20v6M24 20v6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+      </svg>
+    ),
+    vi: ['Né rào chắn metro', 'Đoạn đang rào vì thi công được đánh dấu trên bản đồ; tìm đường tự vòng qua, tối đa 5 phương án.'],
+    en: ['Around the metro works', 'Stretches fenced off for construction are on the map; routing goes around them, up to 5 options.'],
+  },
+  {
+    icon: (
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" strokeWidth="2.2" strokeDasharray="2.5 3" />
+        <path d="M16 9v7l5 3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+      </svg>
+    ),
+    vi: ['Biết trước giờ kẹt', 'Mỗi con đường được so với chính nó vào giờ này: lịch sử, TomTom và GPS ẩn danh. Dự đoán, không phải camera.'],
+    en: ['Know the jam ahead', 'Every road is compared with itself at this hour: history, TomTom and anonymous GPS. A forecast, not a camera.'],
+  },
+  {
+    icon: (
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="12" fill="currentColor" />
+        <path d="M10.5 16.5l3.8 3.8L22 12.6" fill="none" stroke="#0a0b0c" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+    vi: ['Cảnh báo đã kiểm chứng', 'Ảnh chụp tại chỗ, AI kiểm tra hai lượt, cộng đồng xác nhận; ca chưa chắc do kiểm duyệt viên quyết.'],
+    en: ['Verified alerts', 'A photo on the spot, two AI checks, community confirmation; unclear cases go to a moderator.'],
+  },
+  {
+    icon: (
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M6 27V18c0-4 3-6 6-6h12M20 7l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M6 18c0-3 2-5 5-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+      </svg>
+    ),
+    vi: ['Chia luồng, không dồn ứ', 'Khi một tuyến sắp đông, một phần người đi được gợi ý đường khác để cả hai cùng thông.'],
+    en: ['Spread the traffic', 'When a route is about to fill up, part of the riders are sent another way so both keep moving.'],
+  },
+  {
+    icon: (
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="7.5" fill="none" stroke="currentColor" strokeWidth="2.2" />
+        <path d="M12 9l1-5h6l1 5M12 23l1 5h6l1-5M16 12.5V16l2.5 1.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+    vi: ['Trên mọi thiết bị', 'Web, Android, iPhone và đồng hồ Wear OS rung trước chỗ rẽ. Song ngữ Việt / Anh, sáng / tối.'],
+    en: ['On every device', 'Web, Android, iPhone and a Wear OS watch that buzzes before each turn. Vietnamese / English, light / dark.'],
+  },
+];
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const store = {
@@ -99,6 +118,7 @@ const store = {
     }
   },
 };
+const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 /* ---------- icons ---------- */
 const ArrowUpRight = () => (
@@ -117,22 +137,6 @@ const MoonIcon = () => (
     <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
   </svg>
 );
-const Check = () => (
-  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M5 12.5l4.5 4.5L19 7.5" />
-  </svg>
-);
-const SearchIcon = () => (
-  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-    <circle cx="10.5" cy="10.5" r="6.5" />
-    <path d="M15.5 15.5L20 20" />
-  </svg>
-);
-const TurnRight = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M7 20v-7a4 4 0 0 1 4-4h8M15 5l4 4-4 4" />
-  </svg>
-);
 const Mark = ({ size = 26 }: { size?: number }) => (
   <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true">
     <path d="M44 17 C 27 14 26 30 33 32 C 40 34 39 50 20 47" fill="none" stroke="var(--coral)" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
@@ -140,237 +144,126 @@ const Mark = ({ size = 26 }: { size?: number }) => (
     <circle cx="20" cy="47" r="4.6" fill="var(--coral)" />
   </svg>
 );
-const DEVICE_ICONS: Record<string, ReactNode> = {
-  Web: (
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <rect x="3" y="4.5" width="18" height="15" rx="3" />
-      <path d="M3 9h18M6.5 6.8h.01M9 6.8h.01" strokeLinecap="round" />
-    </svg>
-  ),
-  Android: (
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
-      <path d="M10.5 18.5h3" strokeLinecap="round" />
-    </svg>
-  ),
-  iPhone: (
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <rect x="6" y="2.5" width="12" height="19" rx="3.5" />
-      <path d="M10.5 5h3" strokeLinecap="round" />
-    </svg>
-  ),
-  'Wear OS': (
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <circle cx="12" cy="12" r="6" />
-      <path d="M9 6.5l.8-4h4.4l.8 4M9 17.5l.8 4h4.4l.8-4M12 9.5V12l1.6 1.2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  ),
-};
-
-/** A tiny map on a phone screen: the old route runs into the barrier, the new one bends around it (drawn in a loop). */
-function PhoneMap({ variant }: { variant: 'back' | 'front' }) {
-  return (
-    <svg className="phone__map" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <rect width="200" height="300" className="pm-land" />
-      <path d="M150 -10 C 130 80, 190 150, 160 310" className="pm-water" />
-      <g className="pm-grid">
-        {[20, 62, 104, 146, 188].map((x) => (
-          <path key={`x${x}`} d={`M${x} -10 L${x - 40} 310`} />
-        ))}
-        {[30, 90, 150, 210, 270].map((y) => (
-          <path key={`y${y}`} d={`M-10 ${y} L210 ${y + 24}`} />
-        ))}
-      </g>
-      <path d="M-10 250 C 60 220, 90 170, 120 130 S 170 60, 220 30" className="pm-road" />
-      <path d="M40 -10 C 50 100, 30 200, 50 310" className="pm-road pm-road--thin" />
-      {variant === 'back' ? (
-        <>
-          <path d="M30 240 C 70 215, 95 170, 120 130" className="pm-route pm-route--old" />
-          <g transform="translate(120 130) rotate(-40)">
-            <rect x="-14" y="-6" width="28" height="12" rx="3" className="pm-barrier" />
-          </g>
-        </>
-      ) : (
-        <>
-          <path d="M30 240 C 70 215, 95 170, 120 130 S 160 70, 175 50" className="pm-route pm-route--blocked" />
-          <path d="M30 240 C 60 222, 70 200, 74 180 C 78 140, 100 110, 132 100 S 165 70, 175 50" pathLength={1} className="pm-route pm-route--new" />
-          <g transform="translate(108 148) rotate(-40)">
-            <rect x="-12" y="-5" width="24" height="10" rx="3" className="pm-barrier" />
-          </g>
-          <circle cx="108" cy="148" r="16" className="pm-pulse" />
-          <circle cx="30" cy="240" r="6" className="pm-start" />
-          <circle cx="175" cy="50" r="7" className="pm-end" />
-        </>
-      )}
-    </svg>
-  );
-}
-
-/** Pauses an interval-driven loop while its element is off screen or the tab is hidden. */
-function useLoop(ref: React.RefObject<HTMLElement | null>, everyMs: number, step: () => void) {
-  const stepRef = useRef(step);
-  stepRef.current = step;
-  useEffect(() => {
-    if (reduced()) return;
-    let visible = true;
-    const io = new IntersectionObserver((e) => (visible = e[0].isIntersecting));
-    if (ref.current) io.observe(ref.current);
-    const id = window.setInterval(() => visible && !document.hidden && stepRef.current(), everyMs);
-    return () => {
-      window.clearInterval(id);
-      io.disconnect();
-    };
-  }, [ref, everyMs]);
-}
-
-/** Toasts that take turns: a new verified alert slides in every few seconds while the card is on screen. */
-function AlertToasts({ lang, t }: { lang: Lang; t: TFn }) {
-  const [i, setI] = useState(0);
-  const ref = useRef<HTMLDivElement>(null);
-  useLoop(ref, 3600, () => setI((n) => n + 1));
-  const list = ALERTS[lang];
-  const [title, text, color] = list[i % list.length];
-  return (
-    <div className="toast-wrap" ref={ref}>
-      <div className="toast-ledge" />
-      <div className="toast" key={i}>
-        <span className="toast__dot" style={{ background: color }} />
-        <div className="toast__body">
-          <b>
-            {title}
-            <span className="toast__ok" title={t('pillChecked')}>
-              <Check />
-            </span>
-          </b>
-          <span>{text}</span>
-        </div>
-        <time>{t('now')}</time>
-      </div>
-    </div>
-  );
-}
-
-/** A round watch face counting down to the turn; it buzzes (shake + rings) when the turn comes, then starts again. */
-function WatchFace({ t }: { t: TFn }) {
-  const [m, setM] = useState(200);
-  const ref = useRef<HTMLDivElement>(null);
-  useLoop(ref, 120, () => setM((v) => (v <= 0 ? 200 : v - 10)));
-  return (
-    <div className={`watch ${m <= 30 ? 'is-buzz' : ''}`} ref={ref} aria-hidden="true">
-      <span className="watch__ring" />
-      <span className="watch__ring watch__ring--2" />
-      <div className="watch__face">
-        <span className="watch__arrow">
-          <TurnRight />
-        </span>
-        <b className="watch__m">{m} m</b>
-        <span className="watch__turn">{t('watchTurn')}</span>
-        <span className="watch__street">{t('watchStreet')}</span>
-      </div>
-    </div>
-  );
-}
-
-/** The search field types a few real queries, one letter at a time, then clears and moves on. */
-function TypedSearch() {
-  const [text, setText] = useState(QUERIES[0]);
-  const ref = useRef<HTMLDivElement>(null);
-  const st = useRef({ q: 0, n: QUERIES[0].length, dir: -1, hold: 18 });
-  useLoop(ref, 85, () => {
-    const s = st.current;
-    if (s.hold > 0) return void s.hold--;
-    s.n += s.dir;
-    if (s.n <= 0) {
-      s.q = (s.q + 1) % QUERIES.length;
-      s.dir = 1;
-      s.n = 0;
-    } else if (s.n >= QUERIES[s.q].length) {
-      s.dir = -1;
-      s.hold = 22;
-    }
-    setText(QUERIES[s.q].slice(0, Math.max(0, s.n)));
-  });
-  return (
-    <div className="search-bar" ref={ref}>
-      <span className="search-bar__icon">
-        <SearchIcon />
-      </span>
-      <span className="search-bar__text">
-        {text}
-        <i className="caret" aria-hidden="true" />
-      </span>
-    </div>
-  );
-}
-
-/** Words that rise out of a blur one after another (aria-label keeps the sentence whole for screen readers). */
-function Words({ text, start = 0 }: { text: string; start?: number }) {
-  return (
-    <span className="words" aria-label={text}>
-      {text.split(' ').map((w, i) => (
-        <span key={i} className="word" aria-hidden="true" style={{ animationDelay: `${start + i * 0.07}s` }}>
-          {w}{' '}
-        </span>
-      ))}
-    </span>
-  );
-}
 
 /**
- * Cards lean a little toward a mouse pointer (desktop only): one listener for the page, one rAF per move, only
- * transform changes. Touch screens and reduced motion get flat cards.
+ * The sticky aerial scene. Scroll progress through the track maps onto the clip in two parts: while the text blocks are
+ * on screen the camera only climbs over the train (0 → 46% of the clip); after the last block the clouds take over.
+ * The clip has a keyframe every 4 frames, so seeking is instant; the shown time eases toward the target.
  */
-function useTilt() {
+function Flight({ lang }: { lang: Lang }) {
+  const trackRef = useRef<HTMLElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const lastRef = useRef<HTMLDivElement>(null);
+  const [still] = useState(() => reduced() || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true);
+  const [src] = useState(() => (window.innerWidth <= 900 ? CLIP_720 : CLIP_1080));
+
   useEffect(() => {
-    if (reduced() || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-    let card: HTMLElement | null = null;
+    const track = trackRef.current;
+    const video = videoRef.current;
+    const last = lastRef.current;
+    if (!track || !video || !last) return;
+    let end = 1;
+    let knee = 0.6;
+    let top = 0;
+    // the track is as long as the content plus three quarters of a screen for the clouds, plus the sticky screen
+    const measure = () => {
+      const vh = window.innerHeight;
+      track.style.height = '';
+      const lastBottom = last.offsetTop + last.offsetHeight;
+      end = lastBottom + 0.75 * vh;
+      knee = lastBottom / end;
+      track.style.height = `${end + vh}px`;
+      top = track.getBoundingClientRect().top + window.scrollY;
+    };
+    measure();
+    if (still) {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+
+    let cur = 0;
+    let target = 0;
     let raf = 0;
-    let ev: PointerEvent | null = null;
-    const reset = (el: HTMLElement | null) => el && (el.style.transform = '');
+    let visible = true;
+    const progress = () => {
+      const p = clamp((window.scrollY - top) / end);
+      return p < knee ? (p / knee) * 0.46 : 0.46 + ((p - knee) / (1 - knee)) * 0.54;
+    };
     const frame = () => {
       raf = 0;
-      if (!ev || !card) return;
-      const r = card.getBoundingClientRect();
-      const x = (ev.clientX - r.left) / r.width - 0.5;
-      const y = (ev.clientY - r.top) / r.height - 0.5;
-      card.style.transform = `perspective(900px) rotateX(${(-y * 3).toFixed(2)}deg) rotateY(${(x * 4).toFixed(2)}deg) translateY(-2px)`;
-    };
-    const move = (e: PointerEvent) => {
-      const el = (e.target as HTMLElement).closest<HTMLElement>('[data-tilt]');
-      if (el !== card) {
-        reset(card);
-        card = el;
+      const d = video.duration;
+      if (d) {
+        target = progress() * (d - 1 / 48);
+        cur += (target - cur) * 0.22;
+        if (!video.seeking && Math.abs(video.currentTime - cur) > 1 / 60) video.currentTime = cur;
+        if (Math.abs(target - cur) > 0.002 && visible) raf = requestAnimationFrame(frame);
       }
-      ev = e;
-      if (card && !raf) raf = requestAnimationFrame(frame);
     };
-    const leave = () => {
-      reset(card);
-      card = null;
+    const wake = () => {
+      if (!raf && visible) raf = requestAnimationFrame(frame);
     };
-    document.addEventListener('pointermove', move, { passive: true });
-    document.addEventListener('pointerleave', leave);
+    const onResize = () => (measure(), wake());
+    const io = new IntersectionObserver((e) => {
+      visible = e[0].isIntersecting;
+      wake();
+    });
+    io.observe(track);
+    window.addEventListener('scroll', wake, { passive: true });
+    window.addEventListener('resize', onResize);
+    video.addEventListener('loadedmetadata', wake);
+    video.addEventListener('seeked', wake);
+    // iOS paints no frame of a video that never played: nudge it once on the first touch
+    const unlock = () => void video.play().then(() => video.pause(), () => {});
+    window.addEventListener('touchstart', unlock, { once: true, passive: true });
+    wake();
     return () => {
       cancelAnimationFrame(raf);
-      document.removeEventListener('pointermove', move);
-      document.removeEventListener('pointerleave', leave);
+      io.disconnect();
+      window.removeEventListener('scroll', wake);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('touchstart', unlock);
+      video.removeEventListener('loadedmetadata', wake);
+      video.removeEventListener('seeked', wake);
     };
-  }, []);
-}
+  }, [still]);
 
-/** Adds `is-in` once the element scrolls into view. */
-function useInView<E extends HTMLElement>() {
-  const ref = useRef<E>(null);
-  const [inView, setInView] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (reduced() || !('IntersectionObserver' in window)) return setInView(true);
-    const io = new IntersectionObserver((e) => e[0].isIntersecting && (setInView(true), io.disconnect()), { threshold: 0.15 });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  return [ref, inView] as const;
+  const lines = T.headline[lang];
+  return (
+    <section ref={trackRef} className="track" id="san-pham" aria-label="HLSG">
+      <div className="scene">
+        {still ? (
+          <img className="scene__media" src={POSTER} alt="" />
+        ) : (
+          <video ref={videoRef} className="scene__media" src={src} poster={POSTER} muted playsInline preload="auto" disablePictureInPicture aria-hidden="true" />
+        )}
+        <div className="scene__tint" aria-hidden="true" />
+      </div>
+      <div className="flow">
+        <div className="intro">
+          <h1 className="headline" aria-label={lines.join(' ')}>
+            {lines.map((l, i) => (
+              <span key={l} aria-hidden="true" style={{ '--i': i } as CSSProperties}>
+                {l}
+              </span>
+            ))}
+          </h1>
+          <a className="pill pill--lg pill--glow" href={APP}>
+            {T.openMap[lang]} <ArrowUpRight />
+          </a>
+        </div>
+        {FEATURES.map((f, i) => (
+          <div key={f.vi[0]} ref={i === FEATURES.length - 1 ? lastRef : undefined} className={`feat feat--${i + 1}`} data-reveal>
+            <span className="feat__icon">{f.icon}</span>
+            <h2 className="feat__title">{f[lang][0]}</h2>
+            <p className="feat__body">{f[lang][1]}</p>
+          </div>
+        ))}
+      </div>
+      <span className="cue" aria-hidden="true">
+        {T.scroll[lang]}
+      </span>
+    </section>
+  );
 }
 
 interface MetroProject {
@@ -392,12 +285,11 @@ const STATUS = {
   planned: { vi: 'Quy hoạch', en: 'Planned' },
 } as const;
 
-function More({ lang, t }: { lang: Lang; t: TFn }) {
-  const [ref, inView] = useInView<HTMLElement>();
+/** Live data out of the clouds: metro lines from press sources and the top of the leaderboard. */
+function Live({ lang, t }: { lang: Lang; t: (k: Key) => string }) {
   const [metro, setMetro] = useState<MetroProject[] | null>(null);
   const [top, setTop] = useState<Contributor[] | null>(null);
   useEffect(() => {
-    if (!inView) return;
     fetch(`${API_BASE}/api/metro/projects`)
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { projects?: MetroProject[] } | null) => setMetro(j?.projects ?? []))
@@ -406,143 +298,56 @@ function More({ lang, t }: { lang: Lang; t: TFn }) {
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { top?: Contributor[] } | null) => setTop(j?.top ?? []))
       .catch(() => setTop([]));
-  }, [inView]);
+  }, []);
+  const title = T.liveTitle[lang];
   return (
-    <section ref={ref} className={`more ${inView ? 'is-in' : ''}`}>
-      <article className="card card--metro" data-tilt>
-        <h2>{t('metroTitle')}</h2>
-        <p className="card__sub">{t('metroSub')}</p>
-        <ul className="metro">
-          {(metro ?? []).slice(0, 4).map((m) => (
-            <li key={m.id}>
-              <i style={{ background: m.colour }} />
-              <span>{m.name[lang]}</span>
-              <b className={`metro__st metro__st--${m.status}`}>{STATUS[m.status][lang]}</b>
-            </li>
-          ))}
-        </ul>
-        <a className="link" href={APP}>
-          {t('openMap')} <ArrowUpRight />
-        </a>
-      </article>
-      <article className="card card--checks" data-tilt>
-        <h2>{t('checksTitle')}</h2>
-        <ol className="checks">
-          {CHECKS[lang].map(([h, p], i) => (
-            <li key={h} style={{ animationDelay: `${0.25 + i * 0.35}s` }}>
-              <span className="checks__ring">
-                <Check />
-              </span>
-              <div>
-                <b>{h}</b>
-                <span>{p}</span>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </article>
-      <article className="card card--ranks" data-tilt>
-        <h2>{t('ranksTitle')}</h2>
-        <p className="card__sub">{t('ranksSub')}</p>
-        <ol className="ranks">
-          {top && top.length === 0 && <li className="ranks__empty">{t('ranksEmpty')}</li>}
-          {(top ?? []).map((c, i) => (
-            <li key={c.id}>
-              <span className="ranks__n">{i + 1}</span>
-              <span className="ranks__av">{c.picture ? <img src={c.picture} alt="" referrerPolicy="no-referrer" loading="lazy" /> : c.name.slice(0, 1)}</span>
-              <span className="ranks__name">{c.name}</span>
-              <b>
-                {c.points} <small>{t('points')}</small>
-              </b>
-            </li>
-          ))}
-        </ol>
-        <a className="link" href="/xep-hang">
-          {t('seeAll')} <ArrowUpRight />
-        </a>
-      </article>
-    </section>
-  );
-}
-
-function Mosaic({ lang, t }: { lang: Lang; t: TFn }) {
-  const lines = (s: string) => s.split('\n').flatMap((l, i) => (i ? [<br key={i} />, l] : [l]));
-  return (
-    <div className="mosaic-wrap" id="san-pham">
-      <div className="stage">
-        <section className="card notif" aria-label={t('alertsLabel')} data-tilt>
-          <AlertToasts lang={lang} t={t} />
-        </section>
-
-        <section className="card devices" data-tilt>
-          <h2>{lines(t('devicesTitle'))}</h2>
-          <p className="card__sub">{t('devicesSub')}</p>
-          <div className="chips">
-            <div className="chip-row r1">
-              <span className="chip">{DEVICE_ICONS.Web} Web</span>
-            </div>
-            <div className="chip-row r2">
-              <span className="chip">{DEVICE_ICONS.Android} Android</span>
-              <span className="chip">{DEVICE_ICONS.iPhone} iPhone</span>
-            </div>
-          </div>
-          <span className="chip chip--wear">{DEVICE_ICONS['Wear OS']} Wear OS</span>
-        </section>
-
-        <section className="card hero">
-          <div className="hero__copy">
-            <h1>
-              <Words text={t('h1a')} start={0.25} />
-              <br />
-              <span className="hl">
-                <Words text={t('h1b')} start={0.55} />
-              </span>
-            </h1>
-            <p className="card__sub">{t('sub')}</p>
-            <div className="ctas">
-              <a className="pill pill--lg" href={APP}>
-                {t('openMap')} <ArrowUpRight />
-              </a>
-            </div>
-          </div>
-          <div className="illo" aria-hidden="true">
-            <div className="phone phone--back">
-              <PhoneMap variant="back" />
-            </div>
-            <div className="phone phone--front">
-              <PhoneMap variant="front" />
-            </div>
-            <span className="badge badge--detour">
-              <span className="badge__tick">
-                <Check />
-              </span>
-              {t('pillDetour')}
-            </span>
-            <span className="badge badge--ai">
-              <span className="badge__tick">
-                <Check />
-              </span>
-              {t('pillChecked')}
-            </span>
-          </div>
-        </section>
-
-        <section className="card wear" data-tilt>
-          <span className="tag">{t('watchTag')}</span>
-          <h2>{lines(t('watchTitle'))}</h2>
-          <p className="card__sub">{t('watchSub')}</p>
-          <WatchFace t={t} />
-        </section>
-
-        <section className="card search" data-tilt>
-          <div>
-            <h2>{lines(t('searchTitle'))}</h2>
-            <p className="card__sub">{t('searchHint')}</p>
-          </div>
-          <TypedSearch />
-        </section>
+    <section className="ed ed--first">
+      <header className="ed__head" data-reveal>
+        <h2 className="ed__title">
+          <span>{title[0]}</span>
+          <span>{title[1]}</span>
+          <span className="ed__grey">{title[2]}</span>
+        </h2>
+        <p className="ed__note">{t('liveNote')}</p>
+      </header>
+      <div className="ed__cols">
+        <div data-reveal>
+          <h3 className="ed__h">
+            {t('metroTitle')} <small>{t('metroSrc')}</small>
+          </h3>
+          <ul className="list">
+            {(metro ?? []).slice(0, 5).map((m) => (
+              <li key={m.id}>
+                <i style={{ background: m.colour }} />
+                <span>{m.name[lang]}</span>
+                <b className={`st st--${m.status}`}>{STATUS[m.status][lang]}</b>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div data-reveal style={{ '--d': '120ms' } as CSSProperties}>
+          <h3 className="ed__h">
+            {t('ranksTitle')} <small>{t('ranksSrc')}</small>
+          </h3>
+          <ol className="list list--ranks">
+            {top && top.length === 0 && <li className="list__empty">{t('ranksEmpty')}</li>}
+            {(top ?? []).map((c, i) => (
+              <li key={c.id}>
+                <span className="list__n">{i + 1}</span>
+                <span className="list__av">{c.picture ? <img src={c.picture} alt="" referrerPolicy="no-referrer" loading="lazy" /> : c.name.slice(0, 1)}</span>
+                <span>{c.name}</span>
+                <b>
+                  {c.points} <small>{t('points')}</small>
+                </b>
+              </li>
+            ))}
+          </ol>
+          <a className="link" href="/xep-hang">
+            {t('seeAll')} <ArrowUpRight />
+          </a>
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -557,13 +362,12 @@ export default function Info() {
   });
   // theme.js set data-theme before the first paint
   const [theme, setTheme] = useState<Theme>(() => (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'));
-  const t: TFn = (k) => T[k][lang];
+  const t = (k: Key) => T[k][lang];
   const g = useGroup(lang);
   const route = useRoute();
   const member = route.startsWith('thanh-vien/') ? g.c.members.find((m) => m.slug === route.slice('thanh-vien/'.length)) : undefined;
   const page = member ? `m:${member.slug}` : route === 'hop-dong' ? 'contract' : 'home';
   useReveal(`${page}|${lang}|${JSON.stringify(g.c).length}`);
-  useTilt();
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -577,7 +381,7 @@ export default function Info() {
   }, [lang, page, member, g.c.group.name]);
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0e0e0d' : '#efeee9');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0f1011' : '#e2dedd');
   }, [theme]);
   // back on the home page from a member page (#nhom, #video…): the section exists only after this render
   useEffect(() => {
@@ -585,19 +389,22 @@ export default function Info() {
     requestAnimationFrame(() => document.getElementById(route)?.scrollIntoView({ block: 'start' }));
   }, [page, route]);
 
-  // one entrance on load, then the authored static design (theme.js adds motion-pending before the first paint)
+  // local screenshots: /info/?y=1.5 scrolls 1.5 screens down after load (only in a 'vite build --mode shots' build)
   useEffect(() => {
-    const html = document.documentElement;
-    if (!html.classList.contains('motion-pending')) return;
-    let done = false;
-    const run = () => {
-      if (done) return;
-      done = true;
-      html.classList.replace('motion-pending', 'entrance-run');
-      window.setTimeout(() => html.classList.remove('entrance-run'), 2200);
-    };
-    void Promise.race([document.fonts?.ready, new Promise((r) => setTimeout(r, 700))]).then(run);
+    if (import.meta.env.MODE !== 'shots') return;
+    const y = Number(new URLSearchParams(window.location.search).get('y'));
+    if (y) window.setTimeout(() => window.scrollTo(0, y * window.innerHeight), 1500);
   }, []);
+  // the top bar is cream over the aerial scene and ink over the light sections
+  const [onScene, setOnScene] = useState(page === 'home');
+  useEffect(() => {
+    if (page !== 'home') return setOnScene(false);
+    const scene = document.querySelector('.track');
+    if (!scene) return;
+    const io = new IntersectionObserver((e) => setOnScene(e[0].isIntersecting && e[0].intersectionRect.bottom > 72), { threshold: [0, 0.02, 0.1, 0.5, 1] });
+    io.observe(scene);
+    return () => io.disconnect();
+  }, [page]);
 
   const toggleLang = () =>
     setLang((v) => {
@@ -615,7 +422,7 @@ export default function Info() {
 
   return (
     <>
-      <header className="top">
+      <header className={`top ${onScene ? 'top--scene' : ''}`}>
         <a className="brand" href={page === 'home' ? APP : '#san-pham'} aria-label={page === 'home' ? `HLSG – ${t('openMap')}` : 'HLSG'}>
           <Mark /> <b>HLSG</b>
         </a>
@@ -652,19 +459,18 @@ export default function Info() {
           </div>
         ) : (
           <>
-            <Mosaic lang={lang} t={t} />
-            <More lang={lang} t={t} />
-            <h2 className="section-title" data-reveal>
-              {t('groupTitle')}
-            </h2>
-            <GroupSection {...g} />
-            <section className="end">
-              <Mark size={48} />
-              <h2 className="end__title">{lines(t('endTitle'))}</h2>
-              <a className="pill pill--lg pill--coral" href={APP}>
-                {t('openMap')} <ArrowUpRight />
-              </a>
-            </section>
+            <Flight lang={lang} />
+            <div className="light">
+              <Live lang={lang} t={t} />
+              <GroupSection {...g} />
+              <section className="end" data-reveal>
+                <Mark size={48} />
+                <h2 className="end__title">{lines(t('endTitle'))}</h2>
+                <a className="pill pill--lg pill--coral" href={APP}>
+                  {t('openMap')} <ArrowUpRight />
+                </a>
+              </section>
+            </div>
           </>
         )}
       </main>

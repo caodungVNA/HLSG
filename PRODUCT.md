@@ -83,7 +83,7 @@ giờ mà không phải lạc vào đoạn bị chặn, và cảnh báo trên b�
   đặc). Logo Nhóm 8: số **8** vẽ tay một nét. File gốc trong `web/public/brand/`.
 - Giọng điệu: thẳng, thiết thực, nói rõ giới hạn của dữ liệu; không phóng đại.
 - Những hướng người dùng đã **từ chối** (không quay lại): kính mờ kiểu Liquid Glass trên giao diện bản đồ (2026-10-17), phong
-  cách biển báo đường phố, neon (2026-10-28). Từ 2026-10-29 bản đồ dùng "Paper Atlas" (giấy ấm, mực, một màu san hô); trang `/info` dùng kiểu "Bento" (các ô pastel), không liquid glass, không video nền.
+  cách biển báo đường phố, neon (2026-10-28). Từ 2026-10-29 bản đồ dùng "Paper Atlas" (giấy ấm, mực, một màu san hô); trang `/info` mở đầu bằng cảnh đoàn tàu nhìn từ trên cao chạy theo thao tác cuộn rồi chuyển sang phần sáng kiểu tạp chí; không liquid glass.
 - Người dùng nhiều lần nhận xét thiết kế "xấu", "giống AI": tránh mẫu giao diện chung chung, cần có cá tính rõ.
 
 ## Evidence on Hand

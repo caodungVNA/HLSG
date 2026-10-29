@@ -9,6 +9,14 @@ import '../core/services.dart';
 import '../ui/theme.dart';
 
 /// Shared map used by the live map, editor and moderator screens.
+/// Whether fingers are zooming this map right now (kept per controller: TrtMap itself is rebuilt all the time).
+class _Gesture {
+  final zooming = ValueNotifier<bool>(false);
+  double zoom = -1;
+}
+
+final _gestures = Expando<_Gesture>();
+
 class TrtMap extends StatelessWidget {
   const TrtMap({
     super.key,
@@ -141,6 +149,11 @@ class TrtMap extends StatelessWidget {
     final cfg = services.config.value;
     final regionBounds = cfg?.regionBounds;
     final outline = cfg?.regionOutline ?? const <List<LatLng>>[];
+    final gesture = _gestures[controller] ??= _Gesture();
+    // Thousands of traffic lines and the world-sized mask around the city were redrawn on every frame of a pinch; they
+    // hide while two fingers zoom (tiles, routes and pins stay) and come back the moment the gesture ends.
+    Widget calm(Widget layer) =>
+        ValueListenableBuilder<bool>(valueListenable: gesture.zooming, builder: (_, zooming, child) => zooming ? const SizedBox.shrink() : child!, child: layer);
 
     return FlutterMap(
       mapController: controller,
@@ -166,9 +179,13 @@ class TrtMap extends StatelessWidget {
         onMapReady: () => onMoved?.call(bboxOf(controller.camera)),
         onPositionChanged: (camera, hasGesture) {
           if (hasGesture) onUserGesture?.call();
+          // a pinch or double-tap zoom in progress: the heavy layers step aside until it ends
+          if (hasGesture && gesture.zoom >= 0 && (camera.zoom - gesture.zoom).abs() > 0.001) gesture.zooming.value = true;
+          gesture.zoom = camera.zoom;
         },
         onMapEvent: (e) {
           if (e is MapEventMoveEnd || e is MapEventFlingAnimationEnd || e is MapEventDoubleTapZoomEnd || e is MapEventScrollWheelZoom) {
+            gesture.zooming.value = false;
             onMoved?.call(bboxOf(e.camera));
           }
         },
@@ -202,7 +219,7 @@ class TrtMap extends StatelessWidget {
             tileDisplay: TileDisplay.instantaneous(opacity: o.opacity.clamp(0.0, 1.0)),
           ),
         if (outline.isNotEmpty)
-          PolygonLayer(
+          calm(PolygonLayer(
             polygons: [
               Polygon(
                 points: const [LatLng(-85, -180), LatLng(-85, 180), LatLng(85, 180), LatLng(85, -180)],
@@ -210,9 +227,9 @@ class TrtMap extends StatelessWidget {
                 color: const Color(0x470B1220),
               ),
             ],
-          ),
+          )),
         if (outline.isNotEmpty)
-          PolylineLayer(polylines: [for (final ring in outline) Polyline(points: ring, strokeWidth: 2, color: const Color(0xCCFFB020))]),
+          calm(PolylineLayer(polylines: [for (final ring in outline) Polyline(points: ring, strokeWidth: 2, color: const Color(0xCCFFB020))])),
         if (heat.isNotEmpty)
           CircleLayer(
             circles: [
@@ -251,7 +268,7 @@ class TrtMap extends StatelessWidget {
                 ),
           ]),
         if (predicted != null)
-          ValueListenableBuilder<List<FlowSegment>>(
+          calm(ValueListenableBuilder<List<FlowSegment>>(
             valueListenable: predicted!,
             builder: (_, segs, __) => PolylineLayer(
               // fewer points per road while zooming out: thousands of roads redraw on every frame of a pinch
@@ -262,9 +279,9 @@ class TrtMap extends StatelessWidget {
                   Polyline(points: f.points, strokeWidth: f.level == 0 ? 2.5 : 3.5, color: f.color.withValues(alpha: f.level == 0 ? 0.5 : 0.75)),
               ],
             ),
-          ),
+          )),
         if (flow != null)
-          ValueListenableBuilder<List<FlowSegment>>(
+          calm(ValueListenableBuilder<List<FlowSegment>>(
             valueListenable: flow!,
             builder: (_, segs, __) => PolylineLayer(
               simplificationTolerance: 1.2,
@@ -273,7 +290,7 @@ class TrtMap extends StatelessWidget {
                 for (final f in segs) Polyline(points: f.points, strokeWidth: 5, color: f.color),
               ],
             ),
-          ),
+          )),
         PolylineLayer(
           polylines: [
             for (final r in reports)

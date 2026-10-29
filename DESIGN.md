@@ -183,7 +183,7 @@ Every HLSG surface is a sheet of a city atlas: warm paper (`#f2f0ec`), near-blac
 
 The map is the content; every control floats over it as a solid card. Density is moderate and touch-first: controls are 42–52px tall, and a user-facing Text size setting scales every control layer with CSS `zoom` through `--ui-scale` (1 / 1.15 / 1.3, and 0.15 smaller on phones) while the map itself stays unscaled. Light and dark are full peers, switched by `data-theme` on `<html>`; dark mode is "night paper" (`#0f0e0d`) with paper-coloured ink.
 
-The marketing page **`/info`** (product page and group website in one; `/gioi-thieu`, `/nhom` and `/about` redirect there) uses a sister world called **"Bento"**: a mosaic of pastel cards on warm grey (`#efeee9`), Plus Jakarta Sans 800 headlines, an ink pill for the main call to action and the same coral as the only brand colour. Each card of the first mosaic is a working slice of HLSG (two phone screens where the route bends around a metro barrier, verified alerts sliding in, a Wear OS watch counting down and buzzing before the turn, search typing itself, the four platforms), followed by live metro progress, the three checks behind every alert and the leaderboard, then the group: its card, one card per member tinted with their colour, the prototype video and the contract. Hero headline "Biết đường trước khi đi." / "Know the road before you go."; the slogan "Bỏ qua sự phức tạp – Đơn giản hoá." / "Cut through the clutter – simplify." closes the page and leads the link preview (`web/scripts/make-og-image.mjs`, same Bento cards). Rejected directions that must not return: liquid glass on the map UI, road-sign styling, neon, the hand-drawn notebook, the dark video trailer and the scroll-drawn map story (all replaced by 2026-10-29).
+The marketing page **`/info`** (product page and group website in one; `/gioi-thieu`, `/nhom` and `/about` redirect there) uses a sister world called **"Flight"** (from the MotionSites "freight scroll hero"): a sticky, full-screen top-down aerial clip of a train is scrubbed by the scroll, so the camera climbs over the track while the headline "Biết đường trước khi đi, né cả rào chắn metro." rises up the train's axis and five HLSG features pass mirrored on both sides; then clouds roll in and the page opens onto an editorial light section in cloud grey (`#e2dedd`): live metro progress and the leaderboard, the group as one row per member, the prototype video, activity photos and sessions (with an empty note until the group adds them), the contract, and a dark closing card with the slogan "Bỏ qua sự phức tạp – Đơn giản hoá." The link preview (`web/scripts/make-og-image.mjs`) uses the same aerial frame and type. Rejected directions that must not return: liquid glass on the map UI, road-sign styling, neon, the hand-drawn notebook, the scroll-drawn map story and the pastel Bento mosaic (replaced by 2026-10-29).
 
 **Key Characteristics:**
 - One accent (coral) on warm paper surfaces; status colours appear only on chips and on the map.
@@ -220,17 +220,11 @@ The palette is neutral grey surfaces with a single warm coral, re-tuned brighter
 - **Chips:** `ok-green`, `warn-amber`, `danger-red` and focus blue, each shown as a 14–18% `color-mix` tint with full-strength text.
 - **Traffic flow on the map:** `flow-free`, `flow-slow`, `flow-jam` (`FLOW_COLORS` in `MapView.tsx`). Route previews use the slow amber as an 8px halo at 0.3 opacity under a 3px dashed line.
 
-### Marketing surface: Bento (`/info`)
-- **Page and ink:** page `#efeee9` (dark `#0e0e0d`), ink `#141414` at 100% / 66% / 40%, hairlines at 10% ink. Cards have a 1.6px white edge at 92% (dark: 7%) and a soft `0 2px 16px` shadow.
-- **Card gradients:** hero peach (`#ffe1d4 → #fff4e4`), alerts pink (`#f9d9e9 → #fce6f1`), devices cool grey (`#fcfdfd → #cedce4`), forecast chartreuse (`#eef3d9 → #e6eecb`), search lavender (`#eae9f5 → #c2c0e6`), metro cream, checks mint, leaderboard periwinkle. Dark mode keeps each hue as a deep tint (`#2b1a15`, `#2c1b26`, `#1c2024`, `#1f2616`, `#1f1e2d`…).
-- **Coral:** the highlighted words of the headline (`#c4381f` text over a 22% coral underlay), the route on the phone screens, device icons, the closing call to action. Member accent colours tint only their own card in the group bento.
-- **Data colours:** the forecast bars use the map's flow green / amber / red (illustration, labelled as such for screen readers).
+### Marketing surface: Flight (`/info`)
+- **Scene:** track `#0a0b0c`, type cream `#f7f5ef` and snow `#f9f9f9` (body at 88%), soft text shadows over the footage, a 2–12% black tint at the top and bottom of the clip.
+- **Light section:** cloud grey `#e2dedd` (dark mode `#0f1011`), ink `#141516`, the last line of each section title in grey `#8f8b8a`, 1px rules at 16% ink between rows. It is pulled 34vh up over the end of the scene with a gradient, so the white clouds run straight into it.
+- **Coral:** the HLSG mark, the coral closing button, the leading rank, the "under construction" status; member accent colours only tint a member row on hover.
 - **Brand assets** (`web/public/brand/`): the coral logo mark sits on Brand Paper (`brand-paper`).
-
-### Named Rules
-**The One Coral Rule.** Coral is the only saturated colour on map chrome. A second hue on a control (other than status chips and focus blue) is a bug.
-
-**The Data Owns Colour Rule.** Green, amber and red mean traffic or report status. Never use them for decoration or brand.
 
 ## Typography
 
@@ -250,7 +244,7 @@ The palette is neutral grey surfaces with a single warm coral, re-tuned brighter
 - **Caption** (500, 12.5px): rotating tagline under the brand. Chips 12px at 650.
 
 ### Marketing type
-Plus Jakarta Sans (has Vietnamese glyphs) at 800 for headlines with -0.028 to -0.045em tracking; body 400–600. On the `/info` desktop mosaic every size is in `--u` units of a 1374 × 666 stage (container-relative, `100cqw / 1374`), so the mosaic scales as one picture; phones get one column with px floors (15px body, 46px buttons).
+Exo 2 ExtraBold 800, uppercase, for the scene headline (56 design units on a 64-unit line) and section titles (34–60px, line-height 1.02); Public Sans 700 uppercase with wide tracking for feature titles, labels, links and buttons, 400 for body. Both have Vietnamese glyphs. Scene sizes use `--u = min(100vh/800, 100vw/716)` (portrait: `min(100vw/390, 1.6px)`).
 
 ### Named Rules
 **The Full Diacritics Rule.** Every font must render Vietnamese stacked marks natively. A font without Vietnamese glyphs is not used, however good it looks.
@@ -263,8 +257,8 @@ The map fills the viewport. All UI floats above it in a few fixed layers: top ba
 - **Scaling:** control layers use `zoom: var(--ui-scale)` (1 / 1.15 / 1.3), and `calc(var(--ui-scale) - 0.15)` on phones. The desktop layers popover divides its max height by `--ui-scale`.
 - **Rhythm:** gaps of 4, 6, 8, 10, 12 and 16px; card padding 16px; 12px edge gutters on phones.
 - **Moderation (`/mod`):** a 248px sidebar plus content grid; the group-site editor caps at 880px.
-- **`/info`:** a top bar (Product, Group 8, Leaderboard, language, theme, Open the map), then the mosaic (columns 339 | 627 | 388, rows 149 | 343 | 156 stage units, 10/9 gaps) sized to fit the first screen; below 900px a single column (hero, alerts, watch, search, devices). Then a row of three cards (metro, checks, leaderboard), the group bento, an ink closing card and the footer. Member pages and the contract replace the home content as hash routes.
-- **Group bento (`#nhom`):** 6 columns: group card (4) + facts (2); five member cards (2 each); video (4) + contract (2). Photos and activities appear below only once the group adds them. 2 columns below 960px, 1 below 600px.
+- **`/info`:** a fixed top bar (cream over the scene, frosted cloud grey over the light section). The track: the sticky scene plus an absolute layer with the headline at 117.5vh and the features at 187.5vh (mirrored 78u from the train's axis), 220vh (88u) and 258vh (centred); the track length is measured from the last feature plus 0.75 screen. The light section: a 1120px column, two-column section heads (title / 300px note), lists of rows. Portrait screens get one centred column over the train. Member pages and the contract replace the home content as hash routes.
+- **Group (`#nhom`):** a row per member (300px name and role | the member's part of the report | "See profile"), then video, photos, sessions and the contract row.
 
 ## Elevation & Depth
 
@@ -331,17 +325,12 @@ Tactile and plain: a flat fill, a small press-scale, no shadow.
 ### Toasts
 Ink pill-card (14px corners, 12px 16px padding, 14px/550 white text) with the Overlay shadow. Success and warning add a 4px left stripe (mint or amber); errors use a red fill.
 
-### Bento components (`/info`)
-- **Top bar:** logo mark + name at 18px/800, quiet links, 38px round icon buttons (language, theme), the ink pill.
-- **Ink pill:** 40px (48px large), 999px, ink fill, white 700 text; hover lifts 2px and turns coral, press scales to 0.97. The closing card uses a coral pill on ink.
-- **Card:** 22px radius (stage units on the landing mosaic), white edge, soft shadow, pastel gradient background.
-- **Entrance:** `theme.js` adds `motion-pending` before the first paint (cleared after 2.4s whatever happens); once fonts are ready the cards settle in order (`panel-settle`: 12px rise, 0.988 scale, clip-path inset), headlines unmask from the bottom, details settle last; after 2s the classes are removed and the static design remains.
-- **Loops:** the new route redraws every 4.8s around a pulsing barrier, alerts slide in every 3.6s, the watch counts 200 m down and buzzes (shake + two coral rings), the search field types real queries; interval loops stop while off screen or the tab is hidden.
-- **Headline:** the hero words rise out of an 8px blur one after another during the entrance.
-- **Tilt:** with a mouse, cards marked `data-tilt` lean up to 3–4° toward the pointer (one listener, one rAF, transform only); touch screens and reduced motion stay flat.
-- **Group cards:** settle in one after another when the group bento scrolls into view.
-- **Member card:** member-tinted gradient, 64px initials avatar (or photo), name 19px/800, role, "See profile →"; hover lifts 4px and nudges the arrow.
-- **Focus:** 2px coral outline, 3px offset. Reduced motion: no entrance, no loops, everything visible.
+### Flight components (`/info`)
+- **Scrub:** scroll progress maps onto the clip in two parts (the camera climbs over the train, 0–46% of the clip, while text is on screen; the clouds take the rest); the shown time eases toward the target (factor 0.22) and is set only when the video is not already seeking. One rAF loop, asleep off screen. The 1080p clip on wide screens, 720p on phones, the poster frame alone for reduced motion or Save-Data. iOS gets one play/pause nudge on the first touch.
+- **Headline:** four lines rise out of an 8px blur one after another; features settle in (28px rise, blur) as they arrive.
+- **Rows:** a member row slides 14px right on hover with a member-tinted wash; arrows nudge 5px.
+- **Pills:** uppercase Public Sans 700 with tracking; cream on the scene, ink in the light section, coral for the closing call; hover lifts 2px and turns coral.
+- **Focus:** 2px coral outline, 3px offset. Reduced motion: no scrub, no entrance, everything visible.
 
 ## Do's and Don'ts
 
@@ -349,11 +338,11 @@ Ink pill-card (14px corners, 12px 16px padding, 14px/550 white text) with the Ov
 - **Do** use coral (`accent`) for the one primary action per view and for "on" states; use `accent-deep` for its hover.
 - **Do** float map UI as solid white (or `surface-dark`) cards with a 1px hairline and the Float or Overlay shadow.
 - **Do** keep transitions between 0.12s and 0.2s on `cubic-bezier(0.22, 1, 0.36, 1)`, animating only transform, opacity, background-color and box-shadow; press feedback is scale 0.94–0.97.
-- **Do** keep map zoom cheap: while a pinch or zoom animation runs, the vector base map is only stretched with a CSS transform from the frame it last drew (`smoothZoomPatch` in `MapView.tsx`) and redraws once when the zoom ends; on touch screens pins hide during a pinch.
+- **Do** keep map zoom cheap: while a pinch or zoom animation runs, the vector base map is only stretched with a CSS transform from the frame it last drew (`smoothZoomPatch` in `MapView.tsx`) and redraws once when the zoom ends; on touch screens pins hide during a pinch. The Android app does the same in `trt_map.dart`: traffic lines and the mask around the city hide while two fingers zoom.
 - **Do** add any new control layer to the `zoom: var(--ui-scale)` list so the Text size setting reaches it, and leave the map unscaled.
 - **Do** define every new colour token for both `:root` and `:root[data-theme='dark']`.
 - **Do** switch reduced motion off for every new animation under `prefers-reduced-motion: reduce`.
-- **Do** keep all Bento styles in `web/src/info/info.css`; group cards are `.gcard` so they never pick up the stage-unit sizes of the product mosaic.
+- **Do** keep all /info styles in `web/src/info/info.css`; screenshots of scrolled states use a `vite build --mode shots` build with `/info/?y=<screens>`.
 
 ### Don't:
 - **Don't** put liquid glass, backdrop blur, glows or gradients on any control (rejected 2026-10-17).

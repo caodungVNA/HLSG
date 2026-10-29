@@ -6,6 +6,21 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+## [1.0.30] – 2026-10-29
+
+### Đổi – /info làm lại: cảnh đoàn tàu chạy theo cuộn trang
+- Mở đầu là video nhìn từ trên cao một đoàn tàu (MotionSites "freight scroll hero"), **tua theo thao tác cuộn**: máy quay bay
+  lên dần, tiêu đề **"Biết đường trước khi đi, né cả rào chắn metro."** trượt lên dọc đường ray, 5 tính năng của HLSG xếp đối
+  xứng hai bên, rồi bay vào mây và mở ra phần nền sáng kiểu tạp chí: tiến độ metro và bảng xếp hạng (dữ liệu thật), Nhóm 8 mỗi
+  người một hàng, video prototype, **ảnh hoạt động** và **hoạt động thực hành / làm nhóm** (luôn hiện, chưa có thì ghi "nhóm sẽ
+  cập nhật sau"), hợp đồng, ô slogan cuối giữ nguyên. Video tải từ CDN (1080p máy tính, 720p điện thoại; tiết kiệm dữ liệu /
+  giảm chuyển động thì chỉ hiện ảnh tĩnh). Font Exo 2 + Public Sans.
+- Ảnh xem trước link (og-image) làm lại theo cùng phong cách.
+
+### Sửa – zoom mượt hơn trên app Android
+- Trong lúc chụm hai ngón, các lớp nặng (hàng nghìn đường màu giao thông, lớp che ngoài ranh giới thành phố) tạm ẩn và hiện lại
+  ngay khi dừng tay; ô bản đồ, tuyến đường và ghim vẫn hiện.
+
 ### Đổi – /info: trang giới thiệu và website nhóm gộp làm một
 - **https://incident404.com/info** thay cho `/gioi-thieu` và `/nhom` (địa chỉ cũ và `/about` tự chuyển về; link cũ tới trang
   thành viên `#/thanh-vien/…` vẫn mở đúng). Bản sao trên GitLab Pages cũng là trang này.
