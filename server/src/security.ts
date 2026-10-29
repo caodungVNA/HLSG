@@ -64,7 +64,7 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
     res.setHeader('Cache-Control', res.getHeader('Cache-Control') ?? 'no-store');
   } else if (req.path === '/app' || req.path.startsWith('/app/')) {
     res.setHeader('Content-Security-Policy', FLUTTER_CSP);
-  } else if (req.path === '/nhom' || req.path.startsWith('/nhom/')) {
+  } else if (req.path === '/nhom' || req.path.startsWith('/nhom/') || req.path === '/gioi-thieu' || req.path.startsWith('/gioi-thieu/')) {
     res.setHeader('Content-Security-Policy', TEAM_CSP);
   } else {
     res.setHeader('Content-Security-Policy', WEB_CSP);

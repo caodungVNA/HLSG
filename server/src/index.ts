@@ -97,6 +97,12 @@ if (fs.existsSync(path.join(config.webDist, 'index.html'))) {
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(config.webDist, 'nhom', 'index.html'));
   });
+  // HLSG product landing page (web/landing → dist/gioi-thieu)
+  app.get(['/gioi-thieu', '/gioi-thieu/', '/about'], (req, res) => {
+    if (req.path !== '/gioi-thieu/') return res.redirect(301, '/gioi-thieu/');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(config.webDist, 'gioi-thieu', 'index.html'));
+  });
   app.get(['/delete-data', '/xoa-du-lieu'], (_req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(config.webDist, 'delete-data.html'));

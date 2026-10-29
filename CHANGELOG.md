@@ -6,6 +6,16 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Thêm – trang giới thiệu HLSG `/gioi-thieu`
+- Trang landing mới **https://incident404.com/gioi-thieu** kiểu điện ảnh tối (thiết kế từ MotionSites): video nền mờ dần vào /
+  ra khi lặp, khung **liquid glass** (nền gần trong suốt + viền gradient bằng CSS mask), tiêu đề hiện dần từng chữ (blur-in).
+  Hai phần: *Hero* (khẩu hiệu, 180k+ địa điểm, 5 phương án tuyến, chạy trên Web / Android / iPhone / Wear OS) và *Tính năng*
+  (Dự đoán kẹt xe · Né rào chắn metro · Cảnh báo đã kiểm chứng). Có Tiếng Việt / English (`?lang=vi` / `?lang=en`, nhớ chung với /nhom).
+- Nhẹ: CSS thuần + IntersectionObserver, không thêm Tailwind / framer-motion (gói 155 kB, gzip 51 kB). Video phần Tính năng (cảnh
+  toà nhà thành phố, 24 MB) chỉ tải khi cuộn gần tới và **không tải trên điện thoại**; tắt video khi bật "giảm chuyển động"
+  hoặc tiết kiệm dữ liệu. Font tiêu đề Playfair Display nghiêng (Instrument Serif không có dấu tiếng Việt).
+- Xem được cả khi đang bảo trì (trang tĩnh, không gọi API).
+
 ### Thêm – /nhom: tối/sáng, Việt/Anh, khẩu hiệu mới
 - **/nhom có nền sáng / tối và Tiếng Việt / English** (nút ở thanh trên, nhớ lựa chọn). Chế độ tối là "sổ tay ban đêm":
   nền giấy sẫm, mực san hô phấn, giữ nguyên nét vẽ tay. Bản tiếng Anh dịch toàn bộ giao diện và nội dung mặc định.

@@ -7,7 +7,9 @@ metro, nên ứng dụng **cảnh báo các tuyến đang thi công**, **tự t�
 đang đi cùng tuyến** để đưa ra phương án khác nhằm **chia tách đám đông**. Cộng đồng đóng góp báo cáo kèm ảnh, **AI duyệt** trước (Google Gemini miễn phí), moderator xác nhận các ca chưa chắc chắn.
 Không cần đăng nhập để dùng bản đồ; đăng nhập Google (tuỳ chọn) để lên **bảng xếp hạng đóng góp**. Hỗ trợ **Tiếng Việt & English**, nền **sáng/tối**.
 
-Website nhóm (đồ án Kỹ năng mềm, Nhóm 8): **https://incident404.com/nhom** và **https://trackerrt-ffdf91.gitlab.io** (React + GSAP + Lenis + React Bits, mã ở `web/team` và `web/src/team`).
+Trang giới thiệu sản phẩm: **https://incident404.com/gioi-thieu** (mã ở `web/landing` và `web/src/landing`).
+
+Website nhóm (đồ án Kỹ năng mềm, Nhóm 8): **https://incident404.com/nhom** và **https://trackerrt-ffdf91.gitlab.io** (React + Lenis, kiểu vẽ tay, sáng/tối, Việt/Anh; nội dung sửa trong /mod → Website nhóm; mã ở `web/team` và `web/src/team`).
 
 Bản đang chạy: **https://incident404.com** (phiên bản hiện tại: `/api/version`).
 
