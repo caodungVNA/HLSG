@@ -175,7 +175,7 @@ export function apiRouter() {
 
   // Maintenance mode: the public API pauses (503); sign-in, the team API and the moderator API keep working.
   r.use((req, res, next) => {
-    // read-only pages outside the map stay up: group website, leaderboard, metro progress (/gioi-thieu, /nhom, /xep-hang)
+    // read-only pages outside the map stay up: /info (group content, leaderboard, metro progress) and /xep-hang
     if (!maintenance.on || /^\/(auth|team|mod|group|leaderboard|metro\/projects)(\/|$)/.test(req.path)) return next();
     res.status(503).set('Retry-After', '120').json({ error: pick(langOf(req), MSG.maintenance), maintenance: maintenance.public() });
   });
@@ -461,7 +461,8 @@ export function apiRouter() {
   };
   // construction status of the metro lines (press sources; see metro-projects.ts)
   r.get('/metro/projects', (_req, res) => {
-    res.set('Cache-Control', 'public, max-age=3600');
+    // also read by the /info copy on GitLab Pages
+    res.set({ 'Cache-Control': 'public, max-age=3600', 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' });
     res.json({ updatedAt: METRO_UPDATED_AT, projects: METRO_PROJECTS, vision: METRO_VISION });
   });
   /** Group website content edited in /mod (null until first saved). Public, also read by the GitLab Pages copy. */
@@ -476,7 +477,7 @@ export function apiRouter() {
   r.get(
     '/leaderboard',
     wrap(async (req, res) => {
-      res.set('Cache-Control', 'no-cache');
+      res.set({ 'Cache-Control': 'no-cache', 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' });
       res.json({ ...leaderboard(Math.min(Number(req.query.limit) || 50, 100)), points: POINTS });
     }),
   );
@@ -827,7 +828,7 @@ export function apiRouter() {
   );
 
   mod.get('/site', requirePerm('site.maintenance'), (_req, res) => res.json(siteSettings.get()));
-  // Group website (/nhom): the content moderators edit, and photo uploads for it (same checks as report photos:
+  // Group website (the group part of /info): the content moderators edit, and photo uploads for it (same checks as report photos:
   // real image types only, EXIF / GPS stripped, content-hash names, durable copy in the database).
   mod.get(
     '/group',

@@ -86,7 +86,7 @@ for (const [w, h, cw, ch, dpr] of SCREENS) {
 
 // link preview (Zalo, Messenger, Facebook, iMessage, Telegram…): 1200 x 630, logo and name inside the middle 520 x 520
 // so apps that crop to a square or a small thumbnail still show the whole logo
-render(path.join(WEB, 'public', 'og-image.png'), 1200, 630, `${tile(230, 14)}<div style="height:6px"></div>${word(64, 'Hết Lạc Sài Gòn')}<div style="font-size:30px;font-weight:600;color:${CORAL};margin-top:2px">Sài Gòn đang xây metro, bạn vẫn tới đúng giờ</div>`);
+render(path.join(WEB, 'public', 'og-image.png'), 1200, 630, `${tile(230, 14)}<div style="height:6px"></div>${word(64, 'Hết Lạc Sài Gòn')}<div style="font-size:30px;font-weight:600;color:${CORAL};margin-top:2px">Bỏ qua sự phức tạp – Đơn giản hoá</div>`);
 
 // the <link> tags index.html needs (already there; printed in case the list of sizes changes)
 console.log('\n' + links.join('\n'));

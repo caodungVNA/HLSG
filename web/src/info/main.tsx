@@ -1,10 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import TeamSite from './TeamSite';
-import './team.css';
+import Info from './Info';
+import './info.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <TeamSite />
+    <Info />
   </StrictMode>,
 );

@@ -1,5 +1,5 @@
 /* =========================================================================================================
-   HLSG – minimal theme (loaded after styles.css), "Paper Atlas" like /gioi-thieu and /nhom.
+   HLSG – minimal theme (loaded after styles.css), "Paper Atlas" (warm paper, ink, one coral).
    Warm paper surfaces and near-black ink, ONE coral accent taken from the logo, hairline borders, very soft shadows,
    no glows and no gradients on controls. Motion is short and subtle (transform / opacity only).
    ========================================================================================================= */
@@ -567,4 +567,11 @@
   color: var(--accent-600);
   font-size: 14px;
   font-weight: 700;
+}
+
+/* touch zoom: markers wait until the fingers stop (MapView adds is-zooming between zoomstart and zoomend) */
+.is-zooming .leaflet-marker-pane,
+.is-zooming .leaflet-shadow-pane,
+.is-zooming .leaflet-tooltip-pane {
+  visibility: hidden;
 }

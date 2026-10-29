@@ -47,7 +47,7 @@ export const DEFAULT_CONTENT: GroupContent = {
     course: 'Kỹ năng mềm · Học kỳ I, năm học 2026/2027',
     school: 'Trường Đại học Khoa học Tự nhiên – ĐHQG-HCM',
     lecturer: 'Thầy Đặng Hoài Thương',
-    motto: 'Sài Gòn đang xây metro, bạn vẫn tới đúng giờ.',
+    motto: 'Bỏ qua sự phức tạp – Đơn giản hoá.',
     intro:
       'Nhóm 8 gồm 5 sinh viên cùng thực hiện đồ án cuối kỳ môn Kỹ năng mềm. Sản phẩm của nhóm là HLSG – Hết Lạc Sài Gòn: bản đồ giao thông cho TP. HCM, dự đoán và liên tục cập nhật chỗ nào đang rào chắn do thi công metro, gợi ý đường né và tránh dồn mọi người vào cùng một tuyến.',
     groupPhoto: null,
@@ -146,7 +146,7 @@ export const DEFAULT_CONTENT_EN: GroupContent = {
     course: 'Soft Skills · Semester I, 2026/2027',
     school: 'University of Science – VNU-HCM',
     lecturer: 'Mr. Đặng Hoài Thương',
-    motto: 'Saigon is building its metro. You still get there on time.',
+    motto: 'Cut through the clutter – simplify.',
     intro:
       'Group 8 is five students doing the final project for the Soft Skills course. Our product is HLSG – HCMC Line Smart Guide: a traffic map for Ho Chi Minh City that predicts and keeps up with where metro construction has closed roads, suggests detours, and spreads traffic so everyone is not funnelled onto one route.',
     groupPhoto: null,

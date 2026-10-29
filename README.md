@@ -1,6 +1,6 @@
 # HLSG – Hết Lạc Sài Gòn
 
-> **Sài Gòn đang xây metro, bạn vẫn tới đúng giờ.** · *HLSG – HCMC Line Smart Guide* (tên cũ: TrackerRT)
+> **Bỏ qua sự phức tạp – Đơn giản hoá.** · *HLSG – HCMC Line Smart Guide* (tên cũ: TrackerRT)
 
 Bản đồ giao thông TP. HCM cho những năm thi công metro: biết đoạn nào đang **rào chắn**, **dự đoán** đoạn nào sắp kẹt,
 gợi ý **đường né** và **chia luồng** để không ai bị dồn vào cùng một tuyến. Cảnh báo do cộng đồng gửi kèm ảnh, được AI
@@ -10,8 +10,7 @@ Tiếng Việt / English, sáng / tối.
 | | |
 |---|---|
 | Bản đồ | **https://incident404.com** (phiên bản: `/api/version`) |
-| Trang giới thiệu | https://incident404.com/gioi-thieu |
-| Website nhóm | https://incident404.com/nhom · https://trackerrt-ffdf91.gitlab.io |
+| Giới thiệu + Nhóm 8 | https://incident404.com/info (bản sao: https://trackerrt-ffdf91.gitlab.io) |
 | Mã nguồn | https://gitlab.com/cttdung2620/TrackerRT (bản sao trên GitHub) |
 | Tải app | [Releases](https://gitlab.com/cttdung2620/TrackerRT/-/releases): APK Android + APK Wear OS · iPhone: Safari → *Thêm vào MH chính* |
 
@@ -43,7 +42,7 @@ Phạm vi: TP. HCM sau sáp nhập (gồm Bình Dương, Bà Rịa – Vũng Tà
 | Thư mục | Nội dung |
 |---|---|
 | [`server/`](server/) | Node.js 24: API, Socket.IO, A\*, giao thông, tìm kiếm, AI duyệt, tài khoản, MongoDB / SQLite |
-| [`web/`](web/) | React: bản đồ `/`, đóng góp `/editor`, xếp hạng `/xep-hang`, kiểm duyệt `/mod`, `/gioi-thieu`, `/nhom` |
+| [`web/`](web/) | React: bản đồ `/`, đóng góp `/editor`, xếp hạng `/xep-hang`, kiểm duyệt `/mod`, trang giới thiệu + website nhóm `/info` |
 | [`app/`](app/) | Flutter (Android): bản đồ, chỉ đường, đóng góp, hồ sơ & xếp hạng, kiểm duyệt |
 | [`wear/`](wear/) | Kotlin (Wear OS 3+): bản đồ, dẫn đường rung trước chỗ rẽ, báo cáo nhanh, xếp hạng |
 

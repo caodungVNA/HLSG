@@ -1,32 +1,16 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { media, useSavedContent } from './content';
-import { defaultContent, initials, PRODUCT, UI, videoEmbed, type GroupContent, type Lang, type Member } from './data';
+import { media, useSavedContent } from '../team/content';
+import { defaultContent, initials, PRODUCT, UI, videoEmbed, type GroupContent, type Lang, type Member } from '../team/data';
 
 /*
- * Group website (/nhom) – the same "Bento" world as /gioi-thieu: pastel cards on warm grey, Plus Jakarta Sans.
- * The home page is a bento mosaic of pastel cards (the group, one card per member tinted with their colour, the product,
- * the prototype video, the contract) that settle in once on load. Content comes from /mod ("Website nhóm"); parts
- * the group has not filled in yet (photos, activities) stay hidden instead of showing placeholders. Vietnamese or English, light or dark. No animation library.
+ * The Nhóm 8 part of /info: the group bento (group card, facts, one card per member tinted with their colour, the
+ * prototype video, the contract), the member pages (#/thanh-vien/<slug>) and the group contract (#/hop-dong). Content
+ * comes from /mod ("Website nhóm"); parts the group has not filled in yet (photos, activities) stay hidden.
  */
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const read = (k: string) => {
-  try {
-    return localStorage.getItem(k);
-  } catch {
-    return null;
-  }
-};
-const write = (k: string, v: string) => {
-  try {
-    localStorage.setItem(k, v);
-  } catch {
-    /* private mode */
-  }
-};
-
-/** #/thanh-vien/<slug>, #/hop-dong, or the home page (a plain #video jumps to that section). */
-function useRoute() {
+/** #/thanh-vien/<slug>, #/hop-dong, or the home page (plain anchors like #nhom just scroll). */
+export function useRoute() {
   const get = () => window.location.hash.replace(/^#\/?/, '');
   const [route, setRoute] = useState(get);
   useEffect(() => {
@@ -50,7 +34,7 @@ function useRoute() {
 }
 
 /** Fades blocks in the first time they scroll into view. */
-function useReveal(dep: unknown) {
+export function useReveal(dep: unknown) {
   useEffect(() => {
     const els = [...document.querySelectorAll<HTMLElement>('[data-reveal]:not(.is-in)')];
     if (!('IntersectionObserver' in window) || reduced()) {
@@ -73,11 +57,6 @@ function useReveal(dep: unknown) {
 }
 
 /* ---------- icons and marks ---------- */
-const ArrowUpRight = () => (
-  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M7 17L17 7M8 7h9v9" />
-  </svg>
-);
 const ArrowRight = () => (
   <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M5 12h14M13 6l6 6-6 6" />
@@ -86,17 +65,6 @@ const ArrowRight = () => (
 const ArrowLeft = () => (
   <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M19 12H5M11 6l-6 6 6 6" />
-  </svg>
-);
-const SunIcon = () => (
-  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
-    <circle cx="12" cy="12" r="4.2" />
-    <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" />
-  </svg>
-);
-const MoonIcon = () => (
-  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
   </svg>
 );
 const PlayIcon = () => (
@@ -129,132 +97,39 @@ function Avatar({ m, size }: { m: Member; size: number }) {
   );
 }
 
-export default function TeamSite() {
+/** The group's own content if it saved any (read once, cached for the session), otherwise the defaults in `lang`. */
+export function useGroup(lang: Lang): Ctx {
   const saved = useSavedContent();
-  const route = useRoute();
-
-  const [lang, setLang] = useState<Lang>(() => (read('hlsg.lang') as Lang) || (navigator.language.startsWith('en') ? 'en' : 'vi'));
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'));
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    document.documentElement.setAttribute('lang', lang);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0e0e0d' : '#efeee9');
-  }, [theme, lang]);
   const t = <K extends keyof typeof UI>(k: K, vars?: Record<string, string | number>) => {
     const s = (UI[k] as { vi: string; en: string })[lang];
     return vars ? s.replace(/\{(\w+)\}/g, (_, n) => String(vars[n] ?? '')) : s;
   };
-
-  // the group's own content if it saved any, otherwise the defaults in the current language
-  const c: GroupContent = saved ?? defaultContent(lang);
-  const member = route.startsWith('thanh-vien/') ? c.members.find((m) => m.slug === route.slice('thanh-vien/'.length)) : undefined;
-  const page = member ? `m:${member.slug}` : route === 'hop-dong' ? 'contract' : 'home';
-  useReveal(`${page}|${lang}|${JSON.stringify(c).length}`);
-  // one entrance on load, then the static design (theme.js adds motion-pending before the first paint)
-  useEffect(() => {
-    const html = document.documentElement;
-    if (!html.classList.contains('motion-pending')) return;
-    const run = () => {
-      if (!html.classList.contains('motion-pending')) return;
-      html.classList.replace('motion-pending', 'entrance-run');
-      window.setTimeout(() => html.classList.remove('entrance-run'), 2000);
-    };
-    void Promise.race([document.fonts?.ready, new Promise((r) => setTimeout(r, 700))]).then(run);
-  }, []);
-  useEffect(() => {
-    document.title = member ? `${member.name} – ${c.group.name}` : page === 'contract' ? `${t('contract')} – ${c.group.name}` : `${c.group.name} – ${PRODUCT.name}`;
-  }, [page, member, c.group.name, lang]);
-  // /nhom/#video (linked from /gioi-thieu) lands on the video once the page has its height
-  useEffect(() => {
-    if (route !== 'video') return;
-    requestAnimationFrame(() => document.getElementById('video')?.scrollIntoView({ block: 'start' }));
-  }, [route]);
-
-  const ctx = { c, t, lang };
-  return (
-    <>
-      <Nav
-        {...ctx}
-        theme={theme}
-        onTheme={() => setTheme((v) => (write('hlsg.theme', v === 'dark' ? 'light' : 'dark'), v === 'dark' ? 'light' : 'dark'))}
-        onLang={() => setLang((v) => (write('hlsg.lang', v === 'vi' ? 'en' : 'vi'), v === 'vi' ? 'en' : 'vi'))}
-      />
-      <main>
-        {member ? (
-          <MemberPage {...ctx} m={member} />
-        ) : page === 'contract' ? (
-          <ContractPage {...ctx} />
-        ) : (
-          <>
-            <Bento {...ctx} />
-            {c.photos.length > 0 && <Photos {...ctx} />}
-            {c.activities.length > 0 && <Activities {...ctx} />}
-          </>
-        )}
-      </main>
-      <Footer {...ctx} />
-    </>
-  );
+  return { c: saved ?? defaultContent(lang), t, lang };
 }
 
 type T = <K extends keyof typeof UI>(k: K, vars?: Record<string, string | number>) => string;
-interface Ctx {
+export interface Ctx {
   c: GroupContent;
   t: T;
   lang: Lang;
 }
 
-function Nav({ c, t, lang, theme, onTheme, onLang }: Ctx & { theme: string; onTheme: () => void; onLang: () => void }) {
+/** The group on the /info home page: one bento of the group, its members, the prototype video and the contract. */
+export function GroupSection({ c, t, lang }: Ctx) {
   return (
-    <header className="chrome">
-      <a className="brand" href="#/">
-        <Mark8 size={26} />
-        <b>{c.group.name}</b>
-      </a>
-      <nav className="nav" aria-label={t('navLabel')}>
-        <a className="nav__link" href="/gioi-thieu/">
-          HLSG
-        </a>
-        <a className="nav__link" href="#/hop-dong">
-          {t('contract')}
-        </a>
-        <button type="button" className="icon" onClick={onLang} title={t('langToggle')} aria-label={t('langToggle')} lang={lang === 'vi' ? 'en' : 'vi'}>
-          {lang === 'vi' ? 'EN' : 'VI'}
-        </button>
-        <button type="button" className="icon" onClick={onTheme} title={t('themeToggle')} aria-label={t('themeToggle')} aria-pressed={theme === 'dark'}>
-          {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
-        </button>
-        <a className="pill" href={PRODUCT.url} target="_blank" rel="noreferrer">
-          {t('openApp')}
-        </a>
-      </nav>
-    </header>
-  );
-}
-
-/** The home page as one bento mosaic: the group, each member, the product, the prototype video and the contract. */
-function Bento({ c, t, lang }: Ctx) {
-  return (
-    <div className="bento">
-      <section className="card c-hero">
-        <h1>{c.group.name}</h1>
+    <section className="grp" id="nhom" aria-labelledby="nhom-title">
+      <div className="bento" data-reveal>
+      <section className="gcard c-hero" data-tilt>
+        <h2 id="nhom-title">{c.group.name}</h2>
         <p className="c-hero__motto">{c.group.motto}</p>
         <p className="card__sub">{t('courseLine', { course: c.group.course })}</p>
-        <div className="ctas">
-          <a className="pill pill--lg" href={PRODUCT.url} target="_blank" rel="noreferrer">
-            {t('openApp')} <ArrowUpRight />
-          </a>
-          <a className="link" href="/gioi-thieu/">
-            {t('productPage')}
-          </a>
-        </div>
         <span className="c-hero__mark" aria-hidden="true">
           <Mark8 size={220} />
         </span>
       </section>
 
-      <section className="card c-facts">
-        <dl className="facts">
+      <section className="gcard c-facts" data-tilt>
+        <dl className="gfacts">
           <div>
             <dt>{t('factSchool')}</dt>
             <dd>{c.group.school}</dd>
@@ -271,7 +146,7 @@ function Bento({ c, t, lang }: Ctx) {
       </section>
 
       {c.members.map((m, i) => (
-        <a key={m.slug} className="card c-member" href={`#/thanh-vien/${m.slug}`} style={{ '--a': m.accent, '--i': i } as CSSProperties}>
+        <a key={m.slug} className="gcard c-member" data-tilt href={`#/thanh-vien/${m.slug}`} style={{ '--a': m.accent, '--i': i } as CSSProperties}>
           <Avatar m={m} size={64} />
           <b>{m.name}</b>
           <span className="c-member__role">{m.role}</span>
@@ -281,21 +156,19 @@ function Bento({ c, t, lang }: Ctx) {
         </a>
       ))}
 
-      <section className="card c-product">
-        <span className="tag">{PRODUCT.name}</span>
-        <p>{c.group.intro}</p>
-      </section>
-
       <Video c={c} t={t} lang={lang} />
 
-      <a className="card c-contract" href="#/hop-dong">
+      <a className="gcard c-contract" data-tilt href="#/hop-dong">
         <b>{t('contract')}</b>
         <span>{t('contractRow', { n: c.rules.length })}</span>
         <span className="c-member__go">
           {t('contractOpen')} <ArrowRight />
         </span>
       </a>
-    </div>
+      </div>
+      {c.photos.length > 0 && <Photos c={c} t={t} lang={lang} />}
+      {c.activities.length > 0 && <Activities c={c} t={t} lang={lang} />}
+    </section>
   );
 }
 
@@ -304,7 +177,7 @@ function Video({ c, t }: Ctx) {
   const v = videoEmbed(c.video.url);
   const [play, setPlay] = useState(false);
   return (
-    <section className="card c-video" id="video">
+    <section className="gcard c-video" id="video">
       <h2>{t('videoTitle')}</h2>
       <div className={`frame ${v ? '' : 'frame--empty'}`}>
         {!v ? (
@@ -379,7 +252,7 @@ function Activities({ c, t }: Ctx) {
   );
 }
 
-function MemberPage({ c, t, m }: Ctx & { m: Member }) {
+export function MemberPage({ c, t, m }: Ctx & { m: Member }) {
   const todo = <span className="todo">{t('todo')}</span>;
   const facts: [string, ReactNode][] = [
     [t('partInReport'), m.part || todo],
@@ -389,7 +262,7 @@ function MemberPage({ c, t, m }: Ctx & { m: Member }) {
   ];
   return (
     <section className="profile" style={{ '--a': m.accent } as CSSProperties}>
-      <a className="back" href="#/">
+      <a className="back" href="#nhom">
         <ArrowLeft /> {t('back').replace('← ', '')}
       </a>
       <header className="profile__head">
@@ -401,7 +274,7 @@ function MemberPage({ c, t, m }: Ctx & { m: Member }) {
           <p className="profile__role">{m.role}</p>
         </div>
       </header>
-      <dl className="facts facts--wide" data-reveal>
+      <dl className="gfacts gfacts--wide" data-reveal>
         {facts.map(([k, v]) => (
           <div key={k}>
             <dt>{k}</dt>
@@ -413,7 +286,7 @@ function MemberPage({ c, t, m }: Ctx & { m: Member }) {
         {t('contributions')}
       </h2>
       {m.did.length ? (
-        <ul className="checks" data-reveal>
+        <ul className="did" data-reveal>
           {m.did.map((d) => (
             <li key={d}>{d}</li>
           ))}
@@ -428,7 +301,7 @@ function MemberPage({ c, t, m }: Ctx & { m: Member }) {
         {c.members
           .filter((x) => x.slug !== m.slug)
           .map((x) => (
-            <a key={x.slug} href={`#/thanh-vien/${x.slug}`} className="chip">
+            <a key={x.slug} href={`#/thanh-vien/${x.slug}`} className="mchip">
               <Avatar m={x} size={30} />
               {x.name}
             </a>
@@ -438,7 +311,7 @@ function MemberPage({ c, t, m }: Ctx & { m: Member }) {
   );
 }
 
-function ContractPage({ c, t }: Ctx) {
+export function ContractPage({ c, t }: Ctx) {
   const todo = <span className="todo">{t('todo')}</span>;
   const clauses: [string, ReactNode][] = [
     [t('cl1'), <p key="p">{t('cl1Body', { name: c.group.name, course: c.group.course, school: c.group.school, product: PRODUCT.name })}</p>],
@@ -507,7 +380,7 @@ function ContractPage({ c, t }: Ctx) {
   ];
   return (
     <section className="doc">
-      <a className="back" href="#/">
+      <a className="back" href="#nhom">
         <ArrowLeft /> {t('back').replace('← ', '')}
       </a>
       <h1 className="doc__title">{t('contractTitle')}</h1>
@@ -531,24 +404,5 @@ function ContractPage({ c, t }: Ctx) {
         </div>
       </div>
     </section>
-  );
-}
-
-function Footer({ c, t }: Ctx) {
-  return (
-    <footer className="foot">
-      <span>
-        {c.group.name} · {c.group.school} · {t('factLecturer')}: {c.group.lecturer}
-      </span>
-      <span className="foot__links">
-        <a href={PRODUCT.url} target="_blank" rel="noreferrer">
-          HLSG
-        </a>
-        <a href="/gioi-thieu/">{t('productPage')}</a>
-        <a href={PRODUCT.repo} target="_blank" rel="noreferrer">
-          GitLab
-        </a>
-      </span>
-    </footer>
   );
 }

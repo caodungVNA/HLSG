@@ -1,47 +1,44 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { API_BASE } from '../team/content';
+import { ContractPage, GroupSection, MemberPage, useGroup, useReveal, useRoute } from './Group';
 
 /*
- * HLSG product landing page (/gioi-thieu) – "Bento".
- * A product mosaic of pastel cards, each one a working slice of HLSG: the hero with two phone screens where the route
- * bends around a metro barrier, verified alerts sliding in, a rush-hour forecast chart, search typing itself, the four
- * platforms. Below: live metro progress and the leaderboard from the API, the three checks behind every alert, a closing
- * call to action. One entrance choreography on load (CSS), small loops that pause off screen, no animation library.
+ * /info – the HLSG product page and the Nhóm 8 group website in one page, "Bento" style.
+ * A product mosaic of pastel cards, each one a working slice of HLSG (phones where the route bends around a metro
+ * barrier, verified alerts sliding in, a watch that buzzes before the turn, search typing itself, the platforms), then
+ * live metro progress, the three checks and the leaderboard, then the group. Member pages and the contract are hash
+ * routes (#/thanh-vien/<slug>, #/hop-dong). One entrance on load, small loops that pause off screen, cards that tilt
+ * toward a mouse pointer; no animation library.
  */
 
 type Lang = 'vi' | 'en';
 type Theme = 'light' | 'dark';
 const APP = 'https://incident404.com/';
-const REPO = 'https://gitlab.com/cttdung2620/TrackerRT';
 
 const T = {
+  navProduct: { vi: 'Sản phẩm', en: 'Product' },
   navGroup: { vi: 'Nhóm 8', en: 'Group 8' },
-  navCode: { vi: 'Mã nguồn', en: 'Source' },
   navRanks: { vi: 'Xếp hạng', en: 'Leaderboard' },
   openMap: { vi: 'Mở bản đồ', en: 'Open the map' },
   themeDark: { vi: 'Nền tối', en: 'Dark theme' },
   langOther: { vi: 'English', en: 'Tiếng Việt' },
-  h1a: { vi: 'Sài Gòn đang xây metro,', en: 'Saigon is building its metro.' },
-  h1b: { vi: 'bạn vẫn tới ', en: 'You still get there ' },
-  h1c: { vi: 'đúng giờ.', en: 'on time.' },
+  h1a: { vi: 'Bỏ qua sự phức tạp.', en: 'Cut through the clutter.' },
+  h1b: { vi: 'Đơn giản hoá.', en: 'Simplify.' },
   sub: {
-    vi: 'Bản đồ biết chỗ nào đang rào, đoạn nào sắp kẹt, rồi đưa bạn đi đường khác.',
-    en: 'A map that knows what is fenced off and what is about to jam, then takes you another way.',
+    vi: 'HLSG biết chỗ nào đang rào, đoạn nào sắp kẹt, rồi đưa bạn đi đường khác.',
+    en: 'HLSG knows what is fenced off and what is about to jam, then takes you another way.',
   },
-  meetTeam: { vi: 'Gặp Nhóm 8', en: 'Meet Group 8' },
-  watch: { vi: 'Xem video prototype', en: 'Watch the prototype' },
   pillDetour: { vi: 'Đã né rào chắn', en: 'Barrier avoided' },
   pillChecked: { vi: 'AI đã kiểm chứng', en: 'Checked by AI' },
   alertsLabel: { vi: 'Cảnh báo đã kiểm chứng', en: 'Verified alerts' },
   now: { vi: 'vừa xong', en: 'just now' },
   devicesTitle: { vi: 'Một bản đồ,\nmọi thiết bị.', en: 'One map,\nevery device.' },
   devicesSub: { vi: 'Sáng / tối, Việt / Anh.', en: 'Light or dark, Vietnamese or English.' },
-  forecastTag: { vi: 'Dự đoán theo giờ', en: 'Hour-by-hour forecast' },
-  forecastTitle: { vi: 'Biết trước', en: 'Know ahead' },
-  forecastSub: { vi: 'giờ nào đường nào sắp kẹt.', en: 'which road jams at which hour.' },
-  forecastAria: {
-    vi: 'Minh hoạ mức đông theo giờ của một con đường: thông thoáng buổi trưa, kẹt lúc 7–8 giờ sáng và 17–18 giờ chiều',
-    en: 'Illustration of one road through the day: clear at midday, jammed at 7–8 am and 5–6 pm',
-  },
+  watchTag: { vi: 'Wear OS', en: 'Wear OS' },
+  watchTitle: { vi: 'Rung trước\nchỗ rẽ', en: 'A buzz before\nevery turn' },
+  watchSub: { vi: 'Dẫn đường trên đồng hồ, không cần nhìn điện thoại.', en: 'Turn-by-turn on your wrist, phone stays in your pocket.' },
+  watchTurn: { vi: 'Rẽ phải', en: 'Turn right' },
+  watchStreet: { vi: 'vào Lê Lợi', en: 'onto Lê Lợi' },
   searchTitle: { vi: 'Tìm kiểu\nngười Việt', en: 'Search the\nVietnamese way' },
   searchHint: { vi: 'không dấu, viết tắt, số nhà, phường mới', en: 'no accents, abbreviations, house numbers, new wards' },
   metroTitle: { vi: 'Tiến độ metro', en: 'Metro progress' },
@@ -52,7 +49,8 @@ const T = {
   ranksEmpty: { vi: 'Bảng đang chờ người đầu tiên.', en: 'Waiting for the first contributor.' },
   points: { vi: 'điểm', en: 'pts' },
   seeAll: { vi: 'Xem bảng', en: 'See the board' },
-  endTitle: { vi: 'Sài Gòn đang xây metro.\nBạn vẫn tới đúng giờ.', en: 'Saigon is building its metro.\nYou still get there on time.' },
+  groupTitle: { vi: 'Những người làm ra HLSG', en: 'The people behind HLSG' },
+  endTitle: { vi: 'Bỏ qua sự phức tạp.\nĐơn giản hoá.', en: 'Cut through the clutter.\nSimplify.' },
   privacy: { vi: 'Quyền riêng tư', en: 'Privacy' },
   foot: { vi: 'Đồ án Kỹ năng mềm · Nhóm 8 · ĐH Khoa học Tự nhiên – ĐHQG-HCM', en: 'Soft Skills project · Group 8 · University of Science – VNU-HCM' },
 } as const;
@@ -71,17 +69,6 @@ const ALERTS = {
   ],
 } as const;
 const QUERIES = ['hcmue', '227 nguyen van cu', 'cho ben thanh', 'bv cho ray q5', 'landmark 81'];
-// one road through the day (illustration): level 0 clear, 1 busier than usual, 2 jammed
-const HOURS: [string, number, number][] = [
-  ['6h', 38, 1],
-  ['8h', 96, 2],
-  ['10h', 52, 1],
-  ['12h', 30, 0],
-  ['14h', 34, 0],
-  ['16h', 58, 1],
-  ['18h', 100, 2],
-  ['20h', 44, 0],
-];
 const CHECKS = {
   vi: [
     ['Ảnh tại chỗ', 'xoá vị trí và thông tin máy'],
@@ -139,6 +126,11 @@ const SearchIcon = () => (
   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
     <circle cx="10.5" cy="10.5" r="6.5" />
     <path d="M15.5 15.5L20 20" />
+  </svg>
+);
+const TurnRight = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M7 20v-7a4 4 0 0 1 4-4h8M15 5l4 4-4 4" />
   </svg>
 );
 const Mark = ({ size = 26 }: { size?: number }) => (
@@ -258,6 +250,27 @@ function AlertToasts({ lang, t }: { lang: Lang; t: TFn }) {
   );
 }
 
+/** A round watch face counting down to the turn; it buzzes (shake + rings) when the turn comes, then starts again. */
+function WatchFace({ t }: { t: TFn }) {
+  const [m, setM] = useState(200);
+  const ref = useRef<HTMLDivElement>(null);
+  useLoop(ref, 120, () => setM((v) => (v <= 0 ? 200 : v - 10)));
+  return (
+    <div className={`watch ${m <= 30 ? 'is-buzz' : ''}`} ref={ref} aria-hidden="true">
+      <span className="watch__ring" />
+      <span className="watch__ring watch__ring--2" />
+      <div className="watch__face">
+        <span className="watch__arrow">
+          <TurnRight />
+        </span>
+        <b className="watch__m">{m} m</b>
+        <span className="watch__turn">{t('watchTurn')}</span>
+        <span className="watch__street">{t('watchStreet')}</span>
+      </div>
+    </div>
+  );
+}
+
 /** The search field types a few real queries, one letter at a time, then clears and moves on. */
 function TypedSearch() {
   const [text, setText] = useState(QUERIES[0]);
@@ -288,6 +301,61 @@ function TypedSearch() {
       </span>
     </div>
   );
+}
+
+/** Words that rise out of a blur one after another (aria-label keeps the sentence whole for screen readers). */
+function Words({ text, start = 0 }: { text: string; start?: number }) {
+  return (
+    <span className="words" aria-label={text}>
+      {text.split(' ').map((w, i) => (
+        <span key={i} className="word" aria-hidden="true" style={{ animationDelay: `${start + i * 0.07}s` }}>
+          {w}{' '}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * Cards lean a little toward a mouse pointer (desktop only): one listener for the page, one rAF per move, only
+ * transform changes. Touch screens and reduced motion get flat cards.
+ */
+function useTilt() {
+  useEffect(() => {
+    if (reduced() || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    let card: HTMLElement | null = null;
+    let raf = 0;
+    let ev: PointerEvent | null = null;
+    const reset = (el: HTMLElement | null) => el && (el.style.transform = '');
+    const frame = () => {
+      raf = 0;
+      if (!ev || !card) return;
+      const r = card.getBoundingClientRect();
+      const x = (ev.clientX - r.left) / r.width - 0.5;
+      const y = (ev.clientY - r.top) / r.height - 0.5;
+      card.style.transform = `perspective(900px) rotateX(${(-y * 3).toFixed(2)}deg) rotateY(${(x * 4).toFixed(2)}deg) translateY(-2px)`;
+    };
+    const move = (e: PointerEvent) => {
+      const el = (e.target as HTMLElement).closest<HTMLElement>('[data-tilt]');
+      if (el !== card) {
+        reset(card);
+        card = el;
+      }
+      ev = e;
+      if (card && !raf) raf = requestAnimationFrame(frame);
+    };
+    const leave = () => {
+      reset(card);
+      card = null;
+    };
+    document.addEventListener('pointermove', move, { passive: true });
+    document.addEventListener('pointerleave', leave);
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerleave', leave);
+    };
+  }, []);
 }
 
 /** Adds `is-in` once the element scrolls into view. */
@@ -330,18 +398,18 @@ function More({ lang, t }: { lang: Lang; t: TFn }) {
   const [top, setTop] = useState<Contributor[] | null>(null);
   useEffect(() => {
     if (!inView) return;
-    fetch('/api/metro/projects')
+    fetch(`${API_BASE}/api/metro/projects`)
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { projects?: MetroProject[] } | null) => setMetro(j?.projects ?? []))
       .catch(() => setMetro([]));
-    fetch('/api/leaderboard?limit=3')
+    fetch(`${API_BASE}/api/leaderboard?limit=3`)
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { top?: Contributor[] } | null) => setTop(j?.top ?? []))
       .catch(() => setTop([]));
   }, [inView]);
   return (
     <section ref={ref} className={`more ${inView ? 'is-in' : ''}`}>
-      <article className="card card--metro">
+      <article className="card card--metro" data-tilt>
         <h2>{t('metroTitle')}</h2>
         <p className="card__sub">{t('metroSub')}</p>
         <ul className="metro">
@@ -357,7 +425,7 @@ function More({ lang, t }: { lang: Lang; t: TFn }) {
           {t('openMap')} <ArrowUpRight />
         </a>
       </article>
-      <article className="card card--checks">
+      <article className="card card--checks" data-tilt>
         <h2>{t('checksTitle')}</h2>
         <ol className="checks">
           {CHECKS[lang].map(([h, p], i) => (
@@ -373,7 +441,7 @@ function More({ lang, t }: { lang: Lang; t: TFn }) {
           ))}
         </ol>
       </article>
-      <article className="card card--ranks">
+      <article className="card card--ranks" data-tilt>
         <h2>{t('ranksTitle')}</h2>
         <p className="card__sub">{t('ranksSub')}</p>
         <ol className="ranks">
@@ -397,7 +465,88 @@ function More({ lang, t }: { lang: Lang; t: TFn }) {
   );
 }
 
-export default function Landing() {
+function Mosaic({ lang, t }: { lang: Lang; t: TFn }) {
+  const lines = (s: string) => s.split('\n').flatMap((l, i) => (i ? [<br key={i} />, l] : [l]));
+  return (
+    <div className="mosaic-wrap" id="san-pham">
+      <div className="stage">
+        <section className="card notif" aria-label={t('alertsLabel')} data-tilt>
+          <AlertToasts lang={lang} t={t} />
+        </section>
+
+        <section className="card devices" data-tilt>
+          <h2>{lines(t('devicesTitle'))}</h2>
+          <p className="card__sub">{t('devicesSub')}</p>
+          <div className="chips">
+            <div className="chip-row r1">
+              <span className="chip">{DEVICE_ICONS.Web} Web</span>
+            </div>
+            <div className="chip-row r2">
+              <span className="chip">{DEVICE_ICONS.Android} Android</span>
+              <span className="chip">{DEVICE_ICONS.iPhone} iPhone</span>
+            </div>
+          </div>
+          <span className="chip chip--wear">{DEVICE_ICONS['Wear OS']} Wear OS</span>
+        </section>
+
+        <section className="card hero">
+          <div className="hero__copy">
+            <h1>
+              <Words text={t('h1a')} start={0.25} />
+              <br />
+              <span className="hl">
+                <Words text={t('h1b')} start={0.55} />
+              </span>
+            </h1>
+            <p className="card__sub">{t('sub')}</p>
+            <div className="ctas">
+              <a className="pill pill--lg" href={APP}>
+                {t('openMap')} <ArrowUpRight />
+              </a>
+            </div>
+          </div>
+          <div className="illo" aria-hidden="true">
+            <div className="phone phone--back">
+              <PhoneMap variant="back" />
+            </div>
+            <div className="phone phone--front">
+              <PhoneMap variant="front" />
+            </div>
+            <span className="badge badge--detour">
+              <span className="badge__tick">
+                <Check />
+              </span>
+              {t('pillDetour')}
+            </span>
+            <span className="badge badge--ai">
+              <span className="badge__tick">
+                <Check />
+              </span>
+              {t('pillChecked')}
+            </span>
+          </div>
+        </section>
+
+        <section className="card wear" data-tilt>
+          <span className="tag">{t('watchTag')}</span>
+          <h2>{lines(t('watchTitle'))}</h2>
+          <p className="card__sub">{t('watchSub')}</p>
+          <WatchFace t={t} />
+        </section>
+
+        <section className="card search" data-tilt>
+          <div>
+            <h2>{lines(t('searchTitle'))}</h2>
+            <p className="card__sub">{t('searchHint')}</p>
+          </div>
+          <TypedSearch />
+        </section>
+      </div>
+    </div>
+  );
+}
+
+export default function Info() {
   const [lang, setLang] = useState<Lang>(() => {
     // ?lang=vi / ?lang=en makes a shareable link in one language
     const q = new URLSearchParams(window.location.search).get('lang');
@@ -406,26 +555,35 @@ export default function Landing() {
     if (v === 'vi' || v === 'en') return v;
     return navigator.language.startsWith('en') ? 'en' : 'vi';
   });
-  // theme.js set data-theme before the first paint (same key as /nhom)
+  // theme.js set data-theme before the first paint
   const [theme, setTheme] = useState<Theme>(() => (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'));
+  const t: TFn = (k) => T[k][lang];
+  const g = useGroup(lang);
+  const route = useRoute();
+  const member = route.startsWith('thanh-vien/') ? g.c.members.find((m) => m.slug === route.slice('thanh-vien/'.length)) : undefined;
+  const page = member ? `m:${member.slug}` : route === 'hop-dong' ? 'contract' : 'home';
+  useReveal(`${page}|${lang}|${JSON.stringify(g.c).length}`);
+  useTilt();
+
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.title = lang === 'en' ? 'HLSG – Saigon is building its metro. You still get there on time.' : 'HLSG – Sài Gòn đang xây metro, bạn vẫn tới đúng giờ';
-  }, [lang]);
+    document.title = member
+      ? `${member.name} – ${g.c.group.name}`
+      : page === 'contract'
+        ? `${g.t('contract')} – ${g.c.group.name}`
+        : lang === 'en'
+          ? 'HLSG – Cut through the clutter. Simplify.'
+          : 'HLSG – Bỏ qua sự phức tạp. Đơn giản hoá.';
+  }, [lang, page, member, g.c.group.name]);
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0e0e0d' : '#efeee9');
   }, [theme]);
-  const t: TFn = (k) => T[k][lang];
-
-  // the prototype video lives on /nhom (edited in /mod); until it exists the link says what is really there
-  const [hasVideo, setHasVideo] = useState(false);
+  // back on the home page from a member page (#nhom, #video…): the section exists only after this render
   useEffect(() => {
-    fetch('/api/group')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j: { content?: { video?: { url?: string | null } } | null } | null) => setHasVideo(!!j?.content?.video?.url))
-      .catch(() => {});
-  }, []);
+    if (page !== 'home' || !route || route.includes('/')) return;
+    requestAnimationFrame(() => document.getElementById(route)?.scrollIntoView({ block: 'start' }));
+  }, [page, route]);
 
   // one entrance on load, then the authored static design (theme.js adds motion-pending before the first paint)
   useEffect(() => {
@@ -436,7 +594,7 @@ export default function Landing() {
       if (done) return;
       done = true;
       html.classList.replace('motion-pending', 'entrance-run');
-      window.setTimeout(() => html.classList.remove('entrance-run'), 2000);
+      window.setTimeout(() => html.classList.remove('entrance-run'), 2200);
     };
     void Promise.race([document.fonts?.ready, new Promise((r) => setTimeout(r, 700))]).then(run);
   }, []);
@@ -458,18 +616,18 @@ export default function Landing() {
   return (
     <>
       <header className="top">
-        <a className="brand" href={APP} aria-label={`HLSG – ${t('openMap')}`}>
+        <a className="brand" href={page === 'home' ? APP : '#san-pham'} aria-label={page === 'home' ? `HLSG – ${t('openMap')}` : 'HLSG'}>
           <Mark /> <b>HLSG</b>
         </a>
         <nav className="nav" aria-label="HLSG">
-          <a className="nav__link" href="/xep-hang">
-            {t('navRanks')}
+          <a className="nav__link" href="#san-pham">
+            {t('navProduct')}
           </a>
-          <a className="nav__link" href="/nhom/">
+          <a className="nav__link" href="#nhom">
             {t('navGroup')}
           </a>
-          <a className="nav__link" href={REPO} target="_blank" rel="noreferrer">
-            {t('navCode')}
+          <a className="nav__link" href="/xep-hang">
+            {t('navRanks')}
           </a>
           <button type="button" className="icon" onClick={toggleLang} aria-label={t('langOther')} title={t('langOther')} lang={lang === 'vi' ? 'en' : 'vi'}>
             {lang === 'vi' ? 'EN' : 'VI'}
@@ -484,111 +642,39 @@ export default function Landing() {
       </header>
 
       <main>
-        <div className="mosaic-wrap">
-          <div className="stage">
-            <section className="card notif" aria-label={t('alertsLabel')}>
-              <AlertToasts lang={lang} t={t} />
-            </section>
-
-            <section className="card devices">
-              <h2>{lines(t('devicesTitle'))}</h2>
-              <p className="card__sub">{t('devicesSub')}</p>
-              <div className="chips">
-                <div className="chip-row r1">
-                  <span className="chip">{DEVICE_ICONS.Web} Web</span>
-                </div>
-                <div className="chip-row r2">
-                  <span className="chip">{DEVICE_ICONS.Android} Android</span>
-                  <span className="chip">{DEVICE_ICONS.iPhone} iPhone</span>
-                </div>
-              </div>
-              <span className="chip chip--wear">{DEVICE_ICONS['Wear OS']} Wear OS</span>
-            </section>
-
-            <section className="card hero">
-              <div className="hero__copy">
-                <h1>
-                  {t('h1a')}
-                  <br />
-                  {t('h1b')}
-                  <span className="hl">{t('h1c')}</span>
-                </h1>
-                <p className="card__sub">{t('sub')}</p>
-                <div className="ctas">
-                  <a className="pill pill--lg" href={APP}>
-                    {t('openMap')} <ArrowUpRight />
-                  </a>
-                  <a className="link" href={hasVideo ? '/nhom/#video' : '/nhom/'}>
-                    {hasVideo ? t('watch') : t('meetTeam')}
-                  </a>
-                </div>
-              </div>
-              <div className="illo" aria-hidden="true">
-                <div className="phone phone--back">
-                  <PhoneMap variant="back" />
-                </div>
-                <div className="phone phone--front">
-                  <PhoneMap variant="front" />
-                </div>
-                <span className="badge badge--detour">
-                  <span className="badge__tick">
-                    <Check />
-                  </span>
-                  {t('pillDetour')}
-                </span>
-                <span className="badge badge--ai">
-                  <span className="badge__tick">
-                    <Check />
-                  </span>
-                  {t('pillChecked')}
-                </span>
-              </div>
-            </section>
-
-            <section className="card forecast">
-              <span className="tag">{t('forecastTag')}</span>
-              <h2>{t('forecastTitle')}</h2>
-              <p className="card__sub">{t('forecastSub')}</p>
-              <div className="chart" role="img" aria-label={t('forecastAria')}>
-                {HOURS.map(([h, v, lvl], i) => (
-                  <div className="chart__col" key={h}>
-                    <span className={`chart__bar chart__bar--${lvl}`} style={{ height: `${v}%`, animationDelay: `${0.7 + i * 0.05}s` }} />
-                    <span className="chart__h">{h}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            <section className="card search">
-              <div>
-                <h2>{lines(t('searchTitle'))}</h2>
-                <p className="card__sub">{t('searchHint')}</p>
-              </div>
-              <TypedSearch />
-            </section>
+        {member ? (
+          <div className="grp grp--page">
+            <MemberPage {...g} m={member} />
           </div>
-        </div>
-
-        <More lang={lang} t={t} />
-
-        <section className="end">
-          <Mark size={48} />
-          <h2 className="end__title">{lines(t('endTitle'))}</h2>
-          <a className="pill pill--lg pill--coral" href={APP}>
-            {t('openMap')} <ArrowUpRight />
-          </a>
-        </section>
+        ) : page === 'contract' ? (
+          <div className="grp grp--page">
+            <ContractPage {...g} />
+          </div>
+        ) : (
+          <>
+            <Mosaic lang={lang} t={t} />
+            <More lang={lang} t={t} />
+            <h2 className="section-title" data-reveal>
+              {t('groupTitle')}
+            </h2>
+            <GroupSection {...g} />
+            <section className="end">
+              <Mark size={48} />
+              <h2 className="end__title">{lines(t('endTitle'))}</h2>
+              <a className="pill pill--lg pill--coral" href={APP}>
+                {t('openMap')} <ArrowUpRight />
+              </a>
+            </section>
+          </>
+        )}
       </main>
 
       <footer className="foot">
         <span>{t('foot')}</span>
         <span className="foot__links">
-          <a href="/nhom/">{t('navGroup')}</a>
+          <a href="#nhom">{t('navGroup')}</a>
           <a href="/xep-hang">{t('navRanks')}</a>
           <a href="/privacy">{t('privacy')}</a>
-          <a href={REPO} target="_blank" rel="noreferrer">
-            GitLab
-          </a>
         </span>
       </footer>
     </>

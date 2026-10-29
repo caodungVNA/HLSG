@@ -5,7 +5,7 @@ import { useI18n } from '../lib/i18n';
 import { DEFAULT_CONTENT, slugify, videoEmbed, type GroupContent, type Member } from '../team/data';
 
 /**
- * /mod → "Website nhóm": edit everything the group website (/nhom) shows. Saved on the server; /nhom reads it at once.
+ * /mod → "Website nhóm": edit everything the group part of /info shows. Saved on the server; /info reads it at once.
  * Photos are shrunk in the browser (≤ 1600 px JPEG) before upload, then stored like report photos (EXIF removed).
  */
 
@@ -90,7 +90,7 @@ export default function ModGroup() {
       setC(r.content);
       setSaved(JSON.stringify(r.content));
       setMeta({ at: r.updatedAt, by: r.updatedBy });
-      toast(L('Đã lưu – /nhom cập nhật ngay.', 'Saved – /nhom updates at once.'), 'ok');
+      toast(L('Đã lưu – /info cập nhật ngay.', 'Saved – /info updates at once.'), 'ok');
     } catch (e) {
       toast(String((e as Error).message), 'error');
     } finally {
@@ -108,8 +108,8 @@ export default function ModGroup() {
             {meta.at ? L(`Lưu lần cuối ${new Date(meta.at).toLocaleString('vi-VN')}${meta.by ? ` bởi ${meta.by}` : ''}`, `Last saved ${new Date(meta.at).toLocaleString('en-GB')}${meta.by ? ` by ${meta.by}` : ''}`) : L('Chưa lưu lần nào – đang hiện nội dung mặc định.', 'Never saved – showing the defaults.')}
           </p>
         </div>
-        <a className="btn btn--ghost" href="/nhom/" target="_blank" rel="noreferrer">
-          /nhom ↗
+        <a className="btn btn--ghost" href="/info/#nhom" target="_blank" rel="noreferrer">
+          /info ↗
         </a>
         <button className="btn btn--ghost" disabled={!dirty || busy} onClick={() => void load()}>
           {L('Hoàn tác', 'Discard')}
@@ -243,7 +243,7 @@ export default function ModGroup() {
       </Card>
 
       <Card title={L(`Hoạt động thực hành / làm nhóm (${c.activities.length})`, `Practice / team-work sessions (${c.activities.length})`)}>
-        {c.activities.length === 0 && <p className="hint">{L('Đang trống – /nhom hiện "nhóm sẽ cập nhật sau".', 'Empty – /nhom shows "coming soon".')}</p>}
+        {c.activities.length === 0 && <p className="hint">{L('Đang trống – /info hiện "nhóm sẽ cập nhật sau".', 'Empty – /nhom shows "coming soon".')}</p>}
         {c.activities.map((a, i) => (
           <fieldset key={i} className="mg__item">
             <legend>

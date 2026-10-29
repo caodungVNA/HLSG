@@ -6,6 +6,21 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Đổi – /info: trang giới thiệu và website nhóm gộp làm một
+- **https://incident404.com/info** thay cho `/gioi-thieu` và `/nhom` (địa chỉ cũ và `/about` tự chuyển về; link cũ tới trang
+  thành viên `#/thanh-vien/…` vẫn mở đúng). Bản sao trên GitLab Pages cũng là trang này.
+- Slogan mới: **"Bỏ qua sự phức tạp – Đơn giản hoá."** (EN *"Cut through the clutter – simplify."*) – tiêu đề trang, ảnh xem
+  trước link, PRODUCT/README.
+- Ô biểu đồ giờ kẹt thay bằng ô **đồng hồ Wear OS**: đếm ngược tới chỗ rẽ rồi rung (lắc + vòng sóng). Tiêu đề hiện từng chữ từ
+  mờ sang rõ; các ô nghiêng nhẹ theo con trỏ chuột (máy tính); các ô nhóm hiện lần lượt khi cuộn tới.
+- Bỏ "Mã nguồn", "Gặp Nhóm 8" và link GitLab trên trang; thanh trên cùng: Sản phẩm · Nhóm 8 · Xếp hạng.
+- `/api/leaderboard` và `/api/metro/projects` cho phép đọc từ bản GitLab Pages (CORS).
+
+### Sửa – bản đồ web giật khi zoom
+- Khi chụm hai ngón / zoom có hoạt ảnh, bản đồ nền vector không còn vẽ lại toàn bộ bằng WebGL ở mỗi khung hình: chỉ phóng ảnh đã
+  vẽ bằng CSS transform rồi vẽ lại **một lần** khi dừng (ảnh cũ giữ tới khi ảnh mới xong nên không chớp); sửa lệch nền khi
+  zoom tự căn về mức tròn sau khi chụm. Trên màn hình cảm ứng, ghim báo cáo tạm ẩn trong lúc chụm ngón.
+
 ## [1.0.29] – 2026-10-29
 
 ### Thêm – hồ sơ và xếp hạng trên mọi nền tảng

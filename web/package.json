@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && vite build -c vite.team.config.ts && vite build -c vite.landing.config.ts",
+    "build": "tsc -b && vite build && vite build -c vite.info.config.ts",
     "build:team": "vite build -c vite.team.config.ts",
     "preview": "vite preview",
     "typecheck": "tsc -b"

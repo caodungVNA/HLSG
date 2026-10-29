@@ -89,6 +89,7 @@ function loadVector() {
     import('maplibre-gl/dist/maplibre-gl.css'),
   ]).then(([gl, worker]) => {
     gl.setWorkerUrl(worker.default);
+    smoothZoomPatch();
     return (style: string, attribution: string) =>
       (L as unknown as { maplibreGL: (o: Record<string, unknown>) => L.Layer }).maplibreGL({
         style,
@@ -104,6 +105,106 @@ function loadVector() {
       });
   });
   return vectorLoader;
+}
+
+type GLLayer = {
+  _map: L.Map | null;
+  _container: HTMLElement;
+  _glMap: { _actualCanvas: HTMLElement; jumpTo: (o: object) => void; once: (ev: string, fn: () => void) => void };
+  options: { padding: number };
+  _zooming: boolean;
+  _roundPoint: (p: L.Point) => L.Point;
+  _z0?: number;
+  _c0?: L.Point;
+  _s0?: L.Point;
+  _pending?: boolean;
+  _anim?: { center: L.LatLng; zoom: number };
+};
+/**
+ * The vector base map used to redraw the whole WebGL canvas on every frame of a pinch (jumpTo per touch move) and lost
+ * its alignment when a pinch ended in an animated snap. Now, while zooming, the last drawn frame is only stretched with a
+ * CSS transform (composited, no redraw) from the zoom and centre it was drawn at; when the zoom ends the map draws once and
+ * the stretched copy is swapped for the new frame in the same animation frame, so nothing flashes.
+ */
+function smoothZoomPatch() {
+  const proto = (L as unknown as { MaplibreGL?: { prototype: Record<string, unknown> } }).MaplibreGL?.prototype as
+    | (Record<string, unknown> & { __smooth?: boolean; _transitionEnd: (e?: unknown) => void })
+    | undefined;
+  if (!proto || proto.__smooth) return;
+  proto.__smooth = true;
+  const remember = (self: GLLayer) => {
+    const m = self._map!;
+    self._z0 = m.getZoom();
+    self._c0 = m.project(m.getCenter(), self._z0);
+    self._s0 = m.getSize();
+  };
+  proto._transformGL = function (this: GLLayer, gl: GLLayer['_glMap']) {
+    const c = this._map!.getCenter();
+    gl.jumpTo({ center: [c.lng, c.lat], zoom: this._map!.getZoom() - 1 });
+    remember(this);
+  };
+  // where the frame drawn at (_c0, _z0) must sit for the map to show `center` at `zoom`
+  const placeAt = (self: GLLayer, center: L.LatLng, zoom: number) => {
+    const m = self._map as L.Map & { _getNewPixelOrigin: (c: L.LatLng, z: number) => L.Point };
+    if (!m || self._z0 === undefined || !self._c0 || !self._s0) return;
+    const s = m.getZoomScale(zoom, self._z0);
+    const origin = m._getNewPixelOrigin(center, zoom);
+    const at = L.DomUtil.getPosition(self._container);
+    const t = self._c0
+      .multiplyBy(s)
+      .subtract(origin)
+      .subtract(at)
+      .subtract(self._s0.multiplyBy(s * (0.5 + self.options.padding)));
+    L.DomUtil.setTransform(self._glMap._actualCanvas, t, s);
+  };
+  // draws the current view once; the stretched old frame stays until the new one is on screen (same frame swap)
+  const redraw = (self: GLLayer) => {
+    const m = self._map;
+    if (!m || self._pending) return;
+    self._pending = true;
+    const c = m.getCenter();
+    const z = m.getZoom();
+    const size = m.getSize();
+    const topLeft = self._roundPoint(m.containerPointToLayerPoint([0, 0]).subtract(size.multiplyBy(self.options.padding)));
+    self._glMap.once('render', () => {
+      self._pending = false;
+      const mm = self._map;
+      if (!mm) return;
+      L.DomUtil.setPosition(self._container, topLeft);
+      self._z0 = z;
+      self._c0 = mm.project(c, z);
+      self._s0 = size;
+      placeAt(self, self._anim?.center ?? mm.getCenter(), self._anim?.zoom ?? mm.getZoom());
+    });
+    self._glMap.jumpTo({ center: [c.lng, c.lat], zoom: z - 1 });
+  };
+  proto._pinchZoom = function (this: GLLayer) {
+    const m = this._map!;
+    placeAt(this, m.getCenter(), m.getZoom());
+    // a long flight (search result far away) leaves the drawn area: draw again on the way, not only at the end
+    if (this._z0 === undefined || !this._c0 || !this._s0) return;
+    const s = m.getZoomScale(m.getZoom(), this._z0);
+    const drift = m.project(m.getCenter(), this._z0).subtract(this._c0);
+    const room = this._s0.multiplyBy(this.options.padding * 0.8);
+    if (s > 3 || s < 1 / 3 || Math.abs(drift.x) > room.x || Math.abs(drift.y) > room.y) redraw(this);
+  };
+  proto._animateZoom = function (this: GLLayer, e: { center: L.LatLng; zoom: number }) {
+    this._anim = { center: e.center, zoom: e.zoom };
+    placeAt(this, e.center, e.zoom);
+  };
+  proto._zoomEnd = function (this: GLLayer) {
+    this._zooming = false;
+    this._anim = undefined;
+    if (!this._map) return;
+    this._pending = false;
+    redraw(this);
+  };
+  // the zoom transition end is handled by zoomend above; a container resize still needs the full re-layout
+  const relayout = proto._transitionEnd;
+  proto._transitionEnd = function () {};
+  proto._resize = function (this: unknown, e: unknown) {
+    relayout.call(this, e);
+  };
 }
 
 const glyphCache = new Map<string, string>();
@@ -319,7 +420,14 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
       cb.current.onContextMenu?.({ lat: e.latlng.lat, lng: e.latlng.lng }, { x: e.containerPoint.x, y: e.containerPoint.y }),
     );
     m.on('dragstart', () => cb.current.onUserPan?.());
+    // touch screens: pins and popups step aside while two fingers zoom (each one was moved on every frame)
+    if (COARSE) {
+      m.on('zoomstart', () => el.current?.classList.add('is-zooming'));
+      m.on('zoomend', () => el.current?.classList.remove('is-zooming'));
+    }
     map.current = m;
+    // local zoom tests drive the map directly (stripped from production builds)
+    if (import.meta.env.DEV) (window as unknown as { __map?: L.Map }).__map = m;
     // Keep tiles sharp when the container resizes (side panels, rotation, split view on iPad).
     const ro = new ResizeObserver(() => m.invalidateSize({ debounceMoveend: true }));
     ro.observe(el.current);

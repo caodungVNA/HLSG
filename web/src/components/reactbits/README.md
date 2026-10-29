@@ -15,5 +15,5 @@ Copied (unchanged) from [React Bits](https://github.com/DavidHDev/react-bits) by
 License: MIT + Commons Clause (see [LICENSE.md](LICENSE.md)) – free to use inside TrackerRT; the components themselves may
 not be sold or redistributed on their own.
 
-The group website (/nhom) no longer uses React Bits: since its hand-drawn redesign it is plain CSS + one
+The /info page (product + group website) does not use React Bits: it is plain CSS + one
 IntersectionObserver (Aurora, ChromaGrid, StarBorder, Magnet, ScrollFloat, ScrollReveal and AnimatedContent were removed).

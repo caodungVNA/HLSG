@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { store } from './store/index.js';
 
 /**
- * Content of the group website (/nhom) that moderators edit in /mod: group info, members, activity photos, the
+ * Content of the group website (the group part of /info) that moderators edit in /mod: group info, members, activity photos, the
  * practice / team-work timeline, the prototype video, the rules and the communication plan. Nothing is stored until a
  * moderator saves; until then the site shows the defaults built into web/src/team/data.ts.
  */

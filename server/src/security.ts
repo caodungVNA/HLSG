@@ -28,7 +28,7 @@ const WEB_CSP = [
   "frame-src https://accounts.google.com/gsi/",
   "connect-src 'self' wss: ws: https://tiles.openfreemap.org https://accounts.google.com/gsi/",
 ].join('; ');
-// group website (/nhom): its own scripts only, plus the prototype video player (YouTube privacy mode, Google Drive, or
+// /info (product page + group website): its own scripts only, plus the prototype video player (YouTube privacy mode, Google Drive, or
 // a direct video file)
 const TEAM_CSP = [
   ...COMMON_CSP,
@@ -64,7 +64,7 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
     res.setHeader('Cache-Control', res.getHeader('Cache-Control') ?? 'no-store');
   } else if (req.path === '/app' || req.path.startsWith('/app/')) {
     res.setHeader('Content-Security-Policy', FLUTTER_CSP);
-  } else if (req.path === '/nhom' || req.path.startsWith('/nhom/') || req.path === '/gioi-thieu' || req.path.startsWith('/gioi-thieu/')) {
+  } else if (req.path === '/info' || req.path.startsWith('/info/')) {
     res.setHeader('Content-Security-Policy', TEAM_CSP);
   } else {
     res.setHeader('Content-Security-Policy', WEB_CSP);

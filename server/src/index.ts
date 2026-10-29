@@ -92,16 +92,13 @@ if (fs.existsSync(path.join(config.webDist, 'index.html'))) {
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(config.webDist, 'privacy.html'));
   });
-  // group website (web/public/nhom): plain static pages, the folder index served for /nhom and /nhom/
-  app.get(['/nhom', '/nhom/'], (_req, res) => {
+  // /info: product page + group website in one (web/info → dist/info). The old addresses move there; the browser
+  // keeps a #/thanh-vien/… fragment across the redirect, so old member links still open the right page.
+  app.get(/^\/(nhom|gioi-thieu|about)(\/.*)?$/, (_req, res) => res.redirect(301, '/info/'));
+  app.get(['/info', '/info/'], (req, res) => {
+    if (req.path !== '/info/') return res.redirect(301, '/info/');
     res.setHeader('Cache-Control', 'no-cache');
-    res.sendFile(path.join(config.webDist, 'nhom', 'index.html'));
-  });
-  // HLSG product landing page (web/landing → dist/gioi-thieu)
-  app.get(['/gioi-thieu', '/gioi-thieu/', '/about'], (req, res) => {
-    if (req.path !== '/gioi-thieu/') return res.redirect(301, '/gioi-thieu/');
-    res.setHeader('Cache-Control', 'no-cache');
-    res.sendFile(path.join(config.webDist, 'gioi-thieu', 'index.html'));
+    res.sendFile(path.join(config.webDist, 'info', 'index.html'));
   });
   app.get(['/delete-data', '/xoa-du-lieu'], (_req, res) => {
     res.setHeader('Cache-Control', 'no-cache');

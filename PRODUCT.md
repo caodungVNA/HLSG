@@ -9,7 +9,7 @@
 
 web
 
-Các bề mặt thiết kế trong repo này là web: bản đồ (`incident404.com`), trang giới thiệu `/gioi-thieu`, website nhóm `/nhom`
+Các bề mặt thiết kế trong repo này là web: bản đồ (`incident404.com`), trang giới thiệu kiêm website nhóm `/info` (địa chỉ cũ `/gioi-thieu`, `/nhom` chuyển về đây)
 và khu kiểm duyệt `/mod`. Sản phẩm còn có app Android (Flutter, `app/`), đồng hồ Wear OS (Kotlin, `wear/`) và bản cài lên
 iPhone dạng PWA qua Safari; app Android dùng cùng ngôn ngữ thiết kế với web chứ không theo kiểu riêng từng hệ điều hành.
 
@@ -22,7 +22,7 @@ iPhone dạng PWA qua Safari; app Android dùng cùng ngôn ngữ thiết kế v
   phạt nguội) và xác nhận cảnh báo của người khác. Dùng ẩn danh; đăng nhập Google để có hồ sơ và lên bảng xếp hạng đóng góp.
 - **Kiểm duyệt viên** (`/mod`): 1 chủ sở hữu + tối đa 4 moderator, duyệt các báo cáo AI chưa chắc chắn, quản lý địa điểm,
   bảo trì, website nhóm.
-- **Giảng viên và lớp học**: HLSG là đồ án cuối kỳ môn Kỹ năng mềm của Nhóm 8; website nhóm `/nhom` và trang giới thiệu là
+- **Giảng viên và lớp học**: HLSG là đồ án cuối kỳ môn Kỹ năng mềm của Nhóm 8; trang `/info` (giới thiệu sản phẩm + website nhóm) là
   nơi giảng viên đánh giá nhóm và sản phẩm.
 
 ## Product Purpose
@@ -78,12 +78,12 @@ giờ mà không phải lạc vào đoạn bị chặn, và cảnh báo trên b�
 ## Brand Commitments
 
 - Tên: **HLSG – Hết Lạc Sài Gòn**; tiếng Anh **HLSG – HCMC Line Smart Guide** (viết "HCMC", không viết "hcmc").
-- Khẩu hiệu: **"Sài Gòn đang xây metro, bạn vẫn tới đúng giờ."** / EN **"Saigon is building its metro. You still get there on time."** (đổi 2026-10-29).
+- Khẩu hiệu: **"Bỏ qua sự phức tạp – Đơn giản hoá."** / EN **"Cut through the clutter – simplify."** (đổi 2026-10-29).
 - Logo sản phẩm: chữ **S** của Sài Gòn vẽ tay thành một lộ trình, từ điểm xuất phát (vòng tròn rỗng) tới điểm đến (chấm
   đặc). Logo Nhóm 8: số **8** vẽ tay một nét. File gốc trong `web/public/brand/`.
 - Giọng điệu: thẳng, thiết thực, nói rõ giới hạn của dữ liệu; không phóng đại.
 - Những hướng người dùng đã **từ chối** (không quay lại): kính mờ kiểu Liquid Glass trên giao diện bản đồ (2026-10-17), phong
-  cách biển báo đường phố, neon (2026-10-28). Từ 2026-10-29 cả bản đồ, `/gioi-thieu` và `/nhom` dùng chung thiết kế "Paper Atlas" (giấy ấm, mực, một màu san hô); `/gioi-thieu` không còn liquid glass hay video nền.
+  cách biển báo đường phố, neon (2026-10-28). Từ 2026-10-29 bản đồ dùng "Paper Atlas" (giấy ấm, mực, một màu san hô); trang `/info` dùng kiểu "Bento" (các ô pastel), không liquid glass, không video nền.
 - Người dùng nhiều lần nhận xét thiết kế "xấu", "giống AI": tránh mẫu giao diện chung chung, cần có cá tính rõ.
 
 ## Evidence on Hand

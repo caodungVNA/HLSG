@@ -267,18 +267,18 @@ release:
       --assets-link "{\"name\":\"HLSG-wearos.apk\",\"url\":\"$PKG/HLSG-wearos.apk\",\"link_type\":\"package\"}"
       --assets-link "{\"name\":\"SHA256SUMS.txt\",\"url\":\"$PKG/SHA256SUMS.txt\",\"link_type\":\"other\"}"
 
-# Group website (React + GSAP + Lenis + React Bits, web/team + web/src/team) on GitLab Pages; the same build is served at
-# incident404.com/nhom by the web job. Only when the site changes (or PAGES=1).
+# /info (HLSG product page + Nhóm 8 group website, web/info + web/src/info) on GitLab Pages; the same build is served at
+# incident404.com/info by the web job. Only when the site changes (or PAGES=1).
 pages:
   stage: deploy
   image: $NODE_IMAGE
   interruptible: true
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
-      changes: [web/team/**/*, web/src/team/**/*, web/src/components/reactbits/**/*, web/vite.team.config.ts]
+      changes: [web/info/**/*, web/src/info/**/*, web/src/team/**/*, web/vite.info.config.ts]
     - if: $PAGES == "1"
   script:
     - cd web && npm ci --no-audit --no-fund
-    - npx vite build -c vite.team.config.ts --outDir "$CI_PROJECT_DIR/public" --emptyOutDir
+    - npx vite build -c vite.info.config.ts --outDir "$CI_PROJECT_DIR/public" --emptyOutDir
   artifacts:
     paths: [public]
