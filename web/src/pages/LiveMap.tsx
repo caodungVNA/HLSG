@@ -14,6 +14,8 @@ import {
   IconSun,
   IconPlus,
   IconTrophy,
+  IconMetroProgress,
+  IconUser,
   IconRoute,
   IconSwap,
   IconVolume,
@@ -36,7 +38,7 @@ import { useRiseIn, useSmoothScroll, useStaggerIn } from '../lib/motion';
 import { Brand, SiteFooter } from '../components/TopBar';
 import { LanguageSheet, LANGUAGES, SettingsSheet } from '../components/Settings';
 import { Segmented, Sheet, Spinner, useMediaQuery, useToast } from '../components/ui';
-import { api, ApiError, reportText, type LatLng, type PlanResult, type Profile, type Report, type TrafficOverlay, type Camera, type TransitLine, type TransitStop, type SpeedSign } from '../lib/api';
+import { api, ApiError, reportText, type ContributorProfile, type LatLng, type PlanResult, type Profile, type Report, type TrafficOverlay, type Camera, type TransitLine, type TransitStop, type SpeedSign } from '../lib/api';
 import { useApp } from '../lib/app';
 import { fmtAgo, fmtClock, fmtDistance, fmtDuration, haversine } from '../lib/format';
 import { getOnce, useGeolocation, useGeoPermission, type GeoProblem } from '../lib/geo';
@@ -540,7 +542,8 @@ export default function LiveMap() {
                 <button className="btn btn--primary btn--icon" onClick={() => openDirections()} aria-label={t('directions')} title={t('directions')}>
                   <IconRoute size={20} />
                 </button>
-                <AppMenu onFeedback={() => setShowFeedback(true)} onMetro={() => setShowMetroInfo(true)} onAddPlace={() => setPlaceAt(mapRef.current?.getCenter() ?? me ?? config.defaultCenter)} />
+                <ProfileButton />
+                <AppMenu onFeedback={() => setShowFeedback(true)} onAddPlace={() => setPlaceAt(mapRef.current?.getCenter() ?? me ?? config.defaultCenter)} />
               </div>
               <div className="panel__results" ref={setSearchHost} />
               {!narrow && (
@@ -663,9 +666,9 @@ export default function LiveMap() {
 
       <div className="fabs">
         {mode === 'explore' && (
-          <a className="fab fab--rank" href="/xep-hang" aria-label={t('leaderboard')} title={t('leaderboard')}>
-            <IconTrophy />
-          </a>
+          <button className="fab fab--metro" onClick={() => setShowMetroInfo(true)} aria-label={t('metroProgress')} title={t('metroProgress')}>
+            <IconMetroProgress />
+          </button>
         )}
         <div className="fab-stack" ref={layersRef}>
           <button className="fab" onClick={() => setLayersOpen((o) => !o)} aria-label={t('layers')} title={t('layers')} aria-expanded={layersOpen}>
@@ -994,7 +997,33 @@ function TrafficBar({ runs }: { runs: NonNullable<PlanResult['routes'][number]['
 }
 
 /** One menu for everything that is not the map: contribute, my reports, feedback, language, theme, settings. */
-function AppMenu({ onFeedback, onAddPlace, onMetro }: { onFeedback: () => void; onAddPlace: () => void; onMetro: () => void }) {
+/** Avatar beside the search field: the signed-in contributor's picture, or a person icon that leads to signing in. */
+function ProfileButton() {
+  const { t } = useI18n();
+  const [me, setMe] = useState<ContributorProfile | null>(null);
+  useEffect(() => {
+    let alive = true;
+    // after the map: the account is not needed for the first paint
+    const id = window.setTimeout(() => {
+      api
+        .myAccount()
+        .then((r) => alive && setMe(r.account))
+        .catch(() => {});
+    }, 1500);
+    return () => {
+      alive = false;
+      window.clearTimeout(id);
+    };
+  }, []);
+  const label = me ? `${t('myProfile')} – ${me.name}` : t('myProfile');
+  return (
+    <a className="icon-btn profile-btn" href="/xep-hang/toi" aria-label={label} title={label}>
+      {me?.picture ? <img src={me.picture} alt="" referrerPolicy="no-referrer" width={28} height={28} /> : me ? <b>{me.name.slice(0, 1).toUpperCase()}</b> : <IconUser size={20} />}
+    </a>
+  );
+}
+
+function AppMenu({ onFeedback, onAddPlace }: { onFeedback: () => void; onAddPlace: () => void }) {
   const { t, lang } = useI18n();
   const { theme, setTheme } = useApp();
   const [open, setOpen] = useState(false);
@@ -1035,9 +1064,9 @@ function AppMenu({ onFeedback, onAddPlace, onMetro }: { onFeedback: () => void; 
             <button className="menu__item" role="menuitem" onClick={pick(onFeedback)}>
               <IconChat size={18} /> {t('feedback')}
             </button>
-            <button className="menu__item" role="menuitem" onClick={pick(onMetro)}>
-              <IconRoute size={18} /> {t('metroProgress')}
-            </button>
+            <a className="menu__item" href="/xep-hang/toi" role="menuitem">
+              <IconUser size={18} /> {t('myProfile')}
+            </a>
             <a className="menu__item" href="/xep-hang" role="menuitem">
               <IconTrophy size={18} /> {t('leaderboard')}
             </a>

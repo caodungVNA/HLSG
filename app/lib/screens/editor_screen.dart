@@ -14,7 +14,7 @@ import '../widgets/forms.dart';
 import '../widgets/trt_map.dart';
 
 /// Contributor editor: precise point / road-stretch drawing, all report types incl. map edits,
-/// and the community confirmation queue. No login.
+/// and the community confirmation queue. Anonymous by default.
 class EditorScreen extends StatefulWidget {
   const EditorScreen({super.key});
   @override

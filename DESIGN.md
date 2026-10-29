@@ -1,6 +1,6 @@
 ---
 name: HLSG – Hết Lạc Sài Gòn
-description: Traffic map for Ho Chi Minh City during metro construction; "Paper Atlas" – warm paper, near-black ink, one coral accent.
+description: Traffic map for Ho Chi Minh City during metro construction; map UI "Paper Atlas" (warm paper, ink, one coral), marketing pages "Bento" (pastel card mosaic).
 colors:
   accent: "#f0533c"
   accent-deep: "#d8432d"
@@ -183,7 +183,7 @@ Every HLSG surface is a sheet of a city atlas: warm paper (`#f2f0ec`), near-blac
 
 The map is the content; every control floats over it as a solid card. Density is moderate and touch-first: controls are 42–52px tall, and a user-facing Text size setting scales every control layer with CSS `zoom` through `--ui-scale` (1 / 1.15 / 1.3, and 0.15 smaller on phones) while the map itself stays unscaled. Light and dark are full peers, switched by `data-theme` on `<html>`; dark mode is "night paper" (`#0f0e0d`) with paper-coloured ink.
 
-The two marketing surfaces share the same paper, ink, coral and typeface, and spend more on motion and scale. **The product landing `/gioi-thieu`** opens on a scroll-scrubbed story drawn as an inline-SVG city map (no video): the route draws itself, a metro barrier appears, the route bends around it, roads take forecast colours, then riders split over two routes, while four short panels cross-fade over it. **The group website `/nhom`** opens on a member spotlight: one person at a time, chosen from a row of avatars, with the backdrop tint, a huge initials monogram (or the uploaded portrait) and the words cross-fading. Rejected directions that must not return: liquid glass on the map UI, road-sign styling, neon; the earlier hand-drawn notebook (`/nhom`) and dark cinematic video trailer (`/gioi-thieu`) were replaced on 2026-10-29.
+The two marketing surfaces, **`/gioi-thieu`** (product landing) and **`/nhom`** (group website), use a sister world called **"Bento"**: a mosaic of pastel cards on warm grey (`#efeee9`), Plus Jakarta Sans 800 headlines, an ink pill for the main call to action and the same coral as the only brand colour. On `/gioi-thieu` each card is a working slice of HLSG (two phone screens where the route bends around a metro barrier, verified alerts sliding in, an hour-by-hour forecast chart, search typing itself, the four platforms), followed by live metro progress, the three checks behind every alert and the leaderboard. On `/nhom` the cards are the group, one card per member tinted with their colour, the product, the prototype video and the contract. Rejected directions that must not return: liquid glass on the map UI, road-sign styling, neon, the hand-drawn notebook, the dark video trailer and the scroll-drawn map story (all replaced by 2026-10-29).
 
 **Key Characteristics:**
 - One accent (coral) on warm paper surfaces; status colours appear only on chips and on the map.
@@ -220,11 +220,11 @@ The palette is neutral grey surfaces with a single warm coral, re-tuned brighter
 - **Chips:** `ok-green`, `warn-amber`, `danger-red` and focus blue, each shown as a 14–18% `color-mix` tint with full-strength text.
 - **Traffic flow on the map:** `flow-free`, `flow-slow`, `flow-jam` (`FLOW_COLORS` in `MapView.tsx`). Route previews use the slow amber as an 8px halo at 0.3 opacity under a 3px dashed line.
 
-### Marketing surfaces (`/gioi-thieu`, `/nhom`)
-- **Paper and ink:** paper `atlas-paper` with a faint SVG grain, cards `atlas-card`, ink `atlas-ink` at 100% / 68% / 38% opacity steps for text, secondary text and faint marks, hairlines at 14% ink. Dark mode swaps paper and ink (`atlas-paper-dark`, `atlas-ink-dark`).
-- **The pill:** the primary call to action is an ink pill with paper text; on hover it turns coral. Coral text uses `atlas-coral-ink` (`#c4381f`) on paper so it passes AA.
-- **The drawn city (`/gioi-thieu`):** land `atlas-land`, white roads with a warm casing, a rotated street grid, water `atlas-water`, sage parks, metro line 1 as a dashed ink line with station rings. The route is coral, the alternative route is ink, forecast colours are the map's own flow green / amber / red.
-- **Member tint (`/nhom`):** each member keeps an accent colour from the content; it is used only as a 9–14% tint of the paper behind them and for their initials, never on controls.
+### Marketing surfaces: Bento (`/gioi-thieu`, `/nhom`)
+- **Page and ink:** page `#efeee9` (dark `#0e0e0d`), ink `#141414` at 100% / 66% / 40%, hairlines at 10% ink. Cards have a 1.6px white edge at 92% (dark: 7%) and a soft `0 2px 16px` shadow.
+- **Card gradients:** hero peach (`#ffe1d4 → #fff4e4`), alerts pink (`#f9d9e9 → #fce6f1`), devices cool grey (`#fcfdfd → #cedce4`), forecast chartreuse (`#eef3d9 → #e6eecb`), search lavender (`#eae9f5 → #c2c0e6`), metro cream, checks mint, leaderboard periwinkle. Dark mode keeps each hue as a deep tint (`#2b1a15`, `#2c1b26`, `#1c2024`, `#1f2616`, `#1f1e2d`…).
+- **Coral:** the highlighted words of the headline (`#c4381f` text over a 22% coral underlay), the route on the phone screens, device icons, the closing call to action. Member accent colours on `/nhom` tint only their own card.
+- **Data colours:** the forecast bars use the map's flow green / amber / red (illustration, labelled as such for screen readers).
 - **Brand assets** (`web/public/brand/`): the coral logo mark sits on Brand Paper (`brand-paper`).
 
 ### Named Rules
@@ -250,7 +250,7 @@ The palette is neutral grey surfaces with a single warm coral, re-tuned brighter
 - **Caption** (500, 12.5px): rotating tagline under the brand. Chips 12px at 650.
 
 ### Marketing type
-Inter Tight at weight 400 for every headline, tracked to -0.035em (never tighter than -0.04em), line-height 1.04 so stacked Vietnamese marks never touch the line above. Landing hero 40–86px, section titles 32–68px, closing line 38–92px; `/nhom` spotlight title 36–82px. Body 15.5–18.5px at 1.55–1.7, secondary text at 68% ink, measure capped at 44–60ch. Labels, links and buttons at 500.
+Plus Jakarta Sans (has Vietnamese glyphs) at 800 for headlines with -0.028 to -0.045em tracking; body 400–600. On the `/gioi-thieu` desktop mosaic every size is in `--u` units of a 1374 × 666 stage (container-relative, `100cqw / 1374`), so the mosaic scales as one picture; phones get one column with px floors (15px body, 46px buttons).
 
 ### Named Rules
 **The Full Diacritics Rule.** Every font must render Vietnamese stacked marks natively. A font without Vietnamese glyphs is not used, however good it looks.
@@ -263,8 +263,8 @@ The map fills the viewport. All UI floats above it in a few fixed layers: top ba
 - **Scaling:** control layers use `zoom: var(--ui-scale)` (1 / 1.15 / 1.3), and `calc(var(--ui-scale) - 0.15)` on phones. The desktop layers popover divides its max height by `--ui-scale`.
 - **Rhythm:** gaps of 4, 6, 8, 10, 12 and 16px; card padding 16px; 12px edge gutters on phones.
 - **Moderation (`/mod`):** a 248px sidebar plus content grid; the group-site editor caps at 880px.
-- **`/gioi-thieu`:** fixed chrome with a paper fade, then a 470vh story section (430vh on phones) whose stage is sticky at 100svh. On desktop the panel text sits in the left 38% and the camera frames the map in the right 56%; below 900px the text sits at the top and the map fills the lower half. Then a verified-alerts block (screenshot left, three numbered steps right, three facts underneath), a centred closing call to action and the footer.
-- **`/nhom`:** a full-viewport member spotlight (title top-left, the member's part of the report top-right, avatar row and a meta line at the bottom), then blocks of at most 1240px with 84–140px between them: product, prototype video, photos and activities only once the group has added them, and a one-line link to the group contract.
+- **`/gioi-thieu`:** a top bar, then the mosaic (columns 339 | 627 | 388, rows 149 | 343 | 156 stage units, 10/9 gaps) sized to fit the first screen; below 900px a single column (hero, alerts, forecast, search, devices). Then a row of three cards (metro, checks, leaderboard), an ink closing card and the footer.
+- **`/nhom`:** a 6-column bento up to 1240px: group hero (4) + facts (2); five member cards (2 each) + product (2); video (4) + contract (2). Photos and activities appear below only once the group adds them. 2 columns below 960px, 1 below 600px.
 
 ## Elevation & Depth
 
@@ -331,14 +331,14 @@ Tactile and plain: a flat fill, a small press-scale, no shadow.
 ### Toasts
 Ink pill-card (14px corners, 12px 16px padding, 14px/550 white text) with the Overlay shadow. Success and warning add a 4px left stripe (mint or amber); errors use a red fill.
 
-### Paper Atlas components (`/gioi-thieu`, `/nhom`)
-- **Chrome:** fixed, transparent over a paper fade; logo mark plus name at 17px/600, quiet links at 68% ink, 38px round icon buttons (language, theme) with a hairline, and the ink pill. A 2px coral reading-progress hairline on `/gioi-thieu`.
-- **Ink pill:** 40px (50px large), 999px, ink fill, paper text at 500; hover lifts 2px and turns coral, press scales to 0.97.
-- **Text link:** 500 weight with a 1.5px hairline underline 5px below; the underline turns coral on hover and a trailing arrow moves 3px.
-- **Story stage:** an inline SVG redrawn by one requestAnimationFrame loop that sleeps whenever nothing moves (off screen, settled, tab hidden). Progress eases toward the scroll position (factor 0.12); the camera interpolates framed rectangles; route strokes, markers and labels keep their on-screen size at any zoom. Reduced motion shows the finished map and the panels in reading order.
-- **Member spotlight:** layers cross-fade over 0.7s; the monogram or portrait settles from 5–8% offset over 1.4s; name and part re-enter with a 0.5s rise and 4px blur. Arrow keys move along the avatar row; the active avatar has a 3.5px ink ring and a dot above.
-- **Reveal:** blocks rise 18px and fade in once over 0.8s; the landing screenshot opens with a clip-path wipe; steps arrive with a short stagger and a 6px blur.
-- **Focus:** 2px coral outline, 3px offset.
+### Bento components (`/gioi-thieu`, `/nhom`)
+- **Top bar:** logo mark + name at 18px/800, quiet links, 38px round icon buttons (language, theme), the ink pill.
+- **Ink pill:** 40px (48px large), 999px, ink fill, white 700 text; hover lifts 2px and turns coral, press scales to 0.97. The closing card uses a coral pill on ink.
+- **Card:** 22px radius (stage units on the landing mosaic), white edge, soft shadow, pastel gradient background.
+- **Entrance:** `theme.js` adds `motion-pending` before the first paint (cleared after 2.4s whatever happens); once fonts are ready the cards settle in order (`panel-settle`: 12px rise, 0.988 scale, clip-path inset), headlines unmask from the bottom, details settle last; after 2s the classes are removed and the static design remains.
+- **Loops (landing):** the new route redraws every 4.8s around a pulsing barrier, alerts slide in every 3.6s, the search field types real queries; interval loops stop while off screen or the tab is hidden.
+- **Member card (`/nhom`):** member-tinted gradient, 64px initials avatar (or photo), name 19px/800, role, "See profile →"; hover lifts 4px and nudges the arrow.
+- **Focus:** 2px coral outline, 3px offset. Reduced motion: no entrance, no loops, everything visible.
 
 ## Do's and Don'ts
 
@@ -349,7 +349,7 @@ Ink pill-card (14px corners, 12px 16px padding, 14px/550 white text) with the Ov
 - **Do** add any new control layer to the `zoom: var(--ui-scale)` list so the Text size setting reaches it, and leave the map unscaled.
 - **Do** define every new colour token for both `:root` and `:root[data-theme='dark']`.
 - **Do** switch reduced motion off for every new animation under `prefers-reduced-motion: reduce`.
-- **Do** keep the marketing tokens in `landing.css` and `team.css` identical (same names and values) so `/gioi-thieu` and `/nhom` stay one world.
+- **Do** keep the Bento tokens in `landing.css` and `team.css` identical (same names and values) so `/gioi-thieu` and `/nhom` stay one world.
 
 ### Don't:
 - **Don't** put liquid glass, backdrop blur, glows or gradients on any control (rejected 2026-10-17).
@@ -357,4 +357,4 @@ Ink pill-card (14px corners, 12px 16px padding, 14px/550 white text) with the Ov
 - **Don't** introduce a second accent hue on map controls, or use traffic green/amber/red as decoration.
 - **Don't** reintroduce the old blue primary (`#1a56db`) or the ink/amber primary buttons from the top of `styles.css`; `theme.css` supersedes them.
 - **Don't** use a font that lacks Vietnamese glyphs, or fall back to Georgia for Vietnamese headings.
-- **Don't** bring back background video, sketchy hand-drawn borders, Patrick Hand or Playfair Display (replaced 2026-10-29); motion on the marketing pages is drawn, not downloaded.
+- **Don't** bring back background video, sketchy hand-drawn borders, Patrick Hand, Playfair Display or the scroll-drawn map story (replaced 2026-10-29); motion on the marketing pages is CSS and inline SVG, not downloaded.

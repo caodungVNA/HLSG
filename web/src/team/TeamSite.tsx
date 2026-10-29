@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { media, useSavedContent } from './content';
 import { defaultContent, initials, PRODUCT, UI, videoEmbed, type GroupContent, type Lang, type Member } from './data';
 
 /*
- * Group website (/nhom) – the same "Paper Atlas" world as /gioi-thieu: warm paper, near-black ink, Inter Tight.
- * The first screen is a member spotlight: one person at a time, picked from a row of avatars; the backdrop and the text
- * cross-fade. Content comes from /mod ("Website nhóm"); parts the group has not filled in yet (photos, activities) stay
- * hidden instead of showing placeholders. Vietnamese or English, light or dark. No animation library.
+ * Group website (/nhom) – the same "Bento" world as /gioi-thieu: pastel cards on warm grey, Plus Jakarta Sans.
+ * The home page is a bento mosaic of pastel cards (the group, one card per member tinted with their colour, the product,
+ * the prototype video, the contract) that settle in once on load. Content comes from /mod ("Website nhóm"); parts
+ * the group has not filled in yet (photos, activities) stay hidden instead of showing placeholders. Vietnamese or English, light or dark. No animation library.
  */
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -138,7 +138,7 @@ export default function TeamSite() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.setAttribute('lang', lang);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0f0e0d' : '#f2f0ec');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0e0e0d' : '#efeee9');
   }, [theme, lang]);
   const t = <K extends keyof typeof UI>(k: K, vars?: Record<string, string | number>) => {
     const s = (UI[k] as { vi: string; en: string })[lang];
@@ -150,6 +150,17 @@ export default function TeamSite() {
   const member = route.startsWith('thanh-vien/') ? c.members.find((m) => m.slug === route.slice('thanh-vien/'.length)) : undefined;
   const page = member ? `m:${member.slug}` : route === 'hop-dong' ? 'contract' : 'home';
   useReveal(`${page}|${lang}|${JSON.stringify(c).length}`);
+  // one entrance on load, then the static design (theme.js adds motion-pending before the first paint)
+  useEffect(() => {
+    const html = document.documentElement;
+    if (!html.classList.contains('motion-pending')) return;
+    const run = () => {
+      if (!html.classList.contains('motion-pending')) return;
+      html.classList.replace('motion-pending', 'entrance-run');
+      window.setTimeout(() => html.classList.remove('entrance-run'), 2000);
+    };
+    void Promise.race([document.fonts?.ready, new Promise((r) => setTimeout(r, 700))]).then(run);
+  }, []);
   useEffect(() => {
     document.title = member ? `${member.name} – ${c.group.name}` : page === 'contract' ? `${t('contract')} – ${c.group.name}` : `${c.group.name} – ${PRODUCT.name}`;
   }, [page, member, c.group.name, lang]);
@@ -175,12 +186,9 @@ export default function TeamSite() {
           <ContractPage {...ctx} />
         ) : (
           <>
-            <Spotlight {...ctx} />
-            <Product {...ctx} />
-            <Video {...ctx} />
+            <Bento {...ctx} />
             {c.photos.length > 0 && <Photos {...ctx} />}
             {c.activities.length > 0 && <Activities {...ctx} />}
-            <ContractRow {...ctx} />
           </>
         )}
       </main>
@@ -224,87 +232,14 @@ function Nav({ c, t, lang, theme, onTheme, onLang }: Ctx & { theme: string; onTh
   );
 }
 
-/** One member at a time: the backdrop and the words cross-fade; arrow keys move along the avatar row. */
-function Spotlight({ c, t }: Ctx) {
-  const [i, setI] = useState(0);
-  const n = c.members.length;
-  const idx = Math.min(i, n - 1);
-  const m = c.members[idx];
-  const rowRef = useRef<HTMLDivElement>(null);
-  if (!m) return null;
-  const pick = (k: number) => {
-    const next = (k + n) % n;
-    setI(next);
-    rowRef.current?.querySelectorAll<HTMLButtonElement>('button')[next]?.focus();
-  };
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowRight') (e.preventDefault(), pick(idx + 1));
-    else if (e.key === 'ArrowLeft') (e.preventDefault(), pick(idx - 1));
-  };
+/** The home page as one bento mosaic: the group, each member, the product, the prototype video and the contract. */
+function Bento({ c, t, lang }: Ctx) {
   return (
-    <section className="spot" style={{ '--a': m.accent } as CSSProperties}>
-      <div className="spot__bg" aria-hidden="true">
-        {c.members.map((x, k) => (
-          <div key={x.slug} className={`spot__layer ${k === idx ? 'is-on' : ''}`} style={{ '--a': x.accent } as CSSProperties}>
-            {x.photo ? <img src={media(x.photo)} alt="" decoding="async" loading={k === 0 ? 'eager' : 'lazy'} /> : <span className="spot__mono">{initials(x.name)}</span>}
-          </div>
-        ))}
-      </div>
-      <div className="spot__inner">
-        <div className="spot__top">
-          <h1 className="spot__title">{t('heroTitle', { name: c.group.name, n })}</h1>
-          <p key={m.slug} className="spot__bio swap">
-            {m.part}
-          </p>
-        </div>
-        <div className="spot__bottom">
-          <div className="spot__row" ref={rowRef} role="group" aria-label={t('pickMember')} onKeyDown={onKey}>
-            {c.members.map((x, k) => (
-              <button
-                key={x.slug}
-                type="button"
-                className={`spot__pick ${k === idx ? 'is-on' : ''}`}
-                onClick={() => setI(k)}
-                aria-pressed={k === idx}
-                aria-label={t('showMember', { name: x.name })}
-                tabIndex={k === idx ? 0 : -1}
-              >
-                <i aria-hidden="true" />
-                <Avatar m={x} size={56} />
-              </button>
-            ))}
-          </div>
-          <div className="spot__meta">
-            <b key={m.slug} className="swap">
-              {m.name}
-            </b>
-            <span className="spot__role">{m.role}</span>
-            <span className="spot__course">{c.group.course}</span>
-            <a className="link" href={`#/thanh-vien/${m.slug}`}>
-              {t('seeProfile')} <ArrowRight />
-            </a>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Product({ c, t }: Ctx) {
-  const facts: [string, ReactNode][] = [
-    [t('factCourse'), c.group.course],
-    [t('factSchool'), c.group.school],
-    [t('factLecturer'), c.group.lecturer],
-  ];
-  return (
-    <section className="block block--split" id="gioi-thieu">
-      <div data-reveal>
-        <h2 className="block__title">
-          {PRODUCT.name}
-          <span className="block__sub">{PRODUCT.en}</span>
-        </h2>
-        <p className="lead">{c.group.intro}</p>
-        <p className="quote">“{c.group.motto}”</p>
+    <div className="bento">
+      <section className="card c-hero">
+        <h1>{c.group.name}</h1>
+        <p className="c-hero__motto">{c.group.motto}</p>
+        <p className="card__sub">{t('courseLine', { course: c.group.course })}</p>
         <div className="ctas">
           <a className="pill pill--lg" href={PRODUCT.url} target="_blank" rel="noreferrer">
             {t('openApp')} <ArrowUpRight />
@@ -313,23 +248,54 @@ function Product({ c, t }: Ctx) {
             {t('productPage')}
           </a>
         </div>
-      </div>
-      <div data-reveal>
-        {c.group.groupPhoto && (
-          <figure className="photo photo--group">
-            <img src={media(c.group.groupPhoto)} alt={c.group.name} loading="lazy" decoding="async" />
-          </figure>
-        )}
+        <span className="c-hero__mark" aria-hidden="true">
+          <Mark8 size={220} />
+        </span>
+      </section>
+
+      <section className="card c-facts">
         <dl className="facts">
-          {facts.map(([k, v]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd>{v}</dd>
-            </div>
-          ))}
+          <div>
+            <dt>{t('factSchool')}</dt>
+            <dd>{c.group.school}</dd>
+          </div>
+          <div>
+            <dt>{t('factLecturer')}</dt>
+            <dd>{c.group.lecturer}</dd>
+          </div>
+          <div>
+            <dt>{t('factMembers')}</dt>
+            <dd>{t('membersCount', { n: c.members.length })}</dd>
+          </div>
         </dl>
-      </div>
-    </section>
+      </section>
+
+      {c.members.map((m, i) => (
+        <a key={m.slug} className="card c-member" href={`#/thanh-vien/${m.slug}`} style={{ '--a': m.accent, '--i': i } as CSSProperties}>
+          <Avatar m={m} size={64} />
+          <b>{m.name}</b>
+          <span className="c-member__role">{m.role}</span>
+          <span className="c-member__go">
+            {t('seeProfile')} <ArrowRight />
+          </span>
+        </a>
+      ))}
+
+      <section className="card c-product">
+        <span className="tag">{PRODUCT.name}</span>
+        <p>{c.group.intro}</p>
+      </section>
+
+      <Video c={c} t={t} lang={lang} />
+
+      <a className="card c-contract" href="#/hop-dong">
+        <b>{t('contract')}</b>
+        <span>{t('contractRow', { n: c.rules.length })}</span>
+        <span className="c-member__go">
+          {t('contractOpen')} <ArrowRight />
+        </span>
+      </a>
+    </div>
   );
 }
 
@@ -338,14 +304,12 @@ function Video({ c, t }: Ctx) {
   const v = videoEmbed(c.video.url);
   const [play, setPlay] = useState(false);
   return (
-    <section className="block" id="video">
-      <h2 className="block__title" data-reveal>
-        {t('videoTitle')}
-      </h2>
-      <div className={`frame ${v ? '' : 'frame--empty'}`} data-reveal>
+    <section className="card c-video" id="video">
+      <h2>{t('videoTitle')}</h2>
+      <div className={`frame ${v ? '' : 'frame--empty'}`}>
         {!v ? (
           <div className="frame__empty">
-            <MarkHlsg size={44} />
+            <MarkHlsg size={40} />
             <p>{t('videoSoon')}</p>
           </div>
         ) : v.kind === 'youtube' && !play ? (
@@ -411,22 +375,6 @@ function Activities({ c, t }: Ctx) {
           </li>
         ))}
       </ol>
-    </section>
-  );
-}
-
-function ContractRow({ c, t }: Ctx) {
-  return (
-    <section className="block">
-      <a className="row-link" href="#/hop-dong" data-reveal>
-        <span>
-          <b>{t('contract')}</b>
-          <span>{t('contractRow', { n: c.rules.length })}</span>
-        </span>
-        <span className="row-link__go">
-          {t('contractOpen')} <ArrowRight />
-        </span>
-      </a>
     </section>
   );
 }

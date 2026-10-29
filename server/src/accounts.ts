@@ -211,6 +211,12 @@ export async function unlinkDevice(deviceId: string) {
   await save(a);
 }
 
+/** The account this device is linked to (the apps sign in on the website with a one-time code), or null. */
+export function deviceProfile(deviceId: string): PublicProfile | null {
+  const a = byDevice.get(deviceId);
+  return a ? profile(a.id) : null;
+}
+
 const ranked = () => [...byId.values()].filter((a) => a.points > 0).sort((x, y) => y.points - x.points || x.createdAt - y.createdAt);
 
 export interface PublicProfile {

@@ -22,7 +22,7 @@ import { siteSettings } from './site-settings.js';
 import { groupSchema, groupSite } from './group-site.js';
 import { persistPhotos, validateAndStore } from './moderation/photos.js';
 import { inRegion, regionForClients } from './region.js';
-import { AccountError, accountOf, createLinkCode, deleteAccount, linkWithCode, leaderboard, POINTS, profile, rename, setAccountCookie, signInWithGoogle, signOut, unlinkDevice } from './accounts.js';
+import { AccountError, accountOf, createLinkCode, deleteAccount, deviceProfile, linkWithCode, leaderboard, POINTS, profile, rename, setAccountCookie, signInWithGoogle, signOut, unlinkDevice } from './accounts.js';
 import { METRO_PROJECTS, METRO_UPDATED_AT, METRO_VISION } from './metro-projects.js';
 import { decideSuggestion, eraseSuggestions, pendingSuggestions, readSuggestions, suggestPlace, SuggestionError } from './place-suggestions.js';
 import { addCustomPlace, searchPlaces, setCustomPlaces, type CustomPlace } from './search.js';
@@ -175,8 +175,8 @@ export function apiRouter() {
 
   // Maintenance mode: the public API pauses (503); sign-in, the team API and the moderator API keep working.
   r.use((req, res, next) => {
-    // the group website's content stays readable too: /nhom is not part of the map
-    if (!maintenance.on || /^\/(auth|team|mod|group)(\/|$)/.test(req.path)) return next();
+    // read-only pages outside the map stay up: group website, leaderboard, metro progress (/gioi-thieu, /nhom, /xep-hang)
+    if (!maintenance.on || /^\/(auth|team|mod|group|leaderboard|metro\/projects)(\/|$)/.test(req.path)) return next();
     res.status(503).set('Retry-After', '120').json({ error: pick(langOf(req), MSG.maintenance), maintenance: maintenance.public() });
   });
 
@@ -520,6 +520,24 @@ export function apiRouter() {
     wrap(async (req, res) => {
       res.set('Cache-Control', 'no-store');
       res.json({ code: createLinkCode(req.device!.id) });
+    }),
+  );
+  // the apps: which account this device is linked to (profile tab), and signing the device out again
+  r.get(
+    '/account/device',
+    requireDevice,
+    wrap(async (req, res) => {
+      res.set('Cache-Control', 'no-store');
+      res.json({ account: deviceProfile(req.device!.id) });
+    }),
+  );
+  r.post(
+    '/account/device/unlink',
+    requireDevice,
+    limiter(60 * 60_000, 30),
+    wrap(async (req, res) => {
+      await unlinkDevice(req.device!.id);
+      res.json({ ok: true });
     }),
   );
   r.post(

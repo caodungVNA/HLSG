@@ -15,6 +15,12 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
+data class Contributor(val id: String, val name: String, val points: Int, val rank: Int?) {
+    companion object {
+        fun parse(o: JSONObject) = Contributor(o.optString("id"), o.optString("name"), o.optInt("points"), o.optInt("rank").takeIf { it > 0 })
+    }
+}
+
 data class Alert(
     val id: String,
     val type: String,
@@ -83,7 +89,7 @@ private fun JSONArray?.points(): List<LatLng> {
 /** [maintenance] is true when the server answered 503 because a moderator switched maintenance mode on. */
 class ApiException(message: String, val maintenance: Boolean = false) : Exception(message)
 
-/** Minimal REST client for the watch. Anonymous device id, no login (same as the phone app). */
+/** Minimal REST client for the watch. Anonymous device id; a Google account is linked from the phone or the website. */
 class TrackerApi(context: Context) {
     /** Server address baked into the build; falls back to the public server if the build value is unusable. */
     val baseUrl: String =
@@ -116,6 +122,13 @@ class TrackerApi(context: Context) {
             }
             return json
         }
+    }
+
+    /** The contribution leaderboard and this watch's own account (null until linked). */
+    suspend fun ranks(limit: Int = 10): Pair<Contributor?, List<Contributor>> = withContext(Dispatchers.IO) {
+        val board = execute(request("/api/leaderboard?limit=$limit").get().build()).optJSONArray("top") ?: JSONArray()
+        val me = runCatching { execute(request("/api/account/device").get().build()).optJSONObject("account") }.getOrNull()
+        me?.let(Contributor::parse) to (0 until board.length()).mapNotNull { board.optJSONObject(it)?.let(Contributor::parse) }
     }
 
     suspend fun nearby(lat: Double, lng: Double, radiusDeg: Double = 0.03): List<Alert> = withContext(Dispatchers.IO) {

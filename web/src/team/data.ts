@@ -47,7 +47,7 @@ export const DEFAULT_CONTENT: GroupContent = {
     course: 'Kỹ năng mềm · Học kỳ I, năm học 2026/2027',
     school: 'Trường Đại học Khoa học Tự nhiên – ĐHQG-HCM',
     lecturer: 'Thầy Đặng Hoài Thương',
-    motto: 'Tránh rào chắn metro, đi đâu cũng không lạc.',
+    motto: 'Sài Gòn đang xây metro, bạn vẫn tới đúng giờ.',
     intro:
       'Nhóm 8 gồm 5 sinh viên cùng thực hiện đồ án cuối kỳ môn Kỹ năng mềm. Sản phẩm của nhóm là HLSG – Hết Lạc Sài Gòn: bản đồ giao thông cho TP. HCM, dự đoán và liên tục cập nhật chỗ nào đang rào chắn do thi công metro, gợi ý đường né và tránh dồn mọi người vào cùng một tuyến.',
     groupPhoto: null,
@@ -61,7 +61,7 @@ export const DEFAULT_CONTENT: GroupContent = {
       did: [
         'Xây dựng sản phẩm: website, ứng dụng Android, đồng hồ Wear OS, máy chủ và dữ liệu (cùng công cụ AI Claude Code).',
         'Chịu trách nhiệm kiểm tra, vận hành và phát hành các phiên bản.',
-        'Đề xuất các ý tưởng bổ sung ngoài mindmap: không cần đăng nhập, thuật toán A*, tìm kiếm viết tắt, Wear OS…',
+        'Đề xuất các ý tưởng bổ sung ngoài mindmap: dùng ẩn danh, thuật toán A*, tìm kiếm viết tắt, Wear OS…',
       ],
       photo: null,
       studentId: null,
@@ -146,7 +146,7 @@ export const DEFAULT_CONTENT_EN: GroupContent = {
     course: 'Soft Skills · Semester I, 2026/2027',
     school: 'University of Science – VNU-HCM',
     lecturer: 'Mr. Đặng Hoài Thương',
-    motto: 'Dodge the metro works — never lose your way.',
+    motto: 'Saigon is building its metro. You still get there on time.',
     intro:
       'Group 8 is five students doing the final project for the Soft Skills course. Our product is HLSG – HCMC Line Smart Guide: a traffic map for Ho Chi Minh City that predicts and keeps up with where metro construction has closed roads, suggests detours, and spreads traffic so everyone is not funnelled onto one route.',
     groupPhoto: null,
@@ -162,7 +162,7 @@ export const DEFAULT_CONTENT_EN: GroupContent = {
       '"Problem statement": the metro system, the situation, existing solutions and their drawbacks.',
     ][i],
     did: [
-      ['Built the product: website, Android app, Wear OS watch, server and data (with the AI tool Claude Code).', 'Owned testing, operations and releasing the versions.', 'Proposed ideas beyond the mindmap: no sign-in, A* routing, abbreviation search, Wear OS…'],
+      ['Built the product: website, Android app, Wear OS watch, server and data (with the AI tool Claude Code).', 'Owned testing, operations and releasing the versions.', 'Proposed ideas beyond the mindmap: anonymous use, A* routing, abbreviation search, Wear OS…'],
       ['Proposed the report structure and split the sections.', 'Compiled, reviewed and formatted the final report.'],
       ['Built the "Solution" branch of the mindmap.', 'Proposed the "light start": the map runs the moment you open the app, extra layers load after (v1.0.24).'],
       ['Built the "Creativity & novelty" branch of the mindmap.'],

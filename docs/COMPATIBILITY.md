@@ -1,7 +1,7 @@
 # TrackerRT – chọn đúng file cho thiết bị / Which file for which device
 
 Khu vực phục vụ / Service area: **TP. Hồ Chí Minh** (sau sáp nhập 2025: gồm Bình Dương, Bà Rịa – Vũng Tàu, Côn Đảo).
-Không cần tài khoản để dùng bản đồ, chỉ đường và báo cáo. Moderator đăng nhập bằng tài khoản + mật khẩu + mã 2FA.
+Bản đồ, chỉ đường và báo cáo dùng ẩn danh theo mã thiết bị; đăng nhập Google để có hồ sơ và xếp hạng. Moderator đăng nhập bằng tài khoản + mật khẩu + mã 2FA.
 
 | Hệ điều hành / OS | File | Yêu cầu tối thiểu / Minimum | CPU | Ghi chú / Notes |
 |---|---|---|---|---|

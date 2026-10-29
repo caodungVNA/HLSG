@@ -19,7 +19,7 @@ iPhone dạng PWA qua Safari; app Android dùng cùng ngôn ngữ thiết kế v
   chắn, thu hẹp hoặc đổi chiều do **thi công metro**. Việc họ cần làm: biết đoạn nào đang chặn hay sắp kẹt và chọn đường né,
   thường xem nhanh trên điện thoại ngay trước hoặc trong lúc di chuyển.
 - **Người báo cáo**: chính những người đi đường, gửi cảnh báo kèm ảnh (công trình, rào chắn, ngập, tai nạn, kẹt xe, camera
-  phạt nguội) và xác nhận cảnh báo của người khác. Không cần đăng nhập; đăng nhập Google chỉ để lên bảng xếp hạng đóng góp.
+  phạt nguội) và xác nhận cảnh báo của người khác. Dùng ẩn danh; đăng nhập Google để có hồ sơ và lên bảng xếp hạng đóng góp.
 - **Kiểm duyệt viên** (`/mod`): 1 chủ sở hữu + tối đa 4 moderator, duyệt các báo cáo AI chưa chắc chắn, quản lý địa điểm,
   bảo trì, website nhóm.
 - **Giảng viên và lớp học**: HLSG là đồ án cuối kỳ môn Kỹ năng mềm của Nhóm 8; website nhóm `/nhom` và trang giới thiệu là
@@ -40,7 +40,7 @@ giờ mà không phải lạc vào đoạn bị chặn, và cảnh báo trên b�
 - **Chia tách đám đông**: khi một tuyến sắp đông, gợi ý tuyến khác cho một phần người đi, thay vì đưa mọi người vào cùng
   đường như các ứng dụng chỉ đường thông thường.
 - **Tìm kiếm kiểu Việt**: không dấu, viết tắt (HCMUE, hagl, pmh…), số nhà, tên phường mới sau sáp nhập 2025.
-- **Không cần đăng nhập**, song ngữ Việt / Anh, miễn phí.
+- **Hồ sơ và bảng xếp hạng** đóng góp (đăng nhập Google), song ngữ Việt / Anh, miễn phí.
 
 ## Operating Context
 
@@ -78,7 +78,7 @@ giờ mà không phải lạc vào đoạn bị chặn, và cảnh báo trên b�
 ## Brand Commitments
 
 - Tên: **HLSG – Hết Lạc Sài Gòn**; tiếng Anh **HLSG – HCMC Line Smart Guide** (viết "HCMC", không viết "hcmc").
-- Khẩu hiệu: **"Tránh rào chắn metro, đi đâu cũng không lạc."** / EN **"Dodge the metro works — never lose your way."**
+- Khẩu hiệu: **"Sài Gòn đang xây metro, bạn vẫn tới đúng giờ."** / EN **"Saigon is building its metro. You still get there on time."** (đổi 2026-10-29).
 - Logo sản phẩm: chữ **S** của Sài Gòn vẽ tay thành một lộ trình, từ điểm xuất phát (vòng tròn rỗng) tới điểm đến (chấm
   đặc). Logo Nhóm 8: số **8** vẽ tay một nét. File gốc trong `web/public/brand/`.
 - Giọng điệu: thẳng, thiết thực, nói rõ giới hạn của dữ liệu; không phóng đại.

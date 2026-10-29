@@ -8,7 +8,7 @@ import 'i18n.dart';
 /// Default API base URL. Override at build time: --dart-define=API_URL=https://map.example.com
 const String kDefaultApiUrl = String.fromEnvironment('API_URL', defaultValue: '');
 
-/// User preferences + anonymous device identity (no login required).
+/// User preferences + anonymous device identity (signing in with Google is optional).
 class AppSettings extends ChangeNotifier {
   AppSettings._(this._prefs);
   final SharedPreferences _prefs;

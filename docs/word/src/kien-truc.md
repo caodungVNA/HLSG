@@ -94,5 +94,5 @@ chứ không tự đăng. Hệ thống học thêm từ các quyết định c�
 ## 9. Cập nhật thời gian thực và riêng tư
 
 - Ứng dụng chỉ nhận thông tin của khu vực đang xem, nên nhanh và tiết kiệm dữ liệu.
-- Vị trí người dùng **chỉ lưu tạm trong bộ nhớ** và tự xoá sau vài phút; không cần tài khoản, không quảng cáo.
+- Vị trí người dùng **chỉ lưu tạm trong bộ nhớ** và tự xoá sau vài phút; tài khoản Google là tuỳ chọn, không quảng cáo.
 - Chế độ **bảo trì**: người quản trị bật một lần, mọi ứng dụng chuyển sang trang thông báo và tự trở lại khi tắt.

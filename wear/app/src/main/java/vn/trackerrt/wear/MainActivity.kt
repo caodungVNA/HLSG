@@ -496,7 +496,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Page { Home, Map, Search, Routes, Nav, Report, Detail, Credits }
+private enum class Page { Home, Map, Search, Routes, Nav, Report, Detail, Credits, Ranks }
 
 @Composable
 fun WearApp(onPermissionGranted: (WearViewModel) -> Unit) {
@@ -568,6 +568,7 @@ fun WearApp(onPermissionGranted: (WearViewModel) -> Unit) {
                 page == Page.Nav && navigating -> NavScreen(vm, screen)
                 page == Page.Report -> ReportScreen(vm, screen) { page = Page.Home }
                 page == Page.Credits -> CreditsScreen(screen)
+                page == Page.Ranks -> RanksScreen(vm, screen)
                 page == Page.Detail -> DetailScreen(vm, selected!!, screen) { page = Page.Home }
                 else ->
                     HomeScreen(
@@ -578,6 +579,7 @@ fun WearApp(onPermissionGranted: (WearViewModel) -> Unit) {
                         onDirections = { page = Page.Search },
                         onReport = { page = Page.Report },
                         onCredits = { page = Page.Credits },
+                        onRanks = { page = Page.Ranks },
                     ) {
                         selected = it
                         page = Page.Detail
@@ -598,6 +600,7 @@ private fun HomeScreen(
     onDirections: () -> Unit,
     onReport: () -> Unit,
     onCredits: () -> Unit,
+    onRanks: () -> Unit,
     onOpen: (Alert) -> Unit,
 ) {
     ScalingLazyColumn(state = state, modifier = Modifier.fillMaxSize(), contentPadding = screen.listPadding) {
@@ -640,12 +643,56 @@ private fun HomeScreen(
                 modifier = Modifier.padding(top = screen.dp(6f)),
             )
         }
+        item { ActionChip(screen, "★", stringResource(R.string.ranks), onClick = onRanks) }
         item {
             CompactChip(
                 onClick = onCredits,
                 label = { Text("ⓘ  " + stringResource(R.string.credits), fontSize = screen.sp(12f)) },
                 colors = ChipDefaults.secondaryChipColors(),
             )
+        }
+    }
+}
+
+/** Contribution leaderboard (top 10) and this watch's own points once it is linked to a Google account. */
+@Composable
+private fun RanksScreen(vm: WearViewModel, screen: WatchScreen) {
+    var data by remember { mutableStateOf<Pair<Contributor?, List<Contributor>>?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        runCatching { vm.api.ranks() }.onSuccess { data = it }.onFailure { failed = true }
+    }
+    ScalingLazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = screen.listPadding, horizontalAlignment = Alignment.CenterHorizontally) {
+        item { ListHeader { Text("★ " + stringResource(R.string.ranks), fontWeight = FontWeight.Bold, fontSize = screen.sp(14f), color = Amber) } }
+        val d = data
+        when {
+            failed -> item { Hint(screen, stringResource(R.string.unreachable), Amber) }
+            d == null -> item { Hint(screen, stringResource(R.string.loading)) }
+            else -> {
+                val me = d.first
+                item {
+                    if (me != null)
+                        Chip(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {},
+                            label = { Text(me.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = screen.sp(14f)) },
+                            secondaryLabel = { Text(stringResource(R.string.my_points, me.points, me.rank?.let { "#$it" } ?: "–"), maxLines = 1, fontSize = screen.sp(12f)) },
+                            colors = ChipDefaults.chipColors(backgroundColor = Amber, contentColor = Ink),
+                        )
+                    else Hint(screen, stringResource(R.string.ranks_sign_in))
+                }
+                if (d.second.isEmpty()) item { Hint(screen, stringResource(R.string.none)) }
+                items(d.second, key = { it.id }) { c ->
+                    Chip(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {},
+                        icon = { Text("${c.rank ?: ""}", fontWeight = FontWeight.Bold, fontSize = screen.sp(14f), color = Amber) },
+                        label = { Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = screen.sp(14f)) },
+                        secondaryLabel = { Text(stringResource(R.string.points, c.points), maxLines = 1, fontSize = screen.sp(12f)) },
+                        colors = ChipDefaults.secondaryChipColors(),
+                    )
+                }
+            }
         }
     }
 }

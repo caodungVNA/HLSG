@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 /*
- * HLSG product landing page (/gioi-thieu) – "Paper Atlas".
- * Warm paper, near-black ink, one coral route. The first screen is a scroll-scrubbed story told on a drawn city map
- * (inline SVG, a few kB – no video download): the route draws itself, a metro barrier appears and the route bends
- * around it, roads take their forecast colours, then the riders split over two routes. Four short panels cross-fade
- * over it. One rAF loop that sleeps whenever nothing moves; reduced motion gets the finished map and the panels in order.
+ * HLSG product landing page (/gioi-thieu) – "Bento".
+ * A product mosaic of pastel cards, each one a working slice of HLSG: the hero with two phone screens where the route
+ * bends around a metro barrier, verified alerts sliding in, a rush-hour forecast chart, search typing itself, the four
+ * platforms. Below: live metro progress and the leaderboard from the API, the three checks behind every alert, a closing
+ * call to action. One entrance choreography on load (CSS), small loops that pause off screen, no animation library.
  */
 
 type Lang = 'vi' | 'en';
@@ -16,71 +16,82 @@ const REPO = 'https://gitlab.com/cttdung2620/TrackerRT';
 const T = {
   navGroup: { vi: 'Nhóm 8', en: 'Group 8' },
   navCode: { vi: 'Mã nguồn', en: 'Source' },
+  navRanks: { vi: 'Xếp hạng', en: 'Leaderboard' },
   openMap: { vi: 'Mở bản đồ', en: 'Open the map' },
   themeDark: { vi: 'Nền tối', en: 'Dark theme' },
   langOther: { vi: 'English', en: 'Tiếng Việt' },
-  p1Title: { vi: 'Tránh rào chắn metro, đi đâu cũng không lạc.', en: 'Dodge the metro works — never lose your way.' },
-  p1Sub: {
-    vi: 'HLSG – Hết Lạc Sài Gòn là bản đồ cho những năm thi công metro: biết chỗ nào đang rào, đoạn nào sắp kẹt, rồi chọn đường né. Miễn phí, không cần đăng nhập.',
-    en: 'HLSG – HCMC Line Smart Guide is a map for the metro construction years: see what is fenced off and what is about to jam, then take the way around. Free, no sign-in.',
+  h1a: { vi: 'Sài Gòn đang xây metro,', en: 'Saigon is building its metro.' },
+  h1b: { vi: 'bạn vẫn tới ', en: 'You still get there ' },
+  h1c: { vi: 'đúng giờ.', en: 'on time.' },
+  sub: {
+    vi: 'Bản đồ biết chỗ nào đang rào, đoạn nào sắp kẹt, rồi đưa bạn đi đường khác.',
+    en: 'A map that knows what is fenced off and what is about to jam, then takes you another way.',
   },
-  watch: { vi: 'Xem video prototype', en: 'Watch the prototype' },
   meetTeam: { vi: 'Gặp Nhóm 8', en: 'Meet Group 8' },
-  scrollHint: { vi: 'Cuộn để xem HLSG dẫn đường', en: 'Scroll to see HLSG route you' },
-  p2Title: { vi: 'Thấy rào chắn trước khi tới nơi.', en: 'See the barrier before you reach it.' },
-  p2Sub: {
-    vi: 'Đoạn đang rào vì thi công metro được đánh dấu trên bản đồ. Tìm đường tự vòng qua, tối đa 5 phương án cho mỗi chuyến.',
-    en: 'Stretches fenced off for the metro works are marked on the map. Routing goes around them, with up to 5 options per trip.',
+  watch: { vi: 'Xem video prototype', en: 'Watch the prototype' },
+  pillDetour: { vi: 'Đã né rào chắn', en: 'Barrier avoided' },
+  pillChecked: { vi: 'AI đã kiểm chứng', en: 'Checked by AI' },
+  alertsLabel: { vi: 'Cảnh báo đã kiểm chứng', en: 'Verified alerts' },
+  now: { vi: 'vừa xong', en: 'just now' },
+  devicesTitle: { vi: 'Một bản đồ,\nmọi thiết bị.', en: 'One map,\nevery device.' },
+  devicesSub: { vi: 'Sáng / tối, Việt / Anh.', en: 'Light or dark, Vietnamese or English.' },
+  forecastTag: { vi: 'Dự đoán theo giờ', en: 'Hour-by-hour forecast' },
+  forecastTitle: { vi: 'Biết trước', en: 'Know ahead' },
+  forecastSub: { vi: 'giờ nào đường nào sắp kẹt.', en: 'which road jams at which hour.' },
+  forecastAria: {
+    vi: 'Minh hoạ mức đông theo giờ của một con đường: thông thoáng buổi trưa, kẹt lúc 7–8 giờ sáng và 17–18 giờ chiều',
+    en: 'Illustration of one road through the day: clear at midday, jammed at 7–8 am and 5–6 pm',
   },
-  p3Title: { vi: 'Biết trước đoạn nào sắp kẹt.', en: 'Know which stretch is about to jam.' },
-  p3Sub: {
-    vi: 'Mỗi con đường được so với chính nó vào giờ này, từ lịch sử, TomTom và GPS ẩn danh. Đây là dự đoán cập nhật liên tục, không phải camera.',
-    en: 'Every road is compared with its usual self at this hour, from history, TomTom and anonymous GPS. It is a forecast, updated continuously, not a camera feed.',
-  },
-  p4Title: { vi: 'Không dồn mọi người vào một đường.', en: 'Not everyone on the same road.' },
-  p4Sub: {
-    vi: 'Khi một tuyến sắp đông, HLSG gợi ý tuyến khác cho một phần người đi, để cả hai cùng thông.',
-    en: 'When a route is about to fill up, HLSG sends part of the riders another way, so both keep moving.',
-  },
-  home: { vi: 'Nhà', en: 'Home' },
-  campus: { vi: 'Trường', en: 'Campus' },
-  barrier: { vi: 'Rào chắn metro', en: 'Metro works' },
-  route1: { vi: 'Tuyến 1', en: 'Route 1' },
-  route2: { vi: 'Tuyến 2', en: 'Route 2' },
-  verifyTitle: { vi: 'Cảnh báo đã kiểm chứng, không phải tin đồn.', en: 'Verified alerts, not rumours.' },
-  shotAlt: {
-    vi: 'Bản đồ HLSG ở nền tối: mỗi đoạn đường tô xanh, vàng hoặc đỏ so với chính nó vào giờ này, tuyến metro số 1 và nút Báo cáo',
-    en: 'The HLSG map in dark mode: each road coloured green, amber or red against its usual traffic at this hour, metro line 1 and the Report button',
-  },
-  shotCaption: { vi: 'Bản đồ HLSG thật, nền tối.', en: 'The real HLSG map, dark theme.' },
-  endTitle: { vi: 'Mở bản đồ. Không cần đăng nhập.', en: 'Open the map. No sign-in.' },
+  searchTitle: { vi: 'Tìm kiểu\nngười Việt', en: 'Search the\nVietnamese way' },
+  searchHint: { vi: 'không dấu, viết tắt, số nhà, phường mới', en: 'no accents, abbreviations, house numbers, new wards' },
+  metroTitle: { vi: 'Tiến độ metro', en: 'Metro progress' },
+  metroSub: { vi: 'Theo nguồn báo chí, cập nhật trong bản đồ.', en: 'From press sources, updated in the map.' },
+  checksTitle: { vi: 'Ba lớp kiểm chứng', en: 'Three checks' },
+  ranksTitle: { vi: 'Bảng xếp hạng', en: 'Leaderboard' },
+  ranksSub: { vi: 'Đăng nhập Google, gửi báo cáo, lên bảng.', en: 'Sign in with Google, send reports, climb the board.' },
+  ranksEmpty: { vi: 'Bảng đang chờ người đầu tiên.', en: 'Waiting for the first contributor.' },
+  points: { vi: 'điểm', en: 'pts' },
+  seeAll: { vi: 'Xem bảng', en: 'See the board' },
+  endTitle: { vi: 'Sài Gòn đang xây metro.\nBạn vẫn tới đúng giờ.', en: 'Saigon is building its metro.\nYou still get there on time.' },
   privacy: { vi: 'Quyền riêng tư', en: 'Privacy' },
   foot: { vi: 'Đồ án Kỹ năng mềm · Nhóm 8 · ĐH Khoa học Tự nhiên – ĐHQG-HCM', en: 'Soft Skills project · Group 8 · University of Science – VNU-HCM' },
 } as const;
 type TFn = (k: keyof typeof T) => string;
 
-const STEPS = {
+const ALERTS = {
   vi: [
-    ['Gửi kèm ảnh', 'Người đi đường báo rào chắn, ngập, tai nạn hay kẹt xe bằng ảnh chụp tại chỗ. Ảnh được xoá vị trí và thông tin máy.'],
-    ['AI kiểm tra hai lượt', 'Hai lượt độc lập xem ảnh có đúng loại cảnh báo không, rồi đối chiếu tốc độ giao thông thực tế quanh đó.'],
-    ['Cộng đồng và kiểm duyệt viên', 'Người đi qua xác nhận hoặc bác bỏ; trường hợp chưa chắc do kiểm duyệt viên quyết. Báo cáo giả không được đăng.'],
+    ['Rào chắn metro', 'Thu hẹp 1 làn, nên đi đường song song', 'var(--c-works)'],
+    ['Kẹt xe', 'Đông hơn thường lệ vào giờ này', 'var(--c-jam)'],
+    ['Ngập nước', 'Ngập nửa bánh xe, 3 người đã xác nhận', 'var(--c-flood)'],
   ],
   en: [
-    ['Sent with a photo', 'Riders report closures, floods, crashes or jams with a photo taken on the spot. Location and device data are stripped.'],
-    ['Checked twice by AI', 'Two independent passes check the photo matches the alert, then compare it with real traffic speeds nearby.'],
-    ['Community and moderators', 'People passing by confirm or reject it; unclear cases go to a moderator. Fake reports are never published.'],
+    ['Metro works', 'One lane closed, take the parallel road', 'var(--c-works)'],
+    ['Traffic jam', 'Busier than usual for this hour', 'var(--c-jam)'],
+    ['Flooding', 'Half a wheel deep, confirmed by 3 people', 'var(--c-flood)'],
   ],
 } as const;
-const FACTS = {
+const QUERIES = ['hcmue', '227 nguyen van cu', 'cho ben thanh', 'bv cho ray q5', 'landmark 81'];
+// one road through the day (illustration): level 0 clear, 1 busier than usual, 2 jammed
+const HOURS: [string, number, number][] = [
+  ['6h', 38, 1],
+  ['8h', 96, 2],
+  ['10h', 52, 1],
+  ['12h', 30, 0],
+  ['14h', 34, 0],
+  ['16h', 58, 1],
+  ['18h', 100, 2],
+  ['20h', 44, 0],
+];
+const CHECKS = {
   vi: [
-    ['180.000+', 'địa điểm tìm được, kể cả viết tắt và không dấu'],
-    ['5', 'phương án tuyến cho mỗi chuyến, tự tránh rào chắn'],
-    ['4', 'nền tảng: web, Android, iPhone, Wear OS'],
+    ['Ảnh tại chỗ', 'xoá vị trí và thông tin máy'],
+    ['AI kiểm tra hai lượt', 'và đối chiếu tốc độ thực tế'],
+    ['Cộng đồng + kiểm duyệt viên', 'báo cáo giả không được đăng'],
   ],
   en: [
-    ['180,000+', 'places you can find, even abbreviated or without accents'],
-    ['5', 'route options per trip, avoiding closures'],
-    ['4', 'platforms: web, Android, iPhone, Wear OS'],
+    ['Photo on the spot', 'location and device data stripped'],
+    ['Two AI checks', 'plus real traffic speeds'],
+    ['Community + moderators', 'fake reports are never published'],
   ],
 } as const;
 
@@ -108,16 +119,6 @@ const ArrowUpRight = () => (
     <path d="M7 17L17 7M8 7h9v9" />
   </svg>
 );
-const ArrowDown = () => (
-  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 5v14M6 13l6 6 6-6" />
-  </svg>
-);
-const Play = () => (
-  <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
-    <path d="M7 4.5v15l12.5-7.5z" />
-  </svg>
-);
 const SunIcon = () => (
   <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
     <circle cx="12" cy="12" r="4.2" />
@@ -129,388 +130,167 @@ const MoonIcon = () => (
     <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
   </svg>
 );
+const Check = () => (
+  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </svg>
+);
+const SearchIcon = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+    <circle cx="10.5" cy="10.5" r="6.5" />
+    <path d="M15.5 15.5L20 20" />
+  </svg>
+);
 const Mark = ({ size = 26 }: { size?: number }) => (
-  <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true" className="mark">
+  <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true">
     <path d="M44 17 C 27 14 26 30 33 32 C 40 34 39 50 20 47" fill="none" stroke="var(--coral)" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
     <circle cx="44" cy="17" r="3.8" fill="none" stroke="var(--coral)" strokeWidth="3" />
     <circle cx="20" cy="47" r="4.6" fill="var(--coral)" />
   </svg>
 );
-
-/* ---------- the drawn city (world units: the story happens inside 0..1200 × 0..800, land runs far past it) ---------- */
-
-/** Deterministic jitter so the street grid looks laid out by people, not by a ruler – and the same on every load. */
-const jitter = (i: number) => {
-  const x = Math.sin(i * 12.9898) * 43758.5453;
-  return x - Math.floor(x);
+const DEVICE_ICONS: Record<string, ReactNode> = {
+  Web: (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <rect x="3" y="4.5" width="18" height="15" rx="3" />
+      <path d="M3 9h18M6.5 6.8h.01M9 6.8h.01" strokeLinecap="round" />
+    </svg>
+  ),
+  Android: (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
+      <path d="M10.5 18.5h3" strokeLinecap="round" />
+    </svg>
+  ),
+  iPhone: (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <rect x="6" y="2.5" width="12" height="19" rx="3.5" />
+      <path d="M10.5 5h3" strokeLinecap="round" />
+    </svg>
+  ),
+  'Wear OS': (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <circle cx="12" cy="12" r="6" />
+      <path d="M9 6.5l.8-4h4.4l.8 4M9 17.5l.8 4h4.4l.8-4M12 9.5V12l1.6 1.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
 };
-const GRID_A = Array.from({ length: 70 }, (_, i) => -1500 + i * 52 + jitter(i) * 18);
-const GRID_B = Array.from({ length: 56 }, (_, i) => -1200 + i * 64 + jitter(i + 99) * 22);
 
-const RIVER = 'M1240 -900 C 1150 -300, 1060 -60, 1170 160 C 1290 400, 1060 520, 1120 760 C 1170 960, 1320 1200, 1250 1900';
-const CANAL = 'M-900 880 C -400 860, 0 900, 300 850 C 560 806, 760 840, 1120 760';
-const PARKS = ['M640 520 c 40 -26 104 -18 118 22 c 14 40 -30 70 -78 64 c -48 -6 -74 -60 -40 -86 z', 'M150 250 c 30 -30 96 -24 108 12 c 10 34 -34 58 -70 50 c -40 -8 -64 -36 -38 -62 z'];
-// arterial roads, each with the forecast colour it takes in the third panel
-const ROADS: { d: string; flow: 'free' | 'slow' | 'jam' }[] = [
-  { d: 'M-900 1010 C -300 860, 100 720, 230 600 C 330 590, 420 500, 560 420 S 820 250, 960 210 C 1120 160, 1500 20, 2200 -260', flow: 'jam' },
-  { d: 'M-900 640 C -300 620, 200 640, 440 505 C 470 420, 470 330, 600 300 S 860 230, 960 210', flow: 'slow' },
-  { d: 'M-900 660 C -200 650, 0 610, 230 600 C 420 640, 640 600, 760 470 S 900 280, 960 210 C 1000 120, 1060 -200, 1100 -900', flow: 'free' },
-  { d: 'M330 -900 C 340 0, 320 300, 330 560 C 340 800, 300 1200, 320 1900', flow: 'free' },
-  { d: 'M-900 300 C -100 290, 300 300, 700 285 C 1000 272, 1500 250, 2200 210', flow: 'slow' },
-  { d: 'M800 -900 C 790 0, 830 300, 760 470 C 720 600, 800 900, 780 1900', flow: 'free' },
-];
-const FLOW_COLOR = { free: 'var(--flow-free)', slow: 'var(--flow-slow)', jam: 'var(--flow-jam)' };
-const DIRECT = 'M230 600 C 330 590, 420 500, 560 420 S 820 250, 960 210';
-const DETOUR = 'M230 600 C 330 590, 400 540, 440 505 C 470 420, 470 330, 600 300 S 860 230, 960 210';
-const ALT = 'M230 600 C 420 640, 640 600, 760 470 S 900 280, 960 210';
-const METRO = 'M300 700 C 420 600, 500 470, 590 400 S 820 250, 1000 190 S 1250 90, 1500 -20';
-// stations of metro line 1 at fractions along the drawn line (names only where there is room)
-const STATIONS: { at: number; name?: string }[] = [{ at: 0.04, name: 'Bến Thành' }, { at: 0.17 }, { at: 0.3 }, { at: 0.45 }, { at: 0.6 }, { at: 0.75 }];
-const A = { x: 230, y: 600 };
-const B = { x: 960, y: 210 };
-const X = { x: 560, y: 420 };
-
-/* camera: which world rectangle to frame at each point of the story */
-type Rect = { cx: number; cy: number; w: number; h: number };
-const SHOTS: [number, Rect][] = [
-  [0, { cx: 600, cy: 410, w: 860, h: 540 }],
-  [0.22, { cx: 600, cy: 410, w: 860, h: 540 }],
-  [0.36, { cx: 545, cy: 430, w: 380, h: 260 }],
-  [0.5, { cx: 560, cy: 400, w: 470, h: 320 }],
-  [0.62, { cx: 610, cy: 420, w: 1000, h: 640 }],
-  [0.78, { cx: 610, cy: 420, w: 1000, h: 640 }],
-  [0.9, { cx: 600, cy: 420, w: 860, h: 560 }],
-  [1, { cx: 600, cy: 420, w: 860, h: 560 }],
-];
-/* each panel's slice of the story: fade in from..to, fade out from..to (the gaps are map-only moments) */
-const CUES = [
-  [0, 0, 0.15, 0.21],
-  [0.27, 0.33, 0.46, 0.52],
-  [0.56, 0.62, 0.72, 0.78],
-  [0.83, 0.89, 1.1, 1.2],
-];
-
-const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-const smooth = (t: number) => t * t * (3 - 2 * t);
-const ramp = (p: number, a: number, b: number) => (b <= a ? (p >= b ? 1 : 0) : smooth(clamp((p - a) / (b - a), 0, 1)));
-const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
-function shotAt(p: number): Rect {
-  for (let i = 1; i < SHOTS.length; i++) {
-    const [p1, r1] = SHOTS[i];
-    const [p0, r0] = SHOTS[i - 1];
-    if (p <= p1) {
-      const k = smooth(clamp((p - p0) / (p1 - p0 || 1), 0, 1));
-      return { cx: lerp(r0.cx, r1.cx, k), cy: lerp(r0.cy, r1.cy, k), w: lerp(r0.w, r1.w, k), h: lerp(r0.h, r1.h, k) };
-    }
-  }
-  return SHOTS[SHOTS.length - 1][1];
-}
-
-/** A marker drawn in screen pixels: it moves with the map but keeps its size at every zoom. */
-function Marker({ x, y, className, children }: { x: number; y: number; className?: string; children: ReactNode }) {
+/** A tiny map on a phone screen: the old route runs into the barrier, the new one bends around it (drawn in a loop). */
+function PhoneMap({ variant }: { variant: 'back' | 'front' }) {
   return (
-    <g className={`mk ${className ?? ''}`} data-x={x} data-y={y} transform={`translate(${x} ${y})`}>
-      {children}
-    </g>
-  );
-}
-
-function Story({ t, hasVideo }: { t: TFn; hasVideo: boolean }) {
-  const sectionRef = useRef<HTMLElement>(null);
-  const svgRef = useRef<SVGSVGElement>(null);
-  const worldRef = useRef<SVGGElement>(null);
-  const metroRef = useRef<SVGPathElement>(null);
-  const panelsRef = useRef<(HTMLDivElement | null)[]>([]);
-  const [stations, setStations] = useState<{ x: number; y: number; name?: string }[]>([]);
-  const [still] = useState(reduced);
-
-  // station dots sit exactly on the drawn metro line
-  useEffect(() => {
-    const m = metroRef.current;
-    if (!m) return;
-    const len = m.getTotalLength();
-    setStations(
-      STATIONS.map((s) => {
-        const pt = m.getPointAtLength(len * s.at);
-        return { x: pt.x, y: pt.y, name: s.name };
-      }),
-    );
-  }, []);
-
-  useEffect(() => {
-    const section = sectionRef.current;
-    const svg = svgRef.current;
-    const world = worldRef.current;
-    if (!section || !svg || !world) return;
-    const q = <E extends Element>(s: string) => svg.querySelector<E>(s)!;
-    const direct = q<SVGPathElement>('.r-direct');
-    const detour = q<SVGPathElement>('.r-detour');
-    const alt = q<SVGPathElement>('.r-alt');
-    const barrier = q<SVGGElement>('.barrier');
-    const flows = q<SVGGElement>('.flows');
-    const labels = [...svg.querySelectorAll<SVGGElement>('.r-label')];
-    const dotsA = [...svg.querySelectorAll<SVGCircleElement>('.dot--a')];
-    const dotsB = [...svg.querySelectorAll<SVGCircleElement>('.dot--b')];
-    const lenDetour = detour.getTotalLength();
-    const lenAlt = alt.getTotalLength();
-
-    let W = 0;
-    let H = 0;
-    let wide = true;
-    const size = () => {
-      W = window.innerWidth;
-      H = window.innerHeight;
-      wide = W >= 900;
-      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    };
-    size();
-
-    // the scroll position sets a target; the drawn progress eases toward it so a flick of the wheel still glides
-    let target = 0;
-    let p = still ? 1 : 0;
-    let intro = still ? 1 : 0; // the first route draws itself on load, before any scrolling
-    let lastK = 0;
-    const t0 = performance.now();
-    const read = () => {
-      const r = section.getBoundingClientRect();
-      const span = r.height - H;
-      target = span > 0 ? clamp(-r.top / span, 0, 1) : 0;
-    };
-
-    const paint = (now: number) => {
-      // camera: fit the shot into the free part of the screen (right of the text on desktop, under it on phones)
-      const s = shotAt(still ? 0 : p);
-      const box = wide ? { x: W * 0.42, y: 84, w: W * 0.56, h: H - 140 } : { x: 10, y: H * 0.5, w: W - 20, h: H * 0.48 - 12 };
-      const k = Math.min(box.w / s.w, box.h / s.h);
-      const tx = box.x + box.w / 2 - s.cx * k;
-      const ty = box.y + box.h / 2 - s.cy * k;
-      world.setAttribute('transform', `translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${k.toFixed(4)})`);
-      if (Math.abs(k - lastK) > 0.0005) {
-        lastK = k;
-        // routes and markers keep their on-screen size while the map zooms
-        svg.style.setProperty('--z', (1 / k).toFixed(4));
-        svg.querySelectorAll<SVGGElement>('.mk').forEach((m) => {
-          if (m === barrier) return;
-          m.setAttribute('transform', `translate(${m.dataset.x} ${m.dataset.y}) scale(${(1 / k).toFixed(4)})`);
-        });
-      }
-
-      direct.style.strokeDashoffset = String(1 - intro);
-      const blocked = ramp(p, 0.3, 0.38);
-      direct.style.opacity = String(1 - blocked * 0.72);
-      direct.classList.toggle('is-blocked', blocked > 0.5);
-      const b = ramp(p, 0.26, 0.32);
-      barrier.style.opacity = String(b);
-      barrier.setAttribute('transform', `translate(${X.x} ${X.y}) scale(${((0.55 + 0.45 * b) / k).toFixed(4)})`);
-      detour.style.strokeDashoffset = String(1 - ramp(p, 0.33, 0.48));
-      flows.style.opacity = String(ramp(p, 0.55, 0.65));
-      alt.style.strokeDashoffset = String(1 - ramp(p, 0.8, 0.92));
-      const lab = ramp(p, 0.86, 0.92);
-      labels.forEach((l) => (l.style.opacity = String(lab)));
-
-      // riders flowing along both routes once the split is on screen
-      const dots = ramp(p, 0.84, 0.92);
-      const time = still ? 0 : (now - t0) / 1000;
-      const place = (list: SVGCircleElement[], path: SVGPathElement, len: number, speed: number) =>
-        list.forEach((d, i) => {
-          const f = (time * speed + i / list.length) % 1;
-          const pt = path.getPointAtLength(f * len);
-          d.setAttribute('transform', `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)}) scale(${(1 / k).toFixed(4)})`);
-          d.style.opacity = String(dots * Math.min(1, f * 8, (1 - f) * 8));
-        });
-      if (dots > 0) {
-        place(dotsA, detour, lenDetour, 0.06);
-        place(dotsB, alt, lenAlt, 0.05);
-      } else [...dotsA, ...dotsB].forEach((d) => (d.style.opacity = '0'));
-
-      if (!still)
-        panelsRef.current.forEach((el, i) => {
-          if (!el) return;
-          const c = CUES[i];
-          const enter = ramp(p, c[0], c[1]);
-          const leave = ramp(p, c[2], c[3]);
-          const o = enter * (1 - leave);
-          el.style.opacity = o.toFixed(3);
-          el.style.transform = `translate3d(0, ${((1 - enter) * 24 - leave * 24).toFixed(1)}px, 0)`;
-          el.style.visibility = o < 0.01 ? 'hidden' : 'visible';
-          el.style.pointerEvents = o > 0.6 ? 'auto' : 'none';
-        });
-    };
-
-    if (still) {
-      paint(0);
-      const onResize = () => (size(), (lastK = 0), paint(0));
-      window.addEventListener('resize', onResize);
-      return () => window.removeEventListener('resize', onResize);
-    }
-
-    // one loop, asleep whenever nothing moves (off screen, settled, tab hidden)
-    let raf = 0;
-    let visible = true;
-    const frame = (now: number) => {
-      raf = 0;
-      intro = Math.min(1, smooth(Math.min(1, (now - t0) / 1700)));
-      const gap = target - p;
-      p = Math.abs(gap) < 0.0004 ? target : p + gap * 0.12;
-      paint(now);
-      const moving = intro < 1 || p !== target || ramp(p, 0.84, 0.92) > 0;
-      if (visible && moving && !document.hidden) raf = requestAnimationFrame(frame);
-    };
-    const wake = () => {
-      if (!raf && visible && !document.hidden) raf = requestAnimationFrame(frame);
-    };
-    const onScroll = () => (read(), wake());
-    const onResize = () => (size(), (lastK = 0), read(), wake());
-    const io = new IntersectionObserver((e) => {
-      visible = e[0].isIntersecting;
-      wake();
-    });
-    io.observe(section);
-    read();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onResize);
-    document.addEventListener('visibilitychange', wake);
-    wake();
-    return () => {
-      cancelAnimationFrame(raf);
-      io.disconnect();
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onResize);
-      document.removeEventListener('visibilitychange', wake);
-    };
-  }, [still, stations.length]);
-
-  const panels: { title: string; sub: string; extra?: ReactNode }[] = [
-    {
-      title: t('p1Title'),
-      sub: t('p1Sub'),
-      extra: (
+    <svg className="phone__map" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="200" height="300" className="pm-land" />
+      <path d="M150 -10 C 130 80, 190 150, 160 310" className="pm-water" />
+      <g className="pm-grid">
+        {[20, 62, 104, 146, 188].map((x) => (
+          <path key={`x${x}`} d={`M${x} -10 L${x - 40} 310`} />
+        ))}
+        {[30, 90, 150, 210, 270].map((y) => (
+          <path key={`y${y}`} d={`M-10 ${y} L210 ${y + 24}`} />
+        ))}
+      </g>
+      <path d="M-10 250 C 60 220, 90 170, 120 130 S 170 60, 220 30" className="pm-road" />
+      <path d="M40 -10 C 50 100, 30 200, 50 310" className="pm-road pm-road--thin" />
+      {variant === 'back' ? (
         <>
-          <div className="ctas">
-            <a className="pill pill--lg" href={APP}>
-              {t('openMap')} <ArrowUpRight />
-            </a>
-            <a className="link" href={hasVideo ? '/nhom/#video' : '/nhom/'}>
-              {hasVideo && <Play />} {hasVideo ? t('watch') : t('meetTeam')}
-            </a>
-          </div>
-          {!still && (
-            <p className="hint">
-              <ArrowDown /> {t('scrollHint')}
-            </p>
-          )}
-        </>
-      ),
-    },
-    { title: t('p2Title'), sub: t('p2Sub') },
-    { title: t('p3Title'), sub: t('p3Sub') },
-    { title: t('p4Title'), sub: t('p4Sub') },
-  ];
-
-  return (
-    <section ref={sectionRef} className={`story ${still ? 'is-still' : ''}`}>
-      <div className="story__stage">
-        <svg ref={svgRef} className="scene" aria-hidden="true">
-          <defs>
-            <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <rect width="7" height="7" fill="var(--paper)" />
-              <rect width="3.5" height="7" fill="var(--ink)" />
-            </pattern>
-          </defs>
-          <g ref={worldRef}>
-            <rect x="-2400" y="-2000" width="6000" height="5000" className="land" />
-            <path d={RIVER} className="water" />
-            <path d={CANAL} className="water water--canal" />
-            {PARKS.map((d) => (
-              <path key={d} d={d} className="park" />
-            ))}
-            <g className="grid" transform="rotate(-28 600 400)">
-              {GRID_A.map((x, i) => (
-                <line key={`a${i}`} x1={x} y1={-1400} x2={x} y2={2200} />
-              ))}
-              {GRID_B.map((y, i) => (
-                <line key={`b${i}`} x1={-1600} y1={y} x2={2800} y2={y} />
-              ))}
-            </g>
-            {ROADS.map((r, i) => (
-              <path key={`c${i}`} d={r.d} className="road-casing" />
-            ))}
-            {ROADS.map((r, i) => (
-              <path key={`r${i}`} d={r.d} className="road" />
-            ))}
-            <g className="flows" style={{ opacity: 0 }}>
-              {ROADS.map((r, i) => (
-                <path key={`f${i}`} d={r.d} className="flow" style={{ stroke: FLOW_COLOR[r.flow] }} />
-              ))}
-            </g>
-            <path ref={metroRef} d={METRO} className="metro" />
-            {stations.map((s, i) => (
-              <Marker key={i} x={s.x} y={s.y}>
-                <circle r="4.5" className="station" />
-                {s.name && (
-                  <text className="label label--small" x="9" y="-8">
-                    {s.name}
-                  </text>
-                )}
-              </Marker>
-            ))}
-            <path d={ALT} pathLength={1} className="route r-alt" />
-            <path d={DETOUR} pathLength={1} className="route r-detour" />
-            <path d={DIRECT} pathLength={1} className="route r-direct" />
-            {Array.from({ length: 7 }, (_, i) => (
-              <circle key={`da${i}`} r="4" className="dot dot--a" style={{ opacity: 0 }} />
-            ))}
-            {Array.from({ length: 5 }, (_, i) => (
-              <circle key={`db${i}`} r="4" className="dot dot--b" style={{ opacity: 0 }} />
-            ))}
-            <Marker x={455} y={360} className="r-label">
-              <text className="label label--chip" textAnchor="end">
-                {t('route1')}
-              </text>
-            </Marker>
-            <Marker x={650} y={625} className="r-label">
-              <text className="label label--chip">{t('route2')}</text>
-            </Marker>
-            <g className="barrier" style={{ opacity: 0 }}>
-              <circle r="26" className="barrier__pulse" />
-              <rect x="-19" y="-8" width="38" height="16" rx="4" fill="url(#hatch)" className="barrier__plate" transform="rotate(-36)" />
-              <text className="label" x="26" y="-20">
-                {t('barrier')}
-              </text>
-            </g>
-            <Marker x={A.x} y={A.y}>
-              <circle r="8" className="pin pin--start" />
-              <text className="label" x="0" y="28" textAnchor="middle">
-                {t('home')}
-              </text>
-            </Marker>
-            <Marker x={B.x} y={B.y}>
-              <circle r="9" className="pin pin--end" />
-              <text className="label" x="-14" y="-16" textAnchor="end">
-                {t('campus')}
-              </text>
-            </Marker>
+          <path d="M30 240 C 70 215, 95 170, 120 130" className="pm-route pm-route--old" />
+          <g transform="translate(120 130) rotate(-40)">
+            <rect x="-14" y="-6" width="28" height="12" rx="3" className="pm-barrier" />
           </g>
-        </svg>
-        <div className="veil" aria-hidden="true" />
-        <div className="story__panels">
-          {panels.map((pn, i) => {
-            const H = i === 0 ? 'h1' : 'h2';
-            return (
-              <div key={i} className={`panel panel--${i}`} ref={(el) => void (panelsRef.current[i] = el)} style={still || i === 0 ? undefined : { opacity: 0, visibility: 'hidden' }}>
-                <H className="panel__title">{pn.title}</H>
-                <p className="panel__sub">{pn.sub}</p>
-                {pn.extra}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </section>
+        </>
+      ) : (
+        <>
+          <path d="M30 240 C 70 215, 95 170, 120 130 S 160 70, 175 50" className="pm-route pm-route--blocked" />
+          <path d="M30 240 C 60 222, 70 200, 74 180 C 78 140, 100 110, 132 100 S 165 70, 175 50" pathLength={1} className="pm-route pm-route--new" />
+          <g transform="translate(108 148) rotate(-40)">
+            <rect x="-12" y="-5" width="24" height="10" rx="3" className="pm-barrier" />
+          </g>
+          <circle cx="108" cy="148" r="16" className="pm-pulse" />
+          <circle cx="30" cy="240" r="6" className="pm-start" />
+          <circle cx="175" cy="50" r="7" className="pm-end" />
+        </>
+      )}
+    </svg>
   );
 }
 
-/** Adds `is-in` the first time the element scrolls into view. */
+/** Pauses an interval-driven loop while its element is off screen or the tab is hidden. */
+function useLoop(ref: React.RefObject<HTMLElement | null>, everyMs: number, step: () => void) {
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  useEffect(() => {
+    if (reduced()) return;
+    let visible = true;
+    const io = new IntersectionObserver((e) => (visible = e[0].isIntersecting));
+    if (ref.current) io.observe(ref.current);
+    const id = window.setInterval(() => visible && !document.hidden && stepRef.current(), everyMs);
+    return () => {
+      window.clearInterval(id);
+      io.disconnect();
+    };
+  }, [ref, everyMs]);
+}
+
+/** Toasts that take turns: a new verified alert slides in every few seconds while the card is on screen. */
+function AlertToasts({ lang, t }: { lang: Lang; t: TFn }) {
+  const [i, setI] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+  useLoop(ref, 3600, () => setI((n) => n + 1));
+  const list = ALERTS[lang];
+  const [title, text, color] = list[i % list.length];
+  return (
+    <div className="toast-wrap" ref={ref}>
+      <div className="toast-ledge" />
+      <div className="toast" key={i}>
+        <span className="toast__dot" style={{ background: color }} />
+        <div className="toast__body">
+          <b>
+            {title}
+            <span className="toast__ok" title={t('pillChecked')}>
+              <Check />
+            </span>
+          </b>
+          <span>{text}</span>
+        </div>
+        <time>{t('now')}</time>
+      </div>
+    </div>
+  );
+}
+
+/** The search field types a few real queries, one letter at a time, then clears and moves on. */
+function TypedSearch() {
+  const [text, setText] = useState(QUERIES[0]);
+  const ref = useRef<HTMLDivElement>(null);
+  const st = useRef({ q: 0, n: QUERIES[0].length, dir: -1, hold: 18 });
+  useLoop(ref, 85, () => {
+    const s = st.current;
+    if (s.hold > 0) return void s.hold--;
+    s.n += s.dir;
+    if (s.n <= 0) {
+      s.q = (s.q + 1) % QUERIES.length;
+      s.dir = 1;
+      s.n = 0;
+    } else if (s.n >= QUERIES[s.q].length) {
+      s.dir = -1;
+      s.hold = 22;
+    }
+    setText(QUERIES[s.q].slice(0, Math.max(0, s.n)));
+  });
+  return (
+    <div className="search-bar" ref={ref}>
+      <span className="search-bar__icon">
+        <SearchIcon />
+      </span>
+      <span className="search-bar__text">
+        {text}
+        <i className="caret" aria-hidden="true" />
+      </span>
+    </div>
+  );
+}
+
+/** Adds `is-in` once the element scrolls into view. */
 function useInView<E extends HTMLElement>() {
   const ref = useRef<E>(null);
   const [inView, setInView] = useState(false);
@@ -525,36 +305,94 @@ function useInView<E extends HTMLElement>() {
   return [ref, inView] as const;
 }
 
-function Verify({ t, lang }: { t: TFn; lang: Lang }) {
+interface MetroProject {
+  id: string;
+  name: { vi: string; en: string };
+  status: 'operating' | 'construction' | 'preparing' | 'planned';
+  colour: string;
+}
+interface Contributor {
+  id: string;
+  name: string;
+  picture: string | null;
+  points: number;
+}
+const STATUS = {
+  operating: { vi: 'Đang chạy', en: 'Running' },
+  construction: { vi: 'Đang thi công', en: 'Under construction' },
+  preparing: { vi: 'Chuẩn bị', en: 'Preparing' },
+  planned: { vi: 'Quy hoạch', en: 'Planned' },
+} as const;
+
+function More({ lang, t }: { lang: Lang; t: TFn }) {
   const [ref, inView] = useInView<HTMLElement>();
+  const [metro, setMetro] = useState<MetroProject[] | null>(null);
+  const [top, setTop] = useState<Contributor[] | null>(null);
+  useEffect(() => {
+    if (!inView) return;
+    fetch('/api/metro/projects')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { projects?: MetroProject[] } | null) => setMetro(j?.projects ?? []))
+      .catch(() => setMetro([]));
+    fetch('/api/leaderboard?limit=3')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { top?: Contributor[] } | null) => setTop(j?.top ?? []))
+      .catch(() => setTop([]));
+  }, [inView]);
   return (
-    <section ref={ref} className={`verify ${inView ? 'is-in' : ''}`}>
-      <h2 className="verify__title">{t('verifyTitle')}</h2>
-      <div className="verify__body">
-        <figure className="shot">
-          <img src="./map-hlsg.webp" width={1440} height={900} alt={t('shotAlt')} loading="lazy" decoding="async" />
-          <figcaption>{t('shotCaption')}</figcaption>
-        </figure>
-        <ol className="steps">
-          {STEPS[lang].map(([h, p], i) => (
-            <li key={h} style={{ transitionDelay: `${200 + i * 110}ms` }}>
-              <span className="steps__n">{i + 1}</span>
+    <section ref={ref} className={`more ${inView ? 'is-in' : ''}`}>
+      <article className="card card--metro">
+        <h2>{t('metroTitle')}</h2>
+        <p className="card__sub">{t('metroSub')}</p>
+        <ul className="metro">
+          {(metro ?? []).slice(0, 4).map((m) => (
+            <li key={m.id}>
+              <i style={{ background: m.colour }} />
+              <span>{m.name[lang]}</span>
+              <b className={`metro__st metro__st--${m.status}`}>{STATUS[m.status][lang]}</b>
+            </li>
+          ))}
+        </ul>
+        <a className="link" href={APP}>
+          {t('openMap')} <ArrowUpRight />
+        </a>
+      </article>
+      <article className="card card--checks">
+        <h2>{t('checksTitle')}</h2>
+        <ol className="checks">
+          {CHECKS[lang].map(([h, p], i) => (
+            <li key={h} style={{ animationDelay: `${0.25 + i * 0.35}s` }}>
+              <span className="checks__ring">
+                <Check />
+              </span>
               <div>
-                <h3>{h}</h3>
-                <p>{p}</p>
+                <b>{h}</b>
+                <span>{p}</span>
               </div>
             </li>
           ))}
         </ol>
-      </div>
-      <dl className="facts">
-        {FACTS[lang].map(([n, l]) => (
-          <div key={l}>
-            <dt>{n}</dt>
-            <dd>{l}</dd>
-          </div>
-        ))}
-      </dl>
+      </article>
+      <article className="card card--ranks">
+        <h2>{t('ranksTitle')}</h2>
+        <p className="card__sub">{t('ranksSub')}</p>
+        <ol className="ranks">
+          {top && top.length === 0 && <li className="ranks__empty">{t('ranksEmpty')}</li>}
+          {(top ?? []).map((c, i) => (
+            <li key={c.id}>
+              <span className="ranks__n">{i + 1}</span>
+              <span className="ranks__av">{c.picture ? <img src={c.picture} alt="" referrerPolicy="no-referrer" loading="lazy" /> : c.name.slice(0, 1)}</span>
+              <span className="ranks__name">{c.name}</span>
+              <b>
+                {c.points} <small>{t('points')}</small>
+              </b>
+            </li>
+          ))}
+        </ol>
+        <a className="link" href="/xep-hang">
+          {t('seeAll')} <ArrowUpRight />
+        </a>
+      </article>
     </section>
   );
 }
@@ -572,11 +410,11 @@ export default function Landing() {
   const [theme, setTheme] = useState<Theme>(() => (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'));
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.title = lang === 'en' ? 'HLSG – Dodge the metro works — never lose your way' : 'HLSG – Tránh rào chắn metro, đi đâu cũng không lạc';
+    document.title = lang === 'en' ? 'HLSG – Saigon is building its metro. You still get there on time.' : 'HLSG – Sài Gòn đang xây metro, bạn vẫn tới đúng giờ';
   }, [lang]);
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0f0e0d' : '#f2f0ec');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0e0e0d' : '#efeee9');
   }, [theme]);
   const t: TFn = (k) => T[k][lang];
 
@@ -589,20 +427,18 @@ export default function Landing() {
       .catch(() => {});
   }, []);
 
-  // hairline reading progress along the top edge
-  const meterRef = useRef<HTMLElement>(null);
+  // one entrance on load, then the authored static design (theme.js adds motion-pending before the first paint)
   useEffect(() => {
-    let raf = 0;
-    const on = () => {
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        const max = document.documentElement.scrollHeight - window.innerHeight;
-        meterRef.current?.style.setProperty('transform', `scaleX(${max > 0 ? clamp(window.scrollY / max, 0, 1) : 0})`);
-      });
+    const html = document.documentElement;
+    if (!html.classList.contains('motion-pending')) return;
+    let done = false;
+    const run = () => {
+      if (done) return;
+      done = true;
+      html.classList.replace('motion-pending', 'entrance-run');
+      window.setTimeout(() => html.classList.remove('entrance-run'), 2000);
     };
-    window.addEventListener('scroll', on, { passive: true });
-    return () => window.removeEventListener('scroll', on);
+    void Promise.race([document.fonts?.ready, new Promise((r) => setTimeout(r, 700))]).then(run);
   }, []);
 
   const toggleLang = () =>
@@ -617,15 +453,18 @@ export default function Landing() {
       store.set('hlsg.theme', next);
       return next;
     });
+  const lines = (s: string) => s.split('\n').flatMap((l, i) => (i ? [<br key={i} />, l] : [l]));
 
   return (
     <>
-      <i className="meter" ref={meterRef} aria-hidden="true" />
-      <header className="chrome">
+      <header className="top">
         <a className="brand" href={APP} aria-label={`HLSG – ${t('openMap')}`}>
           <Mark /> <b>HLSG</b>
         </a>
         <nav className="nav" aria-label="HLSG">
+          <a className="nav__link" href="/xep-hang">
+            {t('navRanks')}
+          </a>
           <a className="nav__link" href="/nhom/">
             {t('navGroup')}
           </a>
@@ -645,19 +484,99 @@ export default function Landing() {
       </header>
 
       <main>
-        <Story t={t} hasVideo={hasVideo} />
-        <Verify t={t} lang={lang} />
-        <section className="end">
-          <Mark size={52} />
-          <h2 className="end__title">{t('endTitle')}</h2>
-          <div className="ctas ctas--center">
-            <a className="pill pill--lg" href={APP}>
-              {t('openMap')} <ArrowUpRight />
-            </a>
-            <a className="link" href="/nhom/">
-              {t('meetTeam')}
-            </a>
+        <div className="mosaic-wrap">
+          <div className="stage">
+            <section className="card notif" aria-label={t('alertsLabel')}>
+              <AlertToasts lang={lang} t={t} />
+            </section>
+
+            <section className="card devices">
+              <h2>{lines(t('devicesTitle'))}</h2>
+              <p className="card__sub">{t('devicesSub')}</p>
+              <div className="chips">
+                <div className="chip-row r1">
+                  <span className="chip">{DEVICE_ICONS.Web} Web</span>
+                </div>
+                <div className="chip-row r2">
+                  <span className="chip">{DEVICE_ICONS.Android} Android</span>
+                  <span className="chip">{DEVICE_ICONS.iPhone} iPhone</span>
+                </div>
+              </div>
+              <span className="chip chip--wear">{DEVICE_ICONS['Wear OS']} Wear OS</span>
+            </section>
+
+            <section className="card hero">
+              <div className="hero__copy">
+                <h1>
+                  {t('h1a')}
+                  <br />
+                  {t('h1b')}
+                  <span className="hl">{t('h1c')}</span>
+                </h1>
+                <p className="card__sub">{t('sub')}</p>
+                <div className="ctas">
+                  <a className="pill pill--lg" href={APP}>
+                    {t('openMap')} <ArrowUpRight />
+                  </a>
+                  <a className="link" href={hasVideo ? '/nhom/#video' : '/nhom/'}>
+                    {hasVideo ? t('watch') : t('meetTeam')}
+                  </a>
+                </div>
+              </div>
+              <div className="illo" aria-hidden="true">
+                <div className="phone phone--back">
+                  <PhoneMap variant="back" />
+                </div>
+                <div className="phone phone--front">
+                  <PhoneMap variant="front" />
+                </div>
+                <span className="badge badge--detour">
+                  <span className="badge__tick">
+                    <Check />
+                  </span>
+                  {t('pillDetour')}
+                </span>
+                <span className="badge badge--ai">
+                  <span className="badge__tick">
+                    <Check />
+                  </span>
+                  {t('pillChecked')}
+                </span>
+              </div>
+            </section>
+
+            <section className="card forecast">
+              <span className="tag">{t('forecastTag')}</span>
+              <h2>{t('forecastTitle')}</h2>
+              <p className="card__sub">{t('forecastSub')}</p>
+              <div className="chart" role="img" aria-label={t('forecastAria')}>
+                {HOURS.map(([h, v, lvl], i) => (
+                  <div className="chart__col" key={h}>
+                    <span className={`chart__bar chart__bar--${lvl}`} style={{ height: `${v}%`, animationDelay: `${0.7 + i * 0.05}s` }} />
+                    <span className="chart__h">{h}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="card search">
+              <div>
+                <h2>{lines(t('searchTitle'))}</h2>
+                <p className="card__sub">{t('searchHint')}</p>
+              </div>
+              <TypedSearch />
+            </section>
           </div>
+        </div>
+
+        <More lang={lang} t={t} />
+
+        <section className="end">
+          <Mark size={48} />
+          <h2 className="end__title">{lines(t('endTitle'))}</h2>
+          <a className="pill pill--lg pill--coral" href={APP}>
+            {t('openMap')} <ArrowUpRight />
+          </a>
         </section>
       </main>
 
@@ -665,7 +584,7 @@ export default function Landing() {
         <span>{t('foot')}</span>
         <span className="foot__links">
           <a href="/nhom/">{t('navGroup')}</a>
-          <a href={APP}>HLSG</a>
+          <a href="/xep-hang">{t('navRanks')}</a>
           <a href="/privacy">{t('privacy')}</a>
           <a href={REPO} target="_blank" rel="noreferrer">
             GitLab

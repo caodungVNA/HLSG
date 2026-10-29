@@ -223,18 +223,18 @@
 .leaflet-control-zoom a:hover {
   background: var(--surface-2) !important;
 }
-:root .fabs .fab--rank,
-:root[data-theme='dark'] .fabs .fab--rank {
+:root .fabs .fab--metro,
+:root[data-theme='dark'] .fabs .fab--metro {
   width: 52px;
   height: 52px;
   border-radius: 16px;
   border: 1px solid var(--line);
   background: var(--surface);
-  color: #e0a100;
+  color: var(--text-2);
   box-shadow: var(--shadow);
   transition: transform 0.15s var(--ease-out);
 }
-.fabs .fab--rank:active {
+.fabs .fab--metro:active {
   transform: scale(0.94);
 }
 .fab--report,
@@ -544,4 +544,27 @@
   .mg__row {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+/* ---------- profile avatar beside the search field ---------- */
+.profile-btn {
+  overflow: hidden;
+  text-decoration: none;
+}
+.profile-btn img {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.profile-btn b {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-600);
+  font-size: 14px;
+  font-weight: 700;
 }

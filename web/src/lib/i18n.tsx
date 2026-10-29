@@ -103,8 +103,8 @@ const dict = {
   myContrib: { vi: 'Đóng góp của tôi', en: 'My contributions' },
   trust: { vi: 'Độ tin cậy', en: 'Trust' },
   editorIntro: {
-    vi: 'Đề xuất sửa bản đồ hoặc báo cáo công trình. Không cần đăng nhập – AI và moderator sẽ xác minh trước khi hiển thị.',
-    en: 'Suggest map fixes or report works. No sign-in needed – AI and moderators verify before anything goes live.',
+    vi: 'Đề xuất sửa bản đồ hoặc báo cáo công trình. AI và kiểm duyệt viên sẽ xác minh trước khi hiển thị.',
+    en: 'Suggest map fixes or report works. AI and moderators verify before anything goes live.',
   },
   communityQueue: { vi: 'Đang chờ cộng đồng xác nhận', en: 'Waiting for community confirmation' },
   locate: { vi: 'Định vị', en: 'Locate me' },
@@ -364,8 +364,8 @@ const dict = {
   joined: { vi: 'Tham gia {date}', en: 'Joined {date}' },
   leaderboardEmpty: { vi: 'Chưa có ai trên bảng. Đăng nhập rồi gửi báo cáo đầu tiên để mở màn!', en: 'Nobody here yet. Sign in and send the first report!' },
   signInWhy: {
-    vi: 'Đăng nhập Google để có tên trên bảng xếp hạng và hồ sơ riêng. Không đăng nhập vẫn dùng bản đồ bình thường. Email của bạn không bao giờ hiện công khai.',
-    en: 'Sign in with Google to get your name on the leaderboard and a profile. The map works without it. Your e-mail is never shown.',
+    vi: 'Đăng nhập Google để có tên trên bảng xếp hạng và hồ sơ riêng. Email của bạn không bao giờ hiện công khai.',
+    en: 'Sign in with Google to get your name on the leaderboard and a profile. Your e-mail is never shown.',
   },
   signInOff: { vi: 'Máy chủ chưa bật đăng nhập Google (thiếu GOOGLE_CLIENT_ID).', en: 'Google sign-in is not set up on this server (GOOGLE_CLIENT_ID missing).' },
   deleteAccount: { vi: 'Xoá tài khoản', en: 'Delete account' },

@@ -148,6 +148,16 @@ export const IconTrophy = (p: P) => (
     <path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4" />
   </S>
 );
+/** Metro construction progress: a metro train front over a progress bar (same drawing in the Android and Wear apps). */
+export const IconMetroProgress = (p: P) => (
+  <S {...p}>
+    <rect x="5.5" y="2.5" width="13" height="13.5" rx="4" />
+    <rect x="8" y="5.5" width="8" height="4" rx="1.2" />
+    <path d="M9 12.7h.01M15 12.7h.01" strokeWidth={2.4} />
+    <path d="M4 20.5h16" opacity={0.35} />
+    <path d="M4 20.5h10.5" />
+  </S>
+);
 export const IconTrash = (p: P) => (
   <S {...p}>
     <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />

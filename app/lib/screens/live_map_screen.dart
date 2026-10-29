@@ -15,6 +15,7 @@ import '../core/models.dart';
 import '../core/navigation.dart';
 import '../core/services.dart';
 import '../ui/glass.dart';
+import '../ui/metro_icon.dart';
 import '../ui/theme.dart';
 import '../widgets/forms.dart';
 import '../widgets/metro_progress.dart';
@@ -605,6 +606,13 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (_mode != MapMode.navigate)
+                  GlassIconButton(
+                    glyph: const MetroProgressIcon(size: 26),
+                    tooltip: s.vi ? 'Tiến độ các tuyến metro' : 'Metro construction progress',
+                    onPressed: () => showGlassSheet<void>(context,
+                        title: s.vi ? 'Tiến độ các tuyến metro' : 'Metro construction progress', builder: (_) => const MetroProgress()),
+                  ),
                 GlassIconButton(icon: Icons.layers_rounded, tooltip: s.t('mapSource'), onPressed: _showLayers),
                 GlassIconButton(icon: Icons.my_location_rounded, tooltip: s.t('myLocation'), onPressed: _locate, active: _follow),
                 if (_mode != MapMode.navigate)
@@ -1086,15 +1094,6 @@ class LiveMapScreenState extends State<LiveMapScreen> {
                 services.settings.providerId = id;
                 setLocal(() {});
                 setState(() {});
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.subway_rounded, color: Color(0xFFE11D48)),
-              title: Text(s.vi ? 'Tiến độ các tuyến metro' : 'Metro construction progress'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                showGlassSheet<void>(context, title: s.vi ? 'Tiến độ các tuyến metro' : 'Metro construction progress', builder: (_) => const MetroProgress());
               },
             ),
             const SizedBox(height: 8),

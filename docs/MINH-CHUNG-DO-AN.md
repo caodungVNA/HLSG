@@ -155,7 +155,7 @@ Các ý sau không có trong mindmap; được **Cao Trần Tiến Dũng** đề
 
 | Ý tưởng | Đề xuất | Phiên bản |
 |---|---|---|
-| Không cần đăng nhập; website riêng cho moderator quản lý báo cáo, phản ánh | 16/10 | v1.0.0 |
+| Dùng ẩn danh theo mã thiết bị; website riêng cho moderator quản lý báo cáo, phản ánh | 16/10 | v1.0.0 |
 | Thuật toán A\* (tham lam + Dijkstra); bố cục co giãn mọi thiết bị | 16/10 | v1.0.0 |
 | Bảo mật không dùng token (phiên HttpOnly, 2FA tuỳ chọn), cơ sở dữ liệu MongoDB | 16/10 | v1.0.0, v1.0.9 |
 | Dùng AI miễn phí để duyệt (thay Anthropic) | 19/10 | v1.0.1 |

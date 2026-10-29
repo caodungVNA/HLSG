@@ -41,4 +41,8 @@
     <string name="type_speed_camera">Camera phạt nguội</string>
     <string name="theme_light">Nền sáng</string>
     <string name="theme_dark">Nền tối</string>
+    <string name="ranks">Xếp hạng</string>
+    <string name="my_points">%1$d điểm · %2$s</string>
+    <string name="points">%1$d điểm</string>
+    <string name="ranks_sign_in">Đăng nhập Google trong app điện thoại (tab Hồ sơ) để xem điểm của bạn tại đây.</string>
 </resources>

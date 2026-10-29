@@ -41,4 +41,8 @@
     <string name="type_speed_camera">Enforcement camera</string>
     <string name="theme_light">Light background</string>
     <string name="theme_dark">Dark background</string>
+    <string name="ranks">Leaderboard</string>
+    <string name="my_points">%1$d points · %2$s</string>
+    <string name="points">%1$d points</string>
+    <string name="ranks_sign_in">Sign in with Google in the phone app (Profile tab) to see your own points here.</string>
 </resources>

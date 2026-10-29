@@ -2,7 +2,7 @@
 
 TrackerRT có hai nhóm người dùng với mô hình bảo mật khác nhau:
 
-- **Người dùng bản đồ**: không đăng nhập. Mỗi thiết bị có một ID ngẫu nhiên. Mức tin cậy của thiết bị, giới hạn tần suất và AI
+- **Người dùng bản đồ**: dùng ẩn danh, đăng nhập Google tuỳ chọn (phiên HttpOnly) cho hồ sơ và xếp hạng. Mỗi thiết bị có một ID ngẫu nhiên. Mức tin cậy của thiết bị, giới hạn tần suất và AI
   kiểm duyệt cùng chặn spam. Thiết bị không có quyền gì ngoài gửi báo cáo, bình chọn và phản ánh.
 - **Nhóm kiểm duyệt** (`/mod`, app mod): **1 owner + tối đa 4 moderator**, đăng nhập bằng mật khẩu + 2FA. Hệ thống **không dùng
   token** nào (không có API key, bearer token hay `MOD_TOKENS`).

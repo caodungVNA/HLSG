@@ -41,6 +41,13 @@ test('Google sign-in links the device; contributions earn points, rank and a pub
     assert.equal(acc.profile(account.id)?.rank, 2);
     assert.equal(JSON.stringify(board).includes('example.com'), false);
 
+    // the apps read their sign-in state by device; unlinking signs only that device out
+    assert.equal(acc.deviceProfile('dev-acc-1')?.id, account.id);
+    assert.equal(acc.deviceProfile('dev-unknown'), null);
+    await acc.unlinkDevice('dev-acc-2');
+    assert.equal(acc.deviceProfile('dev-acc-2'), null);
+    assert.equal(acc.profile(q.id)?.id, q.id, 'the account itself stays');
+
     // signing in again from the same device does not count its reports twice
     const again = await acc.signInWithGoogle('good', 'dev-acc-1');
     assert.equal(again.account.stats.reports, 1);

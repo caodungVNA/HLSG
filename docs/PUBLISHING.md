@@ -3,7 +3,7 @@
 Trước khi phát hành: deploy server có **HTTPS** (xem [DEPLOY.md](DEPLOY.md)) và build app với
 `--dart-define=API_URL=https://<domain>`. Tăng `version:` trong `app/pubspec.yaml` (vd `1.0.4+5`) mỗi lần phát hành, cùng `server/package.json`, `web/package.json` và `versionCode`/`versionName` của Wear OS.
 
-Các store đều yêu cầu **Chính sách quyền riêng tư**. Nội dung chính nên nêu: không cần tài khoản; mã thiết bị ẩn danh
+Các store đều yêu cầu **Chính sách quyền riêng tư**. Nội dung chính nên nêu: tài khoản Google là tuỳ chọn; mã thiết bị ẩn danh
 ngẫu nhiên; vị trí chỉ dùng để dẫn đường/thống kê giao thông và **không lưu lịch sử vị trí** (chỉ giữ trong bộ nhớ ~2 phút);
 ảnh báo cáo được **xoá EXIF/GPS** trước khi lưu và được gửi tới dịch vụ AI để xác minh.
 

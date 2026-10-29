@@ -9,7 +9,7 @@ class S {
   static const Map<String, Map<String, String>> _dict = {
     'appTagline': {'vi': 'Hết Lạc Sài Gòn', 'en': 'HCMC Line Smart Guide'},
     'liveMap': {'vi': 'Bản đồ', 'en': 'Map'},
-    'editor': {'vi': 'Đóng góp/Báo cáo', 'en': 'Contribute/Report'},
+    'editor': {'vi': 'Đóng góp', 'en': 'Contribute'},
     'moderator': {'vi': 'Kiểm duyệt', 'en': 'Moderation'},
     'settings': {'vi': 'Cài đặt', 'en': 'Settings'},
     'search': {'vi': 'Tìm địa điểm, đường…', 'en': 'Search places, streets…'},
@@ -223,8 +223,8 @@ class S {
     'expired': {'vi': 'Hết hiệu lực', 'en': 'Expired'},
     'communityQueue': {'vi': 'Chờ cộng đồng xác nhận', 'en': 'Awaiting community'},
     'editorIntro': {
-      'vi': 'Đề xuất sửa bản đồ hoặc báo cáo công trình. Không cần đăng nhập – AI và moderator xác minh trước khi hiển thị.',
-      'en': 'Suggest map fixes or report works. No sign-in – AI and moderators verify before anything goes live.'
+      'vi': 'Đề xuất sửa bản đồ hoặc báo cáo công trình. AI và kiểm duyệt viên xác minh trước khi hiển thị.',
+      'en': 'Suggest map fixes or report works. AI and moderators verify before anything goes live.'
     },
     'modLogin': {'vi': 'Đăng nhập kiểm duyệt', 'en': 'Moderator sign-in'},
     'performanceMode': {'vi': 'Chế độ hiệu năng', 'en': 'Performance mode'},

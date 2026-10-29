@@ -10,7 +10,7 @@ metro, nhiều tuyến đường bị rào chắn, thu hẹp hoặc đổi chi�
 - **không dồn tất cả mọi người vào cùng một tuyến**: khi một tuyến sắp đông, ứng dụng gợi ý tuyến khác cho một phần
   người đi.
 
-Người dùng không cần đăng nhập. Ứng dụng có tiếng Việt và tiếng Anh (cả tiêu đề cảnh báo và kết quả AI đều đúng ngôn
+Người dùng dùng ẩn danh; đăng nhập Google để có hồ sơ và lên bảng xếp hạng. Ứng dụng có tiếng Việt và tiếng Anh (cả tiêu đề cảnh báo và kết quả AI đều đúng ngôn
 ngữ người xem), giao diện sáng và tối. Người dùng tự xoá được toàn bộ dữ liệu mình đã gửi trong phần Cài đặt.
 
 ## 2. Dùng ở đâu

@@ -8,7 +8,7 @@ import 'core/models.dart';
 import 'core/services.dart';
 import 'core/settings.dart';
 import 'screens/editor_screen.dart';
-import 'screens/leaderboard_screen.dart';
+import 'screens/profile_screen.dart';
 import 'screens/live_map_screen.dart';
 import 'screens/maintenance_screen.dart';
 import 'screens/settings_screen.dart';
@@ -155,7 +155,7 @@ class _HomeShellState extends State<HomeShell> {
                     LiveMapScreen(key: _mapKey, navigating: _navigating),
                     // the keyboard covers the bottom of these pages: let them scroll above it
                     Padding(padding: EdgeInsets.only(bottom: keyboard), child: const EditorScreen()),
-                    const LeaderboardScreen(),
+                    const ProfileScreen(),
                     Padding(padding: EdgeInsets.only(bottom: keyboard), child: const SettingsScreen()),
                   ],
                 ),
@@ -181,7 +181,7 @@ class _HomeShellState extends State<HomeShell> {
                                     items: [
                                       (icon: Icons.map_rounded, label: s.t('liveMap')),
                                       (icon: Icons.edit_road_rounded, label: s.t('editor')),
-                                      (icon: Icons.emoji_events_rounded, label: s.vi ? 'Xếp hạng' : 'Ranks'),
+                                      (icon: Icons.person_rounded, label: s.vi ? 'Hồ sơ' : 'Profile'),
                                       (icon: Icons.tune_rounded, label: s.t('settings')),
                                     ],
                                   ),

@@ -159,8 +159,12 @@ class GlassCircleButton extends StatelessWidget {
 
 /// Icon button used in the floating control stacks (large hit target).
 class GlassIconButton extends StatelessWidget {
-  const GlassIconButton({super.key, required this.icon, required this.onPressed, this.tooltip, this.active = false});
-  final IconData icon;
+  const GlassIconButton({super.key, this.icon, this.glyph, required this.onPressed, this.tooltip, this.active = false})
+      : assert(icon != null || glyph != null);
+  final IconData? icon;
+
+  /// a drawn icon instead of a font icon (e.g. MetroProgressIcon)
+  final Widget? glyph;
   final VoidCallback onPressed;
   final String? tooltip;
   final bool active;
@@ -172,7 +176,8 @@ class GlassIconButton extends StatelessWidget {
       onPressed: onPressed,
       iconSize: 26,
       padding: const EdgeInsets.all(12),
-      icon: Icon(icon, color: active ? Brand.blue : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85)),
+      color: active ? Brand.blue : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85),
+      icon: glyph ?? Icon(icon),
     );
   }
 }

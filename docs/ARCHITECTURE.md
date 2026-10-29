@@ -151,7 +151,7 @@ học** vào chỉ mục (trừ Esri). Địa chỉ có số nhà phải khớp 
 - **Nhiều cơ sở**: kết quả cùng một trường (khác hậu tố "cơ sở …", "CS …") được gom cạnh nhau, cơ sở chính trước.
 - **Địa điểm do moderator thêm** (lưu trong `settings.customPlaces`, quyền `places.manage`) được thêm thẳng vào chỉ mục
   đang chạy (không dựng lại toàn bộ ~180 nghìn mục).
-- **Vietmap** (khi có `VIETMAP_API_KEY`): autocomplete v4 → tra toạ độ (place v4) cho 3 kết quả đầu, chạy song song với các nguồn
+- **Vietmap**: autocomplete v4 → tra toạ độ (place v4) cho 3 kết quả đầu, chạy song song với các nguồn
   khác trong giới hạn 2,5 s; reverse v4 đứng đầu khi tra địa chỉ một điểm. Có hạn mức lượt gọi mỗi ngày; kết quả không lưu lại.
 - **Địa điểm người dùng gửi** (`POST /api/places/suggest`, tối đa 10/ngày/thiết bị, lưu ở `settings.placeSuggestions`):
   chờ moderator duyệt (`/api/mod/place-suggestions`); khi gửi, server đánh dấu `duplicateOf` nếu chỉ mục đã có tên giống
@@ -202,8 +202,9 @@ Socket.IO, phòng theo vùng (ô 0,1°) → mỗi client chỉ nhận cảnh bá
 - **Điểm**: báo cáo chuyển sang *đang hiện* (AI, cộng đồng hay moderator duyệt) +10 · lần đầu xác nhận "vẫn còn" một cảnh báo
   đang hiện +2 · địa điểm gợi ý được duyệt +15. Điểm cộng cho mọi thiết bị đã liên kết với tài khoản; khi liên kết lần đầu,
   các báo cáo đã duyệt trước đó của thiết bị cũng được tính.
-- **App Android**: không đăng nhập Google trong app; tab *Xếp hạng* xin **mã liên kết một lần** (10 phút) rồi mở web, nên báo
-  cáo từ app vẫn tính cho đúng tài khoản. Không ai liên kết được thiết bị của người khác.
+- **App Android / Wear OS**: tab *Hồ sơ* xin **mã liên kết một lần** (10 phút) rồi mở web để đăng nhập Google; khi quay lại
+  app đọc `GET /api/account/device` để hiện hồ sơ, `POST /api/account/device/unlink` để đăng xuất khỏi máy. Báo cáo từ app
+  tính cho đúng tài khoản. Không ai liên kết được thiết bị của người khác.
 - Tài khoản nạp hết vào RAM khi khởi động (bảng `accounts` SQLite / collection `accounts` MongoDB). "Xoá dữ liệu của tôi"
   gỡ thiết bị khỏi tài khoản; "Xoá tài khoản" xoá tên, ảnh, điểm (báo cáo vẫn ở lại, ẩn danh).
 - API: `GET /api/leaderboard`, `GET /api/accounts/:id`, `GET|PATCH|DELETE /api/account/me`, `POST /api/account/google`,

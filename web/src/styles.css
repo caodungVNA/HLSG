@@ -4665,7 +4665,7 @@ button.banner {
 /* =========================================================
    Leaderboard (/xep-hang) and contributor profiles (/u/:id)
    ========================================================= */
-.fab--rank {
+.fab--metro {
   display: grid;
   place-items: center;
   color: var(--amber-600);
@@ -4923,7 +4923,7 @@ button.banner {
 }
 
 /* leaderboard button above the map controls: same card look as the layers / location stack */
-.fabs .fab--rank {
+.fabs .fab--metro {
   align-self: flex-end;
   width: 52px;
   height: 52px;
@@ -4933,7 +4933,7 @@ button.banner {
   box-shadow: var(--shadow);
   color: #c98400;
 }
-:root[data-theme='dark'] .fabs .fab--rank {
+:root[data-theme='dark'] .fabs .fab--metro {
   color: #ffb020;
 }
 .lb-head {

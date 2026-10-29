@@ -6,20 +6,35 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
-### Đổi – thiết kế "Paper Atlas" cho /gioi-thieu, /nhom, bản đồ và app Android
-- **/gioi-thieu** làm lại hoàn toàn: nền giấy ấm, chữ mực, một tuyến màu san hô. Màn hình đầu là **bản đồ thành phố vẽ bằng SVG
-  chạy theo thao tác cuộn**: lộ trình tự vẽ → rào chắn metro hiện ra, tuyến vòng qua → các đường đổi màu dự đoán kẹt → chia
-  người đi sang 2 tuyến (chấm chạy dọc tuyến); 4 đoạn chữ thay nhau hiện. Sau đó: cảnh báo đã kiểm chứng (ảnh bản đồ thật + 3
-  bước), 3 con số, lời mời mở bản đồ. Có **sáng / tối** và Việt / Anh. **Bỏ hai video nền (hơn 24 MB)**, cả trang chỉ còn
-  ~54 kB JS gzip + ảnh 200 kB; vòng vẽ ngủ khi không có gì chuyển động (khuất màn hình, tab ẩn); "giảm chuyển động" thì hiện
-  bản đồ hoàn chỉnh và chữ theo thứ tự.
-- **/nhom** làm lại, gọn hơn: màn hình đầu là **spotlight từng thành viên** (chọn ở hàng avatar, phím mũi tên được), nền và
-  chữ đổi mượt theo người; tiếp theo là sản phẩm, video prototype, hợp đồng nhóm. Ảnh và hoạt động **chỉ hiện khi nhóm đã
-  thêm** trong /mod; bỏ phần Logo (file logo vẫn ở `/brand`). Bỏ Lenis (cuộn gốc của trình duyệt, nhẹ hơn), bỏ font Patrick Hand.
-- **Bản đồ (web)**: bảng màu giấy ấm thay xám kiểu Apple ở cả sáng và tối, font **Inter Tight** (một file biến thiên cho mọi
-  độ đậm, thay 5 file Be Vietnam Pro), bóng đổ ấm. Bố cục và tính năng giữ nguyên.
-- **App Android**: cùng bảng màu giấy ấm (nền, thẻ, ô nhập, viền) – có hiệu lực từ bản phát hành sau.
-- Cập nhật DESIGN.md theo hệ thiết kế mới.
+## [1.0.29] – 2026-10-29
+
+### Thêm – hồ sơ và xếp hạng trên mọi nền tảng
+- **App Android**: tab mới **Hồ sơ** – đăng nhập Google (mở web với mã liên kết một lần, quay lại app là thấy hồ sơ), thẻ hồ sơ
+  (ảnh, tên, hạng, điểm, số báo cáo / xác nhận / địa điểm), đăng xuất khỏi máy, bảng xếp hạng ngay bên dưới (dòng của bạn được
+  đánh dấu). Tab "Đóng góp/Báo cáo" đổi gọn thành **Đóng góp**.
+- **Wear OS**: màn **Xếp hạng** (top 10, điểm và hạng của đồng hồ khi đã liên kết).
+- **Web**: nút **avatar hồ sơ** cạnh ô tìm kiếm (ảnh Google khi đã đăng nhập), menu có **Hồ sơ của tôi** và **Bảng xếp hạng**.
+- Server: `GET /api/account/device`, `POST /api/account/device/unlink`; bảng xếp hạng và tiến độ metro vẫn xem được khi bảo trì.
+
+### Đổi – nút tiến độ metro có icon riêng
+- Icon mới (đầu tàu metro + thanh tiến độ), giống nhau trên web, Android và Wear; trên bản đồ nằm ở cột nút bên phải, **thay nút
+  cúp xếp hạng cũ** (web) và thay mục trong bảng lớp bản đồ (Android) để không trùng với lớp metro 🚇.
+
+### Đổi – thiết kế "Bento" cho /gioi-thieu và /nhom, slogan mới
+- Slogan mới: **"Sài Gòn đang xây metro, bạn vẫn tới đúng giờ."** (EN *"Saigon is building its metro. You still get there on
+  time."*) – trang giới thiệu, /nhom, ảnh xem trước link.
+- **/gioi-thieu**: một khối Bento gồm các ô pastel, mỗi ô là một phần của HLSG có animation riêng – 2 màn hình điện thoại với tuyến
+  tự vẽ vòng qua rào chắn, cảnh báo đã kiểm chứng trượt vào, biểu đồ giờ kẹt, ô tìm kiếm tự gõ, 4 nền tảng; bên dưới là tiến độ
+  metro và bảng xếp hạng lấy từ API, 3 lớp kiểm chứng. Hiệu ứng mở trang một lần, các vòng lặp dừng khi khuất màn hình. Không
+  video, ~52 kB JS gzip.
+- **/nhom**: cùng phong cách – ô nhóm, mỗi thành viên một ô theo màu riêng, ô sản phẩm, video prototype, hợp đồng. Ảnh và hoạt
+  động chỉ hiện khi nhóm đã thêm trong /mod. Bỏ Lenis và font Patrick Hand.
+- **Bản đồ (web) và app Android**: bảng màu giấy ấm "Paper Atlas" thay xám kiểu Apple, font **Inter Tight** trên web (một file
+  biến thiên thay 5 file Be Vietnam Pro). Bố cục và tính năng giữ nguyên.
+
+### Tài liệu
+- README viết lại gọn; bỏ các chỗ ghi "không cần đăng nhập" (đăng nhập Google là tuỳ chọn), bỏ hướng dẫn thêm key Vietmap
+  (Vietmap đã chạy: tìm kiếm + tra địa chỉ theo phường mới); DESIGN.md, PRODUCT.md, chính sách quyền riêng tư cập nhật.
 
 ### Sửa – rà soát thiết kế bằng Impeccable (critique /gioi-thieu, audit /nhom)
 - **/gioi-thieu**: thêm ảnh bản đồ HLSG thật (WebP 200 KB) ngay dưới tiêu đề phần tính năng; nút "Xem video prototype" chỉ hiện khi

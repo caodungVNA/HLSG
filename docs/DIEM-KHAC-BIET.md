@@ -16,7 +16,7 @@
 | Tình trạng "thường ngày" của một con đường | Biểu đồ giờ đông cho địa điểm (không cho đường) | Không | Không | **Thẻ thông tin từng đoạn đường**: giờ hay kẹt theo giờ, theo thứ, trung bình 7 / 30 ngày |
 | Địa giới hành chính mới (2025) | Đang cập nhật dần | Đang cập nhật dần | Phụ thuộc dữ liệu | **Dùng tên phường mới**, vẫn hiểu "Quận 1", "Phường 4" cũ khi người dùng gõ |
 | Tìm kiếm kiểu Việt | Tốt | Trung bình | Trung bình | Hiểu viết tắt **ĐHSP, HCMUE, cmt8, ntmk, hagl, pmh**, không dấu, "sĩ = sỹ", "3/2" là tên đường; **tự học** địa điểm mới |
-| Đăng nhập / dữ liệu cá nhân | Tài khoản Google | Apple ID | Tài khoản Waze | **Không cần đăng nhập**; mã thiết bị ẩn danh, ảnh **bị xoá EXIF/GPS**, vị trí tự hết hạn sau vài phút |
+| Đăng nhập / dữ liệu cá nhân | Tài khoản Google | Apple ID | Tài khoản Waze | Dùng ẩn danh, đăng nhập Google tuỳ chọn cho xếp hạng; mã thiết bị ẩn danh, ảnh **bị xoá EXIF/GPS**, vị trí tự hết hạn sau vài phút |
 | Đồng hồ thông minh | Có (Wear OS) | Apple Watch | Không có app đồng hồ độc lập | **Wear OS độc lập** (không cần điện thoại), dẫn đường từng bước, rung trước chỗ rẽ |
 | Camera phạt nguội | Không | Có (một số nơi) | Cảnh báo camera tốc độ | **Cộng đồng báo + duyệt nhiều lớp**, cảnh báo bằng giọng nói ~300 m trước camera khi dẫn đường |
 | Giao thông công cộng | Có | Có | Không | Lớp **metro (2 tuyến, 14 ga) + 168 tuyến xe buýt** từ OpenStreetMap |
