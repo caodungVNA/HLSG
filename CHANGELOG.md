@@ -6,6 +6,20 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+## [1.0.31] – 2026-10-29
+
+### Đổi – logo mới
+- **Tháp đồng hồ và cổng chợ Bến Thành** màu san hô – trái tim Sài Gòn, ga trung tâm metro số 1 – vẽ hình học phẳng, nét gọn
+  từ file 1024 px tới favicon 16 px; thay logo vẽ tay. Áp dụng cho icon Android, Wear OS, web/PWA, iPhone (icon + màn chờ),
+  favicon, bộ nhận diện `web/public/brand/` và ảnh xem trước link. Tạo lại bằng `node web/scripts/hlsg-mark.mjs`.
+
+### Đổi – /info: thành phố về đêm và tuyến HLSG
+- Đầu trang: video thành phố ven sông lúc chạng vạng (ảnh tĩnh cho điện thoại mạng chậm / tiết kiệm dữ liệu / giảm chuyển
+  động), bản đồ vẽ chồng lên: dòng xe chạy trên đường, tuyến metro có tàu chạy, rào chắn nhấp nháy và đường vòng san hô vẽ
+  quanh nó; dải chữ chạy các tính năng.
+- **Tuyến HLSG**: cuộn trang để đoàn tàu đi qua 5 ga, mỗi ga một tính năng (ngang trên máy tính, dọc trên điện thoại).
+- Ô slogan cuối trang và ảnh xem trước link dùng ảnh thành phố; bỏ CSS thừa của thiết kế cũ.
+
 ## [1.0.30] – 2026-10-29
 
 ### Đổi – /info làm lại: cảnh đoàn tàu chạy theo cuộn trang

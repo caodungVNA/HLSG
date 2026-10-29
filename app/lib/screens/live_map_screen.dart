@@ -1241,46 +1241,13 @@ class _Logo extends StatelessWidget {
   const _Logo();
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 36,
-      height: 36,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(11),
-        color: const Color(0xFFFAF4EC), // warm paper
-      ),
-      child: CustomPaint(painter: _LogoPainter()),
+    // the HLSG mark (web/scripts/hlsg-mark.mjs): Ben Thanh Market in coral, on its paper tile –
+    // the same picture as the launcher icon
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(11),
+      child: Image.asset('assets/icon.png', width: 36, height: 36, filterQuality: FilterQuality.medium),
     );
   }
-}
-
-class _LogoPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    // HLSG mark (same 64 x 64 grid as web/public/icon.svg): a hand-drawn route shaped like the S of Sài Gòn, from a
-    // hollow start to a filled destination – coral ink on paper, no gradient.
-    const coral = Color(0xFFF0533C);
-    const paper = Color(0xFFFAF4EC);
-    final s = size.width / 64;
-    final route = Path()
-      ..moveTo(44 * s, 17 * s)
-      ..cubicTo(27 * s, 14 * s, 26 * s, 30 * s, 33 * s, 32 * s)
-      ..cubicTo(40 * s, 34 * s, 39 * s, 50 * s, 20 * s, 47 * s);
-    canvas.drawPath(
-        route,
-        Paint()
-          ..color = coral
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 5 * s
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round);
-    // hollow start (origin) and filled destination
-    canvas.drawCircle(Offset(44 * s, 17 * s), 3.8 * s, Paint()..color = paper);
-    canvas.drawCircle(Offset(44 * s, 17 * s), 3.8 * s, Paint()..color = coral..style = PaintingStyle.stroke..strokeWidth = 3 * s);
-    canvas.drawCircle(Offset(20 * s, 47 * s), 4.6 * s, Paint()..color = coral);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Two big tiles: street map / satellite.

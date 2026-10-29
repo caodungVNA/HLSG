@@ -1,23 +1,24 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { HlsgMark } from '../components/HlsgMark';
 import { API_BASE } from '../team/content';
 import { ContractPage, GroupSection, MemberPage, useGroup, useReveal, useRoute } from './Group';
 
 /*
  * /info – the HLSG product page and the Nhóm 8 group website in one page.
- * The first part is cinematic: a top-down aerial of a train sits sticky behind the content and the scroll scrubs it
- * (MotionSites "freight scroll hero"): the camera climbs over the train while the headline rises up the track and five
- * HLSG features pass on both sides, then the clouds take over and the page turns into an editorial light section (live
- * metro progress and leaderboard, the group, the prototype video, activity photos and sessions, the contract).
- * The video is never played, only seeked; one rAF loop that sleeps when the scene is off screen.
+ * Night city: a drone flight over a riverside city at dusk (MotionSites background, played muted in a loop; a still
+ * frame on phones without a fast connection, for Save-Data and reduced motion) with a drawn map on top – traffic
+ * flowing along the routes, a metro line whose train runs between stations, a pulsing barrier and the coral detour.
+ * Then "the HLSG line": five features as five stations of a metro line; the train moves along with the scroll and the
+ * station it reaches lights up. Then an editorial light section (live metro progress and leaderboard, the group,
+ * prototype video, activity photos and sessions, contract) and the closing card. No animation library.
  */
 
 type Lang = 'vi' | 'en';
 type Theme = 'light' | 'dark';
 const APP = 'https://incident404.com/';
-const CDN = 'https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/';
-const CLIP_1080 = `${CDN}e02bb27f-80d8-445f-a03e-1b609dac4261.mp4`;
-const CLIP_720 = `${CDN}e8eb434f-d097-4b1b-b9e6-c8b46fa43040.mp4`;
-const POSTER = `${CDN}5e018553-cb8a-420a-819f-fcdfa08e5df0.jpg`;
+const CITY =
+  'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260624_210218_173f8eba-17ff-4e27-972b-d128af25bf49.mp4';
+const CITY_STILL = './city.webp';
 
 const T = {
   navProduct: { vi: 'Sản phẩm', en: 'Product' },
@@ -26,9 +27,45 @@ const T = {
   openMap: { vi: 'Mở bản đồ', en: 'Open the map' },
   themeDark: { vi: 'Nền tối', en: 'Dark theme' },
   langOther: { vi: 'English', en: 'Tiếng Việt' },
-  headline: { vi: ['Biết đường', 'trước khi đi,', 'né cả rào', 'chắn metro.'], en: ['Know the road', 'before you go,', 'around every', 'metro barrier.'] },
-  scroll: { vi: 'Cuộn xuống', en: 'Scroll down' },
-  liveTitle: { vi: ['Bản đồ', 'cho mùa', 'thi công metro'], en: ['A map', 'for the', 'metro years'] },
+  headline: {
+    vi: ['Biết đường', 'trước khi đi.'],
+    en: ['Know the road', 'before you go.'],
+  },
+  heroSub: {
+    vi: 'Bản đồ giao thông TP. HCM cho mùa thi công metro: rào chắn ở đâu, đoạn nào sắp kẹt, đi đường nào cho nhanh.',
+    en: 'A Ho Chi Minh City traffic map for the metro years: where the barriers are, what is about to jam, which way is quicker.',
+  },
+  howItWorks: { vi: 'Xem cách hoạt động', en: 'See how it works' },
+  lineTitle: { vi: 'Tuyến HLSG', en: 'The HLSG line' },
+  lineSub: {
+    vi: 'Năm ga, một chuyến đi không lạc.',
+    en: 'Five stations, one trip without getting lost.',
+  },
+  station: { vi: 'Ga', en: 'Stop' },
+  ticker: {
+    vi: [
+      'Né rào chắn metro',
+      'Dự đoán kẹt xe',
+      'Cảnh báo đã kiểm chứng',
+      'Chia luồng',
+      '180.000+ địa điểm',
+      'Tối đa 5 tuyến',
+      'Web · Android · iPhone · Wear OS',
+    ],
+    en: [
+      'Around metro barriers',
+      'Jam forecast',
+      'Verified alerts',
+      'Traffic splitting',
+      '180,000+ places',
+      'Up to 5 routes',
+      'Web · Android · iPhone · Wear OS',
+    ],
+  },
+  liveTitle: {
+    vi: ['Bản đồ', 'cho mùa', 'thi công metro'],
+    en: ['A map', 'for the', 'metro years'],
+  },
   liveNote: {
     vi: 'Dự đoán và cập nhật liên tục từ lịch sử giao thông, TomTom, GPS ẩn danh và cảnh báo của cộng đồng đã được kiểm chứng.',
     en: 'Predicted and updated continuously from traffic history, TomTom, anonymous GPS and verified community alerts.',
@@ -36,18 +73,34 @@ const T = {
   metroTitle: { vi: 'Tiến độ metro', en: 'Metro progress' },
   metroSrc: { vi: 'theo nguồn báo chí', en: 'from press sources' },
   ranksTitle: { vi: 'Bảng xếp hạng', en: 'Leaderboard' },
-  ranksSrc: { vi: 'đăng nhập Google để lên bảng', en: 'sign in with Google to join' },
-  ranksEmpty: { vi: 'Bảng đang chờ người đầu tiên.', en: 'Waiting for the first contributor.' },
+  ranksSrc: {
+    vi: 'đăng nhập Google để lên bảng',
+    en: 'sign in with Google to join',
+  },
+  ranksEmpty: {
+    vi: 'Bảng đang chờ người đầu tiên.',
+    en: 'Waiting for the first contributor.',
+  },
   points: { vi: 'điểm', en: 'pts' },
   seeAll: { vi: 'Xem bảng', en: 'See the board' },
-  endTitle: { vi: 'Bỏ qua sự phức tạp.\nĐơn giản hoá.', en: 'Cut through the clutter.\nSimplify.' },
+  endTitle: {
+    vi: 'Bỏ qua sự phức tạp.\nĐơn giản hoá.',
+    en: 'Cut through the clutter.\nSimplify.',
+  },
   privacy: { vi: 'Quyền riêng tư', en: 'Privacy' },
-  foot: { vi: 'Đồ án Kỹ năng mềm · Nhóm 8 · ĐH Khoa học Tự nhiên – ĐHQG-HCM', en: 'Soft Skills project · Group 8 · University of Science – VNU-HCM' },
+  foot: {
+    vi: 'Đồ án Kỹ năng mềm · Nhóm 8 · ĐH Khoa học Tự nhiên – ĐHQG-HCM',
+    en: 'Soft Skills project · Group 8 · University of Science – VNU-HCM',
+  },
 } as const;
-type Key = Exclude<keyof typeof T, 'headline' | 'liveTitle'>;
+type Key = Exclude<keyof typeof T, 'headline' | 'liveTitle' | 'ticker'>;
 
 /* the five features passing on both sides of the train (rows 1–2 mirrored, the fifth centred) */
-const FEATURES: { icon: ReactNode; vi: [string, string]; en: [string, string] }[] = [
+const FEATURES: {
+  icon: ReactNode;
+  vi: [string, string];
+  en: [string, string];
+}[] = [
   {
     icon: (
       <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -66,8 +119,14 @@ const FEATURES: { icon: ReactNode; vi: [string, string]; en: [string, string] }[
         <path d="M16 9v7l5 3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
       </svg>
     ),
-    vi: ['Biết trước giờ kẹt', 'Mỗi con đường được so với chính nó vào giờ này: lịch sử, TomTom và GPS ẩn danh. Dự đoán, không phải camera.'],
-    en: ['Know the jam ahead', 'Every road is compared with itself at this hour: history, TomTom and anonymous GPS. A forecast, not a camera.'],
+    vi: [
+      'Biết trước giờ kẹt',
+      'Mỗi con đường được so với chính nó vào giờ này: lịch sử, TomTom và GPS ẩn danh. Dự đoán, không phải camera.',
+    ],
+    en: [
+      'Know the jam ahead',
+      'Every road is compared with itself at this hour: history, TomTom and anonymous GPS. A forecast, not a camera.',
+    ],
   },
   {
     icon: (
@@ -82,7 +141,14 @@ const FEATURES: { icon: ReactNode; vi: [string, string]; en: [string, string] }[
   {
     icon: (
       <svg viewBox="0 0 32 32" aria-hidden="true">
-        <path d="M6 27V18c0-4 3-6 6-6h12M20 7l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        <path
+          d="M6 27V18c0-4 3-6 6-6h12M20 7l5 5-5 5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
         <path d="M6 18c0-3 2-5 5-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
       </svg>
     ),
@@ -93,7 +159,14 @@ const FEATURES: { icon: ReactNode; vi: [string, string]; en: [string, string] }[
     icon: (
       <svg viewBox="0 0 32 32" aria-hidden="true">
         <circle cx="16" cy="16" r="7.5" fill="none" stroke="currentColor" strokeWidth="2.2" />
-        <path d="M12 9l1-5h6l1 5M12 23l1 5h6l1-5M16 12.5V16l2.5 1.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        <path
+          d="M12 9l1-5h6l1 5M12 23l1 5h6l1-5M16 12.5V16l2.5 1.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </svg>
     ),
     vi: ['Trên mọi thiết bị', 'Web, Android, iPhone và đồng hồ Wear OS rung trước chỗ rẽ. Song ngữ Việt / Anh, sáng / tối.'],
@@ -122,146 +195,245 @@ const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 /* ---------- icons ---------- */
 const ArrowUpRight = () => (
-  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg
+    viewBox="0 0 24 24"
+    width="15"
+    height="15"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
     <path d="M7 17L17 7M8 7h9v9" />
   </svg>
 );
 const SunIcon = () => (
-  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
+  <svg
+    viewBox="0 0 24 24"
+    width="17"
+    height="17"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.9"
+    strokeLinecap="round"
+    aria-hidden="true"
+  >
     <circle cx="12" cy="12" r="4.2" />
     <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" />
   </svg>
 );
 const MoonIcon = () => (
-  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg
+    viewBox="0 0 24 24"
+    width="17"
+    height="17"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.9"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
     <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
   </svg>
 );
-const Mark = ({ size = 26 }: { size?: number }) => (
-  <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true">
-    <path d="M44 17 C 27 14 26 30 33 32 C 40 34 39 50 20 47" fill="none" stroke="var(--coral)" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-    <circle cx="44" cy="17" r="3.8" fill="none" stroke="var(--coral)" strokeWidth="3" />
-    <circle cx="20" cy="47" r="4.6" fill="var(--coral)" />
-  </svg>
-);
+const Mark = ({ size = 30 }: { size?: number }) => <HlsgMark size={size} src="./favicon.svg" />;
+
+/** The drawn map over the city: flowing traffic, the metro line with its train, the barrier and the coral detour. */
+function CityMap() {
+  const metro = 'M-40 690 C 260 640, 460 560, 700 520 S 1150 420, 1640 300';
+  const flows = [
+    'M-40 420 C 300 460, 560 380, 820 400 S 1300 470, 1640 430',
+    'M220 940 C 300 760, 420 640, 620 600 S 980 520, 1120 300 S 1260 80, 1300 -40',
+    'M-40 800 C 300 760, 700 760, 980 700 S 1400 640, 1640 600',
+  ];
+  const detour = 'M300 745 C 420 700, 470 610, 560 560 C 650 500, 780 470, 900 470 S 1120 440, 1240 380';
+  return (
+    <svg className="citymap" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      {flows.map((d) => (
+        <g key={d}>
+          <path d={d} className="cm-road" />
+          <path d={d} className="cm-flow" />
+        </g>
+      ))}
+      <path d={metro} className="cm-metro" />
+      <path d={metro} className="cm-metro-in" />
+      {[0.12, 0.3, 0.5, 0.7, 0.88].map((t, i) => (
+        <circle
+          key={i}
+          r="9"
+          className="cm-station"
+          style={{
+            offsetPath: `path('${metro}')`,
+            offsetDistance: `${t * 100}%`,
+          }}
+        />
+      ))}
+      <g className="cm-train" style={{ offsetPath: `path('${metro}')` }}>
+        <rect x="-26" y="-8" width="52" height="16" rx="8" />
+        <rect x="-18" y="-3.5" width="10" height="7" rx="2" className="cm-win" />
+        <rect x="-4" y="-3.5" width="10" height="7" rx="2" className="cm-win" />
+        <rect x="10" y="-3.5" width="8" height="7" rx="2" className="cm-win" />
+      </g>
+      <path d={detour} className="cm-detour" />
+      <g transform="translate(560 560)">
+        <circle r="34" className="cm-pulse" />
+        <rect x="-22" y="-9" width="44" height="18" rx="5" className="cm-barrier" transform="rotate(-28)" />
+      </g>
+      <circle cx="300" cy="745" r="11" className="cm-start" />
+      <circle cx="1240" cy="380" r="12" className="cm-end" />
+    </svg>
+  );
+}
+
+function Hero({ lang }: { lang: Lang }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  // the 11 MB flight only where it is cheap: wide screens or a fast connection, never for Save-Data / reduced motion
+  const [play] = useState(() => {
+    const c = (
+      navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }
+    ).connection;
+    if (reduced() || c?.saveData) return false;
+    return window.innerWidth > 900 || c?.effectiveType === '4g';
+  });
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    // pause while the hero is off screen (saves battery on the long page)
+    const io = new IntersectionObserver((e) => void (e[0].isIntersecting ? v.play().catch(() => {}) : v.pause()));
+    io.observe(v);
+    return () => io.disconnect();
+  }, [play]);
+  const lines = T.headline[lang];
+  const ticker = T.ticker[lang];
+  return (
+    <section className="hero" id="san-pham">
+      <div className="hero__media" aria-hidden="true">
+        <img src={CITY_STILL} alt="" className="hero__still" />
+        {play && (
+          <video ref={videoRef} className="hero__video" src={CITY} poster={CITY_STILL} muted loop playsInline autoPlay preload="auto" />
+        )}
+      </div>
+      <div className="hero__shade" aria-hidden="true" />
+      <CityMap />
+      <div className="hero__copy">
+        <h1 className="hero__title" aria-label={lines.join(' ')}>
+          {lines.map((l, i) => (
+            <span key={l} aria-hidden="true" style={{ '--i': i } as CSSProperties} className={i === lines.length - 1 ? 'hl' : undefined}>
+              {l}
+            </span>
+          ))}
+        </h1>
+        <p className="hero__sub">{T.heroSub[lang]}</p>
+        <div className="hero__ctas">
+          <a className="pill pill--lg pill--coral" href={APP}>
+            {T.openMap[lang]} <ArrowUpRight />
+          </a>
+          <a className="pill pill--lg pill--ghost" href="#tuyen">
+            {T.howItWorks[lang]}
+          </a>
+        </div>
+      </div>
+      <div className="ticker" aria-hidden="true">
+        <div className="ticker__run">
+          {[...ticker, ...ticker].map((w, i) => (
+            <span key={i}>{w}</span>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 /**
- * The sticky aerial scene. Scroll progress through the track maps onto the clip in two parts: while the text blocks are
- * on screen the camera only climbs over the train (0 → 46% of the clip); after the last block the clouds take over.
- * The clip has a keyframe every 4 frames, so seeking is instant; the shown time eases toward the target.
+ * Five features as five stations of one metro line. The section is a tall track with a sticky stage; the scroll moves
+ * the train along the line and lights the station it has reached (horizontal on wide screens, vertical on phones).
  */
-function Flight({ lang }: { lang: Lang }) {
-  const trackRef = useRef<HTMLElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const lastRef = useRef<HTMLDivElement>(null);
-  const [still] = useState(() => reduced() || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true);
-  const [src] = useState(() => (window.innerWidth <= 900 ? CLIP_720 : CLIP_1080));
-
+function Line({ lang }: { lang: Lang }) {
+  const ref = useRef<HTMLElement>(null);
+  const [p, setP] = useState(reduced() ? 1 : 0);
   useEffect(() => {
-    const track = trackRef.current;
-    const video = videoRef.current;
-    const last = lastRef.current;
-    if (!track || !video || !last) return;
-    let end = 1;
-    let knee = 0.6;
-    let top = 0;
-    // the track is as long as the content plus three quarters of a screen for the clouds, plus the sticky screen
-    const measure = () => {
-      const vh = window.innerHeight;
-      track.style.height = '';
-      const lastBottom = last.offsetTop + last.offsetHeight;
-      end = lastBottom + 0.75 * vh;
-      knee = lastBottom / end;
-      track.style.height = `${end + vh}px`;
-      top = track.getBoundingClientRect().top + window.scrollY;
-    };
-    measure();
-    if (still) {
-      window.addEventListener('resize', measure);
-      return () => window.removeEventListener('resize', measure);
-    }
-
-    let cur = 0;
-    let target = 0;
+    const el = ref.current;
+    if (!el || reduced()) return;
     let raf = 0;
-    let visible = true;
-    const progress = () => {
-      const p = clamp((window.scrollY - top) / end);
-      return p < knee ? (p / knee) * 0.46 : 0.46 + ((p - knee) / (1 - knee)) * 0.54;
+    let target = 0;
+    let cur = 0;
+    const read = () => {
+      const r = el.getBoundingClientRect();
+      const span = r.height - window.innerHeight;
+      target = span > 0 ? clamp(-r.top / span) : 0;
     };
     const frame = () => {
       raf = 0;
-      const d = video.duration;
-      if (d) {
-        target = progress() * (d - 1 / 48);
-        cur += (target - cur) * 0.22;
-        if (!video.seeking && Math.abs(video.currentTime - cur) > 1 / 60) video.currentTime = cur;
-        if (Math.abs(target - cur) > 0.002 && visible) raf = requestAnimationFrame(frame);
-      }
+      cur += (target - cur) * 0.16;
+      if (Math.abs(target - cur) < 0.0005) cur = target;
+      setP(cur);
+      if (cur !== target) raf = requestAnimationFrame(frame);
     };
-    const wake = () => {
-      if (!raf && visible) raf = requestAnimationFrame(frame);
+    const on = () => {
+      read();
+      if (!raf) raf = requestAnimationFrame(frame);
     };
-    const onResize = () => (measure(), wake());
-    const io = new IntersectionObserver((e) => {
-      visible = e[0].isIntersecting;
-      wake();
-    });
-    io.observe(track);
-    window.addEventListener('scroll', wake, { passive: true });
-    window.addEventListener('resize', onResize);
-    video.addEventListener('loadedmetadata', wake);
-    video.addEventListener('seeked', wake);
-    // iOS paints no frame of a video that never played: nudge it once on the first touch
-    const unlock = () => void video.play().then(() => video.pause(), () => {});
-    window.addEventListener('touchstart', unlock, { once: true, passive: true });
-    wake();
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    window.addEventListener('resize', on);
     return () => {
       cancelAnimationFrame(raf);
-      io.disconnect();
-      window.removeEventListener('scroll', wake);
-      window.removeEventListener('resize', onResize);
-      window.removeEventListener('touchstart', unlock);
-      video.removeEventListener('loadedmetadata', wake);
-      video.removeEventListener('seeked', wake);
+      window.removeEventListener('scroll', on);
+      window.removeEventListener('resize', on);
     };
-  }, [still]);
-
-  const lines = T.headline[lang];
+  }, []);
+  const n = FEATURES.length;
+  // the train stops a little at each station: progress → position with a plateau around every stop
+  const raw = p * (n - 1);
+  const k = Math.floor(raw);
+  const f = raw - k;
+  const eased = k + (f < 0.3 ? 0 : f > 0.7 ? 1 : (f - 0.3) / 0.4);
+  const pos = clamp(eased / (n - 1));
+  const active = Math.min(n - 1, Math.round(eased));
   return (
-    <section ref={trackRef} className="track" id="san-pham" aria-label="HLSG">
-      <div className="scene">
-        {still ? (
-          <img className="scene__media" src={POSTER} alt="" />
-        ) : (
-          <video ref={videoRef} className="scene__media" src={src} poster={POSTER} muted playsInline preload="auto" disablePictureInPicture aria-hidden="true" />
-        )}
-        <div className="scene__tint" aria-hidden="true" />
-      </div>
-      <div className="flow">
-        <div className="intro">
-          <h1 className="headline" aria-label={lines.join(' ')}>
-            {lines.map((l, i) => (
-              <span key={l} aria-hidden="true" style={{ '--i': i } as CSSProperties}>
-                {l}
+    <section ref={ref} className="line" id="tuyen" style={{ '--pos': pos } as CSSProperties}>
+      <div className="line__stage">
+        <header className="line__head">
+          <h2 className="line__title">{T.lineTitle[lang]}</h2>
+          <p className="line__sub">{T.lineSub[lang]}</p>
+        </header>
+        <div className="line__track">
+          <div className="line__rail" />
+          <div className="line__done" />
+          {FEATURES.map((ft, i) => (
+            <div
+              key={ft.vi[0]}
+              className={`stop ${i <= active ? 'is-past' : ''} ${i === active ? 'is-on' : ''}`}
+              style={{ '--at': i / (n - 1) } as CSSProperties}
+            >
+              <span className="stop__dot" />
+              <span className="stop__name">
+                {T.station[lang]} {i + 1}
               </span>
-            ))}
-          </h1>
-          <a className="pill pill--lg pill--glow" href={APP}>
-            {T.openMap[lang]} <ArrowUpRight />
-          </a>
-        </div>
-        {FEATURES.map((f, i) => (
-          <div key={f.vi[0]} ref={i === FEATURES.length - 1 ? lastRef : undefined} className={`feat feat--${i + 1}`} data-reveal>
-            <span className="feat__icon">{f.icon}</span>
-            <h2 className="feat__title">{f[lang][0]}</h2>
-            <p className="feat__body">{f[lang][1]}</p>
+            </div>
+          ))}
+          <div className="train" aria-hidden="true">
+            <span className="train__body" />
           </div>
-        ))}
+        </div>
+        <div className="line__cards">
+          {FEATURES.map((ft, i) => (
+            <article key={ft.vi[0]} className={`fcard ${i === active ? 'is-on' : ''}`} aria-hidden={i !== active}>
+              <span className="fcard__icon">{ft.icon}</span>
+              <span className="fcard__n">
+                {T.station[lang]} {i + 1} / {n}
+              </span>
+              <h3>{ft[lang][0]}</h3>
+              <p>{ft[lang][1]}</p>
+            </article>
+          ))}
+        </div>
       </div>
-      <span className="cue" aria-hidden="true">
-        {T.scroll[lang]}
-      </span>
     </section>
   );
 }
@@ -334,7 +506,9 @@ function Live({ lang, t }: { lang: Lang; t: (k: Key) => string }) {
             {(top ?? []).map((c, i) => (
               <li key={c.id}>
                 <span className="list__n">{i + 1}</span>
-                <span className="list__av">{c.picture ? <img src={c.picture} alt="" referrerPolicy="no-referrer" loading="lazy" /> : c.name.slice(0, 1)}</span>
+                <span className="list__av">
+                  {c.picture ? <img src={c.picture} alt="" referrerPolicy="no-referrer" loading="lazy" /> : c.name.slice(0, 1)}
+                </span>
                 <span>{c.name}</span>
                 <b>
                   {c.points} <small>{t('points')}</small>
@@ -395,13 +569,15 @@ export default function Info() {
     const y = Number(new URLSearchParams(window.location.search).get('y'));
     if (y) window.setTimeout(() => window.scrollTo(0, y * window.innerHeight), 1500);
   }, []);
-  // the top bar is cream over the aerial scene and ink over the light sections
+  // the top bar is cream over the night city and the metro line, ink over the light sections
   const [onScene, setOnScene] = useState(page === 'home');
   useEffect(() => {
     if (page !== 'home') return setOnScene(false);
-    const scene = document.querySelector('.track');
+    const scene = document.querySelector('.hero');
     if (!scene) return;
-    const io = new IntersectionObserver((e) => setOnScene(e[0].isIntersecting && e[0].intersectionRect.bottom > 72), { threshold: [0, 0.02, 0.1, 0.5, 1] });
+    const io = new IntersectionObserver((e) => setOnScene(e[0].isIntersecting && e[0].intersectionRect.bottom > 72), {
+      threshold: [0, 0.02, 0.1, 0.5, 1],
+    });
     io.observe(scene);
     return () => io.disconnect();
   }, [page]);
@@ -436,10 +612,24 @@ export default function Info() {
           <a className="nav__link" href="/xep-hang">
             {t('navRanks')}
           </a>
-          <button type="button" className="icon" onClick={toggleLang} aria-label={t('langOther')} title={t('langOther')} lang={lang === 'vi' ? 'en' : 'vi'}>
+          <button
+            type="button"
+            className="icon"
+            onClick={toggleLang}
+            aria-label={t('langOther')}
+            title={t('langOther')}
+            lang={lang === 'vi' ? 'en' : 'vi'}
+          >
             {lang === 'vi' ? 'EN' : 'VI'}
           </button>
-          <button type="button" className="icon" onClick={toggleTheme} aria-label={t('themeDark')} title={t('themeDark')} aria-pressed={theme === 'dark'}>
+          <button
+            type="button"
+            className="icon"
+            onClick={toggleTheme}
+            aria-label={t('themeDark')}
+            title={t('themeDark')}
+            aria-pressed={theme === 'dark'}
+          >
             {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
           </button>
           <a className="pill" href={APP}>
@@ -459,7 +649,8 @@ export default function Info() {
           </div>
         ) : (
           <>
-            <Flight lang={lang} />
+            <Hero lang={lang} />
+            <Line lang={lang} />
             <div className="light">
               <Live lang={lang} t={t} />
               <GroupSection {...g} />

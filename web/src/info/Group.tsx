@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { HlsgMark } from '../components/HlsgMark';
 import { media, useSavedContent } from '../team/content';
 import { defaultContent, initials, PRODUCT, UI, videoEmbed, type GroupContent, type Lang, type Member } from '../team/data';
 
@@ -58,12 +59,32 @@ export function useReveal(dep: unknown) {
 
 /* ---------- icons and marks ---------- */
 const ArrowRight = () => (
-  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg
+    viewBox="0 0 24 24"
+    width="15"
+    height="15"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
     <path d="M5 12h14M13 6l6 6-6 6" />
   </svg>
 );
 const ArrowLeft = () => (
-  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg
+    viewBox="0 0 24 24"
+    width="15"
+    height="15"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
     <path d="M19 12H5M11 6l-6 6 6 6" />
   </svg>
 );
@@ -73,25 +94,36 @@ const PlayIcon = () => (
   </svg>
 );
 export function MarkHlsg({ size = 64 }: { size?: number }) {
-  return (
-    <svg className="mark" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <path d="M44 17 C 27 14 26 30 33 32 C 40 34 39 50 20 47" fill="none" stroke="var(--coral)" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="44" cy="17" r="3.8" fill="none" stroke="var(--coral)" strokeWidth="3" />
-      <circle cx="20" cy="47" r="4.6" fill="var(--coral)" />
-    </svg>
-  );
+  return <HlsgMark size={size} src="./favicon.svg" />;
 }
 export function Mark8({ size = 64 }: { size?: number }) {
   return (
     <svg className="mark" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <path d="M32 15 C 22 15 22 29 32 31 C 42 33 42 49 32 49 C 22 49 22 33 32 31 C 42 29 42 15 32 15 Z" fill="none" stroke="var(--coral)" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M32 15 C 22 15 22 29 32 31 C 42 33 42 49 32 49 C 22 49 22 33 32 31 C 42 29 42 15 32 15 Z"
+        fill="none"
+        stroke="var(--coral)"
+        strokeWidth="5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
 
 function Avatar({ m, size }: { m: Member; size: number }) {
   return (
-    <span className="avatar" style={{ width: size, height: size, '--a': m.accent, fontSize: size * 0.36 } as CSSProperties}>
+    <span
+      className="avatar"
+      style={
+        {
+          width: size,
+          height: size,
+          '--a': m.accent,
+          fontSize: size * 0.36,
+        } as CSSProperties
+      }
+    >
       {m.photo ? <img src={media(m.photo)} alt="" loading="lazy" decoding="async" /> : initials(m.name)}
     </span>
   );
@@ -318,7 +350,17 @@ export function MemberPage({ c, t, m }: Ctx & { m: Member }) {
 export function ContractPage({ c, t }: Ctx) {
   const todo = <span className="todo">{t('todo')}</span>;
   const clauses: [string, ReactNode][] = [
-    [t('cl1'), <p key="p">{t('cl1Body', { name: c.group.name, course: c.group.course, school: c.group.school, product: PRODUCT.name })}</p>],
+    [
+      t('cl1'),
+      <p key="p">
+        {t('cl1Body', {
+          name: c.group.name,
+          course: c.group.course,
+          school: c.group.school,
+          product: PRODUCT.name,
+        })}
+      </p>,
+    ],
     [
       t('cl2'),
       <div className="table" key="t">

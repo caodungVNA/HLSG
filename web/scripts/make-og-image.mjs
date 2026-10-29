@@ -1,5 +1,5 @@
 // Renders the link-preview image (web/public/og-image.png, 1200 × 630) in the /info style with the installed Chrome in
-// headless mode: the aerial train frame of the /info scene turned to run across, darkened on the left, with the logo,
+// headless mode: a still of the /info city flight (web/info/public/city.webp), darkened on the left, with the logo,
 // the slogan in Exo 2, the three features and the address. Fonts and the frame load over the network (the render
 // waits for them). usage: node web/scripts/make-og-image.mjs
 import { execFileSync } from 'node:child_process';
@@ -7,20 +7,20 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { markSvg } from './hlsg-mark.mjs';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(WEB, 'public', 'og-image.png');
 const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
-const mark = (size) =>
-  `<svg viewBox="0 0 64 64" width="${size}" height="${size}"><path d="M44 17 C 27 14 26 30 33 32 C 40 34 39 50 20 47" fill="none" stroke="#f0533c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="44" cy="17" r="3.8" fill="none" stroke="#f0533c" stroke-width="3"/><circle cx="20" cy="47" r="4.6" fill="#f0533c"/></svg>`;
-const POSTER = 'https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/5e018553-cb8a-420a-819f-fcdfa08e5df0.jpg';
+const mark = (size) => markSvg({ size, ink: '#f7f5ef' });
+const CITY = `file:///${path.join(WEB, 'info', 'public', 'city.webp').split(path.sep).join('/')}`;
 const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@800&family=Public+Sans:wght@500;700&display=block" rel="stylesheet">
 <style>
   *{box-sizing:border-box} html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#0a0b0c}
   body{position:relative;font-family:'Public Sans',sans-serif;color:#f7f5ef;-webkit-font-smoothing:antialiased}
-  .bg{position:absolute;inset:0;background:url('${POSTER}') 50% 38% / cover;transform:rotate(-90deg) scale(1.95);transform-origin:50% 50%}
+  .bg{position:absolute;inset:0;background:url('${CITY}') 60% 50% / cover}
   .shade{position:absolute;inset:0;background:
     linear-gradient(90deg,rgba(10,11,12,.92) 0%,rgba(10,11,12,.7) 46%,rgba(10,11,12,.15) 78%,rgba(10,11,12,.35) 100%),
     linear-gradient(0deg,rgba(10,11,12,.6) 0%,rgba(10,11,12,0) 40%)}
@@ -37,7 +37,7 @@ const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8">
 </style></head><body>
 <div class="bg"></div><div class="shade"></div>
 <div class="wrap">
-  <div class="brand">${mark(46)} HLSG <span>· Hết Lạc Sài Gòn</span></div>
+  <div class="brand">${mark(64)} HLSG <span>· Hết Lạc Sài Gòn</span></div>
   <h1>Bỏ qua sự phức tạp –<br><em>đơn giản hoá.</em></h1>
   <p>Bản đồ giao thông TP. HCM cho mùa thi công metro.</p>
   <div class="row">Né rào chắn <i></i> Dự đoán kẹt xe <i></i> Cảnh báo kiểm chứng</div>

@@ -183,7 +183,7 @@ Every HLSG surface is a sheet of a city atlas: warm paper (`#f2f0ec`), near-blac
 
 The map is the content; every control floats over it as a solid card. Density is moderate and touch-first: controls are 42–52px tall, and a user-facing Text size setting scales every control layer with CSS `zoom` through `--ui-scale` (1 / 1.15 / 1.3, and 0.15 smaller on phones) while the map itself stays unscaled. Light and dark are full peers, switched by `data-theme` on `<html>`; dark mode is "night paper" (`#0f0e0d`) with paper-coloured ink.
 
-The marketing page **`/info`** (product page and group website in one; `/gioi-thieu`, `/nhom` and `/about` redirect there) uses a sister world called **"Flight"** (from the MotionSites "freight scroll hero"): a sticky, full-screen top-down aerial clip of a train is scrubbed by the scroll, so the camera climbs over the track while the headline "Biết đường trước khi đi, né cả rào chắn metro." rises up the train's axis and five HLSG features pass mirrored on both sides; then clouds roll in and the page opens onto an editorial light section in cloud grey (`#e2dedd`): live metro progress and the leaderboard, the group as one row per member, the prototype video, activity photos and sessions (with an empty note until the group adds them), the contract, and a dark closing card with the slogan "Bỏ qua sự phức tạp – Đơn giản hoá." The link preview (`web/scripts/make-og-image.mjs`) uses the same aerial frame and type. Rejected directions that must not return: liquid glass on the map UI, road-sign styling, neon, the hand-drawn notebook, the scroll-drawn map story and the pastel Bento mosaic (replaced by 2026-10-29).
+The marketing page **`/info`** (product page and group website in one; `/gioi-thieu`, `/nhom` and `/about` redirect there) uses a sister world called **"Night Line"**: a riverside city at dusk (MotionSites background, played muted in a loop, a still `city.webp` for phones on slow networks, Save-Data or reduced motion) with a drawn map on top: traffic flowing along the roads, an HLSG metro line with a train riding it, a barrier pulsing and the coral detour drawing around it, under the headline "Biết đường trước khi đi." and a ticker of the features. Then a sticky **HLSG line**: scrolling moves a train along five stations (horizontal on desktop, vertical on phones), each stop showing one feature card. Then an editorial light section in cloud grey (`#e2dedd`): live metro progress and the leaderboard, the group as one row per member, the prototype video, activity photos and sessions (with an empty note until the group adds them), the contract, and a dark closing card on the city still with the slogan "Bỏ qua sự phức tạp – Đơn giản hoá." The link preview (`web/scripts/make-og-image.mjs`) uses the same city still. Rejected directions that must not return: liquid glass on the map UI, road-sign styling, neon, the hand-drawn notebook, the scroll-drawn map story, the pastel Bento mosaic and the scroll-scrubbed train flight (replaced by 2026-10-29).
 
 **Key Characteristics:**
 - One accent (coral) on warm paper surfaces; status colours appear only on chips and on the map.
@@ -220,11 +220,11 @@ The palette is neutral grey surfaces with a single warm coral, re-tuned brighter
 - **Chips:** `ok-green`, `warn-amber`, `danger-red` and focus blue, each shown as a 14–18% `color-mix` tint with full-strength text.
 - **Traffic flow on the map:** `flow-free`, `flow-slow`, `flow-jam` (`FLOW_COLORS` in `MapView.tsx`). Route previews use the slow amber as an 8px halo at 0.3 opacity under a 3px dashed line.
 
-### Marketing surface: Flight (`/info`)
-- **Scene:** track `#0a0b0c`, type cream `#f7f5ef` and snow `#f9f9f9` (body at 88%), soft text shadows over the footage, a 2–12% black tint at the top and bottom of the clip.
-- **Light section:** cloud grey `#e2dedd` (dark mode `#0f1011`), ink `#141516`, the last line of each section title in grey `#8f8b8a`, 1px rules at 16% ink between rows. It is pulled 34vh up over the end of the scene with a gradient, so the white clouds run straight into it.
+### Marketing surface: Night Line (`/info`)
+- **Scene:** night `#0a0b0c`, type cream `#f7f5ef` and snow `#f9f9f9` (body at 88%), soft text shadows over the footage and a dark wash on the text side; map roads in white at low opacity, the metro line and detour in coral.
+- **Light section:** cloud grey `#e2dedd` (dark mode `#0f1011`), ink `#141516`, the last line of each section title in grey `#8f8b8a`, 1px rules at 16% ink between rows.
 - **Coral:** the HLSG mark, the coral closing button, the leading rank, the "under construction" status; member accent colours only tint a member row on hover.
-- **Brand assets** (`web/public/brand/`): the coral logo mark sits on Brand Paper (`brand-paper`).
+- **Brand assets** (`web/public/brand/`): the logo is the clock tower and gates of Bến Thành Market (the heart of Saigon and the central station of metro line 1) in flat coral geometry with paper clock, gate and windows on an ink street line (`web/scripts/hlsg-mark.mjs`); on dark grounds the street line turns cream. It sits on Brand Paper (`brand-paper`).
 
 ## Typography
 
@@ -325,12 +325,13 @@ Tactile and plain: a flat fill, a small press-scale, no shadow.
 ### Toasts
 Ink pill-card (14px corners, 12px 16px padding, 14px/550 white text) with the Overlay shadow. Success and warning add a 4px left stripe (mint or amber); errors use a red fill.
 
-### Flight components (`/info`)
-- **Scrub:** scroll progress maps onto the clip in two parts (the camera climbs over the train, 0–46% of the clip, while text is on screen; the clouds take the rest); the shown time eases toward the target (factor 0.22) and is set only when the video is not already seeking. One rAF loop, asleep off screen. The 1080p clip on wide screens, 720p on phones, the poster frame alone for reduced motion or Save-Data. iOS gets one play/pause nudge on the first touch.
-- **Headline:** four lines rise out of an 8px blur one after another; features settle in (28px rise, blur) as they arrive.
+### Night Line components (`/info`)
+- **Hero:** the clip plays only where it is cheap (wide screens or a 4G connection, never Save-Data or reduced motion) and pauses off screen; the map overlay is one SVG animated in CSS (`stroke-dashoffset` traffic flow, the train on an `offset-path`, the detour drawing in, the barrier pulse). The ticker is a CSS marquee.
+- **HLSG line:** a 420vh sticky section; scroll progress, with plateaus at each station, sets `--pos` for the train and lights the active station; the feature card for that stop fades in. Phones turn the line vertical.
+- **Headline:** lines rise out of an 8px blur one after another.
 - **Rows:** a member row slides 14px right on hover with a member-tinted wash; arrows nudge 5px.
 - **Pills:** uppercase Public Sans 700 with tracking; cream on the scene, ink in the light section, coral for the closing call; hover lifts 2px and turns coral.
-- **Focus:** 2px coral outline, 3px offset. Reduced motion: no scrub, no entrance, everything visible.
+- **Focus:** 2px coral outline, 3px offset. Reduced motion: still image, no flow or train motion, the line shows every card, everything visible.
 
 ## Do's and Don'ts
 

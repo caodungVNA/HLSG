@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { markBody } from './hlsg-mark.mjs';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT = path.resolve(WEB, '..');
@@ -14,22 +15,17 @@ const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application
 fs.mkdirSync(OUT, { recursive: true });
 
 const PAPER = '#faf4ec'; // warm paper tile
-const CORAL = '#f0533c'; // the one accent (the logo ink)
+const CORAL = '#f0533c'; // the one accent
 const INK = '#1c1c1e'; // text on the paper launch screens
 const MUTED = '#6e6e73';
 
-// The mark: the "S" of Sài Gòn drawn by hand as a route, from a hollow start to a filled destination. Coral ink, no
-// gradient, no glow – minimal.
-const ROUTE = 'M44 17 C 27 14 26 30 33 32 C 40 34 39 50 20 47';
-const mark = (originFill) =>
-  `<path d="${ROUTE}" fill="none" stroke="${CORAL}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>` +
-  `<circle cx="44" cy="17" r="3.8" fill="${originFill}" stroke="${CORAL}" stroke-width="3"/>` +
-  `<circle cx="20" cy="47" r="4.6" fill="${CORAL}"/>`;
+// The mark (web/scripts/hlsg-mark.mjs): a hand-drawn S lifted by five sketched people.
+const mark = () => markBody();
 /** Square tile; `radius` 0 for icons the OS rounds itself (iOS, Android launchers). */
-const tile = (size, radius = 0, viewBox = '0 0 64 64') =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${size}" height="${size}">${radius ? '' : `<rect x="-20" y="-20" width="104" height="104" fill="${PAPER}"/>`}<rect width="64" height="64" rx="${radius}" fill="${PAPER}"/>${mark(PAPER)}</svg>`;
+const tile = (size, radius = 0, viewBox = '-7 -7 78 78') =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${size}" height="${size}">${radius ? '' : `<rect x="-20" y="-20" width="104" height="104" fill="${PAPER}"/>`}<rect x="-7" y="-7" width="78" height="78" rx="${radius}" fill="${PAPER}"/>${mark(PAPER)}</svg>`;
 /** The route alone on a transparent canvas (Android adaptive-icon foreground); the start ring stays hollow. */
-const markOnly = (size, viewBox = '0 0 64 64') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${size}" height="${size}">${mark('none')}</svg>`;
+const markOnly = (size, viewBox = '-7 -7 78 78') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${size}" height="${size}">${mark('none')}</svg>`;
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hlsg-icons-'));
 function render(file, w, h, body, bg = PAPER) {
@@ -51,7 +47,7 @@ function render(file, w, h, body, bg = PAPER) {
 render(path.join(OUT, 'apple-touch-icon.png'), 180, 180, tile(180), PAPER);
 render(path.join(OUT, 'icon-192.png'), 192, 192, tile(192), PAPER);
 render(path.join(OUT, 'icon-512.png'), 512, 512, tile(512), PAPER);
-render(path.join(OUT, 'icon-maskable-512.png'), 512, 512, tile(512, 0, '-6 -6 76 76'), PAPER);
+render(path.join(OUT, 'icon-maskable-512.png'), 512, 512, tile(512, 0, '-14 -14 92 92'), PAPER);
 
 // Android app (flutter_launcher_icons): full icon + adaptive foreground with the mark inside the 66% safe circle
 const APP_ASSETS = path.join(ROOT, 'app', 'assets');

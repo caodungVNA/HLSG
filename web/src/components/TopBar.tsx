@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { useI18n } from '../lib/i18n';
+import { HlsgMark } from './HlsgMark';
 import { RotatingWords } from './RotatingWords';
 import { IconLanguage, IconMap, IconMoon, IconPen, IconSliders, IconSun } from './Icons';
 import { LanguageSheet, SettingsSheet } from './Settings';
@@ -10,13 +11,8 @@ export function Brand({ compact = false }: { compact?: boolean }) {
   const { t } = useI18n();
   return (
     <NavLink to="/" className="brand" aria-label="HLSG – Hết Lạc Sài Gòn">
-      {/* the HLSG mark (web/public/icon.svg): a hand-drawn route shaped like the S of Sài Gòn, coral on paper */}
-      <svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true">
-        <rect width="64" height="64" rx="15" fill="#faf4ec" />
-        <path d="M44 17 C 27 14 26 30 33 32 C 40 34 39 50 20 47" fill="none" stroke="#f0533c" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="44" cy="17" r="3.8" fill="#faf4ec" stroke="#f0533c" strokeWidth="3" />
-        <circle cx="20" cy="47" r="4.6" fill="#f0533c" />
-      </svg>
+      {/* the HLSG mark: the S of Sài Gòn as a road, lifted by five people (HlsgMark.tsx) */}
+      <HlsgMark size={36} />
       {!compact && (
         <span className="brand__text">
           <b>HLSG</b>

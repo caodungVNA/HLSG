@@ -79,8 +79,8 @@ giờ mà không phải lạc vào đoạn bị chặn, và cảnh báo trên b�
 
 - Tên: **HLSG – Hết Lạc Sài Gòn**; tiếng Anh **HLSG – HCMC Line Smart Guide** (viết "HCMC", không viết "hcmc").
 - Khẩu hiệu: **"Bỏ qua sự phức tạp – Đơn giản hoá."** / EN **"Cut through the clutter – simplify."** (đổi 2026-10-29).
-- Logo sản phẩm: chữ **S** của Sài Gòn vẽ tay thành một lộ trình, từ điểm xuất phát (vòng tròn rỗng) tới điểm đến (chấm
-  đặc). Logo Nhóm 8: số **8** vẽ tay một nét. File gốc trong `web/public/brand/`.
+- Logo sản phẩm: tháp đồng hồ và cổng **chợ Bến Thành** màu san hô – trái tim Sài Gòn, ga trung tâm metro số 1
+  (đổi 2026-10-29). Logo Nhóm 8: số **8** vẽ tay một nét. File gốc trong `web/public/brand/`.
 - Giọng điệu: thẳng, thiết thực, nói rõ giới hạn của dữ liệu; không phóng đại.
 - Những hướng người dùng đã **từ chối** (không quay lại): kính mờ kiểu Liquid Glass trên giao diện bản đồ (2026-10-17), phong
   cách biển báo đường phố, neon (2026-10-28). Từ 2026-10-29 bản đồ dùng "Paper Atlas" (giấy ấm, mực, một màu san hô); trang `/info` mở đầu bằng cảnh đoàn tàu nhìn từ trên cao chạy theo thao tác cuộn rồi chuyển sang phần sáng kiểu tạp chí; không liquid glass.
