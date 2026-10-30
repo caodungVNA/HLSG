@@ -27,7 +27,7 @@ const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8">
   .wrap{position:absolute;left:72px;top:64px;bottom:60px;width:900px;display:flex;flex-direction:column}
   .brand{display:flex;align-items:center;gap:14px;font-family:'Barlow Condensed';font-weight:800;font-size:30px;letter-spacing:.04em}
   .brand span{font-family:'Barlow';font-weight:500;font-size:20px;letter-spacing:.02em;color:rgba(247,245,239,.7)}
-  h1{margin:auto 0 0;font-family:'Barlow Condensed';font-weight:800;text-transform:uppercase;font-size:80px;line-height:.95;letter-spacing:.005em;
+  h1{margin:auto 0 0;font-family:'Barlow Condensed';font-weight:800;text-transform:uppercase;font-size:76px;line-height:1.1;letter-spacing:.005em;
     text-shadow:0 12px 32px rgba(0,0,0,.5)}
   h1 em{font-style:normal;color:#ff6a52}
   p{margin:22px 0 0;font-size:22px;color:rgba(247,245,239,.86);letter-spacing:.01em}

@@ -6,6 +6,14 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+## [1.0.32] – 2026-10-30
+
+### Sửa – bản đồ Android mượt hơn
+- Nền tối: một bộ lọc màu cho cả lớp ô bản đồ thay vì một lớp vẽ riêng cho từng ô ở mọi khung hình khi kéo / zoom.
+- Khi chụm hai ngón, ghim báo cáo, camera và biển tốc độ tạm ẩn cùng các lớp màu giao thông (như bản web); vị trí của
+  bạn, tuyến đường và ô bản đồ vẫn hiện.
+- Kéo bản đồ nhiều lần liên tiếp chỉ tải lại cảnh báo một lần (chờ 250 ms), thay vì dựng lại màn hình sau mỗi lần kéo.
+
 ### Đổi – /info: bản đồ 3D Sài Gòn
 - Mở đầu là **bản đồ 3D Sài Gòn về đêm** (nhà cao tầng dựng theo chiều cao thật, sông Sài Gòn, metro số 1 có tàu chạy,
   metro số 2 với các điểm rào chắn trên Cách Mạng Tháng 8). Cuộn trang thì camera bay từ chợ Bến Thành theo **tuyến thật do

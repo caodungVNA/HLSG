@@ -65,7 +65,6 @@ class TrtMap extends StatelessWidget {
   /// Roads coloured from live GPS; only the coloured layer rebuilds when it changes.
   final ValueListenable<List<FlowSegment>>? flow;
 
-
   /// Traffic cameras (badge; speed cameras show their limit like a road sign).
   final List<Camera> cameras;
 
@@ -151,9 +150,10 @@ class TrtMap extends StatelessWidget {
     final outline = cfg?.regionOutline ?? const <List<LatLng>>[];
     final gesture = _gestures[controller] ??= _Gesture();
     // Thousands of traffic lines and the world-sized mask around the city were redrawn on every frame of a pinch; they
-    // hide while two fingers zoom (tiles, routes and pins stay) and come back the moment the gesture ends.
-    Widget calm(Widget layer) =>
-        ValueListenableBuilder<bool>(valueListenable: gesture.zooming, builder: (_, zooming, child) => zooming ? const SizedBox.shrink() : child!, child: layer);
+    // hide while two fingers zoom, with the report pins, cameras and signs (tiles, routes and your position stay), and come
+    // back the moment the gesture ends.
+    Widget calm(Widget layer) => ValueListenableBuilder<bool>(
+        valueListenable: gesture.zooming, builder: (_, zooming, child) => zooming ? const SizedBox.shrink() : child!, child: layer);
 
     return FlutterMap(
       mapController: controller,
@@ -192,22 +192,25 @@ class TrtMap extends StatelessWidget {
       ),
       children: [
         if (provider != null)
-          TileLayer(
-            key: ValueKey(provider.id),
-            urlTemplate: provider.url,
-            subdomains: provider.subdomains.isEmpty ? const ['a', 'b', 'c'] : provider.subdomains,
-            userAgentPackageName: 'vn.trackerrt.app',
-            maxNativeZoom: provider.maxZoom.toInt(),
-            tileSize: provider.tileSize,
-            zoomOffset: provider.zoomOffset,
-            tileBuilder: provider.dark ? _darkTiles : null,
-            // "{r}" providers serve @2x tiles: crisp street names on high-density screens
-            retinaMode: provider.url.contains('{r}') && RetinaMode.isHighDensity(context),
-            keepBuffer: 2,
-            panBuffer: 0,
-            // no fade-in animation per tile: noticeably smoother panning on low-end phones
-            tileDisplay: const TileDisplay.instantaneous(),
-          ),
+          // dark tiles: one colour filter over the whole tile layer, not one per tile (a separate offscreen layer for
+          // every tile on every frame of a pan or pinch)
+          _darkened(
+              provider.dark,
+              TileLayer(
+                key: ValueKey(provider.id),
+                urlTemplate: provider.url,
+                subdomains: provider.subdomains.isEmpty ? const ['a', 'b', 'c'] : provider.subdomains,
+                userAgentPackageName: 'vn.trackerrt.app',
+                maxNativeZoom: provider.maxZoom.toInt(),
+                tileSize: provider.tileSize,
+                zoomOffset: provider.zoomOffset,
+                // "{r}" providers serve @2x tiles: crisp street names on high-density screens
+                retinaMode: provider.url.contains('{r}') && RetinaMode.isHighDensity(context),
+                keepBuffer: 2,
+                panBuffer: 0,
+                // no fade-in animation per tile: noticeably smoother panning on low-end phones
+                tileDisplay: const TileDisplay.instantaneous(),
+              )),
         for (final o in overlays)
           // opacity applied when painting each tile, not by an Opacity widget (which re-composites the whole layer
           // every frame while the map moves)
@@ -294,8 +297,7 @@ class TrtMap extends StatelessWidget {
         PolylineLayer(
           polylines: [
             for (final r in reports)
-              if (r.line != null && r.line!.length >= 2)
-                Polyline(points: r.line!, strokeWidth: 6, color: Brand.typeColor(r.type).withValues(alpha: 0.8)),
+              if (r.line != null && r.line!.length >= 2) Polyline(points: r.line!, strokeWidth: 6, color: Brand.typeColor(r.type).withValues(alpha: 0.8)),
             for (var i = 0; i < routes.length; i++)
               if (i != selectedRoute)
                 Polyline(
@@ -333,7 +335,7 @@ class TrtMap extends StatelessWidget {
               retinaMode: url.contains('{r}') && RetinaMode.isHighDensity(context),
             ),
         if (speedSigns.isNotEmpty)
-          MarkerLayer(markers: [
+          calm(MarkerLayer(markers: [
             for (final sg in speedSigns)
               Marker(
                 point: sg.point,
@@ -344,9 +346,9 @@ class TrtMap extends StatelessWidget {
                   child: SpeedSignBadge(limit: sg.limit, size: 24),
                 ),
               ),
-          ]),
+          ])),
         if (cameras.isNotEmpty)
-          MarkerLayer(markers: [
+          calm(MarkerLayer(markers: [
             for (final c in cameras)
               Marker(
                 point: c.point,
@@ -365,11 +367,15 @@ class TrtMap extends StatelessWidget {
                       : Icon(Icons.photo_camera_rounded, size: 14, color: c.kind == 'speed' ? const Color(0xFF111827) : Colors.white),
                 ),
               ),
-          ]),
-        MarkerLayer(
-          markers: [
+          ])),
+        // report pins (each with a shadow) step aside during a pinch too, as on the web
+        if (reports.isNotEmpty || pending.isNotEmpty)
+          calm(MarkerLayer(markers: [
             for (final r in pending) _reportMarker(r, pending: true),
             for (final r in reports) _reportMarker(r),
+          ])),
+        MarkerLayer(
+          markers: [
             for (final p in draftLine)
               Marker(
                 point: p,
@@ -421,8 +427,7 @@ class TrtMap extends StatelessWidget {
         alignment: Alignment.topCenter,
         child: GestureDetector(
           onTap: () => onReportTap?.call(r),
-          child: _Pin(
-              color: pending ? const Color(0xFF94A3B8) : Brand.typeColor(r.type), icon: Brand.typeIcon(r.type), ring: r.severity == 'high'),
+          child: _Pin(color: pending ? const Color(0xFF94A3B8) : Brand.typeColor(r.type), icon: Brand.typeIcon(r.type), ring: r.severity == 'high'),
         ),
       );
 }
@@ -461,7 +466,7 @@ List<double> _buildDarkMatrix() {
   return out;
 }
 
-Widget _darkTiles(BuildContext context, Widget tileWidget, TileImage tile) => ColorFiltered(colorFilter: _darkFilter, child: tileWidget);
+Widget _darkened(bool dark, Widget tiles) => dark ? ColorFiltered(colorFilter: _darkFilter, child: tiles) : tiles;
 
 class _Pin extends StatelessWidget {
   const _Pin({required this.color, required this.icon, this.ring = false});

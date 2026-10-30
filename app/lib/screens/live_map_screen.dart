@@ -99,6 +99,8 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     _predictedTimer?.cancel();
     _navRefresh?.cancel();
     _predictedDebounce?.cancel();
+    _reportsDebounce?.cancel();
+    _streetDebounce?.cancel();
     _predicted.dispose();
     _services.location.fix.removeListener(_onFix);
     WakelockPlus.disable();
@@ -172,12 +174,16 @@ class LiveMapScreenState extends State<LiveMapScreen> {
   void _onMoved(String bbox) {
     _bbox = bbox;
     _services.realtime.setViewport(bbox);
-    _loadReports();
+    // a few quick pans in a row load the reports once, not once per pan (each load rebuilds the screen)
+    _reportsDebounce?.cancel();
+    _reportsDebounce = Timer(const Duration(milliseconds: 250), _loadReports);
     _predictedDebounce?.cancel();
     _predictedDebounce = Timer(const Duration(milliseconds: 600), _loadPredicted);
     _streetDebounce?.cancel();
     _streetDebounce = Timer(const Duration(milliseconds: 400), _loadStreetLayers);
   }
+
+  Timer? _reportsDebounce;
 
   // Street zoom: bus stops (when buses are on) and speed-limit signs of the area in view.
   Timer? _streetDebounce;
