@@ -197,41 +197,32 @@ const MoonIcon = () => (
 );
 const Mark = ({ size = 30 }: { size?: number }) => <HlsgMark size={size} src="./favicon.svg" />;
 
-/** Counts up from 0 once it scrolls into view (MotionSites "Arceage Stats": 1.5 s, ease-out). */
-function Counter({ v, suffix, lang }: { v: number; suffix: string; lang: Lang }) {
+/** Counts up from 0 when its section comes into view (MotionSites "Arceage Stats": 1.5 s, ease-out). The digits are written
+ * straight into the span (it has no React children), so a re-render never puts the 0 back. */
+function Counter({ v, suffix, lang, go }: { v: number; suffix: string; lang: Lang; go: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const fmt = (n: number) => n.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US') + suffix;
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (reduced()) {
-      el.textContent = fmt(v);
+    const fmt = (n: number) => n.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US') + suffix;
+    if (!go || reduced()) {
+      el.textContent = fmt(go || reduced() ? v : 0);
       return;
     }
     let raf = 0;
-    const io = new IntersectionObserver(
-      (e) => {
-        if (!e[0].isIntersecting) return;
-        io.disconnect();
-        const t0 = performance.now();
-        const step = (now: number) => {
-          const k = clamp((now - t0) / 1500);
-          el.textContent = fmt(Math.round(v * (1 - (1 - k) ** 3)));
-          if (k < 1) raf = requestAnimationFrame(step);
-        };
-        raf = requestAnimationFrame(step);
-      },
-      { rootMargin: '-50px' },
-    );
-    io.observe(el);
-    return () => {
-      io.disconnect();
-      cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const k = clamp((now - t0) / 1500);
+      el.textContent = fmt(Math.round(v * (1 - (1 - k) ** 3)));
+      if (k < 1) raf = requestAnimationFrame(step);
     };
-    // fmt only depends on lang and suffix
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [v, suffix, lang]);
-  return <span ref={ref}>{fmt(0)}</span>;
+    raf = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(raf);
+      el.textContent = fmt(v);
+    };
+  }, [v, suffix, lang, go]);
+  return <span ref={ref} />;
 }
 
 /** Text that types itself in, one character after another, once its section is in view (`.is-in`). */
@@ -283,7 +274,7 @@ function Stats({ lang }: { lang: Lang }) {
           {STATS.map((s, i) => (
             <div key={s.vi} style={{ '--i': i } as CSSProperties}>
               <dt>
-                <Counter v={s.v} suffix={s.suffix} lang={lang} />
+                <Counter v={s.v} suffix={s.suffix} lang={lang} go={inView} />
               </dt>
               <dd>{s[lang]}</dd>
             </div>

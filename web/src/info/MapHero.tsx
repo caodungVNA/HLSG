@@ -163,6 +163,16 @@ const STYLE = {
         'fill-extrusion-opacity': 0.94,
       },
     },
+    // flat footprints, for devices too slow for the extruded ones
+    {
+      id: 'bld-flat',
+      type: 'fill' as const,
+      source: 'omt',
+      'source-layer': 'building',
+      minzoom: 13,
+      layout: { visibility: 'none' as const },
+      paint: { 'fill-color': '#1a212b' },
+    },
   ],
 };
 
@@ -178,15 +188,42 @@ function canRun() {
   }
 }
 
+/* which text is on: each owns a window of the scroll, with a short cross-fade at both ends */
+const WINDOWS = [
+  [-1, 0.2],
+  [0.26, 0.5],
+  [0.56, 0.76],
+  [0.84, 2],
+];
+const fadeAt = (i: number, p: number) => clamp(Math.min((p - WINDOWS[i][0]) / 0.06, (WINDOWS[i][1] - p) / 0.06));
+
 export function MapHero({ lang, actions }: { lang: Lang; actions: (sub: ReactNode) => ReactNode }) {
   const track = useRef<HTMLElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const beatEls = useRef<(HTMLDivElement | null)[]>([]);
+  const legend = useRef<HTMLUListElement>(null);
+  const hint = useRef<HTMLParagraphElement>(null);
   const [live] = useState(canRun);
   const [ready, setReady] = useState(false);
-  const [p, setP] = useState(0);
+  // the device could not keep up: the map is gone and the still frame shows
+  const [off, setOff] = useState(false);
   const pRef = useRef(0);
 
-  // scroll progress through the track, eased toward the target each frame
+  // the texts, the legend and the hint follow the scroll by writing their styles directly (no React render per frame)
+  const paint = (p: number) => {
+    beatEls.current.forEach((el, i) => {
+      if (!el) return;
+      const o = fadeAt(i, p);
+      el.style.opacity = String(o);
+      el.style.translate = `0 ${((1 - o) * 18).toFixed(1)}px`;
+      el.style.visibility = o < 0.01 ? 'hidden' : 'visible';
+      el.setAttribute('aria-hidden', String(o < 0.5));
+    });
+    if (legend.current) legend.current.style.opacity = String(clamp(p * 6));
+    if (hint.current) hint.current.style.opacity = String(1 - clamp(p * 8));
+  };
+
+  // scroll progress through the track, eased toward the target; the loop sleeps once it arrives
   useEffect(() => {
     const el = track.current;
     if (!el || !live) return;
@@ -199,9 +236,9 @@ export function MapHero({ lang, actions }: { lang: Lang; actions: (sub: ReactNod
     };
     const frame = () => {
       raf = 0;
-      const cur = pRef.current + (target - pRef.current) * 0.12;
+      const cur = pRef.current + (target - pRef.current) * 0.14;
       pRef.current = Math.abs(target - cur) < 0.0004 ? target : cur;
-      setP(pRef.current);
+      paint(pRef.current);
       if (pRef.current !== target) raf = requestAnimationFrame(frame);
     };
     const on = () => {
@@ -216,10 +253,12 @@ export function MapHero({ lang, actions }: { lang: Lang; actions: (sub: ReactNod
       window.removeEventListener('scroll', on);
       window.removeEventListener('resize', on);
     };
+    // paint only touches refs
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live]);
 
-  // the map: loaded after the first paint, asleep while the section is off screen
-  const mapRef = useRef<MLMap | null>(null);
+  // the map: loaded after the first paint, asleep while the section is off screen. It is redrawn only when something
+  // changed: every frame while the camera moves, otherwise only for the train and the works pulse at a low rate.
   useEffect(() => {
     if (!live || !box.current) return;
     let dead = false;
@@ -230,33 +269,81 @@ export function MapHero({ lang, actions }: { lang: Lang; actions: (sub: ReactNod
       visible = e[0].isIntersecting;
       if (visible && !raf) raf = requestAnimationFrame(tick);
     });
+    const phone = window.innerWidth < 760;
+    const idleStep = phone ? 100 : 60; // ms between redraws while the camera stands still
     const l1 = C.metro[0].g;
     const l1acc = measure(l1);
     const routes = C.routes.map((r) => ({ g: r.g, acc: measure(r.g) }));
     let lastDraw = -1;
+    let lastP = -1;
+    let lastBeat = 0;
+    // adaptive quality: frame time is watched while the camera moves; a device that cannot keep up first gets flat
+    // buildings at pixel ratio 1, and if that is still too slow the map stops and the still frame stays
+    let lastFrame = 0;
+    let ema = 16; // smoothed frame time while moving, ms
+    let slowSince = 0;
+    let level = 0;
+    let lastRoute = 0;
+    const degrade = () => {
+      if (!map) return;
+      level++;
+      slowSince = 0;
+      ema = 16;
+      if (level === 1) {
+        map.setLayoutProperty('bld', 'visibility', 'none');
+        map.setLayoutProperty('bld-flat', 'visibility', 'visible');
+        map.setPixelRatio(1);
+      } else {
+        dead = true;
+        setOff(true);
+        cancelAnimationFrame(raf);
+        map.remove();
+        map = null;
+      }
+    };
     function tick(now: number) {
       raf = 0;
       if (!map || !visible) return;
       const pr = pRef.current;
-      const cam = cameraAt(pr);
-      map.jumpTo({ ...cam, bearing: cam.bearing + Math.sin(now / 9000) * 3 });
-      // the train: one trip Bến Thành → Suối Tiên every 40 s
-      (map.getSource('train') as GeoJSONSource | undefined)?.setData(
-        fc([{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: pointAt(l1, l1acc, (now / 40000) % 1) } }]),
-      );
-      // the routes draw in between 8 % and 40 % of the scroll, the main one first
-      const draw = Math.round(clamp((pr - 0.08) / 0.32) * 400) / 400;
-      if (draw !== lastDraw) {
-        lastDraw = draw;
-        (map.getSource('route') as GeoJSONSource | undefined)?.setData(fc([line(sliceTo(routes[0].g, routes[0].acc, draw))]));
-        (map.getSource('alts') as GeoJSONSource | undefined)?.setData(
-          fc(routes.slice(1).map((r) => line(sliceTo(r.g, r.acc, clamp(draw * 1.25 - 0.25))))),
-        );
+      const moving = pr !== lastP;
+      if (moving && lastFrame) {
+        // under ~25 fps for 1.2 s of movement: one step down
+        ema = ema * 0.9 + Math.min(now - lastFrame, 400) * 0.1;
+        if (ema > 40) {
+          slowSince ||= now;
+          if (now - slowSince > 1200) return degrade();
+        } else slowSince = 0;
       }
-      map.setPaintProperty('works', 'circle-radius', 9 + Math.sin(now / 320) * 3);
+      lastFrame = moving ? now : 0;
+      if (moving || now - lastBeat >= idleStep) {
+        if (moving) {
+          lastP = pr;
+          map.jumpTo(cameraAt(pr));
+          // the routes draw in between 8 % and 40 % of the scroll, the main one first
+          const draw = Math.round(clamp((pr - 0.08) / 0.32) * 300) / 300;
+          // at most ~12 route updates a second: each one is re-cut by the worker
+          if (draw !== lastDraw && (now - lastRoute > 80 || draw === 0 || draw === 1)) {
+            lastRoute = now;
+            lastDraw = draw;
+            (map.getSource('route') as GeoJSONSource | undefined)?.setData(fc([line(sliceTo(routes[0].g, routes[0].acc, draw))]));
+            (map.getSource('alts') as GeoJSONSource | undefined)?.setData(
+              fc(routes.slice(1).map((r) => line(sliceTo(r.g, r.acc, clamp(draw * 1.25 - 0.25))))),
+            );
+          }
+        }
+        lastBeat = now;
+        // the train: one trip Bến Thành → Suối Tiên every 40 s; the works pulse
+        (map.getSource('train') as GeoJSONSource | undefined)?.setData(
+          fc([{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: pointAt(l1, l1acc, (now / 40000) % 1) } }]),
+        );
+        map.setPaintProperty('works', 'circle-radius', 9 + Math.sin(now / 320) * 3);
+      }
       raf = requestAnimationFrame(tick);
     }
-    (async () => {
+    // the map starts once the browser is idle after the first paint, so it never competes with the text and the still
+    const idle = (cb: () => void) =>
+      typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(cb, { timeout: 1200 }) : setTimeout(cb, 300);
+    const start = async () => {
       const [ml, worker] = await Promise.all([
         import('maplibre-gl'),
         // MapLibre 6 runs its tile work in a module worker, bundled by Vite and handed over explicitly (as on the map)
@@ -271,11 +358,12 @@ export function MapHero({ lang, actions }: { lang: Lang; actions: (sub: ReactNod
         ...cameraAt(pRef.current),
         interactive: false,
         attributionControl: false,
-        pixelRatio: Math.min(window.devicePixelRatio || 1, window.innerWidth < 760 ? 1.5 : 2),
+        pixelRatio: Math.min(window.devicePixelRatio || 1, phone ? 1.25 : 1.75),
         fadeDuration: 0,
+        refreshExpiredTiles: false,
+        maxTileCacheSize: 120,
       });
       map = m;
-      mapRef.current = m;
       m.on('error', (e) => console.warn('[map]', e.error?.message));
       m.on('load', () => {
         if (!map) return;
@@ -339,7 +427,7 @@ export function MapHero({ lang, actions }: { lang: Lang; actions: (sub: ReactNod
           paint: { 'circle-radius': 14, 'circle-color': L1, 'circle-blur': 1, 'circle-opacity': 0.8 },
         });
         map.addLayer({ id: 'train', type: 'circle', source: 'train', paint: { 'circle-radius': 4.5, 'circle-color': '#fff' } });
-        // shown once the first tiles are drawn (the camera moves every frame, so the map is never idle)
+        // shown once the first tiles are drawn (the train keeps it busy, so it is never idle)
         const shown = () => {
           if (dead || !map?.areTilesLoaded()) return;
           setReady(true);
@@ -349,40 +437,35 @@ export function MapHero({ lang, actions }: { lang: Lang; actions: (sub: ReactNod
         io.observe(box.current!);
         raf = requestAnimationFrame(tick);
       });
-    })().catch(() => {
-      /* no map: the still frame stays */
-    });
+    };
+    idle(() =>
+      start().catch(() => {
+        /* no map: the still frame stays */
+      }),
+    );
     return () => {
       dead = true;
       cancelAnimationFrame(raf);
       io.disconnect();
       map?.remove();
-      mapRef.current = null;
     };
   }, [live]);
 
   const beats = T.beats[lang];
-  // which text is on: each owns a window of the scroll with a short cross-fade
-  const windows = [
-    [-1, 0.2],
-    [0.26, 0.5],
-    [0.56, 0.76],
-    [0.84, 2],
-  ];
-  const fade = (i: number) => {
-    if (!live) return i === 0 ? 1 : 0;
-    const [a, b] = windows[i];
-    return clamp(Math.min((p - a) / 0.06, (b - p) / 0.06));
-  };
   const lab = T.labels[lang];
+  // the first frame: written once here, then kept by paint()
+  const first = (i: number) => {
+    const o = live ? fadeAt(i, pRef.current) : i === 0 ? 1 : 0;
+    return { opacity: o, translate: `0 ${(1 - o) * 18}px`, visibility: o < 0.01 ? 'hidden' : 'visible' } as CSSProperties;
+  };
   return (
     <section ref={track} className={`mhero ${live ? '' : 'mhero--still'}`} id="san-pham" data-dark>
       <div className="mhero__stage">
-        <img className="mhero__still" src={STILL} alt="" aria-hidden="true" />
-        {live && <div ref={box} className={`mhero__map ${ready ? 'is-ready' : ''}`} aria-hidden="true" />}
+        <img className="mhero__still" src={STILL} alt="" aria-hidden="true" fetchPriority="high" />
+        {live && <div ref={box} className={`mhero__map ${ready && !off ? 'is-ready' : ''}`} aria-hidden="true" />}
         <div className="mhero__shade" aria-hidden="true" />
         {live && (
-          <ul className="mhero__legend" aria-hidden="true" style={{ opacity: clamp(p * 6) } as CSSProperties}>
+          <ul ref={legend} className="mhero__legend" aria-hidden="true" style={{ opacity: clamp(pRef.current * 6) }}>
             <li>
               <i style={{ background: '#ff6a52' }} /> HLSG
             </li>
@@ -399,14 +482,16 @@ export function MapHero({ lang, actions }: { lang: Lang; actions: (sub: ReactNod
         )}
         <div className="mhero__copy">
           {beats.map((b, i) => {
-            const o = fade(i);
             const Tag = i === 0 ? 'h1' : 'h2';
             return (
               <div
                 key={i}
+                ref={(el) => {
+                  beatEls.current[i] = el;
+                }}
                 className={`beat ${i === 0 ? 'beat--first' : ''}`}
-                style={{ opacity: o, translate: `0 ${(1 - o) * 18}px`, visibility: o < 0.01 ? 'hidden' : 'visible' } as CSSProperties}
-                aria-hidden={o < 0.5}
+                style={first(i)}
+                aria-hidden={i !== 0}
               >
                 <p className="beat__k">{b.k}</p>
                 <Tag className="beat__h">
@@ -420,7 +505,7 @@ export function MapHero({ lang, actions }: { lang: Lang; actions: (sub: ReactNod
           })}
         </div>
         {live && (
-          <p className="mhero__hint" style={{ opacity: 1 - clamp(p * 8) } as CSSProperties} aria-hidden="true">
+          <p ref={hint} className="mhero__hint" aria-hidden="true">
             {T.scroll[lang]}
             <span />
           </p>

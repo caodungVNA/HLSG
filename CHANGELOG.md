@@ -15,6 +15,12 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 - Phần **ứng dụng thật**: điện thoại đứng yên, ảnh chụp màn hình HLSG đổi theo từng bước khi cuộn (chỉ đường, dự đoán kẹt,
   báo cáo, tiến độ metro).
 - Font Barlow / Barlow Condensed. Không có WebGL, bật giảm chuyển động hoặc tiết kiệm dữ liệu thì chỉ hiện ảnh tĩnh.
+- Giãn dòng các tiêu đề: chữ hoa tiếng Việt có dấu (Ế, Ở, Ữ…) không còn chạm dòng trên.
+- **Nhẹ hơn**: font tự host thay vì chờ Google Fonts (hiện chữ lần đầu từ ~3,8 s xuống ~0,8 s trên điện thoại giả lập
+  CPU chậm 4 lần); bản đồ 3D khởi động khi trình duyệt rảnh, chỉ vẽ lại khi camera di chuyển, chữ theo cuộn không render
+  lại React mỗi khung hình; máy yếu tự chuyển sang nhà phẳng, yếu nữa thì dừng bản đồ và giữ ảnh tĩnh. Cuộn trên điện thoại
+  giả lập từ ~22 lên ~38 khung hình/giây.
+- Sửa: hai bộ đếm số liệu (168 tuyến buýt, 5 phương án) có lúc đứng ở 0.
 
 ### Sửa – logo cũ vẫn hiện trên incident404.com
 - Service worker từng giữ `/icon.svg` và `/ios/*` vĩnh viễn trong bộ nhớ đệm nên máy đã vào web trước đó vẫn thấy logo cũ.

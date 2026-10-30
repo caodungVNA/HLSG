@@ -263,7 +263,7 @@ figure {
   font-weight: 800;
   text-transform: uppercase;
   font-size: clamp(34px, 4.4vw, 60px);
-  line-height: 1.02;
+  line-height: 1.14;
   letter-spacing: 0.002em;
 }
 .ed__title span {
@@ -505,7 +505,7 @@ figure {
   font-weight: 800;
   text-transform: uppercase;
   font-size: clamp(30px, 4.6vw, 62px);
-  line-height: 1.05;
+  line-height: 1.16;
   text-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
 }
 .foot {
@@ -808,8 +808,8 @@ body:has(.light) {
 .profile h1 {
   font-size: clamp(34px, 4.6vw, 60px);
   font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 1.05;
+  letter-spacing: -0.02em;
+  line-height: 1.14;
 }
 .profile__role {
   margin-top: 10px;
@@ -892,8 +892,8 @@ body:has(.light) {
   margin-top: 24px;
   font-size: clamp(32px, 4.4vw, 56px);
   font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 1.05;
+  letter-spacing: -0.02em;
+  line-height: 1.14;
   max-width: 16ch;
 }
 .doc__draft {

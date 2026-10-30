@@ -244,7 +244,7 @@ The palette is neutral grey surfaces with a single warm coral, re-tuned brighter
 - **Caption** (500, 12.5px): rotating tagline under the brand. Chips 12px at 650.
 
 ### Marketing type
-Barlow Condensed 800, uppercase, for the scene headlines (50–128px, line-height 0.9) and section titles; Barlow Condensed 700 for the big numbers (tabular figures); Barlow 300–600 for body, labels and buttons (labels uppercase with wide tracking). Transit-sign faces, both with Vietnamese glyphs.
+Barlow Condensed 800, uppercase, for the scene headlines (46–118px) and section titles; Barlow Condensed 700 for the big numbers (tabular figures); Barlow 300–600 for body, labels and buttons (labels uppercase with wide tracking). Transit-sign faces, both with Vietnamese glyphs, served from the site (`@fontsource`, no request to Google Fonts). Uppercase Vietnamese carries marks above the capitals (Ế, Ở, Ữ), so display lines never go under line-height 1.1 (titles 1.14–1.18) and a mark never touches the line above.
 
 ### Named Rules
 **The Full Diacritics Rule.** Every font must render Vietnamese stacked marks natively. A font without Vietnamese glyphs is not used, however good it looks.
@@ -326,8 +326,8 @@ Tactile and plain: a flat fill, a small press-scale, no shadow.
 Ink pill-card (14px corners, 12px 16px padding, 14px/550 white text) with the Overlay shadow. Success and warning add a 4px left stripe (mint or amber); errors use a red fill.
 
 ### Saigon 3D components (`/info`)
-- **3D map:** MapLibre (with its module worker) loads after the first paint, non-interactive, pixel ratio capped at 1.5 on phones; one rAF loop sets the camera from the eased scroll (keyframes with smoothstep), moves the train (one trip in 40 s), draws the routes in by slicing their lines, pulses the works; asleep off screen. Shown once its first tiles are drawn; under it the still `map-still.webp`, which is all that shows without WebGL, with reduced motion or Save-Data (then only the first text).
-- **Numbers:** characters fade in one after another, counters run 1.5 s ease-out once in view, the masked clip scales 0.9 → 1.08 and plays only on screen.
+- **3D map:** MapLibre (with its module worker) loads after the first paint, non-interactive, pixel ratio capped at 1.5 on phones; one rAF loop sets the camera from the eased scroll (keyframes with smoothstep), moves the train (one trip in 40 s), draws the routes in by slicing their lines, pulses the works; asleep off screen. It starts when the browser is idle after the first paint, and is redrawn only when something changed: every frame while the camera moves, otherwise only for the train and the works pulse (every 60 ms, 100 ms on phones); the texts follow the scroll by direct style writes, never a React render per frame. Adaptive quality: if frames stay over ~40 ms while moving, it switches to flat buildings at pixel ratio 1, and if that is still too slow the map stops and the still stays. Shown once its first tiles are drawn; under it the still `map-still.webp`, which is all that shows without WebGL, with reduced motion or Save-Data (then only the first text).
+- **Numbers:** characters fade in one after another, the counters run together (1.5 s ease-out) once the section is in view, the masked map scales 0.9 → 1.08 and settles once (no loop: the coral glow around it would repaint every frame).
 - **Phone showcase:** the step in the middle of the window lights up and the phone cross-fades to its screenshot; phones show each step with its own screen.
 - **Headline:** the first headline rises out of an 8px blur; the later texts cross-fade with the scroll.
 - **Rows:** a member row slides 14px right on hover with a member-tinted wash; arrows nudge 5px.
