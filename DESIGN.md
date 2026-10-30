@@ -183,7 +183,7 @@ Every HLSG surface is a sheet of a city atlas: warm paper (`#f2f0ec`), near-blac
 
 The map is the content; every control floats over it as a solid card. Density is moderate and touch-first: controls are 42–52px tall, and a user-facing Text size setting scales every control layer with CSS `zoom` through `--ui-scale` (1 / 1.15 / 1.3, and 0.15 smaller on phones) while the map itself stays unscaled. Light and dark are full peers, switched by `data-theme` on `<html>`; dark mode is "night paper" (`#0f0e0d`) with paper-coloured ink.
 
-The marketing page **`/info`** (product page and group website in one; `/gioi-thieu`, `/nhom` and `/about` redirect there) uses a sister world called **"Night Line"**: a riverside city at dusk (MotionSites background, played muted in a loop, a still `city.webp` for phones on slow networks, Save-Data or reduced motion) with a drawn map on top: traffic flowing along the roads, an HLSG metro line with a train riding it, a barrier pulsing and the coral detour drawing around it, under the headline "Biết đường trước khi đi." and a ticker of the features. Then a sticky **HLSG line**: scrolling moves a train along five stations (horizontal on desktop, vertical on phones), each stop showing one feature card. Then an editorial light section in cloud grey (`#e2dedd`): live metro progress and the leaderboard, the group as one row per member, the prototype video, activity photos and sessions (with an empty note until the group adds them), the contract, and a dark closing card on the city still with the slogan "Bỏ qua sự phức tạp – Đơn giản hoá." The link preview (`web/scripts/make-og-image.mjs`) uses the same city still. Rejected directions that must not return: liquid glass on the map UI, road-sign styling, neon, the hand-drawn notebook, the scroll-drawn map story, the pastel Bento mosaic and the scroll-scrubbed train flight (replaced by 2026-10-29).
+The marketing page **`/info`** (product page and group website in one; `/gioi-thieu`, `/nhom` and `/about` redirect there) uses a sister world called **"Saigon 3D"**: it opens on a live 3D map of Saigon at night (MapLibre on OpenFreeMap tiles, buildings extruded from their real heights, the river, metro line 1 in its signed blue with a train running along it, metro line 2 in amber with its works pulsing on Cách Mạng Tháng 8). A 420vh sticky track flies the camera on scroll from Bến Thành along a real route computed by the HLSG router (coral, two alternatives in steel blue) to Landmark 81, over the line 2 works and out to the whole city, while four short texts take turns (headline "Biết đường trước khi đi."). Then the numbers on black (after the MotionSites "Arceage Stats" section: typed-in title, count-up figures, a city clip cut in the silhouette of the Bến Thành mark), then the real app on a phone that stays in place while real screenshots change with the scroll, then the editorial light section in cloud grey (`#e2dedd`): metro progress and the leaderboard, the group, the prototype video, activity photos and sessions, the contract, and the dark closing card with the slogan "Bỏ qua sự phức tạp – Đơn giản hoá." Rejected directions that must not return: liquid glass on the map UI, road-sign styling, neon, the hand-drawn notebook, the scroll-drawn map story, the pastel Bento mosaic, the scroll-scrubbed train flight and the drawn night-city line (replaced by 2026-10-30).
 
 **Key Characteristics:**
 - One accent (coral) on warm paper surfaces; status colours appear only on chips and on the map.
@@ -220,8 +220,8 @@ The palette is neutral grey surfaces with a single warm coral, re-tuned brighter
 - **Chips:** `ok-green`, `warn-amber`, `danger-red` and focus blue, each shown as a 14–18% `color-mix` tint with full-strength text.
 - **Traffic flow on the map:** `flow-free`, `flow-slow`, `flow-jam` (`FLOW_COLORS` in `MapView.tsx`). Route previews use the slow amber as an 8px halo at 0.3 opacity under a 3px dashed line.
 
-### Marketing surface: Night Line (`/info`)
-- **Scene:** night `#0a0b0c`, type cream `#f7f5ef` and snow `#f9f9f9` (body at 88%), soft text shadows over the footage and a dark wash on the text side; map roads in white at low opacity, the metro line and detour in coral.
+### Marketing surface: Saigon 3D (`/info`)
+- **Scene:** map night `#080a0d`, water `#0c1c2a`, roads `#171d25` / `#27303c`, buildings `#131820` to `#2c3a4e` by height; type cream `#f4f1ea`; a dark wash on the text side and at the bottom. HLSG route coral `#ff6a52` with a glow, alternatives `#9fb3c8`, metro 1 `#1f8fe0`, metro 2 and its works `#f59e0b`. The numbers sit on `#050607`; the phone showcase on cool grey `#eceef0` (dark `#0d0f12`).
 - **Light section:** cloud grey `#e2dedd` (dark mode `#0f1011`), ink `#141516`, the last line of each section title in grey `#8f8b8a`, 1px rules at 16% ink between rows.
 - **Coral:** the HLSG mark, the coral closing button, the leading rank, the "under construction" status; member accent colours only tint a member row on hover.
 - **Brand assets** (`web/public/brand/`): the logo is the clock tower and gates of Bến Thành Market (the heart of Saigon and the central station of metro line 1) in flat coral geometry with paper clock, gate and windows on an ink street line (`web/scripts/hlsg-mark.mjs`); on dark grounds the street line turns cream. It sits on Brand Paper (`brand-paper`).
@@ -244,7 +244,7 @@ The palette is neutral grey surfaces with a single warm coral, re-tuned brighter
 - **Caption** (500, 12.5px): rotating tagline under the brand. Chips 12px at 650.
 
 ### Marketing type
-Exo 2 ExtraBold 800, uppercase, for the scene headline (56 design units on a 64-unit line) and section titles (34–60px, line-height 1.02); Public Sans 700 uppercase with wide tracking for feature titles, labels, links and buttons, 400 for body. Both have Vietnamese glyphs. Scene sizes use `--u = min(100vh/800, 100vw/716)` (portrait: `min(100vw/390, 1.6px)`).
+Barlow Condensed 800, uppercase, for the scene headlines (50–128px, line-height 0.9) and section titles; Barlow Condensed 700 for the big numbers (tabular figures); Barlow 300–600 for body, labels and buttons (labels uppercase with wide tracking). Transit-sign faces, both with Vietnamese glyphs.
 
 ### Named Rules
 **The Full Diacritics Rule.** Every font must render Vietnamese stacked marks natively. A font without Vietnamese glyphs is not used, however good it looks.
@@ -325,13 +325,14 @@ Tactile and plain: a flat fill, a small press-scale, no shadow.
 ### Toasts
 Ink pill-card (14px corners, 12px 16px padding, 14px/550 white text) with the Overlay shadow. Success and warning add a 4px left stripe (mint or amber); errors use a red fill.
 
-### Night Line components (`/info`)
-- **Hero:** the clip plays only where it is cheap (wide screens or a 4G connection, never Save-Data or reduced motion) and pauses off screen; the map overlay is one SVG animated in CSS (`stroke-dashoffset` traffic flow, the train on an `offset-path`, the detour drawing in, the barrier pulse). The ticker is a CSS marquee.
-- **HLSG line:** a 420vh sticky section; scroll progress, with plateaus at each station, sets `--pos` for the train and lights the active station; the feature card for that stop fades in. Phones turn the line vertical.
-- **Headline:** lines rise out of an 8px blur one after another.
+### Saigon 3D components (`/info`)
+- **3D map:** MapLibre (with its module worker) loads after the first paint, non-interactive, pixel ratio capped at 1.5 on phones; one rAF loop sets the camera from the eased scroll (keyframes with smoothstep), moves the train (one trip in 40 s), draws the routes in by slicing their lines, pulses the works; asleep off screen. Shown once its first tiles are drawn; under it the still `map-still.webp`, which is all that shows without WebGL, with reduced motion or Save-Data (then only the first text).
+- **Numbers:** characters fade in one after another, counters run 1.5 s ease-out once in view, the masked clip scales 0.9 → 1.08 and plays only on screen.
+- **Phone showcase:** the step in the middle of the window lights up and the phone cross-fades to its screenshot; phones show each step with its own screen.
+- **Headline:** the first headline rises out of an 8px blur; the later texts cross-fade with the scroll.
 - **Rows:** a member row slides 14px right on hover with a member-tinted wash; arrows nudge 5px.
-- **Pills:** uppercase Public Sans 700 with tracking; cream on the scene, ink in the light section, coral for the closing call; hover lifts 2px and turns coral.
-- **Focus:** 2px coral outline, 3px offset. Reduced motion: still image, no flow or train motion, the line shows every card, everything visible.
+- **Pills:** uppercase Barlow 700 with tracking; cream on the scene, ink in the light section, coral for the closing call; hover lifts 2px and turns coral.
+- **Focus:** 2px coral outline, 3px offset. Reduced motion: the still map and the first text, no typing or counting, everything visible.
 
 ## Do's and Don'ts
 

@@ -6,6 +6,20 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Đổi – /info: bản đồ 3D Sài Gòn
+- Mở đầu là **bản đồ 3D Sài Gòn về đêm** (nhà cao tầng dựng theo chiều cao thật, sông Sài Gòn, metro số 1 có tàu chạy,
+  metro số 2 với các điểm rào chắn trên Cách Mạng Tháng 8). Cuộn trang thì camera bay từ chợ Bến Thành theo **tuyến thật do
+  HLSG tính** (3 phương án) tới Landmark 81, qua công trường metro số 2 rồi bao quát cả thành phố.
+- Phần **số liệu** (theo mẫu MotionSites "Arceage Stats"): tiêu đề tự gõ, số đếm lên, video thành phố trong khuôn hình logo
+  Bến Thành.
+- Phần **ứng dụng thật**: điện thoại đứng yên, ảnh chụp màn hình HLSG đổi theo từng bước khi cuộn (chỉ đường, dự đoán kẹt,
+  báo cáo, tiến độ metro).
+- Font Barlow / Barlow Condensed. Không có WebGL, bật giảm chuyển động hoặc tiết kiệm dữ liệu thì chỉ hiện ảnh tĩnh.
+
+### Sửa – logo cũ vẫn hiện trên incident404.com
+- Service worker từng giữ `/icon.svg` và `/ios/*` vĩnh viễn trong bộ nhớ đệm nên máy đã vào web trước đó vẫn thấy logo cũ.
+  Giờ icon luôn lấy bản mới từ mạng (chỉ dùng bản lưu khi mất mạng), bộ nhớ đệm cũ bị xoá, link favicon có tham số phiên bản.
+
 ## [1.0.31] – 2026-10-29
 
 ### Đổi – logo mới

@@ -53,3 +53,7 @@ osm/
 
 # session exports that are not part of the project
 *-artifact-content-authored-by-others.txt
+
+# Impeccable decision rounds (local only)
+/.impeccable/mocks/
+/.impeccable/questions/
