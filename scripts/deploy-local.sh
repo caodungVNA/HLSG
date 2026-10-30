@@ -52,8 +52,9 @@ echo "== web"
 
 if [ "$APP" = 1 ]; then
   echo "== app (Flutter web, /app/)"
+  # MSYS_NO_PATHCONV: Git Bash would turn --base-href /app/ into a Windows path
   (cd app && "$FLUTTER" pub get >/dev/null && "$FLUTTER" analyze >/dev/null && "$FLUTTER" test >/dev/null &&
-    "$FLUTTER" build web --release --base-href /app/ --pwa-strategy=none --dart-define=API_URL="$API_URL" >/dev/null)
+    MSYS_NO_PATHCONV=1 "$FLUTTER" build web --release --base-href /app/ --pwa-strategy=none --dart-define=API_URL="$API_URL" >/dev/null)
 fi
 
 echo "== bundle"
