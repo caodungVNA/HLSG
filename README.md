@@ -54,8 +54,9 @@ cd web && npm install && npm run dev                                    # cổng
 cd app && flutter pub get && flutter run
 ```
 
-Kiểm thử: `cd server && npm test` · `cd app && flutter test`. CI trên GitLab: push `main` → kiểm tra + deploy;
-tag `v*` → APK Android + Wear OS và GitLab Release.
+Kiểm thử: `cd server && npm test` · `cd app && flutter test`. Deploy và phát hành chạy trên máy (tiết kiệm phút CI):
+`bash scripts/deploy-local.sh` (build + nhánh `deploy` + Vibe Host deploy lại) · `bash scripts/release-local.sh vX.Y.Z`
+(APK Android + Wear OS, GitLab và GitHub Release). GitLab CI chỉ còn lịch dữ liệu bản đồ hằng tháng và chạy tay khi cần.
 
 ## Nhóm thực hiện
 

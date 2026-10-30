@@ -6,6 +6,11 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Đổi – tiết kiệm phút GitLab CI
+- Push lên `main` và gắn tag không còn chạy pipeline. Deploy bằng `bash scripts/deploy-local.sh`, phát hành APK bằng
+  `bash scripts/release-local.sh vX.Y.Z` (APK ký cùng khoá với các bản trước, cờ Gradle `-Psideload=true`).
+- Lịch cập nhật dữ liệu bản đồ (OSM + Overture) đổi từ hằng tuần sang hằng tháng; GitLab Pages chỉ chạy tay (`PAGES=1`).
+
 ## [1.0.32] – 2026-10-30
 
 ### Sửa – bản đồ Android mượt hơn

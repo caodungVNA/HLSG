@@ -98,10 +98,12 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
    - **Tài nguyên**: CPU **0.5 core**, RAM **1 GB** (đo thực tế: rảnh ~0% CPU / ~70 MB; đang chỉ đường ~170 MB, mỗi lộ trình
      ~8 ms). Gói còn trống thì có thể chọn 1 core cho lúc đông người. Tối thiểu chạy được: 0.25 core / 512 MB kèm
      `NODE_OPTIONS=--max-old-space-size=320` và `MAX_LOADED_TILES=30`.
-   - Mỗi lần push lên `main`, GitLab CI ([.gitlab-ci.yml](../.gitlab-ci.yml)) cập nhật nhánh `deploy` (cần biến
-     `DEPLOY_TOKEN`) rồi gọi Vibe Host deploy lại (khi đặt `VIBEHOST_TOKEN` + `VIBEHOST_PROJECT`).
-   - CI không chạy được: build trên máy (`server`, `web`, `flutter build web`) rồi commit bản build vào nhánh `deploy`
-     (giữ nguyên `graph-seed/` và `node_modules/`), sau đó bấm deploy lại trên Vibe Host.
+   - Deploy từ máy (từ 2026-10-30, không tốn phút CI): commit rồi chạy `bash scripts/deploy-local.sh`. Script build
+     server (kèm kiểm tra kiểu + test), web và – khi app đổi hoặc có `--app` – Flutter web `/app/`, ghi đè lên bản build
+     trước trong nhánh `deploy` (giữ `graph-seed/`), push rồi gọi Vibe Host deploy lại. Token Vibe Host đọc từ
+     `$VIBEHOST_TOKEN` hoặc file `~/TrackerRT-keys/vibehost.token` (ngoài repo, không bao giờ in ra).
+   - GitLab CI ([.gitlab-ci.yml](../.gitlab-ci.yml)) không chạy khi push nữa; chỉ còn lịch dữ liệu bản đồ hằng tháng (ngày 1,
+     02:00) và pipeline chạy tay (`FULL=1`, `BUNDLE=1`, `SEED=1`, `PAGES=1`) khi cần.
    - **Không** bấm *Compare & pull request* cho nhánh `deploy`: nhánh này chỉ chứa bản build, không bao giờ merge vào `main`.
    - Nhánh `deploy` trên GitLab luôn là bản build mới nhất, không cần build gì thêm.
 3. **Biến môi trường** của website:

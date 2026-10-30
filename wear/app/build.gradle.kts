@@ -54,7 +54,10 @@ android {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // -Psideload=true: the APKs handed out on GitLab / GitHub keep the debug key of every earlier APK, so phones update in
+            // place; Google Play builds (no flag) use the upload key
+            signingConfig = if (project.findProperty("sideload") == "true") signingConfigs.getByName("debug")
+                else signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 

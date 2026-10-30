@@ -50,7 +50,10 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // -Psideload=true: the APKs handed out on GitLab / GitHub keep the debug key of every earlier APK, so phones update in
+            // place; Google Play builds (no flag) use the upload key
+            signingConfig = if (project.findProperty("sideload") == "true") signingConfigs.getByName("debug")
+                else signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             // R8: optimised, shrunk and obfuscated code (faster start-up, less memory – matters on low-end phones)
             isMinifyEnabled = true
             isShrinkResources = true

@@ -1,15 +1,16 @@
 # HLSG (Hết Lạc Sài Gòn, repo TrackerRT) CI/CD on GitLab
 #
-#   push to main      -> checks (server tests, web build, Flutter analyze/test) -> prebuilt bundle on the `deploy` branch
-#                        -> asks Vibe Host to redeploy (when VIBEHOST_TOKEN / VIBEHOST_PROJECT are set)
-#   tag v*            -> Android APK (universal) + Wear OS APK -> GitLab Release with the two files
-#   FULL=1 (manual)   -> every check + bundle, whatever changed
+# The shared-runner budget is small (GitLab Free: 400 compute minutes / month), so everyday work runs on the developer's
+# machine instead (2026-10-30):
+#   deploy            -> bash scripts/deploy-local.sh   (builds, pushes the `deploy` branch, asks Vibe Host to redeploy)
+#   release vX.Y.Z    -> bash scripts/release-local.sh vX.Y.Z   (APKs, GitLab + GitHub releases)
+# Pushes to main and tags start no pipeline. What is left here:
+#   schedule / SEED=1 -> rebuilds the road graph, places (OSM + Overture), cameras and metro / bus lines from open data,
+#                        then the bundle (monthly schedule, ~5 min)
+#   FULL=1 (manual)   -> every check + bundle, as a fallback when the local deploy cannot run
 #   BUNDLE=1 (manual) -> only re-publish the deploy branch and redeploy the site (~1 min)
-#   schedule / SEED=1 -> rebuilds the road graph, places (OSM + Overture), cameras and metro / bus lines from open data
-#
-# Budget (GitLab Free: 400 compute minutes / month): only parts whose files changed run, docs-only pushes run nothing,
-# tags build only the two APKs, the weekly schedule only rebuilds open data, newer pushes cancel older pipelines, every
-# job has a short timeout and dependency caches. Typical cost: push 2–6 min, weekly data 4 min, release ~12 min.
+#   PAGES=1 (manual)  -> the /info copy on GitLab Pages
+#   TAG pipeline (manual, run on a tag) -> the old CI release path (APKs + GitLab Release, ~18 min)
 # CI/CD variables (Settings > CI/CD > Variables):
 #   DEPLOY_TOKEN      optional project access token (scope write_repository) to push the `deploy` branch; without it
 #                     the job token pushes (Settings > CI/CD > Job token permissions: allow Git push requests)
@@ -19,10 +20,8 @@
 
 workflow:
   rules:
-    - if: $CI_COMMIT_TAG =~ /^v\d/
-    - if: $CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    # only scheduled and manual (web / API) pipelines: pushes and tags cost no minutes
+    - if: $CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"
 
 variables:
   API_URL: https://incident404.com
@@ -268,14 +267,12 @@ release:
       --assets-link "{\"name\":\"SHA256SUMS.txt\",\"url\":\"$PKG/SHA256SUMS.txt\",\"link_type\":\"other\"}"
 
 # /info (HLSG product page + Nhóm 8 group website, web/info + web/src/info) on GitLab Pages; the same build is served at
-# incident404.com/info by the web job. Only when the site changes (or PAGES=1).
+# incident404.com/info. Only on a manual pipeline with PAGES=1.
 pages:
   stage: deploy
   image: $NODE_IMAGE
   interruptible: true
   rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
-      changes: [web/info/**/*, web/src/info/**/*, web/src/team/**/*, web/vite.info.config.ts]
     - if: $PAGES == "1"
   script:
     - cd web && npm ci --no-audit --no-fund

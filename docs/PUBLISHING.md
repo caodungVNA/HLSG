@@ -45,14 +45,17 @@ Trên CI: lưu keystore dạng base64 vào secret `ANDROID_KEYSTORE_BASE64` cùn
 Deploy server Docker là website và app web (`/app/`) cùng lên. Mỗi lần deploy, người dùng đang mở web sẽ thấy nút
 *Tải lại* để nhận bản mới; app web Flutter không dùng service worker nên luôn tải bản mới nhất.
 
-## Quy trình phát hành tự động
+## Quy trình phát hành
 
 ```bash
-git tag v1.0.4 && git push --tags
+git tag vX.Y.Z && git push origin vX.Y.Z
+bash scripts/release-local.sh vX.Y.Z
 ```
 
-GitLab CI build APK Android (universal) + APK Wear OS và tạo GitLab Release đính kèm 2 file đó
-(website không phát hành dạng file – dùng trực tiếp trên máy chủ). Push thường lên `main` **không** chạy các bản build nặng này (tiết kiệm phút). Store vẫn cần tải lên thủ công lần đầu (hoặc dùng fastlane cho các lần sau).
+Script build trên máy APK Android (universal) + APK Wear OS, ký bằng cùng khoá debug với mọi APK trước đây (cờ Gradle
+`-Psideload=true`, nên điện thoại cập nhật đè được), tải lên GitLab (generic packages) cùng `SHA256SUMS.txt`, tạo GitLab
+Release và GitHub Release (caodungVNA/HLSG). Gắn tag **không** chạy pipeline (tiết kiệm phút CI; đường cũ vẫn còn: chạy tay
+một pipeline trên tag). Bản cho Google Play (AAB, ký bằng upload key) build riêng như trên.
 
 **Khi GitLab CI không chạy được** (hết phút CI miễn phí, hoặc tài khoản chưa xác minh để dùng runner chung): build trên máy với
 `--dart-define=API_URL=https://incident404.com` (Android, Wear OS), tạo `SHA256SUMS.txt` rồi tạo Release bằng `glab release create vX.Y.Z <file…>`.
