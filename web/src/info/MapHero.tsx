@@ -27,8 +27,9 @@ interface Scene {
 }
 const D = data as unknown as { sizes: Record<Kind, [number, number]>; scenes: Scene[] };
 const ROUTE = (city as unknown as { routes: { d: number; t: number }[] }).routes[0];
-const L1 = '#1f8fe0';
-const L2 = '#f59e0b';
+// metro line colours of the progress panel and the maps (server/src/metro-projects.ts)
+const L1 = '#c026d3';
+const L2 = '#8b5cf6'; // line 2's violet (#6d28d9), lightened to read on the night map
 
 /* each view owns a window of the scroll; neighbours overlap a little and cross-fade */
 const WINDOWS = [

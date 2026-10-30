@@ -4,6 +4,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/services.dart';
 
 /// Construction status of the city's metro lines (press sources, from /api/metro/projects).
+/// Status names (vi, en) of a metro project, also shown when a metro line is tapped on the map.
+const metroStatusNames = {
+  'operating': ('Đang khai thác', 'In service'),
+  'construction': ('Đang thi công', 'Under construction'),
+  'preparing': ('Đang giải phóng mặt bằng', 'Clearing land'),
+  'planned': ('Chuẩn bị khởi công', 'Planned'),
+};
+
 class MetroProgress extends StatefulWidget {
   const MetroProgress({super.key});
   @override
@@ -25,13 +33,6 @@ class _MetroProgressState extends State<MetroProgress> {
     });
   }
 
-  static const _status = {
-    'operating': ('Đang khai thác', 'In service'),
-    'construction': ('Đang thi công', 'Under construction'),
-    'preparing': ('Đang giải phóng mặt bằng', 'Clearing land'),
-    'planned': ('Chuẩn bị khởi công', 'Planned'),
-  };
-
   Color _hex(String s) => Color(int.tryParse('FF${s.replaceFirst('#', '')}', radix: 16) ?? 0xFF64748B);
 
   @override
@@ -50,7 +51,7 @@ class _MetroProgressState extends State<MetroProgress> {
         Builder(builder: (context) {
           final p = Map<String, dynamic>.from(raw as Map);
           final colour = _hex(p['colour'] as String? ?? '#64748b');
-          final st = _status[p['status']] ?? ('', '');
+          final st = metroStatusNames[p['status']] ?? ('', '');
           return Card(
             margin: const EdgeInsets.only(bottom: 10),
             child: Padding(

@@ -108,7 +108,9 @@ class TrtMap extends StatelessWidget {
     return [b.west, b.south, b.east, b.north].map((v) => v.toStringAsFixed(5)).join(',');
   }
 
-  /// Bus lines thin, metro thick with a white casing; a tap picks the line under the finger.
+  /// Bus lines thin. Metro in the colours of the progress panel (clear of the traffic colours), drawn by the status of its
+  /// project: running = solid with a white casing; being built = dashes over a pale band of the same colour; planned =
+  /// dots. A tap picks the line under the finger.
   Widget _transitLayer() {
     final hit = ValueNotifier<LayerHitResult<TransitLine>?>(null);
     return GestureDetector(
@@ -125,18 +127,29 @@ class TrtMap extends StatelessWidget {
               for (final seg in l.segs) Polyline(points: seg, strokeWidth: 2.5, color: const Color(0x730284C7), hitValue: l),
           for (final l in transitLines)
             if (l.mode != 'bus')
-              for (final seg in l.segs)
-                Polyline(
-                  points: seg,
-                  strokeWidth: 5,
-                  color: l.colour ?? (l.mode == 'rail' ? const Color(0xFF64748B) : const Color(0xFFE11D48)),
-                  borderStrokeWidth: 2,
-                  borderColor: Colors.white,
-                  hitValue: l,
-                ),
+              for (final seg in l.segs) ..._metroLine(l, seg),
         ],
       ),
     );
+  }
+
+  /// Metro line 1's colour (metro-projects.ts): stations and lines without a colour of their own.
+  static const metroColour = Color(0xFFC026D3);
+
+  List<Polyline<TransitLine>> _metroLine(TransitLine l, List<LatLng> seg) {
+    final c = l.colour ?? (l.mode == 'rail' ? const Color(0xFF64748B) : metroColour);
+    switch (l.status) {
+      case 'planned':
+      case 'preparing':
+        return [Polyline(points: seg, strokeWidth: 3.5, color: c.withValues(alpha: 0.85), pattern: const StrokePattern.dotted(spacingFactor: 2.2), hitValue: l)];
+      case 'construction':
+        return [
+          Polyline(points: seg, strokeWidth: 6, color: c.withValues(alpha: 0.3), borderStrokeWidth: 2, borderColor: Colors.white, hitValue: l),
+          Polyline(points: seg, strokeWidth: 6, color: c, pattern: StrokePattern.dashed(segments: const [10, 8]), hitValue: l),
+        ];
+      default:
+        return [Polyline(points: seg, strokeWidth: 5, color: c, borderStrokeWidth: 2, borderColor: Colors.white, hitValue: l)];
+    }
   }
 
   @override
@@ -585,7 +598,7 @@ class SpeedSignBadge extends StatelessWidget {
       );
 }
 
-/// Bus stop (blue, bus) or metro station (red, train) badge.
+/// Bus stop (blue, bus) or metro station (magenta, train) badge.
 class _StopBadge extends StatelessWidget {
   const _StopBadge({required this.metro});
   final bool metro;
@@ -597,7 +610,8 @@ class _StopBadge extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: metro ? const Color(0xFFE11D48) : const Color(0xFF0284C7),
+        // metro: line 1's colour (metro-projects.ts), clear of the traffic red
+        color: metro ? TrtMap.metroColour : const Color(0xFF0284C7),
         borderRadius: BorderRadius.circular(metro ? 8 : 6),
         border: Border.all(color: Colors.white, width: 2),
         boxShadow: const [BoxShadow(color: Color(0x59000000), blurRadius: 4, offset: Offset(0, 1))],

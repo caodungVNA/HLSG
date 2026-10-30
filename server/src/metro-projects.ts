@@ -11,6 +11,8 @@ export interface MetroProject {
   id: string;
   name: { vi: string; en: string };
   status: 'operating' | 'construction' | 'preparing' | 'planned';
+  /** drawn on the maps and in the progress panel: kept clear of the traffic colours (green / amber / red), the routes,
+   * HLSG coral and the report pin colours */
   colour: string;
   facts: { vi: string; en: string }[];
   milestones: MetroMilestone[];
@@ -24,7 +26,7 @@ export const METRO_PROJECTS: MetroProject[] = [
     id: 'line-1',
     name: { vi: 'Tuyến số 1 Bến Thành – Suối Tiên', en: 'Line 1 Ben Thanh – Suoi Tien' },
     status: 'operating',
-    colour: '#e11d48',
+    colour: '#c026d3',
     facts: [
       { vi: 'Khai thác thương mại từ 22/12/2024.', en: 'In commercial service since 22 Dec 2024.' },
       { vi: 'Năm 2025: hơn 20,5 triệu lượt khách, vượt kế hoạch hơn 21%.', en: '2025: over 20.5 million riders, more than 21% above plan.' },
@@ -45,7 +47,7 @@ export const METRO_PROJECTS: MetroProject[] = [
     id: 'line-2',
     name: { vi: 'Tuyến số 2 Bến Thành – Tham Lương', en: 'Line 2 Ben Thanh – Tham Luong' },
     status: 'construction',
-    colour: '#f59e0b',
+    colour: '#6d28d9',
     facts: [
       { vi: 'Dài khoảng 11,3 km, hơn 9 km đi ngầm; tổng mức đầu tư hơn 55.000 tỷ đồng.', en: 'About 11.3 km, over 9 km underground; over 55,000 billion VND.' },
       { vi: 'Tổng thầu: liên danh THACO – China Railway. Giải phóng mặt bằng đạt 100%.', en: 'General contractor: THACO – China Railway. Land clearance 100% done.' },
@@ -71,7 +73,7 @@ export const METRO_PROJECTS: MetroProject[] = [
     id: 'can-gio',
     name: { vi: 'Tuyến Bến Thành – Cần Giờ', en: 'Ben Thanh – Can Gio line' },
     status: 'preparing',
-    colour: '#0ea5e9',
+    colour: '#0f766e',
     facts: [
       { vi: 'Nhà đầu tư VinSpeed (Vingroup), hình thức BOO.', en: 'Investor VinSpeed (Vingroup), BOO model.' },
       { vi: 'Thành phố yêu cầu bàn giao mặt bằng trước 2/9/2026.', en: 'The city required the land to be handed over before 2 Sep 2026.' },
@@ -90,7 +92,7 @@ export const METRO_PROJECTS: MetroProject[] = [
     id: 'line-6',
     name: { vi: 'Tuyến số 6 (giai đoạn 1) Tân Sơn Nhất – Phú Hữu', en: 'Line 6 (phase 1) Tan Son Nhat – Phu Huu' },
     status: 'planned',
-    colour: '#8b5cf6',
+    colour: '#854d0e',
     facts: [
       { vi: 'Dài 22,8 km, tổng mức đầu tư 86.529 tỷ đồng.', en: '22.8 km, 86,529 billion VND.' },
       { vi: 'Thành phố phấn đấu khởi công cuối năm 2026.', en: 'The city aims to break ground at the end of 2026.' },
@@ -105,7 +107,7 @@ export const METRO_PROJECTS: MetroProject[] = [
     id: 'thu-thiem-long-thanh',
     name: { vi: 'Tuyến Thủ Thiêm – Long Thành', en: 'Thu Thiem – Long Thanh line' },
     status: 'planned',
-    colour: '#10b981',
+    colour: '#57534e',
     facts: [{ vi: 'Dài gần 46,5 km; dự kiến khởi công cuối 2026, hoàn thành 2030.', en: 'Almost 46.5 km; planned start end of 2026, completion 2030.' }],
     milestones: [
       { date: '2026-12', vi: 'Dự kiến khởi công', en: 'Planned groundbreaking' },

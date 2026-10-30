@@ -221,6 +221,8 @@ export interface TransitLine {
   ref: string;
   name: string;
   colour: string | null;
+  /** metro lines: status of their project (see the metro progress panel) */
+  status?: 'operating' | 'construction' | 'preparing' | 'planned';
   from: string | null;
   to: string | null;
   segs: [number, number][][];

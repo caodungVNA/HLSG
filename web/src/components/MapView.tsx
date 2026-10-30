@@ -41,7 +41,19 @@ interface Props {
   /** speed-limit signs in view (street zoom) */
   speedSigns?: SpeedSign[];
   /** texts for the popups (the map has no i18n of its own) */
-  labels?: { line: string; stop: string; station: string; limit: string; source: string; from: string; to: string };
+  labels?: {
+    line: string;
+    stop: string;
+    station: string;
+    limit: string;
+    source: string;
+    from: string;
+    to: string;
+    operating?: string;
+    construction?: string;
+    preparing?: string;
+    planned?: string;
+  };
   /** main roads usually busy at this hour (drawn lighter and dashed: a prediction, not a measurement) */
   predicted?: FlowSegment[];
   /** third-party live traffic overlays to draw (Google, TomTom) */
@@ -582,8 +594,9 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
     if (!tr) return;
     const lb = cb.current.labels;
     const info = (l: TransitLine) =>
-      `<div class="mpop"><b class="mpop__ref" style="--c:${esc(l.colour || (l.mode === 'bus' ? '#0284c7' : '#e11d48'))}">${esc(l.ref || '•')}</b>` +
+      `<div class="mpop"><b class="mpop__ref" style="--c:${esc(l.colour || (l.mode === 'bus' ? '#0284c7' : '#c026d3'))}">${esc(l.ref || '•')}</b>` +
       `<b>${esc(l.name)}</b>` +
+      (l.status && lb?.[l.status] ? `<small class="mpop__status mpop__status--${l.status}">${esc(lb[l.status]!)}</small>` : '') +
       (l.from || l.to ? `<small>${esc(l.from ?? '?')} → ${esc(l.to ?? '?')}</small>` : '') +
       `<small class="muted">${esc(lb?.line ?? '')}</small></div>`;
     const select = (line: L.Polyline, l: TransitLine, at: L.LatLng) => {
@@ -607,9 +620,21 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
       const line = L.polyline(l.segs, { color: '#0284c7', weight: 2.5, opacity: 0.45, smoothFactor: 1.5, pane: 'transit', bubblingMouseEvents: false });
       line.on('click', (e) => select(line, l, (e as L.LeafletMouseEvent).latlng)).addTo(g);
     }
+    // metro by the status of its project, in the colours of the progress panel (clear of the traffic colours):
+    // running = solid with a white casing; being built = dashes over a pale band of the same colour; planned = dots
     for (const l of tr.lines.filter((x) => x.mode !== 'bus')) {
-      L.polyline(l.segs, { color: '#ffffff', weight: 9, opacity: 0.9, interactive: false, pane: 'transit' }).addTo(g);
-      const line = L.polyline(l.segs, { color: l.colour || (l.mode === 'rail' ? '#64748b' : '#e11d48'), weight: 5, opacity: 1, pane: 'transit', bubblingMouseEvents: false });
+      const colour = l.colour || (l.mode === 'rail' ? '#64748b' : '#c026d3');
+      let line: L.Polyline;
+      if (l.status === 'planned' || l.status === 'preparing') {
+        line = L.polyline(l.segs, { color: colour, weight: 3.5, opacity: 0.85, dashArray: '1 8', lineCap: 'round', pane: 'transit', bubblingMouseEvents: false });
+      } else if (l.status === 'construction') {
+        L.polyline(l.segs, { color: '#ffffff', weight: 10, opacity: 0.9, interactive: false, pane: 'transit' }).addTo(g);
+        L.polyline(l.segs, { color: colour, weight: 6, opacity: 0.3, interactive: false, pane: 'transit' }).addTo(g);
+        line = L.polyline(l.segs, { color: colour, weight: 6, opacity: 1, dashArray: '10 8', lineCap: 'butt', pane: 'transit', bubblingMouseEvents: false });
+      } else {
+        L.polyline(l.segs, { color: '#ffffff', weight: 9, opacity: 0.9, interactive: false, pane: 'transit' }).addTo(g);
+        line = L.polyline(l.segs, { color: colour, weight: 5, opacity: 1, pane: 'transit', bubblingMouseEvents: false });
+      }
       line.on('click', (e) => select(line, l, (e as L.LeafletMouseEvent).latlng)).addTo(g);
     }
     for (const st of tr.stops) {

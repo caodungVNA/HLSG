@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { config } from './config.js';
+import { METRO_PROJECTS, type MetroProject } from './metro-projects.js';
 
 /**
  * Public transport of the service area (metro, rail, bus routes), built from OpenStreetMap by `npm run build:transit`
@@ -15,8 +16,12 @@ export interface TransitLine {
   /** route number / line name as signed ("1", "152") */
   ref: string;
   name: string;
-  /** OSM colour of the line (metro lines have one), e.g. "#E30613" */
+  /** colour of the line: for metro lines the one of its project in metro-projects.ts (the same as the progress panel),
+   * otherwise OSM's, e.g. "#E30613" */
   colour: string | null;
+  /** metro lines: construction status from metro-projects.ts, so the maps draw running, building and planned stretches
+   * differently */
+  status?: MetroProject['status'];
   from: string | null;
   to: string | null;
   /** polylines [lat, lng][] */
@@ -40,12 +45,40 @@ export interface TransitData {
   stops: TransitStop[];
 }
 
+/** OSM metro line ref → project in metro-projects.ts */
+const METRO_REF: Record<string, string> = { L1: 'line-1', L2: 'line-2' };
+/** Line 2 east of Bến Thành (towards Thủ Thiêm) is a later phase, not the stretch being built now. */
+const BEN_THANH_LNG = 106.6985;
+
+/** Metro lines take the colour and status of their project; line 2's Thủ Thiêm extension becomes its own, planned line. */
+export function withMetroStatus(lines: TransitLine[]): TransitLine[] {
+  const out: TransitLine[] = [];
+  for (const l of lines) {
+    const p = l.mode === 'metro' ? METRO_PROJECTS.find((x) => x.id === METRO_REF[l.ref]) : undefined;
+    if (!p) {
+      out.push(l);
+      continue;
+    }
+    if (l.ref === 'L2') {
+      const east = (seg: [number, number][]) => seg.every(([, lng]) => lng >= BEN_THANH_LNG - 0.0025);
+      const built = l.segs.filter((sg) => !east(sg));
+      const later = l.segs.filter(east);
+      out.push({ ...l, colour: p.colour, status: p.status, segs: built });
+      if (later.length) out.push({ ...l, id: `${l.id}-east`, name: `${l.name} (Bến Thành – Thủ Thiêm)`, colour: p.colour, status: 'planned', segs: later });
+      continue;
+    }
+    out.push({ ...l, colour: p.colour, status: p.status });
+  }
+  return out;
+}
+
 let data: (TransitData & { box: Map<string, { s: number; w: number; n: number; e: number }> }) | null = null;
 
 function load() {
   if (data) return data;
   try {
     const d = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(config.graphSeedDir, 'transit.json.gz'))).toString('utf8')) as TransitData;
+    d.lines = withMetroStatus(d.lines);
     const box = new Map<string, { s: number; w: number; n: number; e: number }>();
     for (const l of d.lines) {
       let s = 90, n = -90, w = 180, e = -180;

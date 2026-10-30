@@ -105,8 +105,8 @@
   border-radius: 50%;
   background: #fff;
   box-shadow:
-    0 0 0 4px rgba(31, 143, 224, 0.55),
-    0 0 18px 6px rgba(31, 143, 224, 0.65);
+    0 0 0 4px rgba(192, 38, 211, 0.55),
+    0 0 18px 6px rgba(192, 38, 211, 0.65);
   offset-rotate: 0deg;
   animation: ride 36s linear infinite;
 }
@@ -125,15 +125,15 @@
   height: 18px;
   margin: -9px 0 0 -9px;
   border-radius: 50%;
-  background: rgba(245, 158, 11, 0.35);
-  box-shadow: 0 0 0 2px #f59e0b;
+  background: rgba(139, 92, 246, 0.35);
+  box-shadow: 0 0 0 2px #8b5cf6;
 }
 .scn__works::after {
   content: '';
   position: absolute;
   inset: -2px;
   border-radius: 50%;
-  border: 2px solid #f59e0b;
+  border: 2px solid #8b5cf6;
   animation: works 1.8s ease-out infinite;
   animation-delay: calc(var(--w) * 0.4s);
 }
@@ -176,8 +176,8 @@
   box-shadow: 0 0 0 3px rgba(240, 83, 60, 0.3);
 }
 .scn__label--works::before {
-  background: #f59e0b;
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.3);
+  background: #8b5cf6;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.3);
 }
 .scn.is-on .scn__label {
   opacity: 1;
@@ -356,14 +356,18 @@
 }
 .rise > span {
   display: block;
+  will-change: transform;
   transform: translate3d(0, 105%, 0);
   transition: transform 0.9s var(--ease) var(--t);
 }
 .is-in .rise > span {
   transform: none;
 }
+/* the parts that animate in are their own layers from the start, at 0.001 (not 0), so the GPU has drawn them before
+   the section arrives instead of in its first frame */
 .stats__sub {
-  opacity: 0;
+  opacity: 0.001;
+  will-change: transform, opacity;
   transform: translate3d(0, 14px, 0);
   transition:
     opacity 0.7s ease-out 0.3s,
@@ -380,7 +384,8 @@
   gap: 34px clamp(40px, 6vw, 96px);
 }
 .stats__grid > div {
-  opacity: 0;
+  opacity: 0.001;
+  will-change: transform, opacity;
   transform: translate3d(0, 20px, 0);
   transition:
     opacity 0.4s ease-out,

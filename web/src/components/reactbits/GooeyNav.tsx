@@ -384,11 +384,14 @@ const GooeyNav = ({
 
     const measure = () => {
       const box = stage.getBoundingClientRect();
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
-      view.width = box.width;
-      view.height = box.height;
-      const outerWidth = box.width + MARGIN * 2;
-      const outerHeight = box.height + MARGIN * 2;
+      // HLSG: inside a CSS `zoom` (the Text size setting) client rects are zoomed while the canvas is placed in CSS
+      // pixels – measure in CSS pixels, or the pill drifts off its item
+      const z = stage.offsetWidth ? box.width / stage.offsetWidth || 1 : 1;
+      const ratio = Math.min((window.devicePixelRatio || 1) * z, 2);
+      view.width = box.width / z;
+      view.height = box.height / z;
+      const outerWidth = view.width + MARGIN * 2;
+      const outerHeight = view.height + MARGIN * 2;
       Object.assign(canvas.style, {
         left: `${-MARGIN}px`,
         top: `${-MARGIN}px`,
@@ -403,7 +406,7 @@ const GooeyNav = ({
       }
       rects = Array.from(list.children).map(item => {
         const rect = item.getBoundingClientRect();
-        return { x: rect.left - box.left, y: rect.top - box.top, w: rect.width, h: rect.height };
+        return { x: (rect.left - box.left) / z, y: (rect.top - box.top) / z, w: rect.width / z, h: rect.height / z };
       });
     };
 

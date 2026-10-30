@@ -6,6 +6,21 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+## [1.0.33] – 2026-10-30
+
+### Thêm – các đoạn metro trên bản đồ, theo màu của bảng tiến độ
+- Bản đồ web và Android vẽ các tuyến metro theo trạng thái: **đang chạy** nét liền (số 1), **đang thi công** nét đứt trên dải
+  nhạt (số 2 Bến Thành – Tham Lương), **quy hoạch** nét chấm (số 2 Bến Thành – Thủ Thiêm). Bấm vào tuyến để xem trạng thái.
+- Bảng màu metro mới, không trùng màu giao thông (xanh / vàng / đỏ), màu tuyến đường, màu HLSG và màu ghim cảnh báo: số 1
+  hồng tím, số 2 tím, Cần Giờ xanh lục đậm, số 6 nâu, Thủ Thiêm – Long Thành xám đá. Một nguồn duy nhất
+  (`server/src/metro-projects.ts`) cho bảng tiến độ, bản đồ và /info; có test kiểm tra màu không trùng.
+- Lớp metro bật sẵn trên web (như Android); chú thích dưới bản đồ thêm "Metro" và "Đang thi công".
+
+### Sửa
+- Thanh chọn phương tiện (Xe máy / Ô tô / Xe đạp / Đi bộ) trên web: viên nền bị lệch khỏi mục đang chọn khi cỡ chữ lớn
+  (CSS `zoom`); giờ đo theo đơn vị CSS.
+- /info: chữ và ô số liệu được tách lớp và vẽ sẵn trước khi hiện, cảnh 3D dùng màu metro mới.
+
 ### Đổi – /info mượt 60 fps, không còn tải ô bản đồ
 - Phần mở đầu không chạy bản đồ trực tiếp nữa: 4 cảnh bản đồ 3D Sài Gòn được dựng sẵn (`web/scripts/render-info-scenes.mjs`),
   mỗi cảnh một bản cho màn hình ngang và một bản cho điện thoại dọc. Cuộn trang chỉ phóng to / mờ dần ảnh bằng GPU; tuyến

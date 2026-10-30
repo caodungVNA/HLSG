@@ -18,8 +18,9 @@ const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application
 const PORT = Number(process.env.CDP_PORT ?? 9871);
 const city = JSON.parse(fs.readFileSync(path.join(WEB, 'src', 'info', 'city.json'), 'utf8'));
 
-const L1 = '#1f8fe0';
-const L2 = '#f59e0b';
+// the colours of the metro progress panel and the maps (server/src/metro-projects.ts)
+const L1 = '#c026d3';
+const L2 = '#8b5cf6'; // line 2's violet (#6d28d9), lightened to read on the night map
 const SIZES = { land: [1600, 1000], port: [900, 1600] };
 // camera per scene; portrait views pull back a little so the same streets fit the narrow frame
 const SCENES = [
@@ -127,12 +128,28 @@ const STYLE = {
       source: 'metro',
       paint: { 'line-color': ['match', ['get', 'ref'], 'L1', L1, L2], 'line-width': 9, 'line-blur': 6, 'line-opacity': 0.4 },
     },
+    // line 1 runs (solid); line 2 is being built (dashes over a pale band, as on the maps)
     {
       id: 'metro',
       type: 'line',
       source: 'metro',
-      paint: { 'line-color': ['match', ['get', 'ref'], 'L1', L1, L2], 'line-width': 2.6 },
+      filter: ['==', ['get', 'ref'], 'L1'],
+      paint: { 'line-color': L1, 'line-width': 2.6 },
       layout: { 'line-cap': 'round', 'line-join': 'round' },
+    },
+    {
+      id: 'metro-2-band',
+      type: 'line',
+      source: 'metro',
+      filter: ['==', ['get', 'ref'], 'L2'],
+      paint: { 'line-color': L2, 'line-width': 4, 'line-opacity': 0.35 },
+    },
+    {
+      id: 'metro-2',
+      type: 'line',
+      source: 'metro',
+      filter: ['==', ['get', 'ref'], 'L2'],
+      paint: { 'line-color': L2, 'line-width': 3, 'line-dasharray': [2.2, 1.6] },
     },
     {
       id: 'stations',

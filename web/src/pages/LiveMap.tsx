@@ -119,7 +119,8 @@ export default function LiveMap() {
       window.removeEventListener('pointerdown', go);
     };
   }, [warm]);
-  const [showMetro, setShowMetro] = useState(() => readFlag('trt.metro', false));
+  // metro on by default (3 lines, 14 stations, loaded after the map): the stretches being built are part of the picture
+  const [showMetro, setShowMetro] = useState(() => readFlag('trt.metro', true));
   const [showBus, setShowBus] = useState(() => readFlag('trt.bus', false));
   const setFlag = (k: string, set: (v: boolean) => void) => (on: boolean) => {
     set(on);
@@ -152,7 +153,19 @@ export default function LiveMap() {
     return () => clearTimeout(tm);
   }, [bbox, street, showSigns, warm]);
   const mapLabels = useMemo(
-    () => ({ line: t('transitLineHint'), stop: t('transitStop'), station: t('transitStationTitle'), limit: t('signLimit'), source: t('signSource'), from: '', to: '' }),
+    () => ({
+      line: t('transitLineHint'),
+      stop: t('transitStop'),
+      station: t('transitStationTitle'),
+      limit: t('signLimit'),
+      source: t('signSource'),
+      from: '',
+      to: '',
+      operating: t('metro_operating'),
+      construction: t('metro_construction'),
+      preparing: t('metro_preparing'),
+      planned: t('metro_planned'),
+    }),
     [t],
   );
   const transit = useMemo(() => {
@@ -703,7 +716,7 @@ export default function LiveMap() {
         </Suspense>
       </div>
 
-      {(showHeat || overlays.length > 0) && <TrafficLegend live={flow.length} predicted={predicted.length} />}
+      {(showHeat || overlays.length > 0) && <TrafficLegend live={flow.length} predicted={predicted.length} metro={showMetro && !!transitData.metro} />}
       {mode !== 'navigate' && <SiteFooter />}
 
       {geoError && !fix && mode === 'navigate' && (
@@ -1185,7 +1198,7 @@ function LayersPopover(props: {
   );
 }
 
-function TrafficLegend({ live, predicted }: { live: number; predicted: number }) {
+function TrafficLegend({ live, predicted, metro }: { live: number; predicted: number; metro: boolean }) {
   const { t } = useI18n();
   return (
     <div className="legend" aria-label={t('trafficLayers')} title={live === 0 ? t('flowPredictedHint') : undefined}>
@@ -1201,6 +1214,18 @@ function TrafficLegend({ live, predicted }: { live: number; predicted: number })
         <i style={{ background: FLOW_COLORS[2] }} />
         {t('flowRed')}
       </span>
+      {metro && (
+        <>
+          <span>
+            <i className="legend__run" />
+            Metro
+          </span>
+          <span>
+            <i className="legend__build" />
+            {t('metro_construction')}
+          </span>
+        </>
+      )}
       {live === 0 && <small>{predicted > 0 ? t('flowPredicted') : t('flowNoData')}</small>}
     </div>
   );

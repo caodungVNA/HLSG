@@ -60,7 +60,8 @@ giờ mà không phải lạc vào đoạn bị chặn, và cảnh báo trên b�
 - Chỉ đường tối đa 5 phương án (nhanh nhất, ít kẹt nhất, đường lớn dễ đi, ngắn nhất, tuyến khác), thuật toán A*, tự tránh
   đoạn rào chắn, dẫn đường bằng giọng nói, cảnh báo camera phạt nguội phía trước.
 - Báo cáo cộng đồng có ảnh, AI duyệt (Gemini), hàng chờ kiểm duyệt, bảng chất lượng AI học từ kết quả cộng đồng.
-- Lớp metro, xe buýt, biển báo tốc độ (tắt sẵn khi mở bản đồ để mở nhanh); tiến độ metro; người dùng đề xuất địa điểm mới.
+- Lớp metro bật sẵn: tuyến đang chạy, đoạn đang thi công và đoạn quy hoạch vẽ theo màu của bảng tiến độ metro; xe buýt, biển báo
+  tốc độ tắt sẵn (để mở nhanh); tiến độ metro; người dùng đề xuất địa điểm mới.
 - Bảng xếp hạng đóng góp (đăng nhập Google); xoá dữ liệu thiết bị theo yêu cầu.
 - Website nhóm sửa nội dung trong `/mod` (thông tin, thành viên, ảnh, video prototype, hoạt động, hợp đồng nhóm).
 

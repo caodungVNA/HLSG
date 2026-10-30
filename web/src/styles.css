@@ -3014,6 +3014,13 @@ body {
   color: var(--muted);
   font-weight: 500;
 }
+/* metro swatches, drawn like the lines on the map (metro-projects.ts colours) */
+.legend .legend__run {
+  background: #c026d3;
+}
+.legend .legend__build {
+  background: repeating-linear-gradient(90deg, #6d28d9 0 7px, rgba(109, 40, 217, 0.3) 7px 12px);
+}
 
 /* project credit */
 .credits {
@@ -4448,6 +4455,24 @@ button.banner {
   color: #fff;
   text-align: center;
 }
+.mpop__status {
+  justify-self: start;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 12px;
+  background: color-mix(in srgb, var(--c, #6d28d9) 14%, transparent);
+  color: var(--text);
+}
+.mpop__status--construction::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 4px;
+  margin-right: 6px;
+  vertical-align: middle;
+  background: repeating-linear-gradient(90deg, currentColor 0 5px, transparent 5px 8px);
+}
 .mpop__chips {
   display: flex;
   flex-wrap: wrap;
@@ -4508,7 +4533,8 @@ button.banner {
   background: #0284c7;
 }
 .stop--metro {
-  background: #e11d48;
+  /* metro line 1's colour (metro-projects.ts), clear of the traffic red */
+  background: #c026d3;
   border-radius: 8px;
 }
 /* External link under a layer switch (the city's own camera viewer) */

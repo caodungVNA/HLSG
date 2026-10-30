@@ -219,6 +219,11 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     final s = _services.settings.s;
     _infoSheet('${s.t('transitLine')} ${l.ref.isNotEmpty ? l.ref : ''}'.trim(), [
       Text(l.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+      if (metroStatusNames[l.status] case final st?)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(_services.settings.lang == 'vi' ? st.$1 : st.$2, style: TextStyle(fontWeight: FontWeight.w700, color: l.colour ?? TrtMap.metroColour)),
+        ),
       if (l.from != null || l.to != null)
         Padding(padding: const EdgeInsets.only(top: 6), child: Text('${l.from ?? '?'} → ${l.to ?? '?'}', style: const TextStyle(fontSize: 15))),
     ]);
@@ -233,7 +238,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
         for (final l in st.lines)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(color: st.mode == 'bus' ? const Color(0xFF0284C7) : const Color(0xFFE11D48), borderRadius: BorderRadius.circular(6)),
+            decoration: BoxDecoration(color: st.mode == 'bus' ? const Color(0xFF0284C7) : TrtMap.metroColour, borderRadius: BorderRadius.circular(6)),
             child: Text(l, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
           ),
       ]),
