@@ -37,6 +37,8 @@ if [ -d "$WT/.git" ]; then
 else
   git clone -q --depth 1 --branch deploy "$REMOTE" "$WT"
 fi
+# commit the built files byte for byte (no line-ending conversion on this Windows machine)
+git -C "$WT" config core.autocrlf false
 PREV=$(cat "$WT/BUILD_COMMIT" 2>/dev/null || true)
 if [ "$APP" = 0 ] && [ -n "$PREV" ] && git cat-file -e "$PREV^{commit}" 2>/dev/null && ! git diff --quiet "$PREV" HEAD -- app; then APP=1; fi
 
