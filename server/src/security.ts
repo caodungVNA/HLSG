@@ -28,14 +28,14 @@ const WEB_CSP = [
   "frame-src https://accounts.google.com/gsi/",
   "connect-src 'self' wss: ws: https://tiles.openfreemap.org https://accounts.google.com/gsi/",
 ].join('; ');
-// /info (product page + group website): its own scripts only, the 3D map of its opening (OpenFreeMap tiles), plus the prototype
-// video player (YouTube privacy mode, Google Drive, or a direct video file)
+// /info (product page + group website): its own scripts only, plus the prototype video player (YouTube privacy mode, Google
+// Drive, or a direct video file)
 const TEAM_CSP = [
   ...COMMON_CSP,
   "script-src 'self'",
   'frame-src https://www.youtube-nocookie.com https://www.youtube.com https://drive.google.com',
   "media-src 'self' https:",
-  "connect-src 'self' https://tiles.openfreemap.org",
+  "connect-src 'self'",
 ].join('; ');
 const FLUTTER_CSP = [
   ...COMMON_CSP,

@@ -197,6 +197,9 @@ const MoonIcon = () => (
 );
 const Mark = ({ size = 30 }: { size?: number }) => <HlsgMark size={size} src="./favicon.svg" />;
 
+/** Decodes a picture as soon as it has loaded, so it never costs the frame in which it first shows. */
+const predecode = (e: { currentTarget: HTMLImageElement }) => void e.currentTarget.decode().catch(() => {});
+
 /** Counts up from 0 when its section comes into view (MotionSites "Arceage Stats": 1.5 s, ease-out). The digits are written
  * straight into the span (it has no React children), so a re-render never puts the 0 back. */
 function Counter({ v, suffix, lang, go }: { v: number; suffix: string; lang: Lang; go: boolean }) {
@@ -225,15 +228,11 @@ function Counter({ v, suffix, lang, go }: { v: number; suffix: string; lang: Lan
   return <span ref={ref} />;
 }
 
-/** Text that types itself in, one character after another, once its section is in view (`.is-in`). */
-function Typed({ text, delay = 0, speed = 12 }: { text: string; delay?: number; speed?: number }) {
+/** A line that slides up out of its own box once its section is in view (`.is-in`): one transform, no per-letter work. */
+function Line({ text, delay = 0 }: { text: string; delay?: number }) {
   return (
-    <span className="typed" aria-label={text}>
-      {Array.from(text).map((ch, i) => (
-        <span key={i} aria-hidden="true" style={{ '--t': `${delay + i * speed}ms` } as CSSProperties}>
-          {ch}
-        </span>
-      ))}
+    <span className="rise">
+      <span style={{ '--t': `${delay}ms` } as CSSProperties}>{text}</span>
     </span>
   );
 }
@@ -261,15 +260,12 @@ function Stats({ lang }: { lang: Lang }) {
     <section ref={ref} className={`stats ${inView ? 'is-in' : ''}`} id="so-lieu" data-dark>
       <div className="stats__copy">
         <h2 className="stats__title">
-          <Typed text={title[0]} />
-          <br />
+          <Line text={title[0]} />
           <span className="hl">
-            <Typed text={title[1]} delay={250} />
+            <Line text={title[1]} delay={120} />
           </span>
         </h2>
-        <p className="stats__sub">
-          <Typed text={T.statsSub[lang]} delay={100} speed={4} />
-        </p>
+        <p className="stats__sub">{T.statsSub[lang]}</p>
         <dl className="stats__grid">
           {STATS.map((s, i) => (
             <div key={s.vi} style={{ '--i': i } as CSSProperties}>
@@ -282,9 +278,17 @@ function Stats({ lang }: { lang: Lang }) {
         </dl>
       </div>
       <div className="stats__art" aria-hidden="true">
-        <div className="stats__mask">
-          <img src="./map-still.webp" alt="" loading="lazy" />
-        </div>
+        {/* baked by scripts/make-info-mark.mjs: the map in the mark's silhouette with its coral glow, one plain image */}
+        <img
+          src="./scenes/mark-720.webp"
+          srcSet="./scenes/mark-720.webp 720w, ./scenes/mark.webp 1360w"
+          sizes="(max-width: 900px) min(100vw, 520px), 50vw"
+          alt=""
+          width={1360}
+          height={1200}
+          decoding="async"
+          onLoad={predecode}
+        />
       </div>
     </section>
   );
@@ -334,7 +338,7 @@ function Showcase({ lang, t }: { lang: Lang; t: (k: Key) => string }) {
               <h3>{s[lang][0]}</h3>
               <p>{s[lang][1]}</p>
               <figure className="phone phone--inline">
-                <img src={s.img} alt={s[lang][0]} loading="lazy" width={390} height={844} />
+                <img src={s.img} alt={s[lang][0]} loading="lazy" width={390} height={844} decoding="async" onLoad={predecode} />
               </figure>
             </li>
           ))}
@@ -342,7 +346,16 @@ function Showcase({ lang, t }: { lang: Lang; t: (k: Key) => string }) {
         <div className="show__device" aria-hidden="true">
           <figure className="phone">
             {SHOTS.map((s, i) => (
-              <img key={s.img} src={s.img} alt="" loading="lazy" width={390} height={844} className={i === on ? 'is-on' : ''} />
+              <img
+                key={s.img}
+                src={s.img}
+                alt=""
+                width={390}
+                height={844}
+                decoding="async"
+                onLoad={predecode}
+                className={i === on ? 'is-on' : ''}
+              />
             ))}
           </figure>
         </div>

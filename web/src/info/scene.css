@@ -35,25 +35,152 @@
   height: 100svh;
   overflow: hidden;
 }
-.mhero__still,
-.mhero__map {
+/* the pre-rendered views: each a picture at its own pixel size, centred and scaled by the GPU to cover the stage */
+.mhero__views {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  overflow: hidden;
 }
-.mhero__still {
-  object-fit: cover;
+.scn {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 55%;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
 }
-.mhero__map {
-  opacity: 0;
-  transition: opacity 1.2s var(--ease);
+.scn__box {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(var(--s, 1));
 }
-.mhero__map.is-ready {
+.scn__box > img,
+.scn__ink {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.scn__ink {
+  overflow: visible;
+  /* its own layer: the route drawing in repaints only this, never the big picture under it */
+  will-change: transform;
+}
+/* the real HLSG route and its two alternatives fade in when their view comes to the front (opacity only: a stroke drawn
+   in would repaint the route on every frame) */
+.scn__ink path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.scn__route {
+  stroke: #ff6a52;
+  stroke-width: 6;
+}
+.scn__route--glow {
+  stroke: rgba(240, 83, 60, 0.32);
+  stroke-width: 20;
+}
+.scn__alt {
+  stroke: #9fb3c8;
+  stroke-width: 3.5;
+  stroke-opacity: 0.6;
+}
+/* hidden layers stay at 0.001, never 0: a fully transparent layer is not drawn ahead and would be rasterised (30–100 ms) in
+   the very frame it appears */
+.scn__ink {
+  opacity: 0.001;
+  transition: opacity 0.9s var(--ease) 0.15s;
+}
+.scn.is-on .scn__ink {
   opacity: 1;
 }
-.mhero__map .maplibregl-canvas {
-  outline: none;
+/* the train on metro line 1: a CSS motion path, so the compositor moves it */
+.scn__train {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 4px rgba(31, 143, 224, 0.55),
+    0 0 18px 6px rgba(31, 143, 224, 0.65);
+  offset-rotate: 0deg;
+  animation: ride 36s linear infinite;
+}
+@keyframes ride {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+/* the metro 2 works: rings that pulse (scale and opacity only) */
+.scn__works {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: rgba(245, 158, 11, 0.35);
+  box-shadow: 0 0 0 2px #f59e0b;
+}
+.scn__works::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 2px solid #f59e0b;
+  animation: works 1.8s ease-out infinite;
+  animation-delay: calc(var(--w) * 0.4s);
+}
+@keyframes works {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
+.scn__label {
+  position: absolute;
+  will-change: opacity;
+  translate: 14px -50%;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(7, 9, 12, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(244, 241, 234, 0.18);
+  color: var(--cream);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  opacity: 0.001;
+  transition: opacity 0.6s var(--ease) 0.5s;
+}
+.scn__label::before {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--coral);
+  box-shadow: 0 0 0 3px rgba(240, 83, 60, 0.3);
+}
+.scn__label--works::before {
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.3);
+}
+.scn.is-on .scn__label {
+  opacity: 1;
 }
 .mhero__shade {
   position: absolute;
@@ -219,13 +346,32 @@
   line-height: 1.6;
   color: rgba(244, 241, 234, 0.5);
 }
-.typed > span {
-  opacity: 0;
-  transition: opacity 0.2s linear;
-  transition-delay: var(--t);
+.stats__title {
+  display: grid;
 }
-.is-in .typed > span {
+.rise {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+}
+.rise > span {
+  display: block;
+  transform: translate3d(0, 105%, 0);
+  transition: transform 0.9s var(--ease) var(--t);
+}
+.is-in .rise > span {
+  transform: none;
+}
+.stats__sub {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition:
+    opacity 0.7s ease-out 0.3s,
+    transform 0.7s var(--ease) 0.3s;
+}
+.is-in .stats__sub {
   opacity: 1;
+  transform: none;
 }
 .stats__grid {
   margin: clamp(40px, 5vw, 64px) 0 0;
@@ -235,15 +381,15 @@
 }
 .stats__grid > div {
   opacity: 0;
-  translate: 0 20px;
+  transform: translate3d(0, 20px, 0);
   transition:
     opacity 0.4s ease-out,
-    translate 0.4s ease-out;
+    transform 0.4s ease-out;
   transition-delay: calc(0.4s + var(--i) * 60ms);
 }
 .is-in .stats__grid > div {
   opacity: 1;
-  translate: none;
+  transform: none;
 }
 .stats__grid dt {
   font-family: var(--display);
@@ -265,39 +411,19 @@
 .stats__art {
   display: grid;
   place-items: center;
-  /* a coral edge that follows the silhouette (the filter applies after the mask) */
-  filter: drop-shadow(0 0 1px #ff6a52) drop-shadow(0 0 28px rgba(240, 83, 60, 0.35));
+  /* 0.001, not 0: the picture is rasterised ahead, while it is still below the fold */
+  opacity: 0.001;
+  transition: opacity 1s ease-out;
+  will-change: opacity;
 }
-/* the city clip inside the silhouette of the HLSG mark (Bến Thành clock tower and gates; the clock ring, gate and windows cut out) */
-.stats__mask {
-  width: 100%;
-  aspect-ratio: 60 / 52;
-  opacity: 0;
-  scale: 0.9;
-  transition:
-    opacity 0.8s ease-out,
-    scale 0.8s ease-out;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 4 60 52'%3E%3Cpath fill-rule='evenodd' d='M5 52V35.5H3.5V32.5H21V19H19V14.5H26.5V9H30.5V5H33.5V9H37.5V14.5H45V19H43V32.5H60.5V35.5H59V52Z M37.6 26.2a5.6 5.6 0 1 1-11.2 0a5.6 5.6 0 1 1 11.2 0Z M36.2 26.2a4.2 4.2 0 1 1-8.4 0a4.2 4.2 0 1 1 8.4 0Z M26.5 52V47A5.5 5.5 0 0 1 37.5 47V52Z M9.5 47V43.25A2.75 2.75 0 0 1 15 43.25V47Z M49 47V43.25A2.75 2.75 0 0 1 54.5 43.25V47Z'/%3E%3C/svg%3E")
-    center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 4 60 52'%3E%3Cpath fill-rule='evenodd' d='M5 52V35.5H3.5V32.5H21V19H19V14.5H26.5V9H30.5V5H33.5V9H37.5V14.5H45V19H43V32.5H60.5V35.5H59V52Z M37.6 26.2a5.6 5.6 0 1 1-11.2 0a5.6 5.6 0 1 1 11.2 0Z M36.2 26.2a4.2 4.2 0 1 1-8.4 0a4.2 4.2 0 1 1 8.4 0Z M26.5 52V47A5.5 5.5 0 0 1 37.5 47V52Z M9.5 47V43.25A2.75 2.75 0 0 1 15 43.25V47Z M49 47V43.25A2.75 2.75 0 0 1 54.5 43.25V47Z'/%3E%3C/svg%3E")
-    center / contain no-repeat;
-}
-.is-in .stats__mask {
+.is-in .stats__art {
   opacity: 1;
-  scale: 1.08;
 }
-.stats__mask img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.stats__art img {
   display: block;
-  filter: brightness(1.9) contrast(1.15) saturate(1.2);
-  /* one slow settle when it arrives, not a loop: the glow filter around it would repaint on every frame */
-  transform: scale(1.28) translate(-3%, 2%);
-  transition: transform 2.6s var(--ease);
-}
-.is-in .stats__mask img {
-  transform: scale(1.1);
+  width: 112%;
+  max-width: none;
+  height: auto;
 }
 
 /* ---------- the real app on a phone ---------- */
@@ -442,7 +568,27 @@
   display: none;
 }
 
-/* ---------- tablets and phones ---------- */
+/* ---------- screen sizes ---------- */
+/* wide screens: the content keeps a readable measure and the sections line up on one column edge */
+@media (min-width: 1600px) {
+  .stats,
+  .show {
+    padding-left: calc((100vw - 1440px) / 2);
+    padding-right: calc((100vw - 1440px) / 2);
+  }
+  .mhero__copy {
+    left: calc((100vw - 1440px) / 2);
+  }
+}
+/* tablets and small laptops */
+@media (max-width: 1100px) {
+  .beat {
+    max-width: 640px;
+  }
+  .stats {
+    gap: 56px;
+  }
+}
 @media (max-width: 900px) {
   .stats {
     grid-template-columns: 1fr;
@@ -450,8 +596,8 @@
   .stats__art {
     order: -1;
   }
-  .stats__mask {
-    max-width: 440px;
+  .stats__art img {
+    width: min(112%, 520px);
   }
   .show__head,
   .show__body {
@@ -460,50 +606,175 @@
   .show__device {
     display: none;
   }
+  .phone--inline {
+    display: block;
+  }
+}
+/* tablets in portrait (and wide phones): steps with their screen beside them */
+@media (min-width: 601px) and (max-width: 900px) {
   .step {
     min-height: 0;
     opacity: 1;
-    padding: 36px 0;
+    padding: 40px 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto 1fr;
+    column-gap: 40px;
     border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
   }
-  .phone--inline {
-    display: block;
-    margin-top: 28px;
-    width: min(280px, 78vw);
+  .step .phone--inline {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    width: 220px;
+    margin: 0;
+  }
+}
+/* phones: the steps become a row of cards that the thumb swipes through, snapping one card at a time */
+@media (max-width: 600px) {
+  .show {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .show__head {
+    padding: 0 20px;
+  }
+  .show__steps {
+    display: flex;
+    gap: 14px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 20px;
+    padding: 4px 20px 24px;
+    scrollbar-width: none;
+  }
+  .show__steps::-webkit-scrollbar {
+    display: none;
+  }
+  .step {
+    flex: 0 0 min(82vw, 340px);
+    min-height: 0;
+    opacity: 1;
+    scroll-snap-align: start;
+    padding: 22px 20px 24px;
+    border-radius: 24px;
+    background: color-mix(in srgb, currentColor 5%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent);
+    justify-content: flex-start;
+  }
+  .step h3 {
+    font-size: 28px;
+  }
+  .step p {
+    font-size: 15.5px;
+  }
+  .step .phone--inline {
+    width: min(220px, 60vw);
+    margin: 22px auto 0;
   }
 }
 @media (max-width: 760px) {
   .mhero__shade {
     background:
-      linear-gradient(0deg, rgba(7, 9, 12, 0.94) 0%, rgba(7, 9, 12, 0.6) 42%, rgba(7, 9, 12, 0) 70%),
+      linear-gradient(0deg, rgba(7, 9, 12, 0.94) 0%, rgba(7, 9, 12, 0.66) 40%, rgba(7, 9, 12, 0) 66%),
       linear-gradient(180deg, rgba(7, 9, 12, 0.6) 0%, rgba(7, 9, 12, 0) 18%);
   }
   .mhero__copy {
-    bottom: 64px;
+    left: 20px;
+    right: 20px;
+    bottom: max(28px, calc(env(safe-area-inset-bottom, 0px) + 20px));
   }
   .mhero__legend {
     top: 76px;
     bottom: auto;
     right: 16px;
     font-size: 11px;
+    gap: 6px;
+  }
+  .beat__k {
+    font-size: 11.5px;
+    letter-spacing: 0.14em;
+  }
+  .beat__h {
+    margin-top: 14px;
+    font-size: clamp(38px, 11vw, 56px);
   }
   .beat__sub {
-    font-size: 15.5px;
+    margin-top: 16px;
+    font-size: 15px;
+  }
+  .beat__ctas {
+    margin-top: 22px;
   }
   .mhero__hint {
     display: none;
+  }
+  .scn__label {
+    font-size: 13px;
   }
   .stats__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 28px 20px;
   }
 }
+/* small phones (360 px and below): two calls stacked full width, the numbers a size down */
+@media (max-width: 380px) {
+  .beat__h {
+    font-size: 34px;
+  }
+  .beat__ctas {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .beat__ctas .pill {
+    width: 100%;
+  }
+  .stats__grid dt {
+    font-size: 34px;
+  }
+}
+/* phones turned sideways (short screens): headline only, beside the map */
+@media (max-height: 520px) and (orientation: landscape) {
+  .mhero__copy {
+    bottom: 20px;
+    max-width: 58vw;
+  }
+  .beat__h {
+    margin-top: 8px;
+    font-size: clamp(28px, 7vh, 40px);
+  }
+  .beat__sub,
+  .mhero__hint {
+    display: none;
+  }
+  .beat__ctas {
+    margin-top: 14px;
+  }
+  .mhero__legend {
+    top: 68px;
+    bottom: auto;
+  }
+  .step {
+    min-height: 0;
+    padding: 28px 0;
+  }
+  .stats__art img {
+    width: auto;
+    max-height: 72vh;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .typed > span,
+  .rise > span,
+  .stats__sub,
   .stats__grid > div,
-  .stats__mask {
+  .stats__art {
     opacity: 1;
-    translate: none;
-    scale: 1;
+    transform: none;
+  }
+  .scn__ink {
+    opacity: 1;
+  }
+  .scn__label {
+    opacity: 1;
   }
 }

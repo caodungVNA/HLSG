@@ -6,6 +6,18 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Đổi – /info mượt 60 fps, không còn tải ô bản đồ
+- Phần mở đầu không chạy bản đồ trực tiếp nữa: 4 cảnh bản đồ 3D Sài Gòn được dựng sẵn (`web/scripts/render-info-scenes.mjs`),
+  mỗi cảnh một bản cho màn hình ngang và một bản cho điện thoại dọc. Cuộn trang chỉ phóng to / mờ dần ảnh bằng GPU; tuyến
+  HLSG, tàu metro chạy, điểm rào chắn và nhãn địa danh vẽ chồng lên đúng toạ độ. /info bớt khoảng 1,6 MB JavaScript
+  (MapLibre) và không gọi máy chủ ô bản đồ.
+- Bỏ các hiệu ứng nặng khi cuộn: làm mờ nền thanh trên cùng, chữ gõ từng ký tự, bộ lọc phát sáng (khuôn Bến Thành giờ là
+  ảnh dựng sẵn, `web/scripts/make-info-mark.mjs`); ảnh được giải mã trước khi hiện.
+- Bố cục theo cỡ màn hình: điện thoại nhỏ (nút xếp dọc), điện thoại (thẻ ứng dụng vuốt ngang), điện thoại xoay ngang (chỉ
+  tiêu đề trên bản đồ), tablet (bước + màn hình cạnh nhau), màn hình lớn (nội dung trong cột 1440 px).
+- Đo với GPU thật, điện thoại giả lập CPU chậm 4 lần: khung chậm (>50 ms) khi cuộn hết trang từ 32 xuống 1–2, không còn tác
+  vụ dài.
+
 ### Đổi – tiết kiệm phút GitLab CI
 - Push lên `main` và gắn tag không còn chạy pipeline. Deploy bằng `bash scripts/deploy-local.sh`, phát hành APK bằng
   `bash scripts/release-local.sh vX.Y.Z` (APK ký cùng khoá với các bản trước, cờ Gradle `-Psideload=true`).

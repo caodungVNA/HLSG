@@ -10,9 +10,9 @@
     <meta property="og:image" content="https://incident404.com/og-image.png" />
     <link rel="icon" href="./favicon.svg?v=bt" type="image/svg+xml" />
     <link rel="icon" href="./favicon-32.png?v=bt" sizes="32x32" type="image/png" />
-    <!-- the 3D map of the opening: its tiles, and its still frame shown until the map is drawn -->
-    <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
-    <link rel="preload" as="image" href="./map-still.webp" />
+    <!-- the first view of the 3D map opening, for the screen's shape (pre-rendered, see web/scripts/render-info-scenes.mjs) -->
+    <link rel="preload" as="image" href="./scenes/ben-thanh-land.webp" media="(min-aspect-ratio: 85/100)" fetchpriority="high" />
+    <link rel="preload" as="image" href="./scenes/ben-thanh-port.webp" media="(max-aspect-ratio: 85/100)" fetchpriority="high" />
     <!-- sets data-theme before the first paint so dark-mode visitors never see a light flash -->
     <script src="./theme.js"></script>
     <title>HLSG – Bỏ qua sự phức tạp. Đơn giản hoá.</title>

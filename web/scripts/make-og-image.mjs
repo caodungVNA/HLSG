@@ -1,5 +1,5 @@
 // Renders the link-preview image (web/public/og-image.png, 1200 × 630) in the /info style with the installed Chrome in
-// headless mode: the still of the /info 3D map of Saigon at night (web/info/public/map-still.webp), darkened on the left,
+// headless mode: the first pre-rendered view of the /info 3D map of Saigon at night (web/info/public/scenes/ben-thanh-land.webp), darkened on the left,
 // with the logo, the slogan in Barlow Condensed, the three features and the address. Fonts and the frame load over the network (the render
 // waits for them). usage: node web/scripts/make-og-image.mjs
 import { execFileSync } from 'node:child_process';
@@ -14,7 +14,7 @@ const OUT = path.join(WEB, 'public', 'og-image.png');
 const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
 const mark = (size) => markSvg({ size, ink: '#f7f5ef' });
-const CITY = `file:///${path.join(WEB, 'info', 'public', 'map-still.webp').split(path.sep).join('/')}`;
+const CITY = `file:///${path.join(WEB, 'info', 'public', 'scenes', 'ben-thanh-land.webp').split(path.sep).join('/')}`;
 const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@800&family=Barlow:wght@500;700&display=block" rel="stylesheet">
 <style>
