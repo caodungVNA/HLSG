@@ -44,5 +44,7 @@
     <string name="ranks">Xếp hạng</string>
     <string name="my_points">%1$d điểm · %2$s</string>
     <string name="points">%1$d điểm</string>
-    <string name="ranks_sign_in">Đăng nhập Google trong app điện thoại (tab Hồ sơ) để xem điểm của bạn tại đây.</string>
+    <string name="ranks_sign_in">Mở trên điện thoại để đăng nhập Google</string>
+    <string name="ranks_sign_in_button">Đăng nhập Google</string>
+    <string name="ranks_on_phone">Hoàn tất đăng nhập trên điện thoại…</string>
 </resources>

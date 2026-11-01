@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { HlsgMark } from '../components/HlsgMark';
 import { API_BASE } from '../team/content';
+import { PLAY_URL } from '../lib/links';
 import { ContractPage, GroupSection, MemberPage, useGroup, useReveal, useRoute } from './Group';
 import { MapHero } from './MapHero';
 import './scene.css';
@@ -10,7 +11,7 @@ import './scene.css';
  * Saigon at night as a live 3D map that the scroll flies over (MapHero), the numbers in big counters beside the 3D city
  * cut in the shape of the Bến Thành logo (after the MotionSites "Arceage Stats" section), the real app on a phone that
  * stays in place while its screens change with the scroll, then the editorial light section (live metro progress and
- * leaderboard, the group, prototype video, activity photos and sessions, contract) and the closing card.
+ * progress, the group, prototype video, activity photos and sessions, contract) and the closing card.
  */
 
 type Lang = 'vi' | 'en';
@@ -20,7 +21,8 @@ const APP = 'https://incident404.com/';
 const T = {
   navProduct: { vi: 'Sản phẩm', en: 'Product' },
   navGroup: { vi: 'Nhóm 8', en: 'Group 8' },
-  navRanks: { vi: 'Xếp hạng', en: 'Leaderboard' },
+  getAndroid: { vi: 'Tải trên Android', en: 'Get it on Android' },
+  android: { vi: 'Android', en: 'Android' },
   openMap: { vi: 'Mở bản đồ', en: 'Open the map' },
   themeDark: { vi: 'Nền tối', en: 'Dark theme' },
   langOther: { vi: 'English', en: 'Tiếng Việt' },
@@ -40,28 +42,17 @@ const T = {
     vi: 'Ảnh chụp màn hình HLSG trên điện thoại.',
     en: 'Screenshots of HLSG on a phone.',
   },
-  platforms: { vi: 'Web · Android · iPhone · Wear OS', en: 'Web · Android · iPhone · Wear OS' },
+  platforms: { vi: 'Android · Wear OS · Ứng dụng web (cho thiết bị khác)', en: 'Android · Wear OS · Web-based app (for other devices)' },
   liveTitle: {
-    vi: ['Metro', 'và những người', 'đóng góp'],
-    en: ['The metro', 'and the people', 'who report'],
+    vi: ['Metro', 'đang lên', 'từng ngày'],
+    en: ['The metro,', 'growing', 'day by day'],
   },
   liveNote: {
-    vi: 'Tiến độ các tuyến metro tổng hợp từ báo chí, kèm nguồn; bảng xếp hạng những người gửi cảnh báo đã được kiểm chứng.',
-    en: 'Metro line progress gathered from the press, with sources; the leaderboard of people whose alerts were verified.',
+    vi: 'Tiến độ các tuyến metro TP. HCM tổng hợp từ báo chí, kèm nguồn – cùng dữ liệu với bảng tiến độ trên bản đồ.',
+    en: 'Progress of the HCMC metro lines gathered from the press, with sources – the same data as the progress panel on the map.',
   },
   metroTitle: { vi: 'Tiến độ metro', en: 'Metro progress' },
   metroSrc: { vi: 'theo nguồn báo chí', en: 'from press sources' },
-  ranksTitle: { vi: 'Bảng xếp hạng', en: 'Leaderboard' },
-  ranksSrc: {
-    vi: 'đăng nhập Google để lên bảng',
-    en: 'sign in with Google to join',
-  },
-  ranksEmpty: {
-    vi: 'Bảng đang chờ người đầu tiên.',
-    en: 'Waiting for the first contributor.',
-  },
-  points: { vi: 'điểm', en: 'pts' },
-  seeAll: { vi: 'Xem bảng', en: 'See the board' },
   endTitle: {
     vi: 'Bỏ qua sự phức tạp.\nĐơn giản hoá.',
     en: 'Cut through the clutter.\nSimplify.',
@@ -195,6 +186,24 @@ const MoonIcon = () => (
     <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
   </svg>
 );
+/** The Android robot's head (the app on Google Play). */
+const AndroidIcon = () => (
+  <svg
+    viewBox="0 0 24 24"
+    width="17"
+    height="17"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.9"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M4.5 17.5v-3a7.5 7.5 0 0 1 15 0v3Z" />
+    <path d="M7 7.5 5.5 5M17 7.5 18.5 5" />
+    <path d="M9 13.5h.01M15 13.5h.01" strokeWidth="2.6" />
+  </svg>
+);
 const Mark = ({ size = 30 }: { size?: number }) => <HlsgMark size={size} src="./favicon.svg" />;
 
 /** Decodes a picture as soon as it has loaded, so it never costs the frame in which it first shows. */
@@ -294,6 +303,24 @@ function Stats({ lang }: { lang: Lang }) {
   );
 }
 
+/** The phone's status bar: time, the punch-hole camera, signal and battery – above the screenshot, so it hides nothing. */
+const PhoneBar = () => (
+  <div className="phone__bar" aria-hidden="true">
+    <span>9:41</span>
+    <i className="phone__cam" />
+    <span className="phone__icons">
+      <svg viewBox="0 0 18 12" width="16" height="11">
+        <path d="M1 11h2V8H1zM5 11h2V6H5zM9 11h2V4H9zM13 11h2V1h-2z" fill="currentColor" />
+      </svg>
+      <svg viewBox="0 0 24 12" width="22" height="11">
+        <rect x="0.5" y="0.5" width="20" height="11" rx="3" fill="none" stroke="currentColor" />
+        <rect x="2.5" y="2.5" width="14" height="7" rx="1.5" fill="currentColor" />
+        <rect x="21.5" y="4" width="2" height="4" rx="1" fill="currentColor" />
+      </svg>
+    </span>
+  </div>
+);
+
 /**
  * The real app on a phone that stays in place while the steps scroll past beside it; the screen changes to the step in
  * the middle of the window. Phones: each step shows its own screen.
@@ -338,25 +365,31 @@ function Showcase({ lang, t }: { lang: Lang; t: (k: Key) => string }) {
               <h3>{s[lang][0]}</h3>
               <p>{s[lang][1]}</p>
               <figure className="phone phone--inline">
-                <img src={s.img} alt={s[lang][0]} loading="lazy" width={390} height={844} decoding="async" onLoad={predecode} />
+                <PhoneBar />
+                <div className="phone__shots">
+                  <img src={s.img} alt={s[lang][0]} loading="lazy" width={390} height={844} decoding="async" onLoad={predecode} />
+                </div>
               </figure>
             </li>
           ))}
         </ol>
         <div className="show__device" aria-hidden="true">
           <figure className="phone">
-            {SHOTS.map((s, i) => (
-              <img
-                key={s.img}
-                src={s.img}
-                alt=""
-                width={390}
-                height={844}
-                decoding="async"
-                onLoad={predecode}
-                className={i === on ? 'is-on' : ''}
-              />
-            ))}
+            <PhoneBar />
+            <div className="phone__shots">
+              {SHOTS.map((s, i) => (
+                <img
+                  key={s.img}
+                  src={s.img}
+                  alt=""
+                  width={390}
+                  height={844}
+                  decoding="async"
+                  onLoad={predecode}
+                  className={i === on ? 'is-on' : ''}
+                />
+              ))}
+            </div>
           </figure>
         </div>
       </div>
@@ -370,12 +403,6 @@ interface MetroProject {
   status: 'operating' | 'construction' | 'preparing' | 'planned';
   colour: string;
 }
-interface Contributor {
-  id: string;
-  name: string;
-  picture: string | null;
-  points: number;
-}
 const STATUS = {
   operating: { vi: 'Đang chạy', en: 'Running' },
   construction: { vi: 'Đang thi công', en: 'Under construction' },
@@ -383,19 +410,14 @@ const STATUS = {
   planned: { vi: 'Quy hoạch', en: 'Planned' },
 } as const;
 
-/** Live data out of the clouds: metro lines from press sources and the top of the leaderboard. */
+/** Live data: the metro lines and their construction status, from press sources (the same as the map's panel). */
 function Live({ lang, t }: { lang: Lang; t: (k: Key) => string }) {
   const [metro, setMetro] = useState<MetroProject[] | null>(null);
-  const [top, setTop] = useState<Contributor[] | null>(null);
   useEffect(() => {
     fetch(`${API_BASE}/api/metro/projects`)
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { projects?: MetroProject[] } | null) => setMetro(j?.projects ?? []))
       .catch(() => setMetro([]));
-    fetch(`${API_BASE}/api/leaderboard?limit=3`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j: { top?: Contributor[] } | null) => setTop(j?.top ?? []))
-      .catch(() => setTop([]));
   }, []);
   const title = T.liveTitle[lang];
   return (
@@ -408,7 +430,7 @@ function Live({ lang, t }: { lang: Lang; t: (k: Key) => string }) {
         </h2>
         <p className="ed__note">{t('liveNote')}</p>
       </header>
-      <div className="ed__cols">
+      <div className="ed__cols ed__cols--one">
         <div data-reveal>
           <h3 className="ed__h">
             {t('metroTitle')} <small>{t('metroSrc')}</small>
@@ -422,29 +444,6 @@ function Live({ lang, t }: { lang: Lang; t: (k: Key) => string }) {
               </li>
             ))}
           </ul>
-        </div>
-        <div data-reveal style={{ '--d': '120ms' } as CSSProperties}>
-          <h3 className="ed__h">
-            {t('ranksTitle')} <small>{t('ranksSrc')}</small>
-          </h3>
-          <ol className="list list--ranks">
-            {top && top.length === 0 && <li className="list__empty">{t('ranksEmpty')}</li>}
-            {(top ?? []).map((c, i) => (
-              <li key={c.id}>
-                <span className="list__n">{i + 1}</span>
-                <span className="list__av">
-                  {c.picture ? <img src={c.picture} alt="" referrerPolicy="no-referrer" loading="lazy" /> : c.name.slice(0, 1)}
-                </span>
-                <span>{c.name}</span>
-                <b>
-                  {c.points} <small>{t('points')}</small>
-                </b>
-              </li>
-            ))}
-          </ol>
-          <a className="link" href="/xep-hang">
-            {t('seeAll')} <ArrowUpRight />
-          </a>
         </div>
       </div>
     </section>
@@ -547,8 +546,15 @@ export default function Info() {
           <a className="nav__link" href="#nhom">
             {t('navGroup')}
           </a>
-          <a className="nav__link" href="/xep-hang">
-            {t('navRanks')}
+          <a
+            className="icon icon--android"
+            href={PLAY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={t('getAndroid')}
+            title={t('getAndroid')}
+          >
+            <AndroidIcon />
           </a>
           <button
             type="button"
@@ -594,8 +600,11 @@ export default function Info() {
                   <a className="pill pill--lg pill--coral" href={APP}>
                     {t('openMap')} <ArrowUpRight />
                   </a>
+                  <a className="pill pill--lg pill--ghost" href={PLAY_URL} target="_blank" rel="noopener noreferrer">
+                    <AndroidIcon /> {t('getAndroid')}
+                  </a>
                   {how && (
-                    <a className="pill pill--lg pill--ghost" href="#ung-dung">
+                    <a className="pill pill--lg pill--ghost pill--quiet" href="#ung-dung">
                       {how}
                     </a>
                   )}
@@ -610,9 +619,14 @@ export default function Info() {
               <section className="end" data-reveal>
                 <Mark size={48} />
                 <h2 className="end__title">{lines(t('endTitle'))}</h2>
-                <a className="pill pill--lg pill--coral" href={APP}>
-                  {t('openMap')} <ArrowUpRight />
-                </a>
+                <div className="end__ctas">
+                  <a className="pill pill--lg pill--coral" href={APP}>
+                    {t('openMap')} <ArrowUpRight />
+                  </a>
+                  <a className="pill pill--lg pill--ghost" href={PLAY_URL} target="_blank" rel="noopener noreferrer">
+                    <AndroidIcon /> {t('getAndroid')}
+                  </a>
+                </div>
               </section>
             </div>
           </>
@@ -623,7 +637,9 @@ export default function Info() {
         <span>{t('foot')}</span>
         <span className="foot__links">
           <a href="#nhom">{t('navGroup')}</a>
-          <a href="/xep-hang">{t('navRanks')}</a>
+          <a href={PLAY_URL} target="_blank" rel="noopener noreferrer">
+            {t('android')}
+          </a>
           <a href="/privacy">{t('privacy')}</a>
         </span>
       </footer>

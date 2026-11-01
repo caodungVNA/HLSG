@@ -13,7 +13,10 @@ const metroStatusNames = {
 };
 
 class MetroProgress extends StatefulWidget {
-  const MetroProgress({super.key});
+  const MetroProgress({super.key, this.onShow});
+
+  /// Points the map at a line (project id, colour); the sheet closes first.
+  final void Function(String projectId, Color colour)? onShow;
   @override
   State<MetroProgress> createState() => _MetroProgressState();
 }
@@ -64,6 +67,19 @@ class _MetroProgressState extends State<MetroProgress> {
                 ]),
                 const SizedBox(height: 4),
                 Text(vi ? st.$1 : st.$2, style: TextStyle(color: colour, fontWeight: FontWeight.w700)),
+                if (widget.onShow != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(backgroundColor: colour.withValues(alpha: 0.14), foregroundColor: Theme.of(context).colorScheme.onSurface),
+                      onPressed: () {
+                        Navigator.of(context).maybePop();
+                        widget.onShow!(p['id'] as String, colour);
+                      },
+                      icon: Icon(Icons.map_rounded, size: 18, color: colour),
+                      label: Text(vi ? 'Xem trên bản đồ' : 'Show on the map'),
+                    ),
+                  ),
                 const SizedBox(height: 6),
                 for (final f in (p['facts'] as List)) Padding(padding: const EdgeInsets.only(bottom: 3), child: Text('• ${(f as Map)[k]}')),
                 for (final m in (p['milestones'] as List))

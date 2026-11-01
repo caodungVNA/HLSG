@@ -497,6 +497,30 @@ figure {
 .end > * {
   position: relative;
 }
+.end__ctas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.end .pill--ghost {
+  color: var(--cream);
+}
+.ed__cols--one {
+  grid-template-columns: minmax(0, 1fr) !important;
+  max-width: 760px;
+}
+/* the Android download in the top bar: an icon button like the language and theme ones */
+.icon--android {
+  text-decoration: none;
+}
+.icon--android svg {
+  width: 18px;
+  height: 18px;
+}
+.pill svg {
+  flex: none;
+}
 .end__title {
   font-family: var(--display);
   font-weight: 800;
@@ -573,10 +597,6 @@ body:has(.light) {
   color: var(--ink-soft);
 }
 
-.avatar {
-  margin-bottom: 14px;
-  transition: scale 0.35s var(--ease);
-}
 .c-member__role {
   color: var(--ink-soft);
   font-size: 14.5px;
@@ -819,6 +839,31 @@ body:has(.light) {
     translate: 0 16px;
   }
 }
+/* a member's facts (part of the report, student ID, contact, strengths): label over value, a rule between rows */
+.gfacts {
+  margin: 0;
+  width: 100%;
+  display: grid;
+  gap: 0;
+}
+.gfacts > div {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.gfacts > div:last-child {
+  border-bottom: 0;
+}
+.gfacts dt {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.gfacts dd {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
 .gfacts--wide {
   margin-top: 36px;
   grid-template-columns: repeat(2, 1fr);
@@ -882,6 +927,7 @@ body:has(.light) {
 }
 .mchip .avatar {
   box-shadow: none;
+  font-size: 11px !important;
 }
 
 /* ---------- contract ---------- */

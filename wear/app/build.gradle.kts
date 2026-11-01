@@ -88,6 +88,8 @@ dependencies {
     implementation("androidx.wear.compose:compose-foundation:1.4.1")
     implementation("androidx.wear:wear:1.3.0")
     implementation("androidx.wear:wear-input:1.2.0")
+    // opens the sign-in page on the paired phone (the watch itself cannot show Google sign-in)
+    implementation("androidx.wear:wear-remote-interactions:1.1.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("com.google.android.gms:play-services-location:21.3.0")

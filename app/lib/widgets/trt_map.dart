@@ -47,6 +47,8 @@ class TrtMap extends StatelessWidget {
     this.to,
     this.draftPoint,
     this.draftLine = const [],
+    this.highlight = const [],
+    this.highlightColour,
     this.onTap,
     this.onLongPress,
     this.onMoved,
@@ -96,6 +98,10 @@ class TrtMap extends StatelessWidget {
   final LatLng? to;
   final LatLng? draftPoint;
   final List<LatLng> draftLine;
+
+  /// A metro line picked in the progress panel: a soft glow drawn under the lines for a few seconds.
+  final List<List<LatLng>> highlight;
+  final Color? highlightColour;
   final void Function(LatLng)? onTap;
   final void Function(LatLng)? onLongPress;
   final void Function(String bbox)? onMoved;
@@ -155,6 +161,9 @@ class TrtMap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final services = ServicesScope.of(context);
+    // Performance mode (Settings): the heavy layers also step aside while the map is dragged, plain-density tiles,
+    // simpler traffic lines without their white casing
+    final lite = services.settings.performanceMode;
     final brightness = Theme.of(context).brightness;
     final provider = services.provider(brightness);
     final sel = routes.isEmpty ? null : routes[selectedRoute.clamp(0, routes.length - 1)];
@@ -193,7 +202,7 @@ class TrtMap extends StatelessWidget {
         onPositionChanged: (camera, hasGesture) {
           if (hasGesture) onUserGesture?.call();
           // a pinch or double-tap zoom in progress: the heavy layers step aside until it ends
-          if (hasGesture && gesture.zoom >= 0 && (camera.zoom - gesture.zoom).abs() > 0.001) gesture.zooming.value = true;
+          if (hasGesture && gesture.zoom >= 0 && (lite || (camera.zoom - gesture.zoom).abs() > 0.001)) gesture.zooming.value = true;
           gesture.zoom = camera.zoom;
         },
         onMapEvent: (e) {
@@ -218,8 +227,8 @@ class TrtMap extends StatelessWidget {
                 tileSize: provider.tileSize,
                 zoomOffset: provider.zoomOffset,
                 // "{r}" providers serve @2x tiles: crisp street names on high-density screens
-                retinaMode: provider.url.contains('{r}') && RetinaMode.isHighDensity(context),
-                keepBuffer: 2,
+                retinaMode: !lite && provider.url.contains('{r}') && RetinaMode.isHighDensity(context),
+                keepBuffer: lite ? 1 : 2,
                 panBuffer: 0,
                 // no fade-in animation per tile: noticeably smoother panning on low-end phones
                 tileDisplay: const TileDisplay.instantaneous(),
@@ -258,6 +267,10 @@ class TrtMap extends StatelessWidget {
                 ),
             ],
           ),
+        if (highlight.isNotEmpty)
+          PolylineLayer(polylines: [
+            for (final seg in highlight) Polyline(points: seg, strokeWidth: 18, color: (highlightColour ?? metroColour).withValues(alpha: 0.35)),
+          ]),
         if (transitLines.isNotEmpty) _transitLayer(),
         if (transitStops.isNotEmpty || busStops.isNotEmpty)
           MarkerLayer(markers: [
@@ -288,7 +301,7 @@ class TrtMap extends StatelessWidget {
             valueListenable: predicted!,
             builder: (_, segs, __) => PolylineLayer(
               // fewer points per road while zooming out: thousands of roads redraw on every frame of a pinch
-              simplificationTolerance: 1.2,
+              simplificationTolerance: lite ? 2.5 : 1.2,
               polylines: [
                 for (final f in segs)
                   // solid and thin: dashes cost a lot to draw for thousands of roads
@@ -300,9 +313,10 @@ class TrtMap extends StatelessWidget {
           calm(ValueListenableBuilder<List<FlowSegment>>(
             valueListenable: flow!,
             builder: (_, segs, __) => PolylineLayer(
-              simplificationTolerance: 1.2,
+              simplificationTolerance: lite ? 2.5 : 1.2,
               polylines: [
-                for (final f in segs) Polyline(points: f.points, strokeWidth: 9, color: const Color(0xCCFFFFFF)),
+                if (!lite)
+                  for (final f in segs) Polyline(points: f.points, strokeWidth: 9, color: const Color(0xCCFFFFFF)),
                 for (final f in segs) Polyline(points: f.points, strokeWidth: 5, color: f.color),
               ],
             ),

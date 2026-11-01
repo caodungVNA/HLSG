@@ -13,8 +13,11 @@ const kTeam = ['Cao Trần Tiến Dũng', 'Trần Lê Diễm Quỳnh', 'Lâm Gia
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
+  // Rebuilds whenever a setting changes: without this the switches saved their value but did not move.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: ServicesScope.of(context).settings, builder: (context, _) => _page(context));
+
+  Widget _page(BuildContext context) {
     final services = ServicesScope.of(context);
     final st = services.settings;
     final s = st.s;

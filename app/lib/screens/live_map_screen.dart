@@ -101,6 +101,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     _predictedDebounce?.cancel();
     _reportsDebounce?.cancel();
     _streetDebounce?.cancel();
+    _highlightTimer?.cancel();
     _predicted.dispose();
     _services.location.fix.removeListener(_onFix);
     WakelockPlus.disable();
@@ -337,6 +338,45 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     }
   }
 
+  // A line picked in the metro progress panel: the metro layer comes on and the map frames the line, which glows for a
+  // few seconds. Lines with no alignment on the open map (OpenStreetMap) say so instead.
+  List<List<LatLng>> _highlight = const [];
+  Color? _highlightColour;
+  Timer? _highlightTimer;
+  Future<void> _showMetroLine(String projectId, Color colour) async {
+    final s = _services.settings.s;
+    try {
+      var metro = _transit['metro'];
+      if (metro == null || metro.lines.isEmpty) {
+        metro = await _services.api.transit(['metro', 'rail']);
+        _transit['metro'] = metro;
+      }
+      final segs = [for (final l in metro.lines) if (l.project == projectId) ...l.segs];
+      if (!mounted) return;
+      if (segs.isEmpty) {
+        toast(context, s.vi ? 'Tuyến này chưa có hướng tuyến trên bản đồ mở (OpenStreetMap), nên chưa vẽ được.' : 'This line has no alignment on the open map (OpenStreetMap) yet.');
+        return;
+      }
+      if (!_services.settings.showMetro) _services.settings.showMetro = true;
+      final wide = MediaQuery.of(context).size.width >= 900;
+      _map.fitCamera(CameraFit.bounds(
+        bounds: LatLngBounds.fromPoints([for (final seg in segs) ...seg]),
+        padding: wide ? const EdgeInsets.fromLTRB(440, 100, 60, 120) : const EdgeInsets.fromLTRB(30, 110, 30, 300),
+        maxZoom: 15,
+      ));
+      setState(() {
+        _highlight = segs;
+        _highlightColour = colour;
+      });
+      _highlightTimer?.cancel();
+      _highlightTimer = Timer(const Duration(milliseconds: 3600), () {
+        if (mounted) setState(() => _highlight = const []);
+      });
+    } catch (_) {
+      if (mounted) toast(context, s.t('networkError'));
+    }
+  }
+
   void _fitRoute(PlannedRoute r) {
     final wide = MediaQuery.of(context).size.width >= 900;
     _map.fitCamera(CameraFit.bounds(
@@ -563,6 +603,8 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             // enforcement cameras of the route, announced while navigating
             cameras: _mode == MapMode.navigate ? (_tracker?.route.cameras ?? const []) : const [],
             transitLines: _mode == MapMode.navigate ? const [] : _transitLines,
+            highlight: _mode == MapMode.navigate ? const [] : _highlight,
+            highlightColour: _highlightColour,
             transitStops: _mode == MapMode.navigate ? const [] : _transitStops,
             busStops: _mode == MapMode.navigate ? const [] : _busStops,
             speedSigns: _mode == MapMode.navigate ? const [] : _signs,
@@ -622,7 +664,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
                     glyph: const MetroProgressIcon(size: 26),
                     tooltip: s.vi ? 'Tiến độ các tuyến metro' : 'Metro construction progress',
                     onPressed: () => showGlassSheet<void>(context,
-                        title: s.vi ? 'Tiến độ các tuyến metro' : 'Metro construction progress', builder: (_) => const MetroProgress()),
+                        title: s.vi ? 'Tiến độ các tuyến metro' : 'Metro construction progress', builder: (_) => MetroProgress(onShow: _showMetroLine)),
                   ),
                 GlassIconButton(icon: Icons.layers_rounded, tooltip: s.t('mapSource'), onPressed: _showLayers),
                 GlassIconButton(icon: Icons.my_location_rounded, tooltip: s.t('myLocation'), onPressed: _locate, active: _follow),

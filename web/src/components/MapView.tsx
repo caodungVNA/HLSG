@@ -20,6 +20,8 @@ export interface MapViewHandle {
   bboxString: () => string;
   getCenter: () => LatLng;
   getZoom: () => number;
+  /** Frames these lines (a metro line picked in the progress panel) and lights them up for a few seconds. */
+  showLines: (segs: [number, number][][], colour: string) => void;
 }
 
 interface Props {
@@ -386,6 +388,21 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
       return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((v) => v.toFixed(5)).join(',');
     },
     getZoom: () => map.current?.getZoom() ?? 0,
+    showLines: (segs, colour) => {
+      const m = map.current;
+      if (!m || !segs.length) return;
+      const isNarrow = window.innerWidth < 900;
+      m.flyToBounds(L.latLngBounds(segs.flat()), {
+        // wide screens: clear of the 520 px side panel
+        paddingTopLeft: isNarrow ? [24, 90] : [560, 60],
+        paddingBottomRight: isNarrow ? [24, window.innerHeight * 0.3] : [80, 110],
+        maxZoom: 15,
+        duration: 0.8,
+      });
+      // a soft glow along the line that fades out (one SVG path; removed afterwards)
+      const glow = L.polyline(segs, { color: colour, weight: 18, opacity: 0.35, interactive: false, pane: 'transit', className: 'line-glow' }).addTo(m);
+      window.setTimeout(() => glow.remove(), 3600);
+    },
     getCenter: () => {
       const c = map.current!.getCenter();
       return { lat: c.lat, lng: c.lng };

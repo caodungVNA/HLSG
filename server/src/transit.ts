@@ -22,6 +22,8 @@ export interface TransitLine {
   /** metro lines: construction status from metro-projects.ts, so the maps draw running, building and planned stretches
    * differently */
   status?: MetroProject['status'];
+  /** metro lines: id of their project in metro-projects.ts (the progress panel points the map at it) */
+  project?: string;
   from: string | null;
   to: string | null;
   /** polylines [lat, lng][] */
@@ -63,11 +65,12 @@ export function withMetroStatus(lines: TransitLine[]): TransitLine[] {
       const east = (seg: [number, number][]) => seg.every(([, lng]) => lng >= BEN_THANH_LNG - 0.0025);
       const built = l.segs.filter((sg) => !east(sg));
       const later = l.segs.filter(east);
-      out.push({ ...l, colour: p.colour, status: p.status, segs: built });
-      if (later.length) out.push({ ...l, id: `${l.id}-east`, name: `${l.name} (Bến Thành – Thủ Thiêm)`, colour: p.colour, status: 'planned', segs: later });
+      out.push({ ...l, colour: p.colour, status: p.status, project: p.id, segs: built });
+      if (later.length)
+        out.push({ ...l, id: `${l.id}-east`, name: `${l.name} (Bến Thành – Thủ Thiêm)`, colour: p.colour, status: 'planned', project: p.id, segs: later });
       continue;
     }
-    out.push({ ...l, colour: p.colour, status: p.status });
+    out.push({ ...l, colour: p.colour, status: p.status, project: p.id });
   }
   return out;
 }

@@ -91,7 +91,9 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
       final j = await api.post('/api/account/link-code', const {}) as Map<String, dynamic>;
       url += '?code=${Uri.encodeQueryComponent(j['code'] as String)}';
     } catch (_) {/* still open the page: signing in works, the app is just not linked */}
-    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    // a Custom Tab over the app (Google does not allow its sign-in in an embedded web view); the page's "Back to the
+    // app" button (hlsg://linked) returns here, and the profile refreshes when the app resumes
+    await launchUrl(Uri.parse(url), mode: LaunchMode.inAppBrowserView);
   }
 
   Future<void> _signOut() async {
@@ -236,7 +238,7 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
             OutlinedButton.icon(
               icon: const Icon(Icons.open_in_new_rounded, size: 18),
               label: Text(vi ? 'Sửa hồ sơ trên web' : 'Edit on the web'),
-              onPressed: () => launchUrl(Uri.parse('${ServicesScope.of(context).api.base}/xep-hang/toi'), mode: LaunchMode.externalApplication),
+              onPressed: () => launchUrl(Uri.parse('${ServicesScope.of(context).api.base}/xep-hang/toi'), mode: LaunchMode.inAppBrowserView),
             ),
             TextButton(
               onPressed: _busy ? null : _signOut,
@@ -272,7 +274,7 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
               ? '${c.reports} báo cáo · ${c.confirms} xác nhận · ${c.places} địa điểm'
               : '${c.reports} reports · ${c.confirms} confirmations · ${c.places} places'),
           trailing: Text('${c.points}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
-          onTap: () => launchUrl(Uri.parse('${ServicesScope.of(context).api.base}/u/${c.id}'), mode: LaunchMode.externalApplication),
+          onTap: () => launchUrl(Uri.parse('${ServicesScope.of(context).api.base}/u/${c.id}'), mode: LaunchMode.inAppBrowserView),
         ),
       ),
     );

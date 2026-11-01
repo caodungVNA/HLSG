@@ -103,7 +103,8 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Turns off backdrop blur and heavy effects for older / low-end devices.
+  /// Lighter map for older / low-end phones: traffic colours also step aside while the map is dragged, plain-density
+  /// tiles, simpler traffic lines without casings (see TrtMap).
   bool get performanceMode => _prefs.getBool('performanceMode') ?? false;
   set performanceMode(bool v) {
     _prefs.setBool('performanceMode', v);

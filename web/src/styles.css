@@ -4860,6 +4860,25 @@ button.banner {
 .lb-signin p {
   margin: 0;
 }
+/* Google's button is an iframe in a light colour scheme: on a dark page the browser paints an opaque white backdrop
+   behind it unless the frame's owner uses the same scheme */
+.lb-signin__btn,
+.lb-signin__btn iframe {
+  color-scheme: light;
+  background: transparent;
+}
+.lb-back {
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.lb-back p {
+  margin: 0;
+  font-weight: 600;
+}
 .lb-row {
   display: flex;
   gap: 8px;
@@ -4914,6 +4933,42 @@ button.banner {
   font-size: 16px;
   flex: 1;
   min-width: 180px;
+}
+.metro__show {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.metro__show svg {
+  color: var(--c);
+}
+.metro__show:hover {
+  background: color-mix(in srgb, var(--c) 24%, transparent);
+}
+/* the glow along a metro line picked in the progress panel: fades out on its own */
+.line-glow {
+  animation: line-glow 3.6s ease-out forwards;
+}
+@keyframes line-glow {
+  0%,
+  55% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 .metro__dot {
   width: 14px;

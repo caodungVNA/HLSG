@@ -543,9 +543,30 @@ async function onlineSearch(q: string, lat?: number, lng?: number): Promise<Plac
   if (config.photonUrl && geocoderUp('photon')) for (const v of variants) jobs.push(timed('photon', () => photonSearch(v, lat, lng)));
   // public Nominatim allows one request per second: only the best wording
   if (geocoderUp('nominatim') || !jobs.length) jobs.push(timed('nominatim', () => nominatimSearch(variants[0], lat, lng)));
+  // Answers as soon as it is good enough: once one geocoder has places, the others get a short grace (0.2 s when an
+  // exact address is already in, else 0.45 s) instead of the slowest one (often Nominatim) holding every search;
+  // 2.5 s at most. Late answers are dropped.
   const done: (Place[] | undefined)[] = jobs.map(() => undefined);
-  jobs.forEach((j, i) => void j.then((r) => (done[i] = r)));
-  await Promise.race([Promise.all(jobs), new Promise((r) => setTimeout(r, 2500))]);
+  await new Promise<void>((resolve) => {
+    let left = jobs.length;
+    let grace: ReturnType<typeof setTimeout> | null = null;
+    const finish = () => {
+      clearTimeout(cap);
+      if (grace) clearTimeout(grace);
+      resolve();
+    };
+    const cap = setTimeout(finish, 2500);
+    jobs.forEach(
+      (j, i) =>
+        void j
+          .then((r) => void (done[i] = r))
+          .catch(() => {})
+          .finally(() => {
+            if (--left === 0) return finish();
+            if (!grace && done.some((r) => r?.length)) grace = setTimeout(finish, done.some((r) => r?.some(isExact)) ? 200 : 450);
+          }),
+    );
+  });
   const out: Place[] = [];
   for (const r of done) for (const p of r ?? []) if (!out.some((m) => near(m, p, 0.0004) && m.name.toLowerCase() === p.name.toLowerCase())) out.push(p);
   // exact addresses (with a house number) first

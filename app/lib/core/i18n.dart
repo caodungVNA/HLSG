@@ -229,8 +229,8 @@ class S {
     'modLogin': {'vi': 'Đăng nhập kiểm duyệt', 'en': 'Moderator sign-in'},
     'performanceMode': {'vi': 'Chế độ hiệu năng', 'en': 'Performance mode'},
     'performanceModeHint': {
-      'vi': 'Tắt hiệu ứng kính mờ cho máy cấu hình yếu, mượt hơn và đỡ hao pin.',
-      'en': 'Turns off glass blur on low-end devices: smoother and easier on the battery.'
+      'vi': 'Cho máy cấu hình yếu: bản đồ nhẹ hơn, màu giao thông tạm ẩn cả khi kéo, đường vẽ đơn giản hơn – mượt và đỡ hao pin.',
+      'en': 'For low-end phones: a lighter map, traffic colours step aside while you drag too, simpler lines – smoother, easier on the battery.'
     },
     'username': {'vi': 'Tên đăng nhập', 'en': 'Username'},
     'password': {'vi': 'Mật khẩu', 'en': 'Password'},

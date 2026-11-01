@@ -39,12 +39,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -659,8 +661,34 @@ private fun HomeScreen(
 private fun RanksScreen(vm: WearViewModel, screen: WatchScreen) {
     var data by remember { mutableStateOf<Pair<Contributor?, List<Contributor>>?>(null) }
     var failed by remember { mutableStateOf(false) }
+    // signing in: the page opened on the phone; the board is re-read every 4 s (2 minutes) until the watch is linked
+    var linking by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         runCatching { vm.api.ranks() }.onSuccess { data = it }.onFailure { failed = true }
+    }
+    LaunchedEffect(linking) {
+        if (!linking) return@LaunchedEffect
+        repeat(30) {
+            delay(4000)
+            runCatching { vm.api.ranks() }.onSuccess { data = it }
+            if (data?.first != null) {
+                linking = false
+                return@LaunchedEffect
+            }
+        }
+        linking = false
+    }
+    val signIn: () -> Unit = {
+        scope.launch {
+            runCatching {
+                val url = vm.api.linkUrl()
+                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                    .addCategory(android.content.Intent.CATEGORY_BROWSABLE)
+                androidx.wear.remote.interactions.RemoteActivityHelper(context).startRemoteActivity(intent)
+            }.onSuccess { linking = true }.onFailure { failed = true }
+        }
     }
     ScalingLazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = screen.listPadding, horizontalAlignment = Alignment.CenterHorizontally) {
         item { ListHeader { Text("★ " + stringResource(R.string.ranks), fontWeight = FontWeight.Bold, fontSize = screen.sp(14f), color = Amber) } }
@@ -679,7 +707,15 @@ private fun RanksScreen(vm: WearViewModel, screen: WatchScreen) {
                             secondaryLabel = { Text(stringResource(R.string.my_points, me.points, me.rank?.let { "#$it" } ?: "–"), maxLines = 1, fontSize = screen.sp(12f)) },
                             colors = ChipDefaults.chipColors(backgroundColor = Amber, contentColor = Ink),
                         )
-                    else Hint(screen, stringResource(R.string.ranks_sign_in))
+                    else if (linking) Hint(screen, stringResource(R.string.ranks_on_phone))
+                    else
+                        Chip(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = signIn,
+                            label = { Text(stringResource(R.string.ranks_sign_in_button), fontWeight = FontWeight.Bold, maxLines = 1, fontSize = screen.sp(14f)) },
+                            secondaryLabel = { Text(stringResource(R.string.ranks_sign_in), maxLines = 2, fontSize = screen.sp(11f)) },
+                            colors = ChipDefaults.chipColors(backgroundColor = Amber, contentColor = Ink),
+                        )
                 }
                 if (d.second.isEmpty()) item { Hint(screen, stringResource(R.string.none)) }
                 items(d.second, key = { it.id }) { c ->

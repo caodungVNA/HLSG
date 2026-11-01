@@ -27,6 +27,7 @@ test('metro lines take the colour and status of their project', () => {
   ]);
   assert.equal(l1.colour, colourOf('line-1'));
   assert.equal(l1.status, 'operating');
+  assert.equal(l1.project, 'line-1');
 });
 
 test("line 2's stretch east of Bến Thành becomes a separate, planned line", () => {

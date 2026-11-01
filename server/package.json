@@ -1,6 +1,6 @@
 {
   "name": "trackerrt-server",
-  "version": "1.0.33",
+  "version": "1.0.34",
   "private": true,
   "type": "module",
   "description": "TrackerRT realtime backend: live map, A* routing, crowd balancing, AI-assisted moderation",

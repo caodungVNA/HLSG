@@ -6,6 +6,34 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+## [1.0.34] – 2026-11-02
+
+### Thêm
+- **Bảng tiến độ metro → bản đồ**: nút "Xem trên bản đồ" ở mỗi tuyến (web và Android) bật lớp metro, đưa bản đồ tới đúng tuyến
+  và làm nó sáng lên vài giây; tuyến chưa có hướng tuyến trên bản đồ mở thì báo rõ.
+- **Tải trên Android** ([Google Play](https://play.google.com/store/apps/details?id=vn.trackerrt.trackerrt)): nút có biểu tượng Android trên /info (thanh trên, đầu trang, ô cuối) và
+  trong menu bản đồ; thẻ "Cài HLSG" trên điện thoại Android dẫn tới Google Play. Thiết bị khác: **Ứng dụng web (cho thiết bị
+  khác)** thay cho mục iPhone.
+- **Wear OS** tự liên kết với Google: nút "Đăng nhập Google" trên đồng hồ mở trang đăng nhập trên điện thoại đã ghép đôi (mã
+  riêng của đồng hồ), đồng hồ tự cập nhật khi xong.
+
+### Đổi
+- **Đăng nhập Google trên Android** mở trong ứng dụng (Custom Tab) thay vì văng ra trình duyệt; xong bấm "Quay lại ứng dụng
+  HLSG" (deep link `hlsg://linked`).
+- Bỏ mục **Xếp hạng** khỏi thanh trên / chân trang của /info và menu bản đồ (hồ sơ vẫn ở "Hồ sơ của tôi"); phần sáng của
+  /info chỉ còn tiến độ metro.
+- /info: điện thoại có camera đục lỗ trong thanh trạng thái riêng, ảnh chụp không bị che; cảnh bản đồ trôi chậm, đèn chạy dọc
+  tuyến HLSG, khuôn Bến Thành bồng bềnh với quầng sáng; chỉ cảnh đang xem mới chuyển động.
+- **Nhanh hơn**: tìm kiếm trả lời ngay khi một nguồn đã có kết quả tốt (chờ thêm 0,2–0,45 s thay vì nguồn chậm nhất, tối đa
+  2,5 s); chỉ đường chờ tốc độ TomTom tối đa 0,8 s (trước 1,5 s). Bỏ hiệu ứng chữ lấp lánh chạy bằng JavaScript mỗi khung hình
+  trên bản đồ.
+
+### Sửa
+- Nút "Sign in with Google" có nền trắng bao quanh ở chế độ tối.
+- Android: **Chế độ hiệu năng** bật không được (màn Cài đặt không vẽ lại) và chưa có tác dụng – giờ bật / tắt ngay, và làm bản
+  đồ nhẹ hơn thật (ẩn màu giao thông cả khi kéo, ô bản đồ thường thay vì @2x, đường đơn giản hơn).
+- /info: chip tên thành viên lệch (sót một lề cũ); bảng thông tin thành viên mất kiểu.
+
 ## [1.0.33] – 2026-10-30
 
 ### Thêm – các đoạn metro trên bản đồ, theo màu của bảng tiến độ

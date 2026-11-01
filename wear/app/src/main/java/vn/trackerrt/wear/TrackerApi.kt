@@ -89,7 +89,7 @@ private fun JSONArray?.points(): List<LatLng> {
 /** [maintenance] is true when the server answered 503 because a moderator switched maintenance mode on. */
 class ApiException(message: String, val maintenance: Boolean = false) : Exception(message)
 
-/** Minimal REST client for the watch. Anonymous device id; a Google account is linked from the phone or the website. */
+/** Minimal REST client for the watch. Anonymous device id; a Google account is linked through a code opened on the phone. */
 class TrackerApi(context: Context) {
     /** Server address baked into the build; falls back to the public server if the build value is unusable. */
     val baseUrl: String =
@@ -129,6 +129,12 @@ class TrackerApi(context: Context) {
         val board = execute(request("/api/leaderboard?limit=$limit").get().build()).optJSONArray("top") ?: JSONArray()
         val me = runCatching { execute(request("/api/account/device").get().build()).optJSONObject("account") }.getOrNull()
         me?.let(Contributor::parse) to (0 until board.length()).mapNotNull { board.optJSONObject(it)?.let(Contributor::parse) }
+    }
+
+    /** The page that links this watch to a Google account (valid 10 minutes), to open on the phone. */
+    suspend fun linkUrl(): String = withContext(Dispatchers.IO) {
+        val code = execute(request("/api/account/link-code").post("{}".toRequestBody("application/json".toMediaType())).build()).optString("code")
+        "$baseUrl/xep-hang/toi?code=" + java.net.URLEncoder.encode(code, "UTF-8")
     }
 
     suspend fun nearby(lat: Double, lng: Double, radiusDeg: Double = 0.03): List<Alert> = withContext(Dispatchers.IO) {

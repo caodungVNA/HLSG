@@ -135,6 +135,20 @@ function SignIn({ onSignedIn }: { onSignedIn: (p: ContributorProfile) => void })
   );
 }
 
+/** Opened from the Android app (?code=…): once linked, a button takes the user straight back into the app. */
+function BackToApp() {
+  const { t } = useI18n();
+  if (!appLinkCode() || !/Android/i.test(navigator.userAgent)) return null;
+  return (
+    <div className="lb-back">
+      <p>{t('linkedApp')}</p>
+      <a className="btn btn--primary" href="hlsg://linked">
+        {t('backToApp')}
+      </a>
+    </div>
+  );
+}
+
 function MyProfile() {
   const { t } = useI18n();
   const toast = useToast();
@@ -166,6 +180,7 @@ function MyProfile() {
   const fail = (e: unknown) => toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error');
   return (
     <>
+      <BackToApp />
       <ProfileCard p={me} mine />
       <div className="form lb-settings">
         <div className="field">

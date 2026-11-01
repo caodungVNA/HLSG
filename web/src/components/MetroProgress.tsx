@@ -5,8 +5,8 @@ import { Spinner } from './ui';
 
 const STATUS_TONE: Record<string, string> = { operating: 'active', construction: 'pending', preparing: 'pending', planned: 'expired' };
 
-/** Construction status of the city's metro lines (press sources, each item linked). */
-export function MetroProgress() {
+/** Construction status of the city's metro lines (press sources, each item linked). `onShow` points the map at a line. */
+export function MetroProgress({ onShow }: { onShow?: (projectId: string, colour: string) => void }) {
   const { t, lang } = useI18n();
   const [data, setData] = useState<MetroProjects | null>(null);
   const [err, setErr] = useState(false);
@@ -29,6 +29,14 @@ export function MetroProgress() {
             <h3>{p.name[L]}</h3>
             <span className={`chip chip--${STATUS_TONE[p.status] ?? 'expired'}`}>{t(`metro_${p.status}` as never)}</span>
           </header>
+          {onShow && (
+            <button type="button" className="metro__show" onClick={() => onShow(p.id, p.colour)}>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" />
+              </svg>
+              {t('metroShowOnMap')}
+            </button>
+          )}
           <ul className="metro__facts">
             {p.facts.map((f, i) => (
               <li key={i}>{f[L]}</li>

@@ -142,6 +142,14 @@ export const IconUndo = (p: P) => (
     <path d="M4 11h10a5 5 0 0 1 0 10h-3" />
   </S>
 );
+/** The Android robot's head (downloads on Google Play). */
+export const IconAndroid = (p: P) => (
+  <S {...p}>
+    <path d="M4.5 17.5v-3a7.5 7.5 0 0 1 15 0v3Z" />
+    <path d="M7 7.5 5.5 5M17 7.5 18.5 5" />
+    <path d="M9 13.5h.01M15 13.5h.01" strokeWidth={2.6} />
+  </S>
+);
 export const IconTrophy = (p: P) => (
   <S {...p}>
     <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />

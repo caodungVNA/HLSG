@@ -331,7 +331,9 @@ Ink pill-card (14px corners, 12px 16px padding, 14px/550 white text) with the Ov
 - **Numbers:** the title lines rise out of their own boxes (transform), the counters run together (1.5 s ease-out) once the section is in view, the baked mark fades in (opacity only; a 720 px copy where the full size is not needed).
 - **Performance rules:** only `transform` and `opacity` animate; no `backdrop-filter` (the top bar is a 96% tint), no blur filters drawn at run time, no per-letter animation.
 - **Screen sizes:** ≥1600 px content on a 1440 px column; ≤900 px one column, the numbers under the mark; 601–900 px each step with its screen beside it; ≤600 px the steps become cards swiped sideways (scroll snap); ≤380 px the calls stack full width; landscape phones (height ≤520 px) keep only the headline and calls over the map.
-- **Phone showcase:** the step in the middle of the window lights up and the phone cross-fades to its screenshot; phones show each step with its own screen.
+- **Phone showcase:** the step in the middle of the window lights up and the phone cross-fades to its screenshot; phones show each step with its own screen. The phone has a punch-hole camera in its own status bar (time, signal, battery) above the screenshot, so no part of the app is covered.
+- **Motion at rest:** the view in front drifts slowly (each in its own direction), lights run along the HLSG route, the train along line 1; the hidden views are paused. The Bến Thành mark floats and a coral glow breathes behind it. All transform / opacity only.
+- **Calls:** "Mở bản đồ" (coral) and "Tải trên Android" (Google Play, Android robot icon) in the opening and the closing card; the Android icon button sits in the top bar. No leaderboard in the /info navigation; the light section shows metro progress only.
 - **Headline:** the first headline rises out of an 8px blur; the later texts cross-fade with the scroll.
 - **Rows:** a member row slides 14px right on hover with a member-tinted wash; arrows nudge 5px.
 - **Pills:** uppercase Barlow 700 with tracking; cream on the scene, ink in the light section, coral for the closing call; hover lifts 2px and turns coral.

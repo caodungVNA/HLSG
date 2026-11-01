@@ -13,7 +13,7 @@ import {
   IconSliders,
   IconSun,
   IconPlus,
-  IconTrophy,
+  IconAndroid,
   IconMetroProgress,
   IconUser,
   IconRoute,
@@ -30,6 +30,7 @@ import { SearchBox } from '../components/SearchBox';
 import { SheetGrip } from '../components/SheetGrip';
 import { PlaceSuggestForm } from '../components/PlaceSuggestForm';
 import { MetroProgress } from '../components/MetroProgress';
+import { PLAY_URL } from '../lib/links';
 // the report button's sparkle (React Bits) loads after start-up; the plain button shows until then
 const ReportButtonFx = lazy(() => import('../components/ReportButtonFx'));
 // the gooey travel-mode tabs load only when directions open (kept out of the start-up bundle)
@@ -191,6 +192,22 @@ export default function LiveMap() {
   const [showFeedback, setShowFeedback] = useState(false);
   const [placeAt, setPlaceAt] = useState<LatLng | null>(null);
   const [showMetroInfo, setShowMetroInfo] = useState(false);
+  // a line picked in the metro progress panel: the metro layer comes on, the sheet closes and the map flies to the line
+  const showMetroLine = async (projectId: string, colour: string) => {
+    try {
+      const metro = transitData.metro ?? (await api.transit(['metro', 'rail']));
+      if (!transitData.metro) setTransitData((d) => ({ ...d, metro }));
+      const segs = metro.lines.filter((l) => l.project === projectId).flatMap((l) => l.segs);
+      if (!segs.length) return toast(t('metroNoLine'), 'info');
+      if (!showMetro) setFlag('trt.metro', setShowMetro)(true);
+      setShowMetroInfo(false);
+      // phones: the bottom panel steps aside so the line is in view (wide screens frame it beside the panel)
+      if (window.innerWidth < 900) setPanelHidden(true);
+      mapRef.current?.showLines(segs, colour);
+    } catch {
+      toast(t('errorGeneric'), 'error');
+    }
+  };
   const panelRef = useRef<HTMLElement>(null);
   const alertListRef = useRef<HTMLUListElement>(null);
   const focusCardRef = useRef<HTMLDivElement>(null);
@@ -816,7 +833,7 @@ export default function LiveMap() {
       )}
       {showMetroInfo && (
         <Sheet title={t('metroProgress')} onClose={() => setShowMetroInfo(false)}>
-          <MetroProgress />
+          <MetroProgress onShow={showMetroLine} />
         </Sheet>
       )}
       {placeAt && (
@@ -1080,8 +1097,8 @@ function AppMenu({ onFeedback, onAddPlace }: { onFeedback: () => void; onAddPlac
             <a className="menu__item" href="/xep-hang/toi" role="menuitem">
               <IconUser size={18} /> {t('myProfile')}
             </a>
-            <a className="menu__item" href="/xep-hang" role="menuitem">
-              <IconTrophy size={18} /> {t('leaderboard')}
+            <a className="menu__item" href={PLAY_URL} target="_blank" rel="noopener noreferrer" role="menuitem">
+              <IconAndroid size={18} /> {t('getAndroid')}
             </a>
             <button className="menu__item" role="menuitem" onClick={pick(onAddPlace)}>
               <IconPlus size={18} /> {t('placeSuggest')}

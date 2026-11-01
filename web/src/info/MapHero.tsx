@@ -8,7 +8,8 @@ import city from './city.json';
  * screens. The section is a tall track with a sticky stage; the scroll cross-fades the views and pushes the camera in by
  * scaling them – only transform and opacity change, so it runs at 60 fps on any phone and no map tile ever loads while
  * scrolling. On top, in the pixels of each picture: the real HLSG route (fading in when its view arrives), a train running
- * along metro line 1, the line 2 works pulsing and the place labels. Four short texts take turns over it.
+ * along metro line 1, lights running along the route, the line 2 works pulsing and the place labels; each view drifts
+ * slowly while it is on screen. Four short texts take turns over it.
  */
 
 type Lang = 'vi' | 'en';
@@ -199,40 +200,54 @@ export function MapHero({ lang, actions }: { lang: Lang; actions: (sub: ReactNod
                 className={`scn ${i === onRef.current ? 'is-on' : ''}`}
                 style={i === 0 ? undefined : { opacity: 0.001 }}
               >
-                <div className="scn__box" style={{ width: W, height: H, '--s': scale } as CSSProperties}>
-                  {(i === 0 || later) && (
-                    <img
-                      src={v.img}
-                      alt=""
-                      width={W}
-                      height={H}
-                      decoding="async"
-                      fetchPriority={i === 0 ? 'high' : 'low'}
-                      // decoded ahead, so a view never stalls the frame it first appears in
-                      onLoad={(e) => {
-                        e.currentTarget.decode().catch(() => {});
-                        if (i === 0) setLater(true);
-                      }}
-                    />
-                  )}
-                  <svg className="scn__ink" viewBox={`0 0 ${W} ${H}`} width={W} height={H}>
+                {/* a slow drift of the camera while the view is on screen (CSS transform only) */}
+                <div className="scn__drift">
+                  <div className="scn__box" style={{ width: W, height: H, '--s': scale } as CSSProperties}>
+                    {(i === 0 || later) && (
+                      <img
+                        src={v.img}
+                        alt=""
+                        width={W}
+                        height={H}
+                        decoding="async"
+                        fetchPriority={i === 0 ? 'high' : 'low'}
+                        // decoded ahead, so a view never stalls the frame it first appears in
+                        onLoad={(e) => {
+                          e.currentTarget.decode().catch(() => {});
+                          if (i === 0) setLater(true);
+                        }}
+                      />
+                    )}
+                    <svg className="scn__ink" viewBox={`0 0 ${W} ${H}`} width={W} height={H}>
+                      {(s.id === 'route' || s.id === 'city') &&
+                        v.routes
+                          .map((d, r) => <path key={r} d={d} className={r === 0 ? 'scn__route' : 'scn__alt'} />)
+                          // the glow: a wide soft stroke under the main route (a blur filter would repaint on every frame)
+                          .concat(<path key="glow" d={v.routes[0]} className="scn__route scn__route--glow" />)
+                          .reverse()}
+                    </svg>
+                    {s.id === 'works' &&
+                      v.works.map(([x, y], w) => (
+                        <span key={w} className="scn__works" style={{ left: x, top: y, '--w': w } as CSSProperties} />
+                      ))}
+                    {s.id !== 'works' && <span className="scn__train" style={{ offsetPath: `path('${v.l1}')` }} />}
+                    {/* traffic on the HLSG route: lights running along it (CSS motion paths, moved by the compositor) */}
                     {(s.id === 'route' || s.id === 'city') &&
-                      v.routes
-                        .map((d, r) => <path key={r} d={d} className={r === 0 ? 'scn__route' : 'scn__alt'} />)
-                        // the glow: a wide soft stroke under the main route (a blur filter would repaint on every frame)
-                        .concat(<path key="glow" d={v.routes[0]} className="scn__route scn__route--glow" />)
-                        .reverse()}
-                  </svg>
-                  {s.id === 'works' &&
-                    v.works.map(([x, y], w) => (
-                      <span key={w} className="scn__works" style={{ left: x, top: y, '--w': w } as CSSProperties} />
+                      v.routes.flatMap((d, r) =>
+                        (r === 0 ? [0, 1, 2, 3] : [0]).map((k) => (
+                          <span
+                            key={`${r}-${k}`}
+                            className={`scn__car ${r === 0 ? '' : 'scn__car--alt'}`}
+                            style={{ offsetPath: `path('${d}')`, animationDelay: `${-k * 2.2 - r * 1.3}s` } as CSSProperties}
+                          />
+                        )),
+                      )}
+                    {v.labels.map(([k, [x, y]]) => (
+                      <span key={k} className={`scn__label scn__label--${k}`} style={{ left: x, top: y }}>
+                        {lab[k]}
+                      </span>
                     ))}
-                  {s.id !== 'works' && <span className="scn__train" style={{ offsetPath: `path('${v.l1}')` }} />}
-                  {v.labels.map(([k, [x, y]]) => (
-                    <span key={k} className={`scn__label scn__label--${k}`} style={{ left: x, top: y }}>
-                      {lab[k]}
-                    </span>
-                  ))}
+                  </div>
                 </div>
               </div>
             );

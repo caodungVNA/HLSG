@@ -12,7 +12,7 @@ Tiếng Việt / English, sáng / tối.
 | Bản đồ | **https://incident404.com** (phiên bản: `/api/version`) |
 | Giới thiệu + Nhóm 8 | https://incident404.com/info (bản sao: https://trackerrt-ffdf91.gitlab.io) |
 | Mã nguồn | https://gitlab.com/cttdung2620/TrackerRT (bản sao trên GitHub) |
-| Tải app | [Releases](https://gitlab.com/cttdung2620/TrackerRT/-/releases): APK Android + APK Wear OS · iPhone: Safari → *Thêm vào MH chính* |
+| Tải app | **Android**: [Google Play](https://play.google.com/store/apps/details?id=vn.trackerrt.trackerrt) (hoặc APK trên [GitHub Releases](https://github.com/caodungVNA/HLSG/releases)) + APK Wear OS · **Thiết bị khác**: ứng dụng web – mở incident404.com rồi *Thêm vào MH chính* / *Cài đặt* |
 
 Tài liệu: [CHANGELOG](CHANGELOG.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Triển khai](docs/DEPLOY.md) ·
 [Build](docs/BUILD.md) · [Bảo mật](docs/SECURITY.md) · [Phát hành store](docs/PUBLISHING.md) ·

@@ -138,6 +138,7 @@ class TransitLine {
         name = j['name'] as String? ?? '',
         colour = _hex(j['colour'] as String?),
         status = j['status'] as String?,
+        project = j['project'] as String?,
         segs = ((j['segs'] as List?) ?? const [])
             .map((s) => (s as List).map((p) => LatLng(((p as List)[0] as num).toDouble(), (p[1] as num).toDouble())).toList(growable: false))
             .toList(growable: false);
@@ -150,6 +151,9 @@ class TransitLine {
 
   /// Metro lines: status of their project (operating, construction, preparing, planned), as in the progress panel.
   final String? status;
+
+  /// Metro lines: id of their project in the progress panel (it points the map at the line).
+  final String? project;
   final List<List<LatLng>> segs;
 
   static Color? _hex(String? v) {

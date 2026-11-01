@@ -11,7 +11,7 @@ web
 
 Các bề mặt thiết kế trong repo này là web: bản đồ (`incident404.com`), trang giới thiệu kiêm website nhóm `/info` (địa chỉ cũ `/gioi-thieu`, `/nhom` chuyển về đây)
 và khu kiểm duyệt `/mod`. Sản phẩm còn có app Android (Flutter, `app/`), đồng hồ Wear OS (Kotlin, `wear/`) và bản cài lên
-iPhone dạng PWA qua Safari; app Android dùng cùng ngôn ngữ thiết kế với web chứ không theo kiểu riêng từng hệ điều hành.
+ứng dụng web (PWA) cho các thiết bị khác, kể cả iPhone; app Android dùng cùng ngôn ngữ thiết kế với web chứ không theo kiểu riêng từng hệ điều hành.
 
 ## Users
 
@@ -45,7 +45,7 @@ giờ mà không phải lạc vào đoạn bị chặn, và cảnh báo trên b�
 ## Operating Context
 
 - Dùng chủ yếu trên điện thoại khi sắp hoặc đang di chuyển, nên phải nhìn nhanh là hiểu; còn có web trên máy tính, app
-  Android, đồng hồ Wear OS (bản đồ, chỉ đường, rung trước chỗ rẽ, báo cáo nhanh) và iPhone qua PWA.
+  Android, đồng hồ Wear OS (bản đồ, chỉ đường, rung trước chỗ rẽ, báo cáo nhanh) và ứng dụng web cho thiết bị khác. App Android trên Google Play: https://play.google.com/store/apps/details?id=vn.trackerrt.trackerrt
 - Song ngữ **Tiếng Việt / English** và **sáng / tối** trên mọi bề mặt; có cài đặt cỡ chữ.
 - Có **chế độ bảo trì** do kiểm duyệt viên bật / tắt trong `/mod`; khi bật, bản đồ và API công khai tạm dừng, trang giới
   thiệu và website nhóm vẫn xem được.
