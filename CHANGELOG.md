@@ -6,6 +6,12 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Đổi – /info: phần mở đầu sinh động hơn
+- Ga metro số 1 nhấp nháy lần lượt, hai đoàn tàu chạy ngược chiều; đốm sáng tím chạy dọc đoạn metro số 2 đang thi công;
+  nhiều xe hơn trên tuyến HLSG và hai tuyến phụ (tốc độ khác nhau); một vệt sáng quét qua bản đồ theo chu kỳ; trên máy tính
+  bản đồ nghiêng nhẹ theo con trỏ. Tất cả chỉ dùng transform / opacity, cảnh ẩn tạm dừng, điện thoại bớt bớt đốm sáng: vẫn
+  ~56–59 khung hình/giây khi cuộn (điện thoại giả lập CPU chậm 4 lần / máy tính).
+
 ## [1.0.34] – 2026-11-02
 
 ### Thêm

@@ -1,8 +1,9 @@
 // Pre-renders the /info opening: four views of Saigon at night as a 3D map (MapLibre on OpenFreeMap tiles, buildings
 // extruded, metro lines baked in), each for a landscape and a portrait screen, waiting until every tile is drawn. Writes
 // web/info/public/scenes/<scene>-<land|port>.webp and web/src/info/scenes.json with what the page animates on top, in the
-// pixels of each image: the HLSG route and its two alternatives, metro line 1 (the train runs along it), the metro 2
-// works and the place labels. The page then only scales and fades images (60 fps on any phone) – no map at run time.
+// pixels of each image: the HLSG route and its two alternatives, metro line 1 (trains run along it) and its stations,
+// the stretch of line 2 being built and its works, and the place labels. The page then only scales and fades images
+// (60 fps on any phone) – no map at run time.
 // usage: node web/scripts/render-info-scenes.mjs   (needs Chrome; tiles load over the network)
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -175,6 +176,9 @@ window.scene = (s) => new Promise((res) => {
   map.once('idle', () => setTimeout(() => res({
     routes: ${JSON.stringify(city.routes.map((r) => r.g))}.map(d),
     l1: d(${JSON.stringify(city.metro[0].g)}),
+    // line 2's stretch being built (Tham Lương – Bến Thành; the Thủ Thiêm extension east of Bến Thành is a later phase)
+    l2: d(${JSON.stringify(city.metro[1].g.filter(([lng]) => lng <= 106.699))}),
+    stations: ${JSON.stringify(city.stops.map((st) => st.p))}.map(proj),
     works: ${JSON.stringify(WORKS)}.map(proj),
     labels: s.labels.map(([k, c]) => [k, proj(c)]),
   }), 400));

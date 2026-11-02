@@ -8,8 +8,9 @@ import city from './city.json';
  * screens. The section is a tall track with a sticky stage; the scroll cross-fades the views and pushes the camera in by
  * scaling them – only transform and opacity change, so it runs at 60 fps on any phone and no map tile ever loads while
  * scrolling. On top, in the pixels of each picture: the real HLSG route (fading in when its view arrives), a train running
- * along metro line 1, lights running along the route, the line 2 works pulsing and the place labels; each view drifts
- * slowly while it is on screen. Four short texts take turns over it.
+ * both ways along metro line 1 and its stations pulse, lights run along the route, work lights crawl along line 2 and
+ * its works pulse, a light sweeps over the map now and then, and on a desktop the map leans towards the pointer; each
+ * view drifts slowly while it is on screen. Four short texts take turns over it.
  */
 
 type Lang = 'vi' | 'en';
@@ -18,6 +19,8 @@ interface View {
   img: string;
   routes: string[];
   l1: string;
+  l2: string;
+  stations: [number, number][];
   works: [number, number][];
   labels: [string, [number, number]][];
 }
@@ -105,6 +108,35 @@ export function MapHero({ lang, actions }: { lang: Lang; actions: (sub: ReactNod
   const [reduced] = useState(still);
   const pRef = useRef(0);
   const onRef = useRef(0);
+  const views = useRef<HTMLDivElement>(null);
+
+  // desktop: the map leans a little towards the pointer (one transform on the views, eased; asleep when still)
+  useEffect(() => {
+    const el = views.current;
+    if (!el || reduced || !window.matchMedia('(pointer: fine)').matches) return;
+    let raf = 0;
+    let tx = 0;
+    let ty = 0;
+    let x = 0;
+    let y = 0;
+    const step = () => {
+      raf = 0;
+      x += (tx - x) * 0.08;
+      y += (ty - y) * 0.08;
+      el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
+      if (Math.abs(tx - x) + Math.abs(ty - y) > 0.05) raf = requestAnimationFrame(step);
+    };
+    const move = (e: PointerEvent) => {
+      tx = (e.clientX / window.innerWidth - 0.5) * -22;
+      ty = (e.clientY / window.innerHeight - 0.5) * -14;
+      if (!raf) raf = requestAnimationFrame(step);
+    };
+    window.addEventListener('pointermove', move, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('pointermove', move);
+    };
+  }, [reduced]);
   const [W, H] = D.sizes[kind];
 
   // the pictures cover the stage like object-fit: cover, at their own pixel size scaled by the GPU
@@ -188,7 +220,7 @@ export function MapHero({ lang, actions }: { lang: Lang; actions: (sub: ReactNod
   return (
     <section ref={track} className={`mhero ${reduced ? 'mhero--still' : ''}`} id="san-pham" data-dark>
       <div className="mhero__stage">
-        <div className="mhero__views" aria-hidden="true">
+        <div ref={views} className="mhero__views" aria-hidden="true">
           {scenes.map((s, i) => {
             const v = s[kind];
             return (
@@ -230,15 +262,41 @@ export function MapHero({ lang, actions }: { lang: Lang; actions: (sub: ReactNod
                       v.works.map(([x, y], w) => (
                         <span key={w} className="scn__works" style={{ left: x, top: y, '--w': w } as CSSProperties} />
                       ))}
-                    {s.id !== 'works' && <span className="scn__train" style={{ offsetPath: `path('${v.l1}')` }} />}
+                    {/* metro line 1: two trains running opposite ways, the stations pulsing one after another */}
+                    {s.id !== 'works' && (
+                      <>
+                        <span className="scn__train" style={{ offsetPath: `path('${v.l1}')` }} />
+                        <span className="scn__train scn__train--back" style={{ offsetPath: `path('${v.l1}')` }} />
+                      </>
+                    )}
+                    {v.stations
+                      .filter(([x, y]) => x > -20 && y > -20 && x < W + 20 && y < H + 20)
+                      .map(([x, y], k) => (
+                        <span key={`st${k}`} className="scn__station" style={{ left: x, top: y, '--k': k } as CSSProperties} />
+                      ))}
+                    {/* metro line 2 being built: work lights crawling along it */}
+                    {s.id !== 'route' &&
+                      [0, 1, 2, 3, 4, 5].map((k) => (
+                        <span
+                          key={`l2${k}`}
+                          className={`scn__spark ${k >= 3 ? 'scn__more' : ''}`}
+                          style={{ offsetPath: `path('${v.l2}')`, animationDelay: `${-k * 3}s` } as CSSProperties}
+                        />
+                      ))}
                     {/* traffic on the HLSG route: lights running along it (CSS motion paths, moved by the compositor) */}
                     {(s.id === 'route' || s.id === 'city') &&
                       v.routes.flatMap((d, r) =>
-                        (r === 0 ? [0, 1, 2, 3] : [0]).map((k) => (
+                        (r === 0 ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2]).map((k) => (
                           <span
                             key={`${r}-${k}`}
-                            className={`scn__car ${r === 0 ? '' : 'scn__car--alt'}`}
-                            style={{ offsetPath: `path('${d}')`, animationDelay: `${-k * 2.2 - r * 1.3}s` } as CSSProperties}
+                            className={`scn__car ${r === 0 ? '' : 'scn__car--alt'} ${k >= (r === 0 ? 4 : 1) ? 'scn__more' : ''}`}
+                            style={
+                              {
+                                offsetPath: `path('${d}')`,
+                                animationDelay: `${-k * (r === 0 ? 1.3 : 4) - r * 1.7}s`,
+                                animationDuration: `${r === 0 ? 8.8 + (k % 3) * 0.9 : 12 + k * 1.5}s`,
+                              } as CSSProperties
+                            }
                           />
                         )),
                       )}
@@ -253,6 +311,8 @@ export function MapHero({ lang, actions }: { lang: Lang; actions: (sub: ReactNod
             );
           })}
         </div>
+        {/* a light sweeping over the map now and then, like a forecast being read (transform only) */}
+        {!reduced && <div className="mhero__sweep" aria-hidden="true" />}
         <div className="mhero__shade" aria-hidden="true" />
         {!reduced && (
           <ul ref={legend} className="mhero__legend" aria-hidden="true" style={{ opacity: 0 }}>
