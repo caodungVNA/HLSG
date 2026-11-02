@@ -122,12 +122,11 @@ export const config = {
   /** Preload graph for this bbox (w,s,e,n). Default: central Ho Chi Minh City. */
   preloadBbox: env('PRELOAD_BBOX', '106.55,10.68,106.86,10.92'),
   /**
-   * After the preload, every street of this wider box (w,s,e,n; from the bundled seed, never Overpass) loads in the
-   * background and stays: mainland HCMC with Binh Duong and Vung Tau, plus Bien Hoa / Long An / Tay Ninh around it, so
-   * long trips never wait for road data. ~500k road segments, ~0.5 GB; skipped when Node's heap is below
-   * PREWARM_MIN_HEAP_MB. Empty = off.
+   * After the preload, every street of this wider box (w,s,e,n; from the bundled seed) loads in the background and stays,
+   * skipped when Node's heap is below PREWARM_MIN_HEAP_MB. Off by default: measured on the 1.5-core host, a whole-region
+   * graph (~500k segments) made every search and every later rebuild several times slower (rebuild 12-15 s). Empty = off.
    */
-  prewarmBbox: env('PREWARM_BBOX', '106.30,10.30,107.45,11.30'),
+  prewarmBbox: env('PREWARM_BBOX', ''),
   prewarmMinHeapMb: num('PREWARM_MIN_HEAP_MB', 900),
   graphTileDeg: num('GRAPH_TILE_DEG', 0.05),
   maxLoadedTiles: num('MAX_LOADED_TILES', 120),
