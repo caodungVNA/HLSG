@@ -1,5 +1,6 @@
-/* /info opening: Saigon at night as a 3D map the scroll flies over, the numbers beside Saigon in the shape of the Bến Thành mark,
-   and the real app on a phone that stays while its screens change. Night #07090c, cream type, coral for HLSG. */
+/* /info, "Saigon in chapters" (after the MotionSites "Stratum" hero): a one-screen opening inside a hairline frame with
+   cut corners – four 3D views of Saigon as chapters, a rail, decoding labels, a dock –, then the numbers beside the Bến
+   Thành mark and the real app on a phone. Night navy #04070d, Inter + Chakra Petch, coral for HLSG. */
 
 .hl {
   color: var(--coral);
@@ -15,25 +16,6 @@
   color: #0a0b0c;
   -webkit-text-fill-color: #0a0b0c;
   box-shadow: none;
-}
-
-/* ---------- the 3D map ---------- */
-.mhero {
-  position: relative;
-  height: 420vh;
-  background: #07090c;
-  color: var(--cream);
-}
-.mhero--still {
-  height: 100vh;
-  height: 100svh;
-}
-.mhero__stage {
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  height: 100svh;
-  overflow: hidden;
 }
 /* the pre-rendered views: each a picture at its own pixel size, centred and scaled by the GPU to cover the stage */
 .mhero__views {
@@ -228,33 +210,6 @@
 .mhero__views {
   will-change: transform;
 }
-/* a soft band of light sweeps across the map every few seconds (transform only, plain alpha: a blend mode would
-   re-composite the whole map on every frame) */
-.mhero__sweep {
-  position: absolute;
-  inset: -20% -60%;
-  pointer-events: none;
-  background: linear-gradient(
-    105deg,
-    transparent 42%,
-    rgba(255, 180, 160, 0.09) 48%,
-    rgba(255, 255, 255, 0.14) 50%,
-    rgba(255, 180, 160, 0.09) 52%,
-    transparent 58%
-  );
-  transform: translate3d(-60%, 0, 0);
-  animation: sweep 7.5s cubic-bezier(0.45, 0, 0.25, 1) infinite;
-  will-change: transform;
-}
-@keyframes sweep {
-  0% {
-    transform: translate3d(-60%, 0, 0);
-  }
-  55%,
-  100% {
-    transform: translate3d(60%, 0, 0);
-  }
-}
 /* lights running along the HLSG route like traffic */
 .scn__car {
   position: absolute;
@@ -341,146 +296,11 @@
 .scn.is-on .scn__label {
   opacity: 1;
 }
-.mhero__shade {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(90deg, rgba(7, 9, 12, 0.88) 0%, rgba(7, 9, 12, 0.55) 34%, rgba(7, 9, 12, 0) 62%),
-    linear-gradient(0deg, rgba(7, 9, 12, 0.85) 0%, rgba(7, 9, 12, 0) 34%),
-    linear-gradient(180deg, rgba(7, 9, 12, 0.6) 0%, rgba(7, 9, 12, 0) 18%);
-}
-.mhero__copy {
-  position: absolute;
-  left: clamp(20px, 5vw, 80px);
-  right: clamp(20px, 5vw, 80px);
-  bottom: clamp(56px, 12vh, 120px);
-  display: grid;
-}
-.beat {
-  grid-area: 1 / 1;
-  align-self: end;
-  max-width: 760px;
-  will-change: opacity, translate;
-}
-.beat__k {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: rgba(244, 241, 234, 0.78);
-}
-.beat__k::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--coral);
-  box-shadow: 0 0 0 4px rgba(240, 83, 60, 0.22);
-}
-.beat__h {
-  margin-top: 18px;
-  display: grid;
-  font-family: var(--display);
-  font-weight: 800;
-  text-transform: uppercase;
-  font-size: clamp(46px, 7.6vw, 118px);
-  line-height: 1.1;
-  letter-spacing: -0.005em;
-  text-wrap: balance;
-}
-.beat--first .beat__h span {
-  animation: rise-in 1s var(--ease) both;
-}
-.beat--first .beat__h span + span {
-  animation-delay: 0.12s;
-}
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    translate: 0 28px;
-    filter: blur(8px);
-  }
-}
-.beat__sub {
-  margin-top: 26px;
-  max-width: 520px;
-  font-size: clamp(16px, 1.35vw, 19px);
-  line-height: 1.5;
-  color: rgba(244, 241, 234, 0.82);
-}
-.beat__ctas {
-  margin-top: 32px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-.mhero__legend {
-  position: absolute;
-  right: clamp(20px, 3vw, 40px);
-  bottom: clamp(56px, 12vh, 120px);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 8px;
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  color: rgba(244, 241, 234, 0.8);
-}
-.mhero__legend li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.mhero__legend i {
-  width: 22px;
-  height: 4px;
-  border-radius: 2px;
-}
-.mhero__hint {
-  position: absolute;
-  left: 50%;
-  bottom: 22px;
-  translate: -50% 0;
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: rgba(244, 241, 234, 0.6);
-  pointer-events: none;
-}
-.mhero__hint span {
-  width: 1.5px;
-  height: 28px;
-  background: linear-gradient(rgba(244, 241, 234, 0.7), transparent);
-  animation: hint 1.8s var(--ease) infinite;
-  transform-origin: top;
-}
-@keyframes hint {
-  0% {
-    transform: scaleY(0);
-  }
-  60% {
-    transform: scaleY(1);
-  }
-  100% {
-    transform: scaleY(1);
-    opacity: 0;
-  }
-}
 
 /* ---------- the numbers (after MotionSites "Arceage Stats"; Saigon instead of its video) ---------- */
 .stats {
   position: relative;
-  background: #050607;
+  background: #04070d;
   color: var(--cream);
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   padding: clamp(72px, 10vw, 140px) clamp(20px, 7vw, 120px);
@@ -558,12 +378,13 @@
 .stats__grid dt {
   font-family: var(--display);
   font-weight: 700;
-  font-size: clamp(40px, 4.2vw, 60px);
+  font-size: clamp(36px, 3.6vw, 54px);
   line-height: 1.1;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
 .stats__grid dd {
+  font-family: var(--label);
   margin: 12px 0 0;
   max-width: 220px;
   font-size: 12px;
@@ -626,14 +447,12 @@
 
 /* ---------- the real app on a phone ---------- */
 .show {
-  background: #eceef0;
-  color: #121417;
+  background: #04070d;
+  color: #eef1f6;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
   padding: clamp(80px, 10vw, 140px) clamp(20px, 7vw, 120px) clamp(40px, 6vw, 80px);
 }
-:root[data-theme='dark'] .show {
-  background: #0d0f12;
-  color: #ecebe8;
-}
+
 .show__head {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
@@ -645,11 +464,12 @@
   font-family: var(--display);
   font-weight: 800;
   text-transform: uppercase;
-  font-size: clamp(40px, 5.6vw, 88px);
-  line-height: 1.1;
+  font-size: clamp(28px, 3.9vw, 56px);
+  line-height: 1.16;
+  letter-spacing: 0.03em;
 }
 .show__grey {
-  color: #8d939b;
+  color: #7c8594;
 }
 .show__note {
   font-size: 15px;
@@ -688,7 +508,7 @@
   opacity: 1;
 }
 .step__n {
-  font-family: var(--display);
+  font-family: var(--label);
   font-weight: 700;
   font-size: 18px;
   letter-spacing: 0.12em;
@@ -699,8 +519,9 @@
   font-family: var(--display);
   font-weight: 800;
   text-transform: uppercase;
-  font-size: clamp(30px, 3.2vw, 48px);
-  line-height: 1.14;
+  font-size: clamp(22px, 2.3vw, 34px);
+  line-height: 1.2;
+  letter-spacing: 0.03em;
 }
 .step p {
   margin-top: 18px;
@@ -798,15 +619,9 @@
     padding-left: calc((100vw - 1440px) / 2);
     padding-right: calc((100vw - 1440px) / 2);
   }
-  .mhero__copy {
-    left: calc((100vw - 1440px) / 2);
-  }
 }
 /* tablets and small laptops */
 @media (max-width: 1100px) {
-  .beat {
-    max-width: 640px;
-  }
   .stats {
     gap: 56px;
   }
@@ -896,45 +711,6 @@
   }
 }
 @media (max-width: 760px) {
-  .mhero__shade {
-    background:
-      linear-gradient(0deg, rgba(7, 9, 12, 0.94) 0%, rgba(7, 9, 12, 0.66) 40%, rgba(7, 9, 12, 0) 66%),
-      linear-gradient(180deg, rgba(7, 9, 12, 0.6) 0%, rgba(7, 9, 12, 0) 18%);
-  }
-  .mhero__copy {
-    left: 20px;
-    right: 20px;
-    bottom: max(28px, calc(env(safe-area-inset-bottom, 0px) + 20px));
-  }
-  .mhero__legend {
-    top: 76px;
-    bottom: auto;
-    right: 16px;
-    font-size: 11px;
-    gap: 6px;
-  }
-  .beat__k {
-    font-size: 11.5px;
-    letter-spacing: 0.14em;
-  }
-  .beat__h {
-    margin-top: 14px;
-    font-size: clamp(38px, 11vw, 56px);
-  }
-  .beat__sub {
-    margin-top: 16px;
-    font-size: 15px;
-  }
-  .beat__ctas {
-    margin-top: 22px;
-  }
-  /* phones: two calls (map, Android); "see how it works" is the next swipe anyway */
-  .beat__ctas .pill--quiet {
-    display: none;
-  }
-  .mhero__hint {
-    display: none;
-  }
   .scn__label {
     font-size: 13px;
   }
@@ -949,41 +725,12 @@
 }
 /* small phones (360 px and below): two calls stacked full width, the numbers a size down */
 @media (max-width: 380px) {
-  .beat__h {
-    font-size: 34px;
-  }
-  .beat__ctas {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .beat__ctas .pill {
-    width: 100%;
-  }
   .stats__grid dt {
     font-size: 34px;
   }
 }
 /* phones turned sideways (short screens): headline only, beside the map */
 @media (max-height: 520px) and (orientation: landscape) {
-  .mhero__copy {
-    bottom: 20px;
-    max-width: 58vw;
-  }
-  .beat__h {
-    margin-top: 8px;
-    font-size: clamp(28px, 7vh, 40px);
-  }
-  .beat__sub,
-  .mhero__hint {
-    display: none;
-  }
-  .beat__ctas {
-    margin-top: 14px;
-  }
-  .mhero__legend {
-    top: 68px;
-    bottom: auto;
-  }
   .step {
     min-height: 0;
     padding: 28px 0;
@@ -1008,15 +755,529 @@
   .scn__car,
   .scn__spark,
   .scn__station::after,
-  .mhero__sweep,
   .stats__art img,
   .stats__art::before {
     animation: none;
   }
-  .mhero__sweep {
-    display: none;
-  }
   .scn__label {
     opacity: 1;
   }
+}
+
+/* ---------- the chaptered opening ---------- */
+:root {
+  /* one reference pixel of a 1280 x 800 screen, scaled with the viewport (Stratum's unit) */
+  --u: clamp(0.72px, min(100vw / 1280, 100vh / 800), 1.6px);
+  --label: 'Chakra Petch', 'Inter', system-ui, sans-serif;
+  --hair: rgba(255, 255, 255, 0.14);
+  --e-mask: cubic-bezier(0.16, 1, 0.3, 1);
+  --e-line: cubic-bezier(0.65, 0, 0.35, 1);
+}
+.ch {
+  position: relative;
+  height: 100vh;
+  height: 100svh;
+  min-height: 560px;
+  overflow: hidden;
+  background: #04070d;
+  color: #f4f1ea;
+  --inset: calc(26 * var(--u));
+}
+.ch .mhero__views {
+  position: absolute;
+  inset: 0;
+}
+.scn {
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.scn.is-on {
+  opacity: 1;
+}
+.scn:not(.is-on) {
+  /* still drawn (at 0.001), so a view never rasterises in the frame it fades in */
+  opacity: 0.001;
+}
+.ch__shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 88%, rgba(4, 7, 13, 0.92), rgba(4, 7, 13, 0) 70%),
+    linear-gradient(180deg, rgba(4, 7, 13, 0.7) 0%, rgba(4, 7, 13, 0) 20%, rgba(4, 7, 13, 0) 52%, rgba(4, 7, 13, 0.85) 100%);
+}
+
+/* the frame: four hairlines and four cut corners */
+.chf {
+  position: absolute;
+  inset: var(--inset);
+  pointer-events: none;
+  --c: calc(24 * var(--u));
+}
+.chf i {
+  position: absolute;
+  display: block;
+  background: var(--hair);
+}
+.chf__t,
+.chf__b {
+  left: var(--c);
+  right: var(--c);
+  height: 1px;
+}
+.chf__t {
+  top: 0;
+  transform-origin: left;
+}
+.chf__b {
+  bottom: 0;
+  transform-origin: right;
+}
+.chf__l,
+.chf__r {
+  top: var(--c);
+  bottom: var(--c);
+  width: 1px;
+}
+.chf__l {
+  left: 0;
+  transform-origin: top;
+}
+.chf__r {
+  right: 0;
+  transform-origin: bottom;
+}
+.chf .chf__c {
+  width: var(--c);
+  height: var(--c);
+  background: none;
+}
+.chf__c--tl,
+.chf__c--br {
+  background: linear-gradient(
+    135deg,
+    transparent calc(50% - 0.7px),
+    var(--hair) calc(50% - 0.7px),
+    var(--hair) calc(50% + 0.7px),
+    transparent calc(50% + 0.7px)
+  ) !important;
+}
+.chf__c--tr,
+.chf__c--bl {
+  background: linear-gradient(
+    45deg,
+    transparent calc(50% - 0.7px),
+    var(--hair) calc(50% - 0.7px),
+    var(--hair) calc(50% + 0.7px),
+    transparent calc(50% + 0.7px)
+  ) !important;
+}
+.chf__c--tl {
+  left: 0;
+  top: 0;
+}
+.chf__c--tr {
+  right: 0;
+  top: 0;
+}
+.chf__c--br {
+  right: 0;
+  bottom: 0;
+}
+.chf__c--bl {
+  left: 0;
+  bottom: 0;
+}
+
+/* the chapters rail */
+.rail {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--inset) + 22 * var(--u));
+  top: 50%;
+  translate: 0 -50%;
+}
+.rail ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: calc(10 * var(--u));
+}
+.rail button {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 0 9px;
+  border: 0;
+  background: none;
+  color: rgba(232, 238, 250, 0.42);
+  font: 700 12px/1 var(--label);
+  letter-spacing: 0.14em;
+  cursor: pointer;
+  transition: color 0.25s ease;
+}
+.rail button:hover,
+.rail button.is-on {
+  color: #fff;
+}
+.rail__n {
+  font-size: 10px;
+  color: rgba(232, 238, 250, 0.35);
+}
+.rail button.is-on .rail__n {
+  color: var(--coral);
+}
+/* under the chapter on screen: a hairline that fills as its 8 s run out */
+.rail__bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--coral);
+  transform: scaleX(0);
+  transform-origin: left;
+  opacity: 0;
+}
+.rail button.is-on .rail__bar {
+  opacity: 1;
+  animation: rail-fill 8s linear forwards;
+}
+@keyframes rail-fill {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* the words of the chapter */
+.ch__copy {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: calc(var(--inset) + 64 * var(--u) + 36px);
+  translate: -50% 0;
+  width: min(820px, 100% - 48px);
+  text-align: center;
+}
+.ch__k {
+  font: 700 12px/1 var(--label);
+  letter-spacing: 0.22em;
+  color: #ffb4a6;
+}
+.ch__h {
+  margin-top: 18px;
+  font-family: var(--font);
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: clamp(30px, 4.3vw, 62px);
+  line-height: 1.16;
+  letter-spacing: 0.035em;
+}
+.ch__row {
+  display: block;
+  overflow: hidden;
+  padding: 0.04em 0 0.06em;
+}
+.ch__rise {
+  display: block;
+  transition: transform 0.9s var(--e-mask);
+}
+.ch__rise--hl {
+  color: var(--coral);
+}
+.is-swapping .ch__rise {
+  transform: translate3d(0, 112%, 0);
+  transition: transform 0.45s var(--e-mask);
+}
+.ch__sub {
+  margin: 20px auto 0;
+  max-width: 560px;
+  font-size: clamp(15px, 1.2vw, 17px);
+  line-height: 1.6;
+  color: rgba(224, 232, 245, 0.74);
+  transition:
+    opacity 0.6s ease,
+    transform 0.6s var(--e-mask);
+}
+.is-swapping .ch__sub {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+  transition-duration: 0.35s;
+}
+.ch__ctas {
+  margin-top: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+/* calls with cut corners */
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 48px;
+  padding: 0 24px;
+  font: 700 13px/1 var(--label);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: #fff;
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  transition:
+    background-color 0.25s ease,
+    transform 0.3s var(--e-mask);
+}
+.cta--coral {
+  background: var(--coral);
+}
+.cta--coral:hover {
+  background: #ff6a52;
+  transform: translateY(-2px);
+}
+.cta--glass {
+  background: rgba(255, 255, 255, 0.09);
+}
+.cta--glass:hover {
+  background: rgba(255, 255, 255, 0.16);
+  transform: translateY(-2px);
+}
+.cta svg {
+  flex: none;
+}
+
+/* the dock along the bottom edge of the frame */
+.dock {
+  position: absolute;
+  z-index: 2;
+  left: var(--inset);
+  right: var(--inset);
+  bottom: var(--inset);
+  height: calc(48 * var(--u) + 8px);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  border-top: 1px solid var(--hair);
+  font: 700 11px/1 var(--label);
+  letter-spacing: 0.16em;
+  color: rgba(227, 232, 242, 0.78);
+}
+.dock__cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 calc(22 * var(--u));
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.25s ease;
+}
+.dock a:hover {
+  color: #fff;
+}
+.dock__live i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--coral);
+  box-shadow: 0 0 0 0 rgba(240, 83, 60, 0.6);
+  animation: live 1.8s ease-out infinite;
+}
+@keyframes live {
+  to {
+    box-shadow: 0 0 0 9px rgba(240, 83, 60, 0);
+  }
+}
+.dock__more {
+  justify-self: center;
+}
+.dock__more svg {
+  animation: nudge 1.6s var(--e-mask) infinite;
+}
+@keyframes nudge {
+  50% {
+    transform: translateY(3px);
+  }
+}
+.dock__group {
+  justify-self: end;
+}
+
+/* the top bar sits inside the frame over the opening */
+.top--scene {
+  padding-top: calc(var(--inset, 26px) + 10px);
+  padding-left: calc(26 * var(--u) + 22px);
+  padding-right: calc(26 * var(--u) + 22px);
+  background: none;
+}
+.top .nav__link,
+.top .pill {
+  font-family: var(--label);
+  letter-spacing: 0.14em;
+}
+.top .pill {
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+
+/* entrance (once): lines draw, the words rise out of their slots, the rest settles */
+@keyframes draw-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes draw-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes mask-up {
+  from {
+    transform: translate3d(0, 112%, 0);
+  }
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+}
+.ch--anim .chf__t,
+.ch--anim .chf__l {
+  animation: draw-x 0.6s var(--e-line) 0.05s both;
+}
+.ch--anim .chf__l {
+  animation-name: draw-y;
+}
+.ch--anim .chf__b,
+.ch--anim .chf__r {
+  animation: draw-x 0.6s var(--e-line) 0.22s both;
+}
+.ch--anim .chf__r {
+  animation-name: draw-y;
+}
+.ch--anim .chf__c {
+  animation: fade 0.3s linear 0.55s both;
+}
+.ch--anim .rail {
+  animation: fade 0.5s linear 0.6s both;
+}
+.ch--anim .ch__k {
+  animation: fade 0.4s linear 0.3s both;
+}
+.ch--anim .ch__row:nth-child(1) .ch__rise {
+  animation: mask-up 0.9s var(--e-mask) 0.42s both;
+}
+.ch--anim .ch__row:nth-child(2) .ch__rise {
+  animation: mask-up 0.9s var(--e-mask) 0.52s both;
+}
+.ch--anim .ch__sub {
+  animation: settle 0.72s var(--e-mask) 0.7s both;
+}
+.ch--anim .ch__ctas {
+  animation: settle 0.62s var(--e-mask) 0.86s both;
+}
+.ch--anim .dock {
+  animation: fade 0.5s linear 0.95s both;
+}
+
+/* phones: the rail docks under the top bar as a row, the frame comes in closer */
+@media (max-width: 760px) {
+  .ch {
+    --inset: 12px;
+  }
+  .chf {
+    --c: 14px;
+  }
+  .rail {
+    left: 24px;
+    right: 24px;
+    top: 74px;
+    translate: none;
+  }
+  .rail ol {
+    display: flex;
+    gap: 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .rail ol::-webkit-scrollbar {
+    display: none;
+  }
+  .rail button {
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+  .ch__copy {
+    bottom: calc(var(--inset) + 62px);
+    width: calc(100% - 40px);
+  }
+  .ch__h {
+    font-size: clamp(26px, 8vw, 36px);
+    margin-top: 12px;
+  }
+  .ch__sub {
+    font-size: 14.5px;
+    margin-top: 14px;
+  }
+  .ch__ctas {
+    margin-top: 20px;
+  }
+  .cta {
+    height: 44px;
+    padding: 0 18px;
+    font-size: 12px;
+  }
+  .dock {
+    height: 46px;
+    font-size: 9.5px;
+    letter-spacing: 0.12em;
+  }
+  .dock__cell {
+    padding: 0 12px;
+  }
+  .dock__group {
+    display: none;
+  }
+  .dock {
+    grid-template-columns: 1fr auto;
+  }
+  .top--scene {
+    padding: max(18px, calc(env(safe-area-inset-top, 0px) + 12px)) 22px 10px;
+  }
+}
+/* phones turned sideways: headline and calls only */
+@media (max-height: 520px) and (orientation: landscape) {
+  .ch__sub,
+  .rail {
+    display: none;
+  }
+  .ch__h {
+    font-size: 26px;
+  }
+  .ch__copy {
+    bottom: 64px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail__bar,
+  .dock__live i,
+  .dock__more svg {
+    animation: none !important;
+  }
+}
+
+/* off screen (.is-away, set by an IntersectionObserver), nothing in the opening or around the mark keeps animating */
+.ch.is-away *,
+.ch.is-away *::after,
+.stats.is-away .stats__art img,
+.stats.is-away .stats__art::before {
+  animation-play-state: paused !important;
 }

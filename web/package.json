@@ -11,8 +11,8 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "@fontsource/barlow": "^5.3.0",
-    "@fontsource/barlow-condensed": "^5.3.0",
+    "@fontsource/chakra-petch": "^5.3.0",
+    "@fontsource/inter": "^5.3.0",
     "@gsap/react": "2.1.2",
     "@maplibre/maplibre-gl-leaflet": "^0.1.4",
     "gsap": "3.15.0",

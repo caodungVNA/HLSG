@@ -3,14 +3,14 @@ import data from './scenes.json';
 import city from './city.json';
 
 /*
- * The /info opening: Saigon at night as a 3D map, in four views pre-rendered by web/scripts/render-info-scenes.mjs
- * (MapLibre on OpenFreeMap tiles, buildings extruded, metro lines baked in), one set for landscape and one for portrait
- * screens. The section is a tall track with a sticky stage; the scroll cross-fades the views and pushes the camera in by
- * scaling them – only transform and opacity change, so it runs at 60 fps on any phone and no map tile ever loads while
- * scrolling. On top, in the pixels of each picture: the real HLSG route (fading in when its view arrives), a train running
- * both ways along metro line 1 and its stations pulse, lights run along the route, work lights crawl along line 2 and
- * its works pulse, a light sweeps over the map now and then, and on a desktop the map leans towards the pointer; each
- * view drifts slowly while it is on screen. Four short texts take turns over it.
+ * The /info opening, "Saigon in chapters" (after the MotionSites "Stratum" hero): one screen inside a hairline frame with
+ * cut corners. Four views of Saigon at night as a 3D map, pre-rendered by web/scripts/render-info-scenes.mjs (one set for
+ * landscape, one for portrait screens), are the chapters: Bến Thành, the HLSG route, metro line 2, the city. A rail on
+ * the left picks one; they also advance on their own every 8 s while the opening is on screen. A chapter change
+ * cross-fades the view, slides the headline out of and back into its slot and decodes the labels. On each view, in its
+ * own pixels: the real HLSG route with lights running along it, two trains on metro line 1 and its pulsing stations,
+ * work lights along line 2 and its works, place labels; the view drifts slowly and, on a desktop, leans towards the
+ * pointer. Only transform and opacity animate, and no map tile ever loads.
  */
 
 type Lang = 'vi' | 'en';
@@ -31,112 +31,106 @@ interface Scene {
 }
 const D = data as unknown as { sizes: Record<Kind, [number, number]>; scenes: Scene[] };
 const ROUTE = (city as unknown as { routes: { d: number; t: number }[] }).routes[0];
-// metro line colours of the progress panel and the maps (server/src/metro-projects.ts)
-const L1 = '#c026d3';
-const L2 = '#8b5cf6'; // line 2's violet (#6d28d9), lightened to read on the night map
-
-/* each view owns a window of the scroll; neighbours overlap a little and cross-fade */
-const WINDOWS = [
-  [-1, 0.25],
-  [0.23, 0.53],
-  [0.51, 0.79],
-  [0.77, 2],
-];
-/* each text owns a narrower window inside its view */
-const TEXTS = [
-  [-1, 0.2],
-  [0.27, 0.49],
-  [0.55, 0.75],
-  [0.81, 2],
-];
-const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const fade = (w: number[], p: number, edge: number) => clamp(Math.min((p - w[0]) / edge, (w[1] - p) / edge));
+const PLAY_MS = 8000;
 
 const T = {
-  beats: {
+  rail: {
+    vi: ['Bến Thành', 'Tuyến HLSG', 'Metro số 2', 'Thành phố'],
+    en: ['Ben Thanh', 'HLSG route', 'Metro line 2', 'The city'],
+  },
+  head: {
     vi: [
-      { k: 'HLSG · Hết Lạc Sài Gòn', h: ['Biết đường', 'trước khi đi.'] },
-      { k: 'Chợ Bến Thành → Landmark 81', h: ['Ba phương án,', 'một đường thoáng.'] },
-      { k: 'Metro số 2 đang thi công', h: ['Rào chắn ở đâu,', 'bản đồ biết.'] },
-      { k: 'TP. Hồ Chí Minh', h: ['Cả thành phố,', 'một bản đồ.'] },
+      ['Biết đường', 'trước khi đi.'],
+      ['Ba phương án,', 'một đường thoáng.'],
+      ['Rào chắn ở đâu,', 'bản đồ biết.'],
+      ['Cả thành phố,', 'một bản đồ.'],
     ],
     en: [
-      { k: 'HLSG · HCMC Line Smart Guide', h: ['Know the road', 'before you go.'] },
-      { k: 'Bến Thành Market → Landmark 81', h: ['Three options,', 'one clear road.'] },
-      { k: 'Metro line 2 under construction', h: ['Where the barriers are,', 'the map knows.'] },
-      { k: 'Ho Chi Minh City', h: ['One city,', 'one map.'] },
+      ['Know the road', 'before you go.'],
+      ['Three options,', 'one clear road.'],
+      ['Where the barriers are,', 'the map knows.'],
+      ['One city,', 'one map.'],
     ],
   },
   sub: {
     vi: [
       'Bản đồ giao thông TP. HCM cho mùa thi công metro: rào chắn ở đâu, đoạn nào sắp kẹt, đi đường nào cho nhanh.',
       `Tuyến thật do HLSG tính: ${(ROUTE.d / 1000).toFixed(1).replace('.', ',')} km qua Tôn Đức Thắng, khoảng ${Math.round(ROUTE.t / 60)} phút; hai tuyến khác sẵn sàng khi đường này đông.`,
-      'Đoạn đang rào vì thi công được đánh dấu trên bản đồ, tìm đường tự vòng qua.',
-      'Metro số 1 Bến Thành – Suối Tiên, 168 tuyến xe buýt, hơn 180 nghìn địa điểm.',
+      'Đoạn đang rào vì thi công metro số 2 trên Cách Mạng Tháng 8 được đánh dấu trên bản đồ, tìm đường tự vòng qua.',
+      'Metro số 1 Bến Thành – Suối Tiên, 168 tuyến xe buýt, hơn 180 nghìn địa điểm, dự đoán cho từng con đường.',
     ],
     en: [
       'A Ho Chi Minh City traffic map for the metro years: where the barriers are, what is about to jam, which way is quicker.',
       `A real HLSG route: ${(ROUTE.d / 1000).toFixed(1)} km via Tôn Đức Thắng, about ${Math.round(ROUTE.t / 60)} minutes; two more ready when this one fills up.`,
-      'Stretches fenced off for construction are on the map, and routing goes around them.',
-      'Metro line 1 Bến Thành – Suối Tiên, 168 bus routes, more than 180,000 places.',
+      'Stretches fenced off for metro line 2 along Cách Mạng Tháng 8 are on the map, and routing goes around them.',
+      'Metro line 1 Bến Thành – Suối Tiên, 168 bus routes, more than 180,000 places, a forecast for every road.',
     ],
   },
-  how: { vi: 'Xem cách hoạt động', en: 'See how it works' },
-  scroll: { vi: 'Cuộn để bay qua thành phố', en: 'Scroll to fly over the city' },
+  kicker: { vi: 'HLSG · Hết Lạc Sài Gòn', en: 'HLSG · HCMC Line Smart Guide' },
+  live: { vi: 'Dự đoán · không phải camera', en: 'A forecast · not a camera' },
+  more: { vi: 'Cuộn để xem thêm', en: 'Scroll for more' },
+  group: { vi: 'Nhóm 8', en: 'Group 8' },
+  chapters: { vi: 'Chương', en: 'Chapters' },
   labels: {
     vi: { bt: 'Chợ Bến Thành', lm: 'Landmark 81', works: 'Rào chắn metro số 2', st: 'Suối Tiên' },
     en: { bt: 'Bến Thành Market', lm: 'Landmark 81', works: 'Metro line 2 barriers', st: 'Suối Tiên' },
   } as Record<Lang, Record<string, string>>,
-  legend: {
-    vi: { alt: 'Tuyến khác', works: 'Rào chắn metro số 2' },
-    en: { alt: 'Alternatives', works: 'Metro line 2 barriers' },
-  },
 };
 
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const kindOf = (): Kind => (window.innerWidth / window.innerHeight < 0.85 ? 'port' : 'land');
+const SCRAMBLE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+/**
+ * A label that decodes itself (after "Stratum"): left to right in 400 ms, the resolved letters trailed by a short band
+ * of random ones, whenever its text changes or the pointer hovers it.
+ */
+function Decode({ text, className }: { text: string; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const run = () => {
+    const el = ref.current;
+    if (!el || still()) {
+      if (el) el.textContent = text;
+      return;
+    }
+    const t0 = performance.now();
+    let last = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / 400);
+      if (now - last > 45 || k === 1) {
+        last = now;
+        const done = Math.floor(k * text.length);
+        let out = text.slice(0, done);
+        for (let i = done; i < Math.min(text.length, done + 4); i++) out += text[i] === ' ' ? ' ' : SCRAMBLE[(Math.random() * 26) | 0];
+        el.textContent = out;
+      }
+      if (k < 1) requestAnimationFrame(step);
+      else el.textContent = text;
+    };
+    requestAnimationFrame(step);
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(run, [text]);
+  return (
+    <span ref={ref} className={className} aria-label={text} onPointerEnter={run}>
+      {text}
+    </span>
+  );
+}
 
 export function MapHero({ lang, actions }: { lang: Lang; actions: (sub: ReactNode) => ReactNode }) {
-  const track = useRef<HTMLElement>(null);
-  const sceneEls = useRef<(HTMLDivElement | null)[]>([]);
-  const beatEls = useRef<(HTMLDivElement | null)[]>([]);
-  const legend = useRef<HTMLUListElement>(null);
-  const hint = useRef<HTMLParagraphElement>(null);
+  const stage = useRef<HTMLElement>(null);
+  const views = useRef<HTMLDivElement>(null);
   const [kind, setKind] = useState<Kind>(kindOf);
   const [scale, setScale] = useState(1);
+  const [ch, setCh] = useState(0); // the chapter on screen
+  const [copy, setCopy] = useState(0); // the chapter whose words are shown (changes mid-swap)
+  const [swapping, setSwapping] = useState(false);
   const [later, setLater] = useState(false); // the other three pictures load after the first
   const [reduced] = useState(still);
-  const pRef = useRef(0);
-  const onRef = useRef(0);
-  const views = useRef<HTMLDivElement>(null);
-
-  // desktop: the map leans a little towards the pointer (one transform on the views, eased; asleep when still)
-  useEffect(() => {
-    const el = views.current;
-    if (!el || reduced || !window.matchMedia('(pointer: fine)').matches) return;
-    let raf = 0;
-    let tx = 0;
-    let ty = 0;
-    let x = 0;
-    let y = 0;
-    const step = () => {
-      raf = 0;
-      x += (tx - x) * 0.08;
-      y += (ty - y) * 0.08;
-      el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
-      if (Math.abs(tx - x) + Math.abs(ty - y) > 0.05) raf = requestAnimationFrame(step);
-    };
-    const move = (e: PointerEvent) => {
-      tx = (e.clientX / window.innerWidth - 0.5) * -22;
-      ty = (e.clientY / window.innerHeight - 0.5) * -14;
-      if (!raf) raf = requestAnimationFrame(step);
-    };
-    window.addEventListener('pointermove', move, { passive: true });
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener('pointermove', move);
-    };
-  }, [reduced]);
+  const heldUntil = useRef(0); // a chapter picked by hand holds for a while before the auto-play resumes
+  const swapTimer = useRef(0);
+  const chRef = useRef(0);
   const [W, H] = D.sizes[kind];
 
   // the pictures cover the stage like object-fit: cover, at their own pixel size scaled by the GPU
@@ -152,215 +146,232 @@ export function MapHero({ lang, actions }: { lang: Lang; actions: (sub: ReactNod
     return () => window.removeEventListener('resize', fit);
   }, []);
 
-  // the scroll: eased progress drives opacity and scale of the views and the texts; the loop sleeps once it arrives
+  const go = (i: number) => {
+    chRef.current = i;
+    setCh(i);
+    window.clearTimeout(swapTimer.current);
+    if (reduced) return setCopy(i);
+    setSwapping(true);
+    swapTimer.current = window.setTimeout(() => {
+      setCopy(i);
+      setSwapping(false);
+    }, 480);
+  };
+
+  // auto-play: the next chapter every 8 s while the opening is on screen and the tab is visible
   useEffect(() => {
-    const el = track.current;
-    if (!el || reduced) return;
+    if (reduced || !stage.current) return;
+    let visible = true;
+    const el = stage.current;
+    // off screen, every animation of the opening pauses (class .is-away), and the auto-play waits
+    const io = new IntersectionObserver(
+      (e) => {
+        visible = e[0].isIntersecting;
+        el.classList.toggle('is-away', !e[0].isIntersecting);
+      },
+      { threshold: 0.4 },
+    );
+    io.observe(el);
+    const t = window.setInterval(() => {
+      if (!visible || document.hidden || Date.now() < heldUntil.current) return;
+      go((chRef.current + 1) % D.scenes.length);
+    }, PLAY_MS);
+    return () => {
+      io.disconnect();
+      window.clearInterval(t);
+    };
+    // go only uses refs and setters
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reduced]);
+
+  // desktop: the map leans a little away from the pointer (one transform on the views, eased; asleep when still)
+  useEffect(() => {
+    const el = views.current;
+    if (!el || reduced || !window.matchMedia('(pointer: fine)').matches) return;
     let raf = 0;
-    let target = 0;
-    const paint = (p: number) => {
-      sceneEls.current.forEach((s, i) => {
-        if (!s) return;
-        // never below 0.001: a fully transparent layer is not drawn, so its picture would be rasterised the moment it shows
-        const o = Math.max(0.001, fade(WINDOWS[i], p, 0.04));
-        const local = clamp((p - WINDOWS[i][0]) / (WINDOWS[i][1] - WINDOWS[i][0]));
-        s.style.opacity = String(o);
-        s.style.transform = `scale(${(1.02 + local * 0.08).toFixed(4)})`;
-      });
-      beatEls.current.forEach((b, i) => {
-        if (!b) return;
-        const o = fade(TEXTS[i], p, 0.05);
-        b.style.opacity = String(o);
-        b.style.transform = `translate3d(0, ${((1 - o) * 18).toFixed(1)}px, 0)`;
-        b.style.visibility = o < 0.01 ? 'hidden' : 'visible';
-        b.setAttribute('aria-hidden', String(o < 0.5));
-      });
-      if (legend.current) legend.current.style.opacity = String(clamp(p * 6));
-      if (hint.current) hint.current.style.opacity = String(1 - clamp(p * 8));
-      // the view in front draws its route and shows its labels: a class switched here, not a React render
-      const front = WINDOWS.findIndex((w) => p < w[1] - 0.02);
-      const next = front < 0 ? 3 : front;
-      if (next !== onRef.current) {
-        sceneEls.current[onRef.current]?.classList.remove('is-on');
-        sceneEls.current[next]?.classList.add('is-on');
-        onRef.current = next;
-      }
-    };
-    const read = () => {
-      const r = el.getBoundingClientRect();
-      const span = r.height - window.innerHeight;
-      target = span > 0 ? clamp(-r.top / span) : 0;
-    };
-    const frame = () => {
+    let tx = 0;
+    let ty = 0;
+    let x = 0;
+    let y = 0;
+    const step = () => {
       raf = 0;
-      const cur = pRef.current + (target - pRef.current) * 0.16;
-      pRef.current = Math.abs(target - cur) < 0.0003 ? target : cur;
-      paint(pRef.current);
-      if (pRef.current !== target) raf = requestAnimationFrame(frame);
+      x += (tx - x) * 0.06;
+      y += (ty - y) * 0.06;
+      el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
+      if (Math.abs(tx - x) + Math.abs(ty - y) > 0.05) raf = requestAnimationFrame(step);
     };
-    const onScroll = () => {
-      read();
-      if (!raf) raf = requestAnimationFrame(frame);
+    const move = (e: PointerEvent) => {
+      tx = (e.clientX / window.innerWidth - 0.5) * -24;
+      ty = (e.clientY / window.innerHeight - 0.5) * -16;
+      if (!raf) raf = requestAnimationFrame(step);
     };
-    read();
-    pRef.current = target;
-    paint(target);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
+    window.addEventListener('pointermove', move, { passive: true });
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
+      window.removeEventListener('pointermove', move);
     };
-  }, [reduced, kind]);
+  }, [reduced]);
 
-  const beats = T.beats[lang];
+  const pick = (i: number) => {
+    heldUntil.current = Date.now() + 20000;
+    if (i !== ch) go(i);
+  };
   const lab = T.labels[lang];
-  const scenes = reduced ? D.scenes.slice(0, 1) : D.scenes;
+  const head = T.head[lang][copy];
   return (
-    <section ref={track} className={`mhero ${reduced ? 'mhero--still' : ''}`} id="san-pham" data-dark>
-      <div className="mhero__stage">
-        <div ref={views} className="mhero__views" aria-hidden="true">
-          {scenes.map((s, i) => {
-            const v = s[kind];
-            return (
-              <div
-                key={s.id + kind}
-                ref={(el) => {
-                  sceneEls.current[i] = el;
-                }}
-                className={`scn ${i === onRef.current ? 'is-on' : ''}`}
-                style={i === 0 ? undefined : { opacity: 0.001 }}
-              >
-                {/* a slow drift of the camera while the view is on screen (CSS transform only) */}
-                <div className="scn__drift">
-                  <div className="scn__box" style={{ width: W, height: H, '--s': scale } as CSSProperties}>
-                    {(i === 0 || later) && (
-                      <img
-                        src={v.img}
-                        alt=""
-                        width={W}
-                        height={H}
-                        decoding="async"
-                        fetchPriority={i === 0 ? 'high' : 'low'}
-                        // decoded ahead, so a view never stalls the frame it first appears in
-                        onLoad={(e) => {
-                          e.currentTarget.decode().catch(() => {});
-                          if (i === 0) setLater(true);
-                        }}
-                      />
-                    )}
-                    <svg className="scn__ink" viewBox={`0 0 ${W} ${H}`} width={W} height={H}>
-                      {(s.id === 'route' || s.id === 'city') &&
-                        v.routes
-                          .map((d, r) => <path key={r} d={d} className={r === 0 ? 'scn__route' : 'scn__alt'} />)
-                          // the glow: a wide soft stroke under the main route (a blur filter would repaint on every frame)
-                          .concat(<path key="glow" d={v.routes[0]} className="scn__route scn__route--glow" />)
-                          .reverse()}
-                    </svg>
-                    {s.id === 'works' &&
-                      v.works.map(([x, y], w) => (
-                        <span key={w} className="scn__works" style={{ left: x, top: y, '--w': w } as CSSProperties} />
-                      ))}
-                    {/* metro line 1: two trains running opposite ways, the stations pulsing one after another */}
-                    {s.id !== 'works' && (
-                      <>
-                        <span className="scn__train" style={{ offsetPath: `path('${v.l1}')` }} />
-                        <span className="scn__train scn__train--back" style={{ offsetPath: `path('${v.l1}')` }} />
-                      </>
-                    )}
-                    {v.stations
-                      .filter(([x, y]) => x > -20 && y > -20 && x < W + 20 && y < H + 20)
-                      .map(([x, y], k) => (
-                        <span key={`st${k}`} className="scn__station" style={{ left: x, top: y, '--k': k } as CSSProperties} />
-                      ))}
-                    {/* metro line 2 being built: work lights crawling along it */}
-                    {s.id !== 'route' &&
-                      [0, 1, 2, 3, 4, 5].map((k) => (
-                        <span
-                          key={`l2${k}`}
-                          className={`scn__spark ${k >= 3 ? 'scn__more' : ''}`}
-                          style={{ offsetPath: `path('${v.l2}')`, animationDelay: `${-k * 3}s` } as CSSProperties}
-                        />
-                      ))}
-                    {/* traffic on the HLSG route: lights running along it (CSS motion paths, moved by the compositor) */}
+    <section ref={stage} className={`ch ${reduced ? '' : 'ch--anim'}`} id="san-pham" data-dark>
+      <div ref={views} className="mhero__views" aria-hidden="true">
+        {D.scenes.map((s, i) => {
+          const v = s[kind];
+          return (
+            <div key={s.id + kind} className={`scn ${i === ch ? 'is-on' : ''}`}>
+              {/* a slow drift of the camera while the view is on screen (CSS transform only) */}
+              <div className="scn__drift">
+                <div className="scn__box" style={{ width: W, height: H, '--s': scale } as CSSProperties}>
+                  {(i === 0 || later) && (
+                    <img
+                      src={v.img}
+                      alt=""
+                      width={W}
+                      height={H}
+                      decoding="async"
+                      fetchPriority={i === 0 ? 'high' : 'low'}
+                      // decoded ahead, so a view never stalls the frame it first appears in
+                      onLoad={(e) => {
+                        e.currentTarget.decode().catch(() => {});
+                        if (i === 0) setLater(true);
+                      }}
+                    />
+                  )}
+                  <svg className="scn__ink" viewBox={`0 0 ${W} ${H}`} width={W} height={H}>
                     {(s.id === 'route' || s.id === 'city') &&
-                      v.routes.flatMap((d, r) =>
-                        (r === 0 ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2]).map((k) => (
-                          <span
-                            key={`${r}-${k}`}
-                            className={`scn__car ${r === 0 ? '' : 'scn__car--alt'} ${k >= (r === 0 ? 4 : 1) ? 'scn__more' : ''}`}
-                            style={
-                              {
-                                offsetPath: `path('${d}')`,
-                                animationDelay: `${-k * (r === 0 ? 1.3 : 4) - r * 1.7}s`,
-                                animationDuration: `${r === 0 ? 8.8 + (k % 3) * 0.9 : 12 + k * 1.5}s`,
-                              } as CSSProperties
-                            }
-                          />
-                        )),
-                      )}
-                    {v.labels.map(([k, [x, y]]) => (
+                      v.routes
+                        .map((d, r) => <path key={r} d={d} className={r === 0 ? 'scn__route' : 'scn__alt'} />)
+                        // the glow: a wide soft stroke under the main route (a blur filter would repaint on every frame)
+                        .concat(<path key="glow" d={v.routes[0]} className="scn__route scn__route--glow" />)
+                        .reverse()}
+                  </svg>
+                  {s.id === 'works' &&
+                    v.works.map(([x, y], w) => (
+                      <span key={w} className="scn__works" style={{ left: x, top: y, '--w': w } as CSSProperties} />
+                    ))}
+                  {/* metro line 1: two trains running opposite ways, the stations pulsing one after another */}
+                  {s.id !== 'works' && (
+                    <>
+                      <span className="scn__train" style={{ offsetPath: `path('${v.l1}')` }} />
+                      <span className="scn__train scn__train--back" style={{ offsetPath: `path('${v.l1}')` }} />
+                    </>
+                  )}
+                  {v.stations
+                    .filter(([x, y]) => x > -20 && y > -20 && x < W + 20 && y < H + 20)
+                    .map(([x, y], k) => (
+                      <span key={`st${k}`} className="scn__station" style={{ left: x, top: y, '--k': k } as CSSProperties} />
+                    ))}
+                  {/* metro line 2 being built: work lights crawling along it */}
+                  {s.id !== 'route' &&
+                    [0, 1, 2, 3, 4, 5].map((k) => (
+                      <span
+                        key={`l2${k}`}
+                        className={`scn__spark ${k >= 3 ? 'scn__more' : ''}`}
+                        style={{ offsetPath: `path('${v.l2}')`, animationDelay: `${-k * 3}s` } as CSSProperties}
+                      />
+                    ))}
+                  {/* traffic on the HLSG route: lights running along it (CSS motion paths, moved by the compositor) */}
+                  {(s.id === 'route' || s.id === 'city') &&
+                    v.routes.flatMap((d, r) =>
+                      (r === 0 ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2]).map((k) => (
+                        <span
+                          key={`${r}-${k}`}
+                          className={`scn__car ${r === 0 ? '' : 'scn__car--alt'} ${k >= (r === 0 ? 4 : 1) ? 'scn__more' : ''}`}
+                          style={
+                            {
+                              offsetPath: `path('${d}')`,
+                              animationDelay: `${-k * (r === 0 ? 1.3 : 4) - r * 1.7}s`,
+                              animationDuration: `${r === 0 ? 8.8 + (k % 3) * 0.9 : 12 + k * 1.5}s`,
+                            } as CSSProperties
+                          }
+                        />
+                      )),
+                    )}
+                  {/* place labels, except where the chapter's words sit (centre, lower half) */}
+                  {v.labels
+                    .filter(([, [x, y]]) => !(x > W * 0.26 && x < W * 0.74 && y > H * 0.36))
+                    .map(([k, [x, y]]) => (
                       <span key={k} className={`scn__label scn__label--${k}`} style={{ left: x, top: y }}>
                         {lab[k]}
                       </span>
                     ))}
-                  </div>
                 </div>
               </div>
-            );
-          })}
-        </div>
-        {/* a light sweeping over the map now and then, like a forecast being read (transform only) */}
-        {!reduced && <div className="mhero__sweep" aria-hidden="true" />}
-        <div className="mhero__shade" aria-hidden="true" />
-        {!reduced && (
-          <ul ref={legend} className="mhero__legend" aria-hidden="true" style={{ opacity: 0 }}>
-            <li>
-              <i style={{ background: '#ff6a52' }} /> HLSG
-            </li>
-            <li>
-              <i style={{ background: '#9fb3c8' }} /> {T.legend[lang].alt}
-            </li>
-            <li>
-              <i style={{ background: L1 }} /> Metro 1
-            </li>
-            <li>
-              <i style={{ background: L2 }} /> {T.legend[lang].works}
-            </li>
-          </ul>
-        )}
-        <div className="mhero__copy">
-          {beats.map((b, i) => {
-            const Tag = i === 0 ? 'h1' : 'h2';
-            if (reduced && i > 0) return null;
-            return (
-              <div
-                key={i}
-                ref={(el) => {
-                  beatEls.current[i] = el;
-                }}
-                className={`beat ${i === 0 ? 'beat--first' : ''}`}
-                style={i === 0 ? undefined : { opacity: 0, visibility: 'hidden' }}
-                aria-hidden={i !== 0}
+            </div>
+          );
+        })}
+      </div>
+      <div className="ch__shade" aria-hidden="true" />
+
+      {/* the frame: hairlines with cut corners, drawn in on arrival */}
+      <div className="chf" aria-hidden="true">
+        <i className="chf__t" />
+        <i className="chf__r" />
+        <i className="chf__b" />
+        <i className="chf__l" />
+        <i className="chf__c chf__c--tl" />
+        <i className="chf__c chf__c--tr" />
+        <i className="chf__c chf__c--br" />
+        <i className="chf__c chf__c--bl" />
+      </div>
+
+      {/* the chapters */}
+      <nav className="rail" aria-label={T.chapters[lang]}>
+        <ol>
+          {T.rail[lang].map((name, i) => (
+            <li key={i}>
+              <button
+                type="button"
+                className={i === ch ? 'is-on' : ''}
+                aria-current={i === ch ? 'true' : undefined}
+                onClick={() => pick(i)}
               >
-                <p className="beat__k">{b.k}</p>
-                <Tag className="beat__h">
-                  <span>{b.h[0]}</span>
-                  <span className="hl">{b.h[1]}</span>
-                </Tag>
-                <p className="beat__sub">{T.sub[lang][i]}</p>
-                {(i === 0 || i === 3) && actions(i === 0 ? T.how[lang] : null)}
-              </div>
-            );
-          })}
-        </div>
-        {!reduced && (
-          <p ref={hint} className="mhero__hint" aria-hidden="true">
-            {T.scroll[lang]}
-            <span />
-          </p>
-        )}
+                <span className="rail__n">{String(i + 1).padStart(2, '0')}</span>
+                <Decode text={name.toUpperCase()} />
+                {!reduced && <span className="rail__bar" key={`${ch}-${i}`} />}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      <div className={`ch__copy ${swapping ? 'is-swapping' : ''}`}>
+        <p className="ch__k">
+          <Decode text={T.kicker[lang].toUpperCase()} />
+        </p>
+        <h1 className="ch__h" aria-label={T.head[lang][0].join(' ')}>
+          <span className="ch__row">
+            <span className="ch__rise">{head[0]}</span>
+          </span>
+          <span className="ch__row">
+            <span className="ch__rise ch__rise--hl">{head[1]}</span>
+          </span>
+        </h1>
+        <p className="ch__sub">{T.sub[lang][copy]}</p>
+        {actions(null)}
+      </div>
+
+      {/* the dock: status, scroll on, the group */}
+      <div className="dock">
+        <span className="dock__cell dock__live">
+          <i aria-hidden="true" />
+          <Decode text={T.live[lang].toUpperCase()} />
+        </span>
+        <a className="dock__cell dock__more" href="#so-lieu">
+          <Decode text={T.more[lang].toUpperCase()} />
+          <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+            <path d="M2 2.5 6 6l4-3.5M2 6.5 6 10l4-3.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          </svg>
+        </a>
+        <a className="dock__cell dock__group" href="#nhom">
+          <Decode text={T.group[lang].toUpperCase()} />
+        </a>
       </div>
     </section>
   );

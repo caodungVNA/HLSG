@@ -6,6 +6,15 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Đổi – /info thiết kế mới: "Sài Gòn theo chương"
+- Theo mẫu MotionSites "Stratum": phần mở đầu một màn hình trong khung viền mảnh vát góc, nền xanh đêm. Bốn chương – Bến
+  Thành, Tuyến HLSG, Metro số 2, Thành phố – chọn ở mục lục bên trái (hàng ngang trên điện thoại) và tự chuyển mỗi 8 giây;
+  đổi chương thì cảnh 3D mờ chéo, tiêu đề trượt ra rồi trượt lên lại trong khe, nhãn chữ "giải mã" từ chữ ngẫu nhiên.
+  Nút vát góc (Mở bản đồ, Tải trên Android), thanh đáy: "Dự đoán · không phải camera", "Cuộn để xem thêm", Nhóm 8.
+- Chữ Inter (tiêu đề, nội dung) và Chakra Petch (nhãn), tự host; phần số liệu và ứng dụng cùng nền xanh đêm.
+- Hiệu năng: chuyển động chỉ transform / opacity, phần mở đầu và khuôn Bến Thành dừng khi ra khỏi màn hình; ~59 khung
+  hình/giây trên máy tính, ~55 trên điện thoại giả lập CPU chậm 4 lần.
+
 ### Đổi – /info: phần mở đầu sinh động hơn
 - Ga metro số 1 nhấp nháy lần lượt, hai đoàn tàu chạy ngược chiều; đốm sáng tím chạy dọc đoạn metro số 2 đang thi công;
   nhiều xe hơn trên tuyến HLSG và hai tuyến phụ (tốc độ khác nhau); một vệt sáng quét qua bản đồ theo chu kỳ; trên máy tính

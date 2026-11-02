@@ -253,6 +253,9 @@ function Stats({ lang }: { lang: Lang }) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // off screen, the floating mark and its glow pause (class .is-away)
+    const away = new IntersectionObserver((e) => el.classList.toggle('is-away', !e[0].isIntersecting));
+    away.observe(el);
     const io = new IntersectionObserver(
       (e) => {
         if (!e[0].isIntersecting) return;
@@ -262,7 +265,10 @@ function Stats({ lang }: { lang: Lang }) {
       { rootMargin: '-100px' },
     );
     io.observe(el);
-    return () => io.disconnect();
+    return () => {
+      io.disconnect();
+      away.disconnect();
+    };
   }, []);
   const title = T.statsTitle[lang];
   return (
@@ -595,19 +601,14 @@ export default function Info() {
           <>
             <MapHero
               lang={lang}
-              actions={(how) => (
-                <div className="beat__ctas">
-                  <a className="pill pill--lg pill--coral" href={APP}>
+              actions={() => (
+                <div className="ch__ctas">
+                  <a className="cta cta--coral" href={APP}>
                     {t('openMap')} <ArrowUpRight />
                   </a>
-                  <a className="pill pill--lg pill--ghost" href={PLAY_URL} target="_blank" rel="noopener noreferrer">
+                  <a className="cta cta--glass" href={PLAY_URL} target="_blank" rel="noopener noreferrer">
                     <AndroidIcon /> {t('getAndroid')}
                   </a>
-                  {how && (
-                    <a className="pill pill--lg pill--ghost pill--quiet" href="#ung-dung">
-                      {how}
-                    </a>
-                  )}
                 </div>
               )}
             />
