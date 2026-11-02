@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import v8 from 'node:v8';
 import express, { type NextFunction, type Request, type Response } from 'express';
@@ -119,6 +120,31 @@ function parseReportBody(req: Request) {
   return ReportInput.parse(raw);
 }
 
+/**
+ * What CPU the container really gets: the cgroup quota (cpu.max, "quota period" in µs → cores), the cores Node sees, and
+ * a fixed 20M-step loop timed now (≈20 ms on a fast desktop core; a throttled or crowded host shows several times more).
+ */
+let cpuCache: { at: number; v: ReturnType<typeof measureCpu> } | null = null;
+function cpuInfo() {
+  if (!cpuCache || Date.now() - cpuCache.at > 60_000) cpuCache = { at: Date.now(), v: measureCpu() };
+  return cpuCache.v;
+}
+
+function measureCpu() {
+  let quotaCores: number | null = null;
+  try {
+    const [q, p] = fs.readFileSync('/sys/fs/cgroup/cpu.max', 'utf8').trim().split(/\s+/);
+    if (q !== 'max') quotaCores = Math.round((Number(q) / Number(p)) * 100) / 100;
+  } catch {
+    /* not Linux cgroup v2 */
+  }
+  const t0 = performance.now();
+  let x = 0;
+  for (let i = 0; i < 20_000_000; i++) x = (x + i * 7) % 1_000_003;
+  const benchMs = Math.round(performance.now() - t0);
+  return { quotaCores, cores: os.availableParallelism(), benchMs, sink: x % 2 };
+}
+
 export function apiRouter() {
   const r = express.Router();
   r.use(express.json({ limit: '256kb', strict: true }));
@@ -129,6 +155,7 @@ export function apiRouter() {
     res.json({
       ok: true,
       store: store.kind,
+      cpu: cpuInfo(),
       memory: (() => {
         const m = process.memoryUsage();
         return { rssMb: Math.round(m.rss / 1048576), heapMb: Math.round(m.heapUsed / 1048576), heapLimitMb: Math.round(v8.getHeapStatistics().heap_size_limit / 1048576) };
