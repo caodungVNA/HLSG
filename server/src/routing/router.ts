@@ -593,7 +593,10 @@ function buildPlan(g: Graph, t: TrafficState, found: Found[], s1: Snap, s2: Snap
 export function bboxForTrip(from: LatLng, to: LatLng, maxKm: number) {
   const d = haversine(from.lat, from.lng, to.lat, to.lng);
   if (d > maxKm * 1000) throw new RouteError('TOO_FAR', { vi: `Khoảng cách vượt quá ${maxKm} km`, en: `Trips longer than ${maxKm} km are not supported` });
-  const pad = Math.min(0.08, 0.015 + (d / 111_000) * 0.25);
+  // Very long trips get a much wider box (main roads only in the middle, see GraphStore.ensure): the legal way for a
+  // motorbike often leaves the straight corridor – HCMC -> Vung Tau goes round via Bien Hoa on QL51 – and finding that only
+  // after a failed search costs a second road-data rebuild.
+  const pad = d > 40_000 ? 0.22 : Math.min(0.08, 0.015 + (d / 111_000) * 0.25);
   return {
     s: Math.min(from.lat, to.lat) - pad,
     n: Math.max(from.lat, to.lat) + pad,

@@ -13,6 +13,13 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
   heuristic theo mét (trước đó gần như quét cả bản đồ).
 - Có tốc độ TomTom thì chỉ tìm lại tuyến nhanh nhất rồi chấm lại các phương án cũ, thay vì tính lại từ đầu.
 - Toạ độ tuyến làm tròn ~1 m: phản hồi chặng xa nhẹ hơn.
+- Dựng graph đường nhanh hơn ~40% (cùng kết quả từng phần tử): mã nút OSM tra một lần rồi dùng chỉ số liền, toạ độ chép
+  thẳng vào mảng định sẵn.
+- Hạn mức ô đường tính theo "trọng lượng" (ô trống = 0, ô chỉ đường lớn = 0,15): một chặng Vũng Tàu không còn đẩy ô
+  nội thành ra rồi bắt chặng sau dựng lại graph.
+- Chặng trên 40 km lấy vùng rộng ngay từ đầu (xe máy TP.HCM → Vũng Tàu đi vòng QL51 qua Biên Hòa): bớt một lần
+  "không có đường" + dựng lại. Chờ TomTom tối đa 0,5 s (trước 0,8 s); phương án phụ không dài hơn tuyến chính quá 30%.
+- Header `Server-Timing` trên `/api/route` (graph, plan, tomtom, replan) để xem chặng chậm ở đâu.
 - Đo trên cùng máy, Bến Thành → Thủ Đức (18 km): 1,15 s → 0,27 s tính toán (nhanh ~4 lần); tuyến nhanh nhất giữ nguyên ở
   4/5 chặng thử, chặng còn lại lệch 1 phút.
 

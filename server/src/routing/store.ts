@@ -126,6 +126,8 @@ interface TileEntry {
   source?: 'seed' | 'cache' | 'overpass';
 }
 
+const tileWeight = (t: TileEntry) => (!t.ways.length ? 0 : t.level === 'major' ? 0.15 : 1);
+
 const boxHit = (a: Bbox, b: Bbox) => a.s <= b.n && a.n >= b.s && a.w <= b.e && a.e >= b.w;
 
 /**
@@ -294,10 +296,20 @@ export class GraphStore {
     return this.graph!;
   }
 
+  /**
+   * MAX_LOADED_TILES counts full city tiles: an empty tile (sea, forest) weighs nothing and a main-roads-only tile little,
+   * so one long trip's corridor (hundreds of such tiles) no longer pushes the city out and forces a rebuild on the next trip.
+   */
   private evict(keep: Set<string>) {
-    if (this.tiles.size <= config.maxLoadedTiles) return;
+    let load = 0;
+    for (const t of this.tiles.values()) load += tileWeight(t);
+    if (load <= config.maxLoadedTiles) return;
     const sorted = [...this.tiles.entries()].filter(([k]) => !keep.has(k)).sort((a, b) => a[1].lastUsed - b[1].lastUsed);
-    while (this.tiles.size > config.maxLoadedTiles && sorted.length) this.tiles.delete(sorted.shift()![0]);
+    while (load > config.maxLoadedTiles && sorted.length) {
+      const [k, t] = sorted.shift()!;
+      load -= tileWeight(t);
+      this.tiles.delete(k);
+    }
   }
 
   /** Is the road tile around this point part of the current routing graph? */

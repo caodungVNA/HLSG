@@ -307,9 +307,9 @@ export function apiRouter() {
         // colours and the order of options reflect the road as it is right now.
         if (tomtomEnabled() && tomtomBudgetLeft() > 0) {
           const points = result.routes.flatMap((r) => traffic.samplePoints(lookupRoute(r.id)?.segKeys ?? [], 8)).slice(0, 28);
-          // Waits at most 0.8 s: slower answers keep arriving in the background and fill the cache (next search, nearby
+          // Waits at most 0.5 s: slower answers keep arriving in the background and fill the cache (next search, nearby
           // routes), instead of holding every route request.
-          const speeds = await Promise.race([tomtomSpeeds(points), new Promise<Map<string, { current: number; free: number }>>((r) => setTimeout(() => r(new Map()), 800))]);
+          const speeds = await Promise.race([tomtomSpeeds(points), new Promise<Map<string, { current: number; free: number }>>((r) => setTimeout(() => r(new Map()), 500))]);
           lap('tomtom');
           if (speeds.size) {
             for (const [k, v] of speeds) traffic.injectExternal(k, v.current, v.free);

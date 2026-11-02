@@ -144,24 +144,34 @@ export function onewayFromTags(tags: Record<string, string>, hw: string): -1 | 0
 /** Build a compact junction graph: only intersections/endpoints become nodes; shape points live in segment geometry. */
 export function buildGraph(ways: Iterable<WayRec>): Graph {
   const wayList = [...ways];
-  const usage = new Map<number, number>();
+  // OSM node ids (~1e10) are slow Map keys: look each one up once, then work with dense indices and typed arrays.
+  const dense = new Map<number, number>();
+  const usage: number[] = [];
+  const wayIdx: Int32Array[] = [];
   for (const w of wayList) {
+    const idx = new Int32Array(w.nodes.length);
     for (let i = 0; i < w.nodes.length; i++) {
       const id = w.nodes[i];
-      const isEnd = i === 0 || i === w.nodes.length - 1;
-      usage.set(id, (usage.get(id) ?? 0) + (isEnd ? 2 : 1));
+      let d = dense.get(id);
+      if (d === undefined) {
+        d = usage.length;
+        dense.set(id, d);
+        usage.push(0);
+      }
+      idx[i] = d;
+      usage[d] += i === 0 || i === w.nodes.length - 1 ? 2 : 1;
     }
+    wayIdx.push(idx);
   }
 
-  const nodeIndex = new Map<number, number>();
+  const junction = new Int32Array(usage.length).fill(-1);
   const nLat: number[] = [];
   const nLng: number[] = [];
   const nOsm: number[] = [];
-  const getNode = (osm: number, lat: number, lng: number) => {
-    let idx = nodeIndex.get(osm);
-    if (idx === undefined) {
-      idx = nLat.length;
-      nodeIndex.set(osm, idx);
+  const getNode = (d: number, osm: number, lat: number, lng: number) => {
+    let idx = junction[d];
+    if (idx < 0) {
+      idx = junction[d] = nLat.length;
       nLat.push(lat);
       nLng.push(lng);
       nOsm.push(osm);
@@ -179,11 +189,17 @@ export function buildGraph(ways: Iterable<WayRec>): Graph {
   const sName: number[] = [];
   const sKey: string[] = [];
   const geomOff: number[] = [0];
-  const geom: number[] = [];
+  // Each segment stores its own points (shared junction points are repeated): at most two entries per way node.
+  let totalPts = 0;
+  for (const w of wayList) totalPts += w.nodes.length * 2;
+  const geomBuf = new Float64Array(totalPts * 2);
+  let geomLen = 0; // in numbers (2 per point)
   const names: string[] = [''];
   const nameIdx = new Map<string, number>([['', 0]]);
 
-  for (const w of wayList) {
+  for (let wi = 0; wi < wayList.length; wi++) {
+    const w = wayList[wi];
+    const di = wayIdx[wi];
     if (w.nodes.length < 2) continue;
     let ni = nameIdx.get(w.name);
     if (ni === undefined) {
@@ -193,16 +209,15 @@ export function buildGraph(ways: Iterable<WayRec>): Graph {
     }
     let startI = 0;
     let len = 0;
-    const pts: number[] = [w.coords[0], w.coords[1]];
+    const c = w.coords;
     for (let i = 1; i < w.nodes.length; i++) {
-      const lat = w.coords[i * 2];
-      const lng = w.coords[i * 2 + 1];
-      len += haversine(w.coords[(i - 1) * 2], w.coords[(i - 1) * 2 + 1], lat, lng);
-      pts.push(lat, lng);
-      const isJunction = (usage.get(w.nodes[i]) ?? 0) > 1 || i === w.nodes.length - 1;
+      const lat = c[i * 2];
+      const lng = c[i * 2 + 1];
+      len += haversine(c[(i - 1) * 2], c[(i - 1) * 2 + 1], lat, lng);
+      const isJunction = usage[di[i]] > 1 || i === w.nodes.length - 1;
       if (!isJunction) continue;
-      const a = getNode(w.nodes[startI], w.coords[startI * 2], w.coords[startI * 2 + 1]);
-      const b = getNode(w.nodes[i], lat, lng);
+      const a = getNode(di[startI], w.nodes[startI], c[startI * 2], c[startI * 2 + 1]);
+      const b = getNode(di[i], w.nodes[i], lat, lng);
       if (a !== b && len > 0.5) {
         sA.push(a);
         sB.push(b);
@@ -213,13 +228,11 @@ export function buildGraph(ways: Iterable<WayRec>): Graph {
         sAcc.push(w.access);
         sName.push(ni);
         sKey.push(`${w.id}:${w.nodes[startI]}`);
-        for (const v of pts) geom.push(v);
-        geomOff.push(geom.length / 2);
+        for (let k = startI * 2, end = i * 2 + 2; k < end; k++) geomBuf[geomLen++] = c[k];
+        geomOff.push(geomLen / 2);
       }
       startI = i;
       len = 0;
-      pts.length = 0;
-      pts.push(lat, lng);
     }
   }
 
@@ -246,6 +259,7 @@ export function buildGraph(ways: Iterable<WayRec>): Graph {
     adjDir[p] = 0;
   }
 
+  const geom = geomBuf.subarray(0, geomLen);
   // Spatial grid over segment geometry for snapping and report-to-road matching
   const grid = new Map<number, number[]>();
   let w = Infinity,
@@ -253,7 +267,6 @@ export function buildGraph(ways: Iterable<WayRec>): Graph {
     e = -Infinity,
     n = -Infinity;
   for (let seg = 0; seg < segCount; seg++) {
-    const seen = new Set<number>();
     for (let p = geomOff[seg]; p < geomOff[seg + 1]; p++) {
       const lat = geom[p * 2];
       const lng = geom[p * 2 + 1];
@@ -271,11 +284,10 @@ export function buildGraph(ways: Iterable<WayRec>): Graph {
         for (let y = y0; y <= y1; y++)
           for (let x = x0; x <= x1; x++) {
             const k = gridKey(y, x);
-            if (seen.has(k)) continue;
-            seen.add(k);
             let arr = grid.get(k);
             if (!arr) grid.set(k, (arr = []));
-            arr.push(seg);
+            // segments are filed one after another, so this segment is already in the cell iff it is the last entry
+            if (arr[arr.length - 1] !== seg) arr.push(seg);
           }
       }
     }
@@ -297,7 +309,7 @@ export function buildGraph(ways: Iterable<WayRec>): Graph {
     segAccess: Uint8Array.from(sAcc),
     segName: Int32Array.from(sName),
     segGeomOff: Int32Array.from(geomOff),
-    geom: Float64Array.from(geom),
+    geom: geomBuf.slice(0, geomLen),
     segKey: sKey,
     names,
     adjStart,
