@@ -20,9 +20,10 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
   `/api/health` cho thấy `load` / `maxLoad`.
 - Chặng trên 40 km lấy vùng rộng ngay từ đầu (xe máy TP.HCM → Vũng Tàu đi vòng QL51 qua Biên Hòa): bớt một lần
   "không có đường" + dựng lại. Chờ TomTom tối đa 0,5 s (trước 0,8 s); phương án phụ không dài hơn tuyến chính quá 30%.
-- **Nạp sẵn cả vùng** (server 1,5 core / 2 GB): sau khi khởi động, mọi con đường của TP.HCM mở rộng và vùng giáp ranh
-  (Biên Hòa, Long An, Tây Ninh) nạp ở nền từ seed và được ghim: chặng xa không còn chờ 2–3 s dựng lại graph lần đầu.
-  Tự bỏ qua khi heap Node dưới 900 MB (`PREWARM_BBOX`, `PREWARM_MIN_HEAP_MB`); `/api/health` có thêm `memory`.
+- A* và bộ nhớ đệm chi phí dùng lại mảng cũ, đánh dấu theo lượt thay vì xoá cả mảng cỡ graph: mỗi lần tìm tốn theo số
+  nút thật sự mở (chặng 3 km nhanh ~2,6 lần trên graph lớn).
+- Tuỳ chọn nạp sẵn cả vùng (`PREWARM_BBOX`, `PREWARM_MIN_HEAP_MB`), **tắt sẵn**: thử trên host 1,5 core, graph toàn vùng
+  (~500k đoạn) làm mọi lần tìm và mỗi lần dựng lại chậm đi nhiều lần (dựng lại 12–15 s). `/api/health` có thêm `memory`.
 - Header `Server-Timing` trên `/api/route` (graph, plan, tomtom, replan) để xem chặng chậm ở đâu.
 - Đo trên cùng máy, Bến Thành → Thủ Đức (18 km): 1,15 s → 0,27 s tính toán (nhanh ~4 lần); tuyến nhanh nhất giữ nguyên ở
   4/5 chặng thử, chặng còn lại lệch 1 phút.

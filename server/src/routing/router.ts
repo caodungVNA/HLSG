@@ -75,9 +75,33 @@ interface CostCtx {
   /** variant shaping: avoid usual/live congestion, prefer main roads, or minimise distance */
   mode?: 'least_traffic' | 'main_roads' | 'shortest';
   /** one plan's cache of each segment's base travel time (speed, live data, penalties, crowd), shared by all its searches */
-  memo?: Float64Array;
+  memo?: CostMemo;
   /** long trips: lanes and alleys only near the start and the end, main roads in between (the road hierarchy navigation apps use) */
   near?: Near;
+}
+
+interface CostMemo {
+  time: Float64Array;
+  /** a slot holds this plan's value only when stamped with its generation */
+  stamp: Uint32Array;
+  gen: number;
+}
+
+const memoPool: CostMemo = { time: new Float64Array(0), stamp: new Uint32Array(0), gen: 0 };
+
+/** A fresh cost cache for one plan; reuses the same buffers (plans run one at a time) instead of clearing a graph-sized array. */
+function newMemo(segCount: number): CostMemo {
+  if (memoPool.time.length < segCount) {
+    const cap = Math.ceil(segCount * 1.25);
+    memoPool.time = new Float64Array(cap);
+    memoPool.stamp = new Uint32Array(cap);
+    memoPool.gen = 0;
+  }
+  if (++memoPool.gen === 0xffffffff) {
+    memoPool.stamp.fill(0);
+    memoPool.gen = 1;
+  }
+  return { time: memoPool.time, stamp: memoPool.stamp, gen: memoPool.gen };
 }
 
 interface Near {
@@ -138,8 +162,11 @@ function makeEdgeCost(ctx: CostCtx) {
     if (ctx.mode === 'shortest') return g.segLen[seg] * (extra?.get(seg) ?? 1);
     let time: number;
     if (memo) {
-      time = memo[seg];
-      if (time < 0) time = memo[seg] = baseTime(seg);
+      if (memo.stamp[seg] === memo.gen) time = memo.time[seg];
+      else {
+        time = memo.time[seg] = baseTime(seg);
+        memo.stamp[seg] = memo.gen;
+      }
     } else time = baseTime(seg);
     if (ctx.mode === 'least_traffic' && live && usesObs) {
       const { level } = t.levelOf(g, seg, now);
@@ -402,7 +429,7 @@ export function planRoutes(g: Graph, t: TrafficState, from: LatLng, to: LatLng, 
   if (!s2) throw new RouteError('NO_ROAD_NEAR_END', MSG.noRoadEnd);
 
   const live = opts.avoidHazards !== false;
-  const baseCtx: CostCtx = { g, t, profile, live, memo: new Float64Array(g.segCount).fill(-1), near: makeNear(from, to, haversine(from.lat, from.lng, to.lat, to.lng)) };
+  const baseCtx: CostCtx = { g, t, profile, live, memo: newMemo(g.segCount), near: makeNear(from, to, haversine(from.lat, from.lng, to.lat, to.lng)) };
   const wanted = Math.max(1, Math.min(5, opts.alternatives ?? 4));
 
   let best = search(g, baseCtx, s1, s2);
@@ -453,7 +480,7 @@ export function replanRoutes(g: Graph, t: TrafficState, prev: PlanResult, from: 
   const t0 = performance.now();
   const { s1, s2 } = inp;
   const live = opts.avoidHazards !== false;
-  const baseCtx: CostCtx = { g, t, profile: opts.profile, live, memo: new Float64Array(g.segCount).fill(-1), near: inp.near };
+  const baseCtx: CostCtx = { g, t, profile: opts.profile, live, memo: newMemo(g.segCount), near: inp.near };
   const best = search(g, baseCtx, s1, s2);
   const found: Found[] = [];
   if (best) found.push({ p: best, kind: 'fastest' });

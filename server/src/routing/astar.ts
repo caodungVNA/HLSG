@@ -89,6 +89,43 @@ export interface AStarResult {
 }
 
 /**
+ * Search state shared by every A* run (the server searches one at a time). A node's slots count as fresh (cost Infinity,
+ * open, no parent) until this run's generation stamps them, so a run costs what it explores, not the size of the graph:
+ * a 3 km trip in a 500k-segment graph no longer clears seven graph-sized arrays first.
+ */
+const pool = {
+  cap: 0,
+  gen: 0,
+  stamp: new Uint32Array(0),
+  gScore: new Float64Array(0),
+  closed: new Uint8Array(0),
+  prevNode: new Int32Array(0),
+  prevSeg: new Int32Array(0),
+  prevDir: new Uint8Array(0),
+  goalCost: new Float64Array(0),
+};
+
+function claim(size: number) {
+  if (pool.cap < size) {
+    const cap = Math.ceil(size * 1.25);
+    pool.cap = cap;
+    pool.gen = 0;
+    pool.stamp = new Uint32Array(cap);
+    pool.gScore = new Float64Array(cap);
+    pool.closed = new Uint8Array(cap);
+    pool.prevNode = new Int32Array(cap);
+    pool.prevSeg = new Int32Array(cap);
+    pool.prevDir = new Uint8Array(cap);
+    pool.goalCost = new Float64Array(cap);
+  }
+  if (++pool.gen === 0xffffffff) {
+    pool.stamp.fill(0);
+    pool.gen = 1;
+  }
+  return pool;
+}
+
+/**
  * A* search (Dijkstra's uniform-cost expansion guided by a greedy, admissible distance heuristic):
  *   f(n) = g(n) + h(n),  h(n) = straightLineDistance(n, target) / vmax
  *
@@ -106,19 +143,29 @@ export function astar(
 ): AStarResult | null {
   const N = g.nodeCount;
   const GOAL = N;
-  const gScore = new Float64Array(N + 1).fill(Infinity);
-  const closed = new Uint8Array(N + 1);
-  const prevNode = new Int32Array(N + 1).fill(-1);
-  const prevSeg = new Int32Array(N + 1).fill(-1);
-  const prevDir = new Uint8Array(N + 1);
-  const goalCost = new Float64Array(N).fill(Infinity);
-  for (const gl of goals) if (gl.cost < goalCost[gl.node]) goalCost[gl.node] = gl.cost;
+  const { gen, stamp, gScore, closed, prevNode, prevSeg, prevDir, goalCost } = claim(N + 1);
+  const touch = (n: number) => {
+    if (stamp[n] !== gen) {
+      stamp[n] = gen;
+      gScore[n] = Infinity;
+      closed[n] = 0;
+      prevNode[n] = -1;
+      prevSeg[n] = -1;
+      goalCost[n] = Infinity;
+    }
+  };
+  touch(GOAL);
+  for (const gl of goals) {
+    touch(gl.node);
+    if (gl.cost < goalCost[gl.node]) goalCost[gl.node] = gl.cost;
+  }
 
   const invV = 1 / vmaxMs;
   const h = (n: number) => (n === GOAL ? 0 : haversine(g.lat[n], g.lng[n], target.lat, target.lng) * invV);
 
   const heap = new MinHeap(4096);
   for (const s of seeds) {
+    touch(s.node);
     if (s.cost < gScore[s.node]) {
       gScore[s.node] = s.cost;
       heap.push(s.cost + h(s.node), s.node);
@@ -146,6 +193,7 @@ export function astar(
       const seg = g.adjSeg[p];
       const dir = g.adjDir[p];
       const v = dir === 1 ? g.segB[seg] : g.segA[seg];
+      touch(v);
       if (closed[v]) continue;
       const c = edgeCost(seg, dir);
       if (!(c < Infinity)) continue;
