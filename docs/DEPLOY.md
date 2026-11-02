@@ -95,9 +95,12 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
    - Nếu chọn kiểu **Node.js**: *Build command* để trống (hoặc `npm run build` – không làm gì), *Start command* `npm start`,
      Node **24**.
    - Cổng **8080**.
-   - **Tài nguyên**: CPU **0.5 core**, RAM **1 GB** (đo thực tế: rảnh ~0% CPU / ~70 MB; đang chỉ đường ~170 MB, mỗi lộ trình
-     ~8 ms). Gói còn trống thì có thể chọn 1 core cho lúc đông người. Tối thiểu chạy được: 0.25 core / 512 MB kèm
-     `NODE_OPTIONS=--max-old-space-size=320` và `MAX_LOADED_TILES=30`.
+   - **Tài nguyên** (từ 2026-11-02): server **1.5 core / 2 GB RAM**, web 0.5 core / 1 GB. Với heap Node ≥ 900 MB, server
+     nạp sẵn mọi con đường của TP.HCM mở rộng và vùng giáp ranh (`PREWARM_BBOX`, mặc định `106.30,10.30,107.45,11.30`,
+     ~500k đoạn, ~0,5 GB, chỉ từ seed) ở nền sau khi khởi động, nên chặng xa không phải chờ dựng lại graph. Heap nhỏ hơn
+     (`PREWARM_MIN_HEAP_MB`, mặc định 900) thì tự bỏ qua. `/api/health` cho thấy `memory` (rss, heap, giới hạn heap) và
+     `graph.load` / `graph.maxLoad`. Tối thiểu chạy được: 0.25 core / 512 MB kèm `NODE_OPTIONS=--max-old-space-size=320`,
+     `MAX_LOADED_TILES=30` và `PREWARM_BBOX=` (tắt nạp sẵn).
    - Deploy từ máy (từ 2026-10-30, không tốn phút CI): commit rồi chạy `bash scripts/deploy-local.sh`. Script build
      server (kèm kiểm tra kiểu + test), web và – khi app đổi hoặc có `--app` – Flutter web `/app/`, ghi đè lên bản build
      trước trong nhánh `deploy` (giữ `graph-seed/`), push rồi gọi Vibe Host deploy lại. Token Vibe Host đọc từ

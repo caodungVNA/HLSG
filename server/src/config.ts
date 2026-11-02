@@ -121,6 +121,14 @@ export const config = {
 
   /** Preload graph for this bbox (w,s,e,n). Default: central Ho Chi Minh City. */
   preloadBbox: env('PRELOAD_BBOX', '106.55,10.68,106.86,10.92'),
+  /**
+   * After the preload, every street of this wider box (w,s,e,n; from the bundled seed, never Overpass) loads in the
+   * background and stays: mainland HCMC with Binh Duong and Vung Tau, plus Bien Hoa / Long An / Tay Ninh around it, so
+   * long trips never wait for road data. ~500k road segments, ~0.5 GB; skipped when Node's heap is below
+   * PREWARM_MIN_HEAP_MB. Empty = off.
+   */
+  prewarmBbox: env('PREWARM_BBOX', '106.30,10.30,107.45,11.30'),
+  prewarmMinHeapMb: num('PREWARM_MIN_HEAP_MB', 900),
   graphTileDeg: num('GRAPH_TILE_DEG', 0.05),
   maxLoadedTiles: num('MAX_LOADED_TILES', 120),
   // HCMC after the 2025 merger spans ~150 km (Dau Tieng – Ho Tram); Con Dao is an island (no road link).

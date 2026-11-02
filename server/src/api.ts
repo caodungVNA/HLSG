@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import v8 from 'node:v8';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import multer from 'multer';
@@ -128,6 +129,10 @@ export function apiRouter() {
     res.json({
       ok: true,
       store: store.kind,
+      memory: (() => {
+        const m = process.memoryUsage();
+        return { rssMb: Math.round(m.rss / 1048576), heapMb: Math.round(m.heapUsed / 1048576), heapLimitMb: Math.round(v8.getHeapStatistics().heap_size_limit / 1048576) };
+      })(),
       graph: graphStore.graph ? { version: graphStore.graph.version, segments: graphStore.graph.segCount, tiles: graphStore.loadedTiles, load: graphStore.tileLoad, maxLoad: config.maxLoadedTiles } : null,
       ai: aiConfigured(),
       aiKey: aiKeyCheck,

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import v8 from 'node:v8';
 import compression from 'compression';
 import cors from 'cors';
 import express from 'express';
@@ -240,9 +241,22 @@ async function main() {
     const pre = parseBbox(config.preloadBbox);
     if (pre && process.env.NODE_ENV !== 'test') {
       graphStore.pin(pre);
+      const warm = parseBbox(config.prewarmBbox);
+      const heapMb = v8.getHeapStatistics().heap_size_limit / 1048576;
       graphStore
         .ensure(pre)
         .then(() => console.log('[graph] preload complete'))
+        .then(async () => {
+          if (!warm) return;
+          if (heapMb < config.prewarmMinHeapMb) {
+            console.log(`[graph] prewarm skipped: heap limit ${Math.round(heapMb)} MB < ${config.prewarmMinHeapMb} MB`);
+            return;
+          }
+          const t0 = Date.now();
+          graphStore.pin(warm);
+          await graphStore.ensure(warm);
+          console.log(`[graph] prewarm complete in ${Date.now() - t0} ms`);
+        })
         .catch((err) => console.warn('[graph] preload failed (will retry on demand):', err.message));
     }
   });
