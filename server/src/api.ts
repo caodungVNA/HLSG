@@ -277,19 +277,32 @@ export function apiRouter() {
           if (traffic.graph !== g) traffic.attach(g);
           return g;
         };
+        // Server-Timing: where a slow answer spent its time (road data, search, TomTom), visible in the browser's network tab.
+        const timing: string[] = [];
+        let mark = performance.now();
+        const lap = (name: string) => {
+          const now = performance.now();
+          timing.push(`${name};dur=${Math.round(now - mark)}`);
+          mark = now;
+        };
         let result;
         let graph: Awaited<ReturnType<typeof load>>;
         try {
+          const v0 = graphStore.graph?.version;
           graph = await load(bbox);
+          lap(graph.version === v0 ? 'graph' : 'graph-rebuild');
           result = planRoutes(graph, traffic, body.from, body.to, { ...body, lang: langOf(req) });
         } catch (err) {
           // The only legal road may leave the straight corridor (motorbikes cannot use expressways, so HCMC -> Vung Tau
           // goes round via Bien Hoa on QL51): retry once with a much wider box – main roads only, so it stays fast.
           if (!(err instanceof RouteError) || err.code !== 'NO_ROUTE' || tripM < 8_000) throw err;
           const m = 0.25;
+          lap('no-route');
           graph = await load({ s: bbox.s - m, n: bbox.n + m, w: bbox.w - m, e: bbox.e + m });
+          lap('graph-wide');
           result = planRoutes(graph, traffic, body.from, body.to, { ...body, lang: langOf(req) });
         }
+        lap('plan');
         // Real traffic now (TomTom): sample current speeds along the candidate routes, then plan again so ETAs,
         // colours and the order of options reflect the road as it is right now.
         if (tomtomEnabled() && tomtomBudgetLeft() > 0) {
@@ -297,16 +310,20 @@ export function apiRouter() {
           // Waits at most 0.8 s: slower answers keep arriving in the background and fill the cache (next search, nearby
           // routes), instead of holding every route request.
           const speeds = await Promise.race([tomtomSpeeds(points), new Promise<Map<string, { current: number; free: number }>>((r) => setTimeout(() => r(new Map()), 800))]);
+          lap('tomtom');
           if (speeds.size) {
             for (const [k, v] of speeds) traffic.injectExternal(k, v.current, v.free);
             traffic.refresh();
             result = replanRoutes(graph, traffic, result, body.from, body.to, { ...body, lang: langOf(req) });
+            lap('replan');
           }
         }
         const hazardIds = [...new Set(result.routes.flatMap((x) => x.hazardReportIds))];
         const hazards = (await Promise.all(hazardIds.map((id) => store.reports.get(id)))).filter((x) => x !== null).map((x) => toPublic(x!));
         // traffic cameras on each option (shown on the route card, announced while navigating)
         const routes = result.routes.map((rt) => ({ ...rt, cameras: camerasAlong(rt.geometry) }));
+        lap('finish');
+        res.setHeader('Server-Timing', timing.join(', '));
         res.json({ ...result, routes, hazards });
       } catch (err) {
         if (err instanceof RouteError) {

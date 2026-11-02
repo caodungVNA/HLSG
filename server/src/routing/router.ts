@@ -419,7 +419,11 @@ export function planRoutes(g: Graph, t: TrafficState, from: LatLng, to: LatLng, 
     const altSegs = pathSegs(alt, s1, s2);
     return !found.some((f) => overlap(g, pathSegs(f.p, s1, s2), altSegs) > maxOverlap);
   };
-  const acceptable = (alt: RawPath, slack: number) => evaluate(g, baseCtx, alt, s1, s2).duration <= bestEval.duration * slack + 180;
+  // Not much slower – and no long detour either (a 150 km option for a 112 km trip is no real choice).
+  const acceptable = (alt: RawPath, slack: number) => {
+    const ev = evaluate(g, baseCtx, alt, s1, s2);
+    return ev.duration <= bestEval.duration * slack + 180 && ev.distance <= bestEval.distance * 1.3 + 1500;
+  };
   // Purpose-built options first (each must really differ from what we have), then penalty-method alternatives.
   if (!best.direct) {
     for (const mode of ['least_traffic', 'main_roads', 'shortest'] as const) {
