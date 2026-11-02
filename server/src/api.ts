@@ -122,7 +122,7 @@ function parseReportBody(req: Request) {
 
 /**
  * What CPU the container really gets: the cgroup quota (cpu.max, "quota period" in µs → cores), the cores Node sees, and
- * a fixed 20M-step loop timed now (≈20 ms on a fast desktop core; a throttled or crowded host shows several times more).
+ * a fixed 20M-step loop timed now (≈110 ms on a desktop core; a throttled or crowded host shows more).
  */
 let cpuCache: { at: number; v: ReturnType<typeof measureCpu> } | null = null;
 function cpuInfo() {
