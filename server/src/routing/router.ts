@@ -93,7 +93,7 @@ interface Near {
 
 /** Trips longer than this search lanes and alleys only within NEAR_RADIUS of either end. */
 const NEAR_TRIP_M = 8_000;
-const nearRadiusM = (tripM: number) => Math.min(6_000, Math.max(2_500, tripM * 0.25));
+const nearRadiusM = (tripM: number) => (tripM <= 24_000 ? Math.min(6_000, Math.max(2_500, tripM * 0.25)) : Math.max(3_000, 6_000 - (tripM - 24_000) * 0.1));
 
 function makeNear(from: LatLng, to: LatLng, tripM: number): Near | undefined {
   if (tripM <= NEAR_TRIP_M) return undefined;
