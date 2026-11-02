@@ -301,10 +301,9 @@ export class GraphStore {
    * so one long trip's corridor (hundreds of such tiles) no longer pushes the city out and forces a rebuild on the next trip.
    */
   private evict(keep: Set<string>) {
-    let load = 0;
-    for (const t of this.tiles.values()) load += tileWeight(t);
+    let load = this.tileLoad;
     if (load <= config.maxLoadedTiles) return;
-    const sorted = [...this.tiles.entries()].filter(([k]) => !keep.has(k)).sort((a, b) => a[1].lastUsed - b[1].lastUsed);
+    const sorted = [...this.tiles.entries()].filter(([k]) => !keep.has(k) && !this.pinned.has(k)).sort((a, b) => a[1].lastUsed - b[1].lastUsed);
     while (load > config.maxLoadedTiles && sorted.length) {
       const [k, t] = sorted.shift()!;
       load -= tileWeight(t);
@@ -316,6 +315,19 @@ export class GraphStore {
   hasTileAt(lat: number, lng: number): boolean {
     const key = tilesForBbox({ s: lat, n: lat, w: lng, e: lng })[0];
     return !!key && this.tiles.has(key);
+  }
+
+  /** Tiles that are never evicted (the preloaded city centre: every trip starts or ends near it). */
+  private pinned = new Set<string>();
+  pin(b: Bbox) {
+    for (const k of tilesForBbox(b)) this.pinned.add(k);
+  }
+
+  /** What counts against MAX_LOADED_TILES: weighted, pinned tiles excluded. */
+  get tileLoad() {
+    let load = 0;
+    for (const [k, t] of this.tiles) if (!this.pinned.has(k)) load += tileWeight(t);
+    return Math.round(load * 10) / 10;
   }
 
   get loadedTiles() {

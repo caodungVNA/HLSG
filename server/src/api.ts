@@ -128,7 +128,7 @@ export function apiRouter() {
     res.json({
       ok: true,
       store: store.kind,
-      graph: graphStore.graph ? { version: graphStore.graph.version, segments: graphStore.graph.segCount, tiles: graphStore.loadedTiles } : null,
+      graph: graphStore.graph ? { version: graphStore.graph.version, segments: graphStore.graph.segCount, tiles: graphStore.loadedTiles, load: graphStore.tileLoad, maxLoad: config.maxLoadedTiles } : null,
       ai: aiConfigured(),
       aiKey: aiKeyCheck,
       aiSpeed: { model: aiStatus.model, lastMs: aiStatus.lastMs, avgMs: aiStatus.avgMs, fallbacks: aiStatus.fallbacks },

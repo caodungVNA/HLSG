@@ -239,6 +239,7 @@ async function main() {
     }, 500).unref();
     const pre = parseBbox(config.preloadBbox);
     if (pre && process.env.NODE_ENV !== 'test') {
+      graphStore.pin(pre);
       graphStore
         .ensure(pre)
         .then(() => console.log('[graph] preload complete'))
