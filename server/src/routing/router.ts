@@ -6,6 +6,7 @@ import { astar, type Goal, type Seed } from './astar.js';
 import {
   baseSpeedKmh,
   dirAllowed,
+  MAJOR_MAX_HW,
   roadNetworks,
   tripNetwork,
   PROFILE_VMAX_MS,
@@ -73,15 +74,50 @@ interface CostCtx {
   extra?: Map<number, number>;
   /** variant shaping: avoid usual/live congestion, prefer main roads, or minimise distance */
   mode?: 'least_traffic' | 'main_roads' | 'shortest';
+  /** one plan's cache of each segment's base travel time (speed, live data, penalties, crowd), shared by all its searches */
+  memo?: Float64Array;
+  /** long trips: lanes and alleys only near the start and the end, main roads in between (the road hierarchy navigation apps use) */
+  near?: Near;
+}
+
+interface Near {
+  lat0: number;
+  lng0: number;
+  lat1: number;
+  lng1: number;
+  /** squared radius in degrees of latitude */
+  r2: number;
+  /** degrees of longitude -> degrees of latitude at this latitude */
+  kx: number;
+}
+
+/** Trips longer than this search lanes and alleys only within NEAR_RADIUS of either end. */
+const NEAR_TRIP_M = 8_000;
+const nearRadiusM = (tripM: number) => Math.min(6_000, Math.max(2_500, tripM * 0.25));
+
+function makeNear(from: LatLng, to: LatLng, tripM: number): Near | undefined {
+  if (tripM <= NEAR_TRIP_M) return undefined;
+  const r = nearRadiusM(tripM) / 111_320;
+  return { lat0: from.lat, lng0: from.lng, lat1: to.lat, lng1: to.lng, r2: r * r, kx: Math.cos((((from.lat + to.lat) / 2) * Math.PI) / 180) };
+}
+
+function isNear(g: Graph, n: Near, seg: number): boolean {
+  const node = g.segA[seg];
+  const la = g.lat[node];
+  const lo = g.lng[node];
+  let dy = la - n.lat0;
+  let dx = (lo - n.lng0) * n.kx;
+  if (dy * dy + dx * dx < n.r2) return true;
+  dy = la - n.lat1;
+  dx = (lo - n.lng1) * n.kx;
+  return dy * dy + dx * dx < n.r2;
 }
 
 function makeEdgeCost(ctx: CostCtx) {
-  const { g, t, profile, live, extra } = ctx;
+  const { g, t, profile, live, extra, memo, near } = ctx;
   const now = Date.now();
   const usesObs = profile === 'car' || profile === 'motorbike';
-  return (seg: number, dir: number): number => {
-    if (!segAllowed(g, seg, profile) || !dirAllowed(g, seg, dir, profile)) return Infinity;
-    if (ctx.mode === 'shortest') return g.segLen[seg] * (extra?.get(seg) ?? 1);
+  const baseTime = (seg: number): number => {
     let speed = baseSpeedKmh(g, seg, profile);
     if (live && usesObs) {
       const obs = t.obsSpeed[seg];
@@ -90,15 +126,26 @@ function makeEdgeCost(ctx: CostCtx) {
       else speed = Math.max(3, t.expectedSpeed(g, seg, speed, now).speed);
     }
     let time = g.segLen[seg] / (speed / 3.6);
-    if (ctx.mode === 'least_traffic' && live && usesObs) {
-      const { level } = t.levelOf(g, seg, now);
-      time *= level === 2 ? 2.2 : level === 1 ? 1.45 : 1;
-    }
-    if (ctx.mode === 'main_roads' && g.segClass[seg] > 9) time *= 1.9; // below tertiary: lanes and alleys
     if (live) {
       time *= t.penalty[seg] || 1;
       if (usesObs) time *= t.crowdMultiplier(seg);
     }
+    return time;
+  };
+  return (seg: number, dir: number): number => {
+    if (!segAllowed(g, seg, profile) || !dirAllowed(g, seg, dir, profile)) return Infinity;
+    if (near && g.segClass[seg] > MAJOR_MAX_HW && !isNear(g, near, seg)) return Infinity;
+    if (ctx.mode === 'shortest') return g.segLen[seg] * (extra?.get(seg) ?? 1);
+    let time: number;
+    if (memo) {
+      time = memo[seg];
+      if (time < 0) time = memo[seg] = baseTime(seg);
+    } else time = baseTime(seg);
+    if (ctx.mode === 'least_traffic' && live && usesObs) {
+      const { level } = t.levelOf(g, seg, now);
+      time *= level === 2 ? 2.2 : level === 1 ? 1.45 : 1;
+    }
+    if (ctx.mode === 'main_roads' && g.segClass[seg] > MAJOR_MAX_HW) time *= 1.9; // below tertiary: lanes and alleys
     if (extra) time *= extra.get(seg) ?? 1;
     return time;
   };
@@ -138,7 +185,9 @@ function search(g: Graph, ctx: CostCtx, from: Snap, to: Snap): RawPath | null {
   let direct = Infinity;
   if (S === T) direct = to.along >= from.along ? part(S, 1, to.along - from.along) : part(S, 0, from.along - to.along);
 
-  const res = seeds.length && goals.length ? astar(g, seeds, goals, cost, to, PROFILE_VMAX_MS[ctx.profile]) : null;
+  // 'shortest' costs are metres, so its straight-line heuristic is in metres too (vmax 1 m per cost unit).
+  const vmax = ctx.mode === 'shortest' ? 1 : PROFILE_VMAX_MS[ctx.profile];
+  const res = seeds.length && goals.length ? astar(g, seeds, goals, cost, to, vmax) : null;
   if (direct < Infinity && (!res || direct <= res.cost)) {
     return { segs: [], dirs: [], startNode: -1, goalNode: -1, direct: true };
   }
@@ -332,10 +381,17 @@ export interface PlanOptions {
   lang?: Lang;
 }
 
+interface Found {
+  p: RawPath;
+  kind: RouteKind;
+}
+
+/** What a plan was built from, so it can be scored again with fresh traffic without searching the whole graph again. */
+const planInputs = new WeakMap<PlanResult, { found: Found[]; s1: Snap; s2: Snap; near?: Near }>();
+
 export function planRoutes(g: Graph, t: TrafficState, from: LatLng, to: LatLng, opts: PlanOptions): PlanResult {
   const t0 = performance.now();
   const profile = opts.profile;
-  const lang: Lang = opts.lang ?? 'vi';
   // Snap both ends onto the same connected road network; a nearer road cut off from it would give "no route".
   const net = tripNetwork(g, profile, from, to);
   const { label } = roadNetworks(g, profile);
@@ -346,14 +402,18 @@ export function planRoutes(g: Graph, t: TrafficState, from: LatLng, to: LatLng, 
   if (!s2) throw new RouteError('NO_ROAD_NEAR_END', MSG.noRoadEnd);
 
   const live = opts.avoidHazards !== false;
-  const baseCtx: CostCtx = { g, t, profile, live };
-  const freeCtx: CostCtx = { g, t, profile, live: false };
+  const baseCtx: CostCtx = { g, t, profile, live, memo: new Float64Array(g.segCount).fill(-1), near: makeNear(from, to, haversine(from.lat, from.lng, to.lat, to.lng)) };
   const wanted = Math.max(1, Math.min(5, opts.alternatives ?? 4));
 
-  const best = search(g, baseCtx, s1, s2);
+  let best = search(g, baseCtx, s1, s2);
+  // A main road may be missing from the data around a long trip's middle: search every street before giving up.
+  if (!best && baseCtx.near) {
+    baseCtx.near = undefined;
+    best = search(g, baseCtx, s1, s2);
+  }
   if (!best) throw new RouteError('NO_ROUTE', MSG.noRoute);
 
-  const found: { p: RawPath; kind: RouteKind }[] = [{ p: best, kind: 'fastest' }];
+  const found: Found[] = [{ p: best, kind: 'fastest' }];
   const bestEval = evaluate(g, baseCtx, best, s1, s2);
   const distinct = (alt: RawPath, maxOverlap: number) => {
     const altSegs = pathSegs(alt, s1, s2);
@@ -376,15 +436,47 @@ export function planRoutes(g: Graph, t: TrafficState, from: LatLng, to: LatLng, 
     if (!distinct(alt, 0.72) || !acceptable(alt, 1.6)) continue;
     found.push({ p: alt, kind: 'alternative' });
   }
+  return buildPlan(g, t, found, s1, s2, baseCtx, opts, t0);
+}
 
+/**
+ * The same trip again after fresh traffic arrived (TomTom): one new search for the fastest way, then the options found
+ * before are scored with the new speeds – instead of every search again (the slow part of long trips).
+ */
+export function replanRoutes(g: Graph, t: TrafficState, prev: PlanResult, from: LatLng, to: LatLng, opts: PlanOptions): PlanResult {
+  const inp = planInputs.get(prev);
+  if (!inp || prev.graphVersion !== g.version) return planRoutes(g, t, from, to, opts);
+  const t0 = performance.now();
+  const { s1, s2 } = inp;
+  const live = opts.avoidHazards !== false;
+  const baseCtx: CostCtx = { g, t, profile: opts.profile, live, memo: new Float64Array(g.segCount).fill(-1), near: inp.near };
+  const best = search(g, baseCtx, s1, s2);
+  const found: Found[] = [];
+  if (best) found.push({ p: best, kind: 'fastest' });
+  const wanted = Math.max(1, Math.min(5, opts.alternatives ?? 4));
+  for (const f of inp.found) {
+    if (found.length >= wanted) break;
+    const segs = pathSegs(f.p, s1, s2);
+    if (!found.some((x) => overlap(g, pathSegs(x.p, s1, s2), segs) > 0.85)) found.push(f);
+  }
+  if (!found.length) return planRoutes(g, t, from, to, opts);
+  return buildPlan(g, t, found, s1, s2, baseCtx, opts, t0);
+}
+
+function buildPlan(g: Graph, t: TrafficState, found: Found[], s1: Snap, s2: Snap, baseCtx: CostCtx, opts: PlanOptions, t0: number): PlanResult {
+  const lang: Lang = opts.lang ?? 'vi';
+  const freeCtx: CostCtx = { g, t, profile: opts.profile, live: false };
   const routes: PlannedRoute[] = found.map(({ p, kind }) => {
     const ev = evaluate(g, baseCtx, p, s1, s2);
     const free = evaluate(g, freeCtx, p, s1, s2);
     const legs = buildLegs(g, baseCtx, p, s1, s2);
-    const geometry: [number, number][] = [[s1.lat, s1.lng]];
+    // ~1 m precision is plenty for drawing and following a route, and long trips send thousands of points.
+    const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
+    const geometry: [number, number][] = [[r5(s1.lat), r5(s1.lng)]];
     for (const l of legs) for (const c of l.coords) {
       const lastPt = geometry[geometry.length - 1];
-      if (lastPt[0] !== c[0] || lastPt[1] !== c[1]) geometry.push(c);
+      const p: [number, number] = [r5(c[0]), r5(c[1])];
+      if (lastPt[0] !== p[0] || lastPt[1] !== p[1]) geometry.push(p);
     }
     const segs = pathSegs(p, s1, s2);
     const segKeys = segs.map((s) => g.segKey[s]);
@@ -482,7 +574,7 @@ export function planRoutes(g: Graph, t: TrafficState, from: LatLng, to: LatLng, 
     }
   }
 
-  return {
+  const plan: PlanResult = {
     routes,
     recommendedIndex,
     shares: norm,
@@ -490,6 +582,8 @@ export function planRoutes(g: Graph, t: TrafficState, from: LatLng, to: LatLng, 
     snapped: { from: { lat: s1.lat, lng: s1.lng }, to: { lat: s2.lat, lng: s2.lng } },
     graphVersion: g.version,
   };
+  planInputs.set(plan, { found, s1, s2, near: baseCtx.near });
+  return plan;
 }
 
 export function bboxForTrip(from: LatLng, to: LatLng, maxKm: number) {

@@ -23,8 +23,9 @@ Tài liệu: [CHANGELOG](CHANGELOG.md) · [Kiến trúc](docs/ARCHITECTURE.md) �
 
 - **Màu giao thông** xanh – vàng – đỏ so với chính con đường đó vào khung giờ này (dự đoán từ lịch sử, TomTom và GPS ẩn danh;
   không phải camera).
-- **Chỉ đường A\*** tới 5 phương án (nhanh nhất, ít kẹt, đường lớn, ngắn nhất, tuyến khác), tự tránh đoạn rào chắn, chia
-  luồng khi một tuyến sắp đông, dẫn đường bằng giọng nói, cảnh báo camera phạt nguội phía trước.
+- **Chỉ đường A\*** tới 5 phương án (nhanh nhất, ít kẹt, đường lớn, ngắn nhất, tuyến khác), phân cấp đường cho chặng xa
+  (hẻm chỉ gần điểm đi / đến, giữa đi đường lớn), tự tránh đoạn rào chắn, chia luồng khi một tuyến sắp đông, dẫn đường
+  bằng giọng nói, cảnh báo camera phạt nguội phía trước.
 - **Cảnh báo đã kiểm chứng**: báo cáo kèm ảnh → AI kiểm tra hai lượt + đối chiếu tốc độ thực tế → cộng đồng xác nhận →
   kiểm duyệt viên quyết ca chưa chắc. Rào chắn / công trình từ TomTom tự cập nhật mỗi 30 phút.
 - **Tìm kiếm kiểu Việt**: không dấu, viết tắt (`HCMUE`, `hagl`), số nhà, phường mới sau 1/7/2025; hơn 180 nghìn địa điểm

@@ -6,6 +6,16 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Nhanh hơn – chỉ đường chặng xa
+- **Phân cấp đường** như các ứng dụng dẫn đường: chặng trên 8 km chỉ đi hẻm, đường nội bộ trong bán kính 2,5–6 km quanh
+  điểm đi và điểm đến, đoạn giữa đi đường từ cấp ba (tertiary) trở lên; không có đường lớn nối được thì tự tìm lại trên mọi con đường.
+- Mỗi lần tính lưu sẵn thời gian đi của từng đoạn đường, dùng chung cho mọi phương án; chế độ "Ngắn nhất" dùng đúng
+  heuristic theo mét (trước đó gần như quét cả bản đồ).
+- Có tốc độ TomTom thì chỉ tìm lại tuyến nhanh nhất rồi chấm lại các phương án cũ, thay vì tính lại từ đầu.
+- Toạ độ tuyến làm tròn ~1 m: phản hồi chặng xa nhẹ hơn.
+- Đo trên cùng máy, Bến Thành → Thủ Đức (18 km): 1,15 s → 0,27 s tính toán (nhanh ~4 lần); tuyến nhanh nhất giữ nguyên ở
+  4/5 chặng thử, chặng còn lại lệch 1 phút.
+
 ### Đổi – /info thiết kế mới: "Sài Gòn theo chương"
 - Theo mẫu MotionSites "Stratum": phần mở đầu một màn hình trong khung viền mảnh vát góc, nền xanh đêm. Bốn chương – Bến
   Thành, Tuyến HLSG, Metro số 2, Thành phố – chọn ở mục lục bên trái (hàng ngang trên điện thoại) và tự chuyển mỗi 8 giây;

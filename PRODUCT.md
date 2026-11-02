@@ -57,8 +57,8 @@ giờ mà không phải lạc vào đoạn bị chặn, và cảnh báo trên b�
 **Có thật trong sản phẩm:**
 - Màu giao thông xanh – vàng – đỏ so với chính con đường đó vào khung giờ này; nguồn: mô hình giờ-trong-tuần học từ lịch sử,
   TomTom, tốc độ GPS ẩn danh của người dùng.
-- Chỉ đường tối đa 5 phương án (nhanh nhất, ít kẹt nhất, đường lớn dễ đi, ngắn nhất, tuyến khác), thuật toán A*, tự tránh
-  đoạn rào chắn, dẫn đường bằng giọng nói, cảnh báo camera phạt nguội phía trước.
+- Chỉ đường tối đa 5 phương án (nhanh nhất, ít kẹt nhất, đường lớn dễ đi, ngắn nhất, tuyến khác), thuật toán A* có phân
+  cấp đường cho chặng xa (hẻm chỉ gần điểm đi / đến), tự tránh đoạn rào chắn, dẫn đường bằng giọng nói, cảnh báo camera phạt nguội phía trước.
 - Báo cáo cộng đồng có ảnh, AI duyệt (Gemini), hàng chờ kiểm duyệt, bảng chất lượng AI học từ kết quả cộng đồng.
 - Lớp metro bật sẵn: tuyến đang chạy, đoạn đang thi công và đoạn quy hoạch vẽ theo màu của bảng tiến độ metro; xe buýt, biển báo
   tốc độ tắt sẵn (để mở nhanh); tiến độ metro; người dùng đề xuất địa điểm mới.

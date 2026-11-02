@@ -26,7 +26,7 @@ import { AccountError, accountOf, createLinkCode, deleteAccount, deviceProfile, 
 import { METRO_PROJECTS, METRO_UPDATED_AT, METRO_VISION } from './metro-projects.js';
 import { decideSuggestion, eraseSuggestions, pendingSuggestions, readSuggestions, suggestPlace, SuggestionError } from './place-suggestions.js';
 import { addCustomPlace, searchPlaces, setCustomPlaces, type CustomPlace } from './search.js';
-import { bboxForTrip, lookupRoute, planRoutes, RouteError } from './routing/router.js';
+import { bboxForTrip, lookupRoute, planRoutes, replanRoutes, RouteError } from './routing/router.js';
 import { camerasAlong, setCustomCameras, type Camera } from './cameras.js';
 import { transitIn, transitStopsIn, type TransitMode } from './transit.js';
 import { speedSignsIn } from './speed-limits.js';
@@ -300,7 +300,7 @@ export function apiRouter() {
           if (speeds.size) {
             for (const [k, v] of speeds) traffic.injectExternal(k, v.current, v.free);
             traffic.refresh();
-            result = planRoutes(graph, traffic, body.from, body.to, { ...body, lang: langOf(req) });
+            result = replanRoutes(graph, traffic, result, body.from, body.to, { ...body, lang: langOf(req) });
           }
         }
         const hazardIds = [...new Set(result.routes.flatMap((x) => x.hazardReportIds))];

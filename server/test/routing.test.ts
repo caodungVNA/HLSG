@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { astar, MinHeap } from '../src/routing/astar.ts';
 import { buildGraph, HW_INDEX, snap, type WayRec } from '../src/routing/graph.ts';
-import { planRoutes, RouteError } from '../src/routing/router.ts';
+import { planRoutes, replanRoutes, RouteError } from '../src/routing/router.ts';
 import { TrafficState } from '../src/routing/traffic.ts';
 import { haversine } from '../src/geo.ts';
 import type { Report } from '../src/types.ts';
@@ -292,4 +292,68 @@ test('a trip inside an area cut off from the biggest loaded network (tiles in be
   t.attach(g);
   const res = planRoutes(g, t, P(0, 0), P(2, 2), { profile: 'motorbike' });
   assert.ok(res.routes.length >= 1);
+});
+
+/** A straight way north from BASE, `n` steps of STEP, at a longitude offset (in steps). */
+function lineWay(id: number, hw: string, col: number, n: number, firstNode: number): WayRec {
+  const nodes: number[] = [];
+  const coords: number[] = [];
+  for (let r = 0; r <= n; r++) {
+    nodes.push(firstNode + r);
+    coords.push(BASE_LAT + r * STEP, BASE_LNG + col * STEP);
+  }
+  return { id, nodes, coords, hw: HW_INDEX.get(hw)!, oneway: 0, maxspeed: 0, name: `${hw} ${id}`, access: 0 };
+}
+
+const link = (id: number, a: number, b: number, r: number, hw = 'residential'): WayRec => ({
+  id,
+  nodes: [a, b],
+  coords: [BASE_LAT + r * STEP, BASE_LNG, BASE_LAT + r * STEP, BASE_LNG + 2 * STEP],
+  hw: HW_INDEX.get(hw)!,
+  oneway: 0,
+  maxspeed: 0,
+  name: `link ${id}`,
+  access: 0,
+});
+
+test('long trips use lanes only near the start and the end, main roads in between', () => {
+  // A 13 km residential street with a primary road beside it; rungs every ~2 km join the two. The primary is signed
+  // 20 km/h, so the lane would be quicker: a search over every street takes the lane, the road hierarchy keeps to the primary.
+  const N = 60;
+  const ways = [lineWay(1, 'residential', 0, N, 1), { ...lineWay(2, 'primary', 2, N, 1001), maxspeed: 20 }];
+  for (let r = 0, id = 10; r <= N; r += 10, id++) ways.push(link(id, 1 + r, 1001 + r, r));
+  const g = buildGraph(ways);
+  const t = new TrafficState();
+  t.attach(g);
+  const res = planRoutes(g, t, P(0, 0), P(N, 0), { profile: 'motorbike', alternatives: 1, random: () => 0 });
+  const r = res.routes[0];
+  const mid = r.geometry.filter(([lat]) => Math.abs(lat - (BASE_LAT + (N / 2) * STEP)) < 0.01);
+  assert.ok(mid.length > 0 && mid.every(([, lng]) => Math.abs(lng - (BASE_LNG + 2 * STEP)) < 1e-6), 'the middle of the trip is on the primary road');
+});
+
+test('a long trip that only has lanes still routes (no main road to keep to)', () => {
+  const g = buildGraph([lineWay(1, 'residential', 0, 60, 1)]);
+  const t = new TrafficState();
+  t.attach(g);
+  const res = planRoutes(g, t, P(0, 0), P(60, 0), { profile: 'motorbike', alternatives: 1, random: () => 0 });
+  assert.ok(res.routes[0].distance > 12_000);
+});
+
+test('replanning with fresh traffic keeps the options and follows a new jam', () => {
+  const g = buildGraph(gridWays(8, { primaryRow: 3 }));
+  const t = new TrafficState();
+  t.attach(g);
+  t.recomputePenalties([]);
+  const opts = { profile: 'motorbike' as const, alternatives: 3, random: () => 0 };
+  const plan = planRoutes(g, t, P(0, 0), P(7, 7), opts);
+  const same = replanRoutes(g, t, plan, P(0, 0), P(7, 7), opts);
+  assert.equal(same.routes.length, plan.routes.length);
+  assert.equal(same.routes[0].duration, plan.routes[0].duration);
+  // the primary row jams (live 3 km/h): the replan must not stay on it as the fastest way
+  for (let s = 0; s < g.segCount; s++) if (g.segClass[s] === HW_INDEX.get('primary')) t.injectExternal(g.segKey[s], 3, 40);
+  t.refresh();
+  const jammed = replanRoutes(g, t, plan, P(0, 0), P(7, 7), opts);
+  const fresh = planRoutes(g, t, P(0, 0), P(7, 7), opts);
+  assert.equal(jammed.routes[0].duration, fresh.routes[0].duration, 'the fastest way is searched again with the new speeds');
+  assert.ok(jammed.routes.length >= 2, 'the earlier options are kept as alternatives');
 });

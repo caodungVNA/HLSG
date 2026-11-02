@@ -40,6 +40,8 @@ Các ứng dụng bản đồ thông thường chỉ đưa mọi người vào c
 TrackerRT xử lý như sau:
 
 1. Tìm nhiều phương án: nhanh nhất, ít kẹt nhất, đường lớn dễ đi, ngắn nhất, và tuyến khác (tránh trùng tuyến đầu).
+   Chặng trên 8 km dùng **phân cấp đường**: hẻm và đường nội bộ chỉ được dùng gần điểm đi và điểm đến, đoạn giữa đi đường
+   lớn, nên chặng xa tính nhanh hơn khoảng 4 lần.
 2. Ghi nhận **số người đang đi** trên từng đoạn đường.
 3. Trong các tuyến chỉ chậm hơn tối đa 15%, ứng dụng **gợi ý ngẫu nhiên có trọng số** để chia người đi ra nhiều
    tuyến thay vì dồn vào một.
