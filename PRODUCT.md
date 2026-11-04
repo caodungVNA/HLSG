@@ -84,7 +84,7 @@ giờ mà không phải lạc vào đoạn bị chặn, và cảnh báo trên b�
   (đổi 2026-10-29). Logo Nhóm 8: số **8** vẽ tay một nét. File gốc trong `web/public/brand/`.
 - Giọng điệu: thẳng, thiết thực, nói rõ giới hạn của dữ liệu; không phóng đại.
 - Những hướng người dùng đã **từ chối** (không quay lại): kính mờ kiểu Liquid Glass trên giao diện bản đồ (2026-10-17), phong
-  cách biển báo đường phố, neon (2026-10-28). Từ 2026-10-29 bản đồ dùng "Paper Atlas" (giấy ấm, mực, một màu san hô); trang `/info` (từ 2026-10-30) mở đầu bằng bản đồ 3D Sài Gòn về đêm bay theo thao tác cuộn, rồi số liệu, ứng dụng thật trên điện thoại và phần sáng kiểu tạp chí; không liquid glass.
+  cách biển báo đường phố, neon (2026-10-28). Từ 2026-10-29 bản đồ dùng "Paper Atlas" (giấy ấm, mực, một màu san hô); trang `/info` (từ 2026-11-05) mở đầu bằng "Giờ Bến Thành" – tháp chợ Bến Thành dựng lên, kim chỉ giờ Sài Gòn, mặt đồng hồ mở ra Sài Gòn 3D về đêm –, rồi các chương bản đồ 3D, tên đường Sài Gòn, số liệu trên bảng giờ tàu lật chữ, ứng dụng thật trên điện thoại và phần sáng kiểu tạp chí; xuất được thành một file HTML độc lập; không liquid glass.
 - Người dùng nhiều lần nhận xét thiết kế "xấu", "giống AI": tránh mẫu giao diện chung chung, cần có cá tính rõ.
 
 ## Evidence on Hand

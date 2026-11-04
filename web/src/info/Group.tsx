@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { HlsgMark } from '../components/HlsgMark';
 import { media, useSavedContent } from '../team/content';
 import { defaultContent, initials, PRODUCT, UI, videoEmbed, type GroupContent, type Lang, type Member } from '../team/data';
@@ -146,9 +146,80 @@ export interface Ctx {
   lang: Lang;
 }
 
+/**
+ * Desktop: a portrait card of the member under the pointer follows it down the rows (eased, leaning with its sideways
+ * speed) – one transform per frame, asleep when the pointer rests. Touch screens and reduced motion: the rows alone.
+ */
+function RowCard({ list, members }: { list: RefObject<HTMLOListElement | null>; members: Member[] }) {
+  const card = useRef<HTMLDivElement>(null);
+  const [slug, setSlug] = useState<string | null>(null);
+  const shown = useRef<Member | undefined>(undefined);
+  useEffect(() => {
+    const ol = list.current;
+    const el = card.current;
+    if (!ol || !el || reduced() || !window.matchMedia('(pointer: fine)').matches) return;
+    let raf = 0;
+    let x = 0;
+    let y = 0;
+    let tx = 0;
+    let ty = 0;
+    let r = 0;
+    let live = false;
+    const step = () => {
+      raf = 0;
+      const nx = x + (tx - x) * 0.14;
+      const vx = nx - x;
+      x = nx;
+      y += (ty - y) * 0.14;
+      r += (Math.max(-9, Math.min(9, vx * 0.45)) - r) * 0.18;
+      el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${r.toFixed(2)}deg)`;
+      if (Math.abs(tx - x) + Math.abs(ty - y) + Math.abs(r) > 0.15) raf = requestAnimationFrame(step);
+    };
+    const move = (e: PointerEvent) => {
+      tx = e.clientX + 30;
+      ty = e.clientY - 130;
+      if (!live) {
+        x = tx;
+        y = ty;
+        live = true;
+      }
+      setSlug((e.target as Element).closest<HTMLElement>('[data-slug]')?.dataset.slug ?? null);
+      if (!raf) raf = requestAnimationFrame(step);
+    };
+    const leave = () => {
+      setSlug(null);
+      live = false;
+    };
+    ol.addEventListener('pointermove', move, { passive: true });
+    ol.addEventListener('pointerleave', leave);
+    return () => {
+      cancelAnimationFrame(raf);
+      ol.removeEventListener('pointermove', move);
+      ol.removeEventListener('pointerleave', leave);
+    };
+  }, [list]);
+  const m = members.find((x) => x.slug === slug);
+  if (m) shown.current = m; // keeps its face while it fades out
+  const s = shown.current;
+  return (
+    <div ref={card} className={`rcard ${m ? 'is-on' : ''}`} aria-hidden="true" style={{ '--a': s?.accent } as CSSProperties}>
+      {s && (
+        <div className="rcard__in">
+          <div className="rcard__art">
+            {s.photo ? <img src={media(s.photo)} alt="" decoding="async" /> : <span>{initials(s.name)}</span>}
+          </div>
+          <b>{s.name}</b>
+          <small>{s.role}</small>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** The group on the /info home page, editorial style: who we are, one row per member, the prototype video, the
  * activity photos and sessions (with an empty note until the group adds them in /mod) and the contract. */
 export function GroupSection({ c, t, lang }: Ctx) {
+  const rows = useRef<HTMLOListElement>(null);
   return (
     <section className="ed" id="nhom" aria-labelledby="nhom-title">
       <header className="ed__head" data-reveal>
@@ -167,9 +238,9 @@ export function GroupSection({ c, t, lang }: Ctx) {
         </div>
       </header>
 
-      <ol className="ed__rows">
+      <ol className="ed__rows" ref={rows}>
         {c.members.map((m, i) => (
-          <li key={m.slug} data-reveal style={{ '--d': `${i * 70}ms` } as CSSProperties}>
+          <li key={m.slug} data-reveal data-slug={m.slug} style={{ '--d': `${i * 70}ms` } as CSSProperties}>
             <a className="ed__row" href={`#/thanh-vien/${m.slug}`} style={{ '--a': m.accent } as CSSProperties}>
               <span className="ed__who">
                 <Avatar m={m} size={48} />
@@ -186,6 +257,7 @@ export function GroupSection({ c, t, lang }: Ctx) {
           </li>
         ))}
       </ol>
+      <RowCard list={rows} members={c.members} />
 
       <Video c={c} t={t} lang={lang} />
       <Photos c={c} t={t} lang={lang} />

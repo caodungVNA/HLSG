@@ -57,3 +57,5 @@ osm/
 # Impeccable decision rounds (local only)
 /.impeccable/mocks/
 /.impeccable/questions/
+# the standalone /info page (npm run export:info in web/)
+/exports/

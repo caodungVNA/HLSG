@@ -6,6 +6,34 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Đổi – /info đầu tư chuyển động: "Giờ Bến Thành" và thế giới metro
+- **Mở đầu "Giờ Bến Thành"** (mỗi phiên một lần, bấm / chạm / cuộn là bỏ qua, không có khi bật giảm chuyển động): chợ
+  Bến Thành (đúng hình logo) dựng lên từ mặt đường – cánh, tháp, đèn lồng, chóp, cổng và cửa sổ –, mặt đồng hồ hiện ra và
+  hai kim quay tới **giờ Sài Gòn hiện tại**; rồi mặt đồng hồ mở ra như ống kính máy ảnh vào Sài Gòn 3D về đêm, tháp lướt qua
+  ống kính. Phần dưới trang chỉ dựng khi ống kính đã chạy trên compositor: đo trên điện thoại giả lập CPU chậm 4 lần,
+  khung hình compositor lúc mở 58–60/giây.
+- **Đổi chương** bằng vệt quét từ phía mục lục với một sợi sáng san hô dẫn đầu (thay cho mờ dần); tiêu đề hiện **từng chữ**
+  trượt ra khỏi khe của mình; bỏ dòng nhãn nhỏ phía trên tiêu đề. Rời phần mở đầu, cảnh 3D lún chậm hơn trang và chữ bay
+  lên (CSS scroll-driven, chạy trên compositor; Firefox / Safari trên máy tính dùng GSAP ScrollTrigger).
+- **Dải tên đường Sài Gòn** (Lê Lợi, Hàm Nghi, Tôn Đức Thắng… / Cách Mạng Tháng 8, Trường Chinh…) chạy ngược chiều nhau,
+  nhanh hơn và nghiêng theo tốc độ cuộn.
+- **Số liệu trên bảng giờ tàu lật chữ** (split-flap như ở ga metro): mỗi ô lật qua vài số rồi dừng đúng chữ; **14 ga metro
+  số 1** Bến Thành – Suối Tiên xoay quanh logo, một đoàn tàu chạy vòng ngược lại; logo nghiêng theo con trỏ trên máy tính.
+- **Ứng dụng trên điện thoại**: máy nghiêng 3D rồi đặt phẳng khi tới; các bước thành **ga trên một đường tàu** (ga đang xem
+  sáng san hô và nhấp nháy, đường tô màu tới đó), bỏ số 01–04; màn hình mới trượt lên, màn cũ lùi xuống, vệt sáng lướt qua mặt kính.
+- **Tiến độ metro trên đường ray nhỏ** đúng kiểu bản đồ: đang chạy = tàu chạy đi chạy lại trên đường liền viền trắng; đang
+  thi công = đèn công trình bò dọc đường đứt; chuẩn bị / quy hoạch = đường chấm tới một ga đang chờ.
+- **Nhóm 8**: trên máy tính, thẻ chân dung thành viên bay theo con trỏ dọc các dòng, nghiêng theo tốc độ.
+- **Thẻ cuối**: đồng hồ Bến Thành chạy đúng giờ Sài Gòn, câu khẩu hiệu trượt lên từng dòng, nền tuyến đêm trôi chậm; chân
+  trang có "Giờ Sài Gòn". Nút gọi hành động "hút" theo con trỏ và bắn tia san hô khi bấm (React Bits ClickSpark); cuộn mượt
+  bằng chuột trên máy tính (Lenis).
+- **Xuất ra một file HTML**: `cd web && npm run export:info` → `exports/hlsg-info.html` (~2,8 MB, mở thẳng từ ổ đĩa, không
+  gọi mạng; dữ liệu nhóm và metro chụp lúc xuất).
+- Sửa: nền tuyến đêm của thẻ cuối chưa bao giờ hiện (đường dẫn ảnh trỏ vào `assets/`); nút "Tải trên Android" dạng viền ở
+  thẻ cuối bị tô kín nên mất icon; trên điện thoại hàng thẻ cuộn ngang làm cả trang rộng ra.
+- Hiệu năng (đo lại): cuộn 59,6 khung/giây trên điện thoại giả lập CPU chậm 4 lần, 59,9 trên máy tính, không khung nào quá
+  50 ms; mỗi cảnh 3D được memo hoá nên đổi chương chỉ đổi class; mọi vòng lặp dừng khi ra khỏi màn hình.
+
 ### Nhanh hơn – chỉ đường chặng xa
 - **Phân cấp đường** như các ứng dụng dẫn đường: chặng trên 8 km chỉ đi hẻm, đường nội bộ trong bán kính 2,5–6 km quanh
   điểm đi và điểm đến (chặng trên 24 km thu dần về 3 km), đoạn giữa đi đường từ cấp ba (tertiary) trở lên; không có đường lớn nối được thì tự tìm lại trên mọi con đường.

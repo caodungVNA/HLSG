@@ -1,17 +1,26 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import ClickSpark from '../components/reactbits/ClickSpark';
 import { HlsgMark } from '../components/HlsgMark';
 import { API_BASE } from '../team/content';
 import { PLAY_URL } from '../lib/links';
+import { SNAPSHOT } from '../lib/snapshot';
+import { BenThanh, clockText, useSaigonTime } from './BenThanh';
+import { Flaps } from './Board';
+import { startMagnets, startScrollFallback, startSmoothScroll, startTilt } from './fx';
 import { ContractPage, GroupSection, MemberPage, useGroup, useReveal, useRoute } from './Group';
+import { Intro, introWanted } from './Intro';
 import { MapHero } from './MapHero';
+import { StreetBand } from './StreetBand';
 import './scene.css';
 
 /*
  * /info – the HLSG product page and the Nhóm 8 group website in one page.
- * Saigon at night as a live 3D map that the scroll flies over (MapHero), the numbers in big counters beside the 3D city
- * cut in the shape of the Bến Thành logo (after the MotionSites "Arceage Stats" section), the real app on a phone that
- * stays in place while its screens change with the scroll, then the editorial light section (live metro progress and
- * progress, the group, prototype video, activity photos and sessions, contract) and the closing card.
+ * Opening ("Giờ Bến Thành", once per session): the Bến Thành clock tower builds itself and its face opens onto Saigon
+ * at night. Then Saigon in chapters (MapHero), Saigon's street names drifting with the scroll, the numbers on a
+ * split-flap departure board beside the Bến Thành mark ringed by the metro line 1 stations, the real app on a phone
+ * that settles flat as it arrives while a station line follows the steps, then the editorial light section (metro lines
+ * on little tracks by status, the group, prototype video, activity photos and sessions, contract) and the closing card
+ * under the market's clock, which keeps Saigon time.
  */
 
 type Lang = 'vi' | 'en';
@@ -57,6 +66,7 @@ const T = {
     vi: 'Bỏ qua sự phức tạp.\nĐơn giản hoá.',
     en: 'Cut through the clutter.\nSimplify.',
   },
+  saigon: { vi: 'Giờ Sài Gòn', en: 'Saigon time' },
   privacy: { vi: 'Quyền riêng tư', en: 'Privacy' },
   foot: {
     vi: 'Đồ án Kỹ năng mềm · Nhóm 8 · ĐH Khoa học Tự nhiên – ĐHQG-HCM',
@@ -65,13 +75,30 @@ const T = {
 } as const;
 type Key = Exclude<keyof typeof T, 'liveTitle' | 'statsTitle' | 'showTitle'>;
 
-/* the counters (numbers from the product docs) */
-const STATS: { v: number; suffix: string; vi: string; en: string }[] = [
-  { v: 180, suffix: 'K+', vi: 'địa điểm tìm được, gõ không dấu cũng ra', en: 'searchable places, accents optional' },
-  { v: 274, suffix: 'K', vi: 'đoạn đường trong đồ thị chỉ đường', en: 'road segments in the routing graph' },
-  { v: 168, suffix: '', vi: 'tuyến xe buýt', en: 'bus routes' },
-  { v: 4500, suffix: '', vi: 'trạm dừng', en: 'stops and stations' },
-  { v: 5, suffix: '', vi: 'phương án mỗi lần tìm đường', en: 'route options per search' },
+/* the numbers (from the product docs), as rows of a departure board */
+const STATS: { v: { vi: string; en: string }; vi: string; en: string }[] = [
+  { v: { vi: '180K+', en: '180K+' }, vi: 'địa điểm tìm được, gõ không dấu cũng ra', en: 'searchable places, accents optional' },
+  { v: { vi: '274K', en: '274K' }, vi: 'đoạn đường trong đồ thị chỉ đường', en: 'road segments in the routing graph' },
+  { v: { vi: '168', en: '168' }, vi: 'tuyến xe buýt', en: 'bus routes' },
+  { v: { vi: '4.500', en: '4,500' }, vi: 'trạm dừng', en: 'stops and stations' },
+  { v: { vi: '5', en: '5' }, vi: 'phương án mỗi lần tìm đường', en: 'route options per search' },
+];
+/* metro line 1, Bến Thành – Suối Tiên: the stations that ring the mark */
+const LINE1 = [
+  'Bến Thành',
+  'Nhà hát Thành phố',
+  'Ba Son',
+  'Văn Thánh',
+  'Tân Cảng',
+  'Thảo Điền',
+  'An Phú',
+  'Rạch Chiếc',
+  'Phước Long',
+  'Bình Thái',
+  'Thủ Đức',
+  'Khu Công nghệ cao',
+  'Đại học Quốc gia',
+  'Suối Tiên',
 ];
 /* the phone showcase: one real screen per step */
 const SHOTS: { img: string; vi: [string, string]; en: [string, string] }[] = [
@@ -121,7 +148,6 @@ const SHOTS: { img: string; vi: [string, string]; en: [string, string] }[] = [
   },
 ];
 
-const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const store = {
   get: (k: string) => {
     try {
@@ -138,7 +164,6 @@ const store = {
     }
   },
 };
-const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 /* ---------- icons ---------- */
 const ArrowUpRight = () => (
@@ -209,32 +234,33 @@ const Mark = ({ size = 30 }: { size?: number }) => <HlsgMark size={size} src="./
 /** Decodes a picture as soon as it has loaded, so it never costs the frame in which it first shows. */
 const predecode = (e: { currentTarget: HTMLImageElement }) => void e.currentTarget.decode().catch(() => {});
 
-/** Counts up from 0 when its section comes into view (MotionSites "Arceage Stats": 1.5 s, ease-out). The digits are written
- * straight into the span (it has no React children), so a re-render never puts the 0 back. */
-function Counter({ v, suffix, lang, go }: { v: number; suffix: string; lang: Lang; go: boolean }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const el = ref.current;
+/** Coral sparks on a tap or click of the calls (React Bits ClickSpark, the same feedback as the map's report button). */
+function Sparks({ className, children }: { className: string; children: ReactNode }) {
+  return (
+    <ClickSpark
+      className={className}
+      sparkColor={['#ff6a52', '#ffd2c8']}
+      sparkCount={9}
+      sparkRadius={26}
+      sparkSize={9}
+      duration={460}
+      style={{ width: 'auto', height: 'auto' }}
+    >
+      {children}
+    </ClickSpark>
+  );
+}
+
+/** A ref that adds `.is-away` to its element while it is off screen: its looping animations pause (see scene.css). */
+function useAway<E extends HTMLElement>() {
+  const io = useRef<IntersectionObserver | null>(null);
+  return useCallback((el: E | null) => {
+    io.current?.disconnect();
+    io.current = null;
     if (!el) return;
-    const fmt = (n: number) => n.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US') + suffix;
-    if (!go || reduced()) {
-      el.textContent = fmt(go || reduced() ? v : 0);
-      return;
-    }
-    let raf = 0;
-    const t0 = performance.now();
-    const step = (now: number) => {
-      const k = clamp((now - t0) / 1500);
-      el.textContent = fmt(Math.round(v * (1 - (1 - k) ** 3)));
-      if (k < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => {
-      cancelAnimationFrame(raf);
-      el.textContent = fmt(v);
-    };
-  }, [v, suffix, lang, go]);
-  return <span ref={ref} />;
+    io.current = new IntersectionObserver((e) => el.classList.toggle('is-away', !e[0].isIntersecting));
+    io.current.observe(el);
+  }, []);
 }
 
 /** A line that slides up out of its own box once its section is in view (`.is-in`): one transform, no per-letter work. */
@@ -246,14 +272,18 @@ function Line({ text, delay = 0 }: { text: string; delay?: number }) {
   );
 }
 
-/** The numbers, beside Saigon (the 3D map still, drifting slowly) cut in the shape of the HLSG (Bến Thành) mark. */
+/**
+ * The numbers on a split-flap departure board, beside the Bến Thành mark (Saigon cut in its silhouette) ringed by the
+ * stations of metro line 1, slowly turning; on a desktop the mark leans towards the pointer.
+ */
 function Stats({ lang }: { lang: Lang }) {
   const ref = useRef<HTMLElement>(null);
+  const tilt = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    // off screen, the floating mark and its glow pause (class .is-away)
+    // off screen, the floating mark, its glow and the ring pause (class .is-away)
     const away = new IntersectionObserver((e) => el.classList.toggle('is-away', !e[0].isIntersecting));
     away.observe(el);
     const io = new IntersectionObserver(
@@ -265,12 +295,15 @@ function Stats({ lang }: { lang: Lang }) {
       { rootMargin: '-100px' },
     );
     io.observe(el);
+    const stopTilt = tilt.current ? startTilt(tilt.current, el) : () => {};
     return () => {
       io.disconnect();
       away.disconnect();
+      stopTilt();
     };
   }, []);
   const title = T.statsTitle[lang];
+  const ring = LINE1.map((s) => s.toUpperCase()).join('  ·  ') + '  ·  ';
   return (
     <section ref={ref} className={`stats ${inView ? 'is-in' : ''}`} id="so-lieu" data-dark>
       <div className="stats__copy">
@@ -281,11 +314,11 @@ function Stats({ lang }: { lang: Lang }) {
           </span>
         </h2>
         <p className="stats__sub">{T.statsSub[lang]}</p>
-        <dl className="stats__grid">
+        <dl className="board">
           {STATS.map((s, i) => (
-            <div key={s.vi} style={{ '--i': i } as CSSProperties}>
-              <dt>
-                <Counter v={s.v} suffix={s.suffix} lang={lang} go={inView} />
+            <div className="board__row" key={s.vi} style={{ '--i': i } as CSSProperties}>
+              <dt aria-label={s.v[lang]}>
+                <Flaps text={s.v[lang]} go={inView} delay={380 + i * 160} />
               </dt>
               <dd>{s[lang]}</dd>
             </div>
@@ -293,17 +326,34 @@ function Stats({ lang }: { lang: Lang }) {
         </dl>
       </div>
       <div className="stats__art" aria-hidden="true">
-        {/* baked by scripts/make-info-mark.mjs: the map in the mark's silhouette with its coral glow, one plain image */}
-        <img
-          src="./scenes/mark-720.webp"
-          srcSet="./scenes/mark-720.webp 720w, ./scenes/mark.webp 1360w"
-          sizes="(max-width: 900px) min(100vw, 520px), 50vw"
-          alt=""
-          width={1360}
-          height={1200}
-          decoding="async"
-          onLoad={predecode}
-        />
+        <div ref={tilt} className="stats__tilt">
+          <svg className="ring" viewBox="0 0 400 400">
+            <defs>
+              <path id="ring-path" d="M22 200a178 178 0 1 1 356 0a178 178 0 1 1 -356 0" />
+            </defs>
+            <circle className="ring__track" cx="200" cy="200" r="194" />
+            <text className="ring__text">
+              <textPath href="#ring-path" textLength="1110" lengthAdjust="spacing">
+                {ring}
+              </textPath>
+            </text>
+          </svg>
+          {/* a train on the ring, the other way round */}
+          <div className="ring__orbit">
+            <i />
+          </div>
+          {/* baked by scripts/make-info-mark.mjs: the map in the mark's silhouette with its coral glow, one plain image */}
+          <img
+            src="./scenes/mark-720.webp"
+            srcSet="./scenes/mark-720.webp 720w, ./scenes/mark.webp 1360w"
+            sizes="(max-width: 900px) min(100vw, 520px), 50vw"
+            alt=""
+            width={1360}
+            height={1200}
+            decoding="async"
+            onLoad={predecode}
+          />
+        </div>
       </div>
     </section>
   );
@@ -328,11 +378,14 @@ const PhoneBar = () => (
 );
 
 /**
- * The real app on a phone that stays in place while the steps scroll past beside it; the screen changes to the step in
- * the middle of the window. Phones: each step shows its own screen.
+ * The real app on a phone that settles flat as it arrives and stays in place while the steps scroll past beside it;
+ * the step in the middle of the window is the station lit on a line, and the phone's screen slides to it. Phones:
+ * each step shows its own screen.
  */
 function Showcase({ lang, t }: { lang: Lang; t: (k: Key) => string }) {
   const [on, setOn] = useState(0);
+  const [was, setWas] = useState<number | null>(null);
+  const last = useRef(0);
   const steps = useRef<(HTMLElement | null)[]>([]);
   useEffect(() => {
     const io = new IntersectionObserver(
@@ -344,9 +397,15 @@ function Showcase({ lang, t }: { lang: Lang; t: (k: Key) => string }) {
     steps.current.forEach((s) => s && io.observe(s));
     return () => io.disconnect();
   }, []);
+  // the screen that leaves sinks back while the new one slides up over it
+  useEffect(() => {
+    if (on === last.current) return;
+    setWas(last.current);
+    last.current = on;
+  }, [on]);
   const title = T.showTitle[lang];
   return (
-    <section className="show" id="ung-dung">
+    <section className="show" id="ung-dung" data-dark>
       <header className="show__head" data-reveal>
         <h2 className="show__title">
           <span>{title[0]}</span>
@@ -357,28 +416,33 @@ function Showcase({ lang, t }: { lang: Lang; t: (k: Key) => string }) {
         </p>
       </header>
       <div className="show__body">
-        <ol className="show__steps">
-          {SHOTS.map((s, i) => (
-            <li
-              key={s.img}
-              ref={(el) => {
-                steps.current[i] = el;
-              }}
-              data-i={i}
-              className={`step ${i === on ? 'is-on' : ''}`}
-            >
-              <span className="step__n">{String(i + 1).padStart(2, '0')}</span>
-              <h3>{s[lang][0]}</h3>
-              <p>{s[lang][1]}</p>
-              <figure className="phone phone--inline">
-                <PhoneBar />
-                <div className="phone__shots">
-                  <img src={s.img} alt={s[lang][0]} loading="lazy" width={390} height={844} decoding="async" onLoad={predecode} />
-                </div>
-              </figure>
-            </li>
-          ))}
-        </ol>
+        <div className="show__track" style={{ '--p': on / (SHOTS.length - 1) } as CSSProperties}>
+          {/* the steps as stations on a line: the line fills up to the one in view */}
+          <span className="show__line" aria-hidden="true">
+            <i />
+          </span>
+          <ol className="show__steps">
+            {SHOTS.map((s, i) => (
+              <li
+                key={s.img}
+                ref={(el) => {
+                  steps.current[i] = el;
+                }}
+                data-i={i}
+                className={`step ${i === on ? 'is-on' : ''} ${i < on ? 'is-past' : ''}`}
+              >
+                <h3>{s[lang][0]}</h3>
+                <p>{s[lang][1]}</p>
+                <figure className="phone phone--inline">
+                  <PhoneBar />
+                  <div className="phone__shots">
+                    <img src={s.img} alt={s[lang][0]} loading="lazy" width={390} height={844} decoding="async" onLoad={predecode} />
+                  </div>
+                </figure>
+              </li>
+            ))}
+          </ol>
+        </div>
         <div className="show__device" aria-hidden="true">
           <figure className="phone">
             <PhoneBar />
@@ -392,10 +456,12 @@ function Showcase({ lang, t }: { lang: Lang; t: (k: Key) => string }) {
                   height={844}
                   decoding="async"
                   onLoad={predecode}
-                  className={i === on ? 'is-on' : ''}
+                  className={i === on ? 'is-on' : i === was ? 'was-on' : ''}
                 />
               ))}
             </div>
+            {/* light runs across the glass when the screen changes */}
+            {was !== null && <i className="phone__sheen" key={on} />}
           </figure>
         </div>
       </div>
@@ -416,10 +482,16 @@ const STATUS = {
   planned: { vi: 'Quy hoạch', en: 'Planned' },
 } as const;
 
-/** Live data: the metro lines and their construction status, from press sources (the same as the map's panel). */
+/**
+ * Live data: the metro lines and their status, from press sources (the same as the map's panel). Each line runs on a
+ * little track drawn as on the map: a train shuttling on a solid line (running), a work light crawling along dashes
+ * (being built), a station waiting at the end of a dotted line (preparing, planned).
+ */
 function Live({ lang, t }: { lang: Lang; t: (k: Key) => string }) {
-  const [metro, setMetro] = useState<MetroProject[] | null>(null);
+  const [metro, setMetro] = useState<MetroProject[] | null>(() => (SNAPSHOT ? (SNAPSHOT.metro as MetroProject[]) : null));
+  const ref = useAway<HTMLElement>();
   useEffect(() => {
+    if (SNAPSHOT) return;
     fetch(`${API_BASE}/api/metro/projects`)
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { projects?: MetroProject[] } | null) => setMetro(j?.projects ?? []))
@@ -427,7 +499,7 @@ function Live({ lang, t }: { lang: Lang; t: (k: Key) => string }) {
   }, []);
   const title = T.liveTitle[lang];
   return (
-    <section className="ed ed--first">
+    <section ref={ref} className="ed ed--first">
       <header className="ed__head" data-reveal>
         <h2 className="ed__title">
           <span>{title[0]}</span>
@@ -441,10 +513,13 @@ function Live({ lang, t }: { lang: Lang; t: (k: Key) => string }) {
           <h3 className="ed__h">
             {t('metroTitle')} <small>{t('metroSrc')}</small>
           </h3>
-          <ul className="list">
-            {(metro ?? []).slice(0, 5).map((m) => (
-              <li key={m.id}>
-                <i style={{ background: m.colour }} />
+          <ul className="list list--metro">
+            {(metro ?? []).slice(0, 5).map((m, i) => (
+              <li key={m.id} style={{ '--i': i } as CSSProperties}>
+                <span className={`trk trk--${m.status}`} style={{ '--c': m.colour } as CSSProperties} aria-hidden="true">
+                  <i />
+                  <b />
+                </span>
                 <span>{m.name[lang]}</span>
                 <b className={`st st--${m.status}`}>{STATUS[m.status][lang]}</b>
               </li>
@@ -472,7 +547,14 @@ export default function Info() {
   const route = useRoute();
   const member = route.startsWith('thanh-vien/') ? g.c.members.find((m) => m.slug === route.slice('thanh-vien/'.length)) : undefined;
   const page = member ? `m:${member.slug}` : route === 'hop-dong' ? 'contract' : 'home';
-  useReveal(`${page}|${lang}|${JSON.stringify(g.c).length}`);
+  const now = useSaigonTime();
+  // the opening: playing (the market builds), opening (the face opens, the page's entrance starts), off
+  const [intro, setIntro] = useState<'play' | 'open' | 'off'>(() => (page === 'home' && introWanted() ? 'play' : 'off'));
+  const [zoom, setZoom] = useState(false);
+  // with the opening, everything below the first screen is built only as the face opens: that work then runs while the
+  // visible motion is on the compositor (the iris, the camera zoom), instead of stalling the market being built
+  const [rest, setRest] = useState(intro === 'off');
+  useReveal(`${page}|${lang}|${JSON.stringify(g.c).length}|${rest}`);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -494,13 +576,28 @@ export default function Info() {
     requestAnimationFrame(() => document.getElementById(route)?.scrollIntoView({ block: 'start' }));
   }, [page, route]);
 
+  // smooth wheel scrolling (desktop), started once; the home page's magnets and scroll fallbacks with it
+  useEffect(() => void startSmoothScroll(), []);
+  useEffect(() => {
+    if (page !== 'home') return;
+    const stopMagnets = startMagnets();
+    let stopScroll = () => {};
+    let alive = true;
+    void startScrollFallback().then((s) => (alive ? (stopScroll = s) : s()));
+    return () => {
+      alive = false;
+      stopMagnets();
+      stopScroll();
+    };
+  }, [page, rest]);
+
   // local screenshots: /info/?y=1.5 scrolls 1.5 screens down after load (only in a 'vite build --mode shots' build)
   useEffect(() => {
     if (import.meta.env.MODE !== 'shots') return;
     const y = Number(new URLSearchParams(window.location.search).get('y'));
     if (y) window.setTimeout(() => window.scrollTo(0, y * window.innerHeight), 1500);
   }, []);
-  // the top bar is cream while a dark section ([data-dark]: the 3D map, the numbers) is under it
+  // the top bar is cream while a dark section ([data-dark]: the 3D map, the street names, the numbers, the phone) is under it
   const [onScene, setOnScene] = useState(page === 'home');
   useEffect(() => {
     if (page !== 'home') return setOnScene(false);
@@ -537,11 +634,24 @@ export default function Info() {
       store.set('hlsg.theme', next);
       return next;
     });
-  const lines = (s: string) => s.split('\n').flatMap((l, i) => (i ? [<br key={i} />, l] : [l]));
+  const endLines = t('endTitle').split('\n');
+  const endRef = useAway<HTMLElement>();
 
   return (
     <>
-      <header className={`top ${onScene ? 'top--scene' : ''}`}>
+      {intro !== 'off' && (
+        <Intro
+          lang={lang}
+          onOpen={() => {
+            setZoom(true);
+            setIntro('open');
+            // a moment later, once the iris runs on the compositor: building the page then never holds the opening
+            window.setTimeout(() => setRest(true), 160);
+          }}
+          onDone={() => setIntro('off')}
+        />
+      )}
+      <header className={`top ${onScene ? 'top--scene' : ''} ${intro === 'play' ? 'top--hold' : ''}`}>
         <a className="brand" href={page === 'home' ? APP : '#san-pham'} aria-label={page === 'home' ? `HLSG – ${t('openMap')}` : 'HLSG'}>
           <Mark /> <b>HLSG</b>
         </a>
@@ -601,35 +711,53 @@ export default function Info() {
           <>
             <MapHero
               lang={lang}
+              ready={intro !== 'play'}
+              zoom={zoom}
               actions={() => (
-                <div className="ch__ctas">
+                <Sparks className="ch__ctas">
                   <a className="cta cta--coral" href={APP}>
                     {t('openMap')} <ArrowUpRight />
                   </a>
                   <a className="cta cta--glass" href={PLAY_URL} target="_blank" rel="noopener noreferrer">
                     <AndroidIcon /> {t('getAndroid')}
                   </a>
-                </div>
+                </Sparks>
               )}
             />
-            <Stats lang={lang} />
-            <Showcase lang={lang} t={t} />
-            <div className="light">
-              <Live lang={lang} t={t} />
-              <GroupSection {...g} />
-              <section className="end" data-reveal>
-                <Mark size={48} />
-                <h2 className="end__title">{lines(t('endTitle'))}</h2>
-                <div className="end__ctas">
-                  <a className="pill pill--lg pill--coral" href={APP}>
-                    {t('openMap')} <ArrowUpRight />
-                  </a>
-                  <a className="pill pill--lg pill--ghost" href={PLAY_URL} target="_blank" rel="noopener noreferrer">
-                    <AndroidIcon /> {t('getAndroid')}
-                  </a>
+            {rest && (
+              <>
+                <StreetBand />
+                <Stats lang={lang} />
+                <Showcase lang={lang} t={t} />
+                <div className="light">
+                  <Live lang={lang} t={t} />
+                  <GroupSection {...g} />
+                  <section
+                    ref={endRef}
+                    className="end"
+                    data-reveal
+                    // an absolute address: a relative url() inside a custom property resolves against the stylesheet (assets/)
+                    style={{ '--end-bg': `url("${new URL('./scenes/route-land.webp', document.baseURI).href}")` } as CSSProperties}
+                  >
+                    {/* the market's clock again, keeping Saigon time */}
+                    <BenThanh time={now} street="#f4f1ea" className="end__clock" />
+                    <h2 className="end__title" aria-label={endLines.join(' ')}>
+                      {endLines.map((l, i) => (
+                        <Line key={l} text={l} delay={150 + i * 130} />
+                      ))}
+                    </h2>
+                    <Sparks className="end__ctas">
+                      <a className="pill pill--lg pill--coral" href={APP}>
+                        {t('openMap')} <ArrowUpRight />
+                      </a>
+                      <a className="pill pill--lg pill--ghost" href={PLAY_URL} target="_blank" rel="noopener noreferrer">
+                        <AndroidIcon /> {t('getAndroid')}
+                      </a>
+                    </Sparks>
+                  </section>
                 </div>
-              </section>
-            </div>
+              </>
+            )}
           </>
         )}
       </main>
@@ -637,11 +765,14 @@ export default function Info() {
       <footer className="foot">
         <span>{t('foot')}</span>
         <span className="foot__links">
+          <span className="foot__clock">
+            {t('saigon')} <time>{clockText(now)}</time>
+          </span>
           <a href="#nhom">{t('navGroup')}</a>
           <a href={PLAY_URL} target="_blank" rel="noopener noreferrer">
             {t('android')}
           </a>
-          <a href="/privacy">{t('privacy')}</a>
+          <a href={`${APP}privacy`}>{t('privacy')}</a>
         </span>
       </footer>
     </>

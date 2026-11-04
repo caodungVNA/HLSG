@@ -46,7 +46,15 @@ nhận cảnh báo realtime qua websocket và **rung** khi có cảnh báo mới
 cd web && npm ci && npm run build                 # web/dist/
 # App Flutter bản web, phục vụ tại /app/
 cd app && flutter build web --release --base-href /app/ --pwa-strategy=none   # app/build/web/
+# Trang /info thành MỘT file HTML độc lập (mở từ ổ đĩa, gửi email, USB – không cần server)
+cd web && npm run export:info                     # exports/hlsg-info.html (~3 MB)
 ```
+
+`npm run export:info` build `/info` bằng `web/vite.info-export.config.ts` (một file script, không chia chunk; font woff2
+nhúng thẳng, bỏ bộ chữ Kirin / Hy Lạp không dùng) rồi `web/scripts/export-info-html.mjs` gói CSS, JS, ảnh cảnh 3D, ảnh
+chụp ứng dụng và icon vào trang dưới dạng `data:`. Dữ liệu nhóm và tiến độ metro được lấy từ incident404.com lúc xuất
+và nhúng sẵn (`window.__HLSG_SNAPSHOT__`), vì trang mở từ file không gọi được API. Các link (bản đồ, Google Play, quyền
+riêng tư) là địa chỉ tuyệt đối nên vẫn dùng được.
 
 `--pwa-strategy=none` tắt service worker để người dùng **luôn nhận bản mới nhất** (không bị cache bản cũ).
 Website React tự phát hiện bản deploy mới (`/version.json`) và hiện nút *Tải lại*.
@@ -68,4 +76,5 @@ npm start           # production
 | Android | `flutter build apk` / `appbundle` | `.apk` / `.aab` |
 | Wear OS | `./gradlew :app:assembleRelease` / `bundleRelease` | `.apk` / `.aab` |
 | Web | `npm run build` / `flutter build web` | thư mục tĩnh |
+| Trang giới thiệu | `npm run export:info` | `exports/hlsg-info.html` (một file) |
 | Server | `docker build .` | Docker image |

@@ -356,42 +356,171 @@
   opacity: 1;
   transform: none;
 }
-.stats__grid {
-  margin: clamp(40px, 5vw, 64px) 0 0;
+/* the numbers on a split-flap departure board (Board.tsx): a row per figure, its cells flipping into place */
+.board {
+  margin: clamp(36px, 4.6vw, 60px) 0 0;
+  border-top: 1px solid rgba(244, 241, 234, 0.12);
+}
+.board__row {
   display: grid;
-  grid-template-columns: repeat(2, max-content);
-  gap: 34px clamp(40px, 6vw, 96px);
-}
-.stats__grid > div {
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(16px, 2vw, 28px);
+  padding: 13px 0;
+  border-bottom: 1px solid rgba(244, 241, 234, 0.12);
   opacity: 0.001;
-  will-change: transform, opacity;
-  transform: translate3d(0, 20px, 0);
-  transition:
-    opacity 0.4s ease-out,
-    transform 0.4s ease-out;
-  transition-delay: calc(0.4s + var(--i) * 60ms);
+  transition: opacity 0.5s ease-out;
+  transition-delay: calc(0.3s + var(--i) * 120ms);
 }
-.is-in .stats__grid > div {
+.is-in .board__row {
   opacity: 1;
-  transform: none;
 }
-.stats__grid dt {
+.board dt {
+  /* five cells wide, so the labels line up in one column like the destinations on a board */
+  min-width: calc(5 * 0.76em + 12px);
   font-family: var(--display);
   font-weight: 700;
-  font-size: clamp(36px, 3.6vw, 54px);
-  line-height: 1.1;
-  letter-spacing: -0.01em;
+  font-size: clamp(25px, 2.5vw, 38px);
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-.stats__grid dd {
-  font-family: var(--label);
-  margin: 12px 0 0;
-  max-width: 220px;
-  font-size: 12px;
-  font-weight: 600;
+.board dd {
+  margin: 0;
+  font: 600 12px/1.45 var(--label);
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: rgba(244, 241, 234, 0.45);
+  color: rgba(244, 241, 234, 0.55);
+}
+.flaps {
+  display: inline-flex;
+  gap: 3px;
+  perspective: 360px;
+}
+/* a cell: two halves and two leaves of the same dark card; a hairline gap splits it across the middle */
+.flap {
+  position: relative;
+  display: block;
+  width: 0.76em;
+  height: 1.18em;
+  border-radius: 0.1em;
+  background: #111823;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 2px 0 rgba(0, 0, 0, 0.55);
+  color: #f4f1ea;
+}
+.flap > span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  overflow: hidden;
+  background: inherit;
+  border-radius: inherit;
+  backface-visibility: hidden;
+}
+.flap__t,
+.flap__ft {
+  top: 0;
+  border-bottom-left-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+  transform-origin: 50% 100%;
+}
+.flap__b,
+.flap__fb {
+  bottom: 0;
+  border-top-left-radius: 0 !important;
+  border-top-right-radius: 0 !important;
+  transform-origin: 50% 0;
+}
+.flap b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 200%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  white-space: pre;
+}
+.flap__t b,
+.flap__ft b {
+  top: 0;
+}
+.flap__b b,
+.flap__fb b {
+  bottom: 0;
+}
+.flap__ft,
+.flap__fb {
+  z-index: 1;
+  visibility: hidden;
+}
+.flap::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  margin-top: -0.5px;
+  background: rgba(2, 4, 8, 0.85);
+}
+
+/* the metro line 1 stations ring the mark and turn slowly; a train runs round the other way (transform only) */
+.stats__tilt {
+  position: relative;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  will-change: transform;
+}
+.ring,
+.ring__orbit {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(100%, 560px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+.ring {
+  overflow: visible;
+  animation: spin 140s linear infinite;
+}
+.ring__track {
+  fill: none;
+  stroke: rgba(244, 241, 234, 0.12);
+  stroke-width: 1;
+  stroke-dasharray: 2 6;
+}
+.ring__text {
+  fill: rgba(244, 241, 234, 0.42);
+  font: 600 10.5px var(--label);
+  letter-spacing: 0.08em;
+}
+.ring__orbit {
+  animation: spin 38s linear infinite reverse;
+}
+.ring__orbit i {
+  position: absolute;
+  left: 50%;
+  top: 1.5%;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 3px rgba(192, 38, 211, 0.6),
+    0 0 14px 5px rgba(192, 38, 211, 0.5);
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .stats__art {
   display: grid;
@@ -507,15 +636,66 @@
 .step.is-on {
   opacity: 1;
 }
-.step__n {
-  font-family: var(--label);
-  font-weight: 700;
-  font-size: 18px;
-  letter-spacing: 0.12em;
-  color: var(--coral);
+/* the steps as stations on a line: a dot per step, the line filling up to the one in view (the lit station) */
+.show__track {
+  position: relative;
+  /* a grid item that holds the phones' sideways-scrolling cards: without this its minimum is all the cards side by side,
+     and the whole page would grow that wide on a phone */
+  min-width: 0;
+  padding-left: 54px;
+}
+.show__line {
+  position: absolute;
+  left: 15px;
+  top: 39vh;
+  bottom: 39vh;
+  width: 2px;
+  background: rgba(244, 241, 234, 0.12);
+}
+.show__line i {
+  position: absolute;
+  inset: 0;
+  background: var(--coral);
+  transform-origin: 50% 0;
+  transform: scaleY(var(--p, 0));
+  transition: transform 0.8s var(--ease);
+}
+.step {
+  position: relative;
+}
+.step::before,
+.step::after {
+  content: '';
+  position: absolute;
+  left: -46px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  border-radius: 50%;
+}
+.step::before {
+  background: #04070d;
+  box-shadow: inset 0 0 0 2px rgba(244, 241, 234, 0.3);
+  transition:
+    background-color 0.4s var(--ease),
+    box-shadow 0.4s var(--ease);
+}
+.step.is-past::before {
+  background: #f4f1ea;
+  box-shadow: inset 0 0 0 2px #f4f1ea;
+}
+.step.is-on::before {
+  background: var(--coral);
+  box-shadow: inset 0 0 0 2px var(--coral);
+}
+/* the lit station pulses */
+.step.is-on::after {
+  border: 2px solid var(--coral);
+  animation: station 2.4s ease-out infinite;
 }
 .step h3 {
-  margin-top: 14px;
+  margin-top: 0;
   font-family: var(--display);
   font-weight: 800;
   text-transform: uppercase;
@@ -594,18 +774,52 @@
   height: 100%;
   object-fit: cover;
 }
+/* a change of screen: the new one slides up over the old one, which sinks back and dims – like moving on in the app */
 .show__device .phone__shots img {
   position: absolute;
   inset: 0;
-  opacity: 0;
-  scale: 1.03;
+  opacity: 0.001;
+  transform: translate3d(0, 18%, 0) scale(1.02);
   transition:
-    opacity 0.6s var(--ease),
-    scale 0.8s var(--ease);
+    opacity 0.45s var(--ease),
+    transform 0.85s var(--ease);
 }
 .show__device .phone__shots img.is-on {
+  z-index: 1;
   opacity: 1;
-  scale: 1;
+  transform: none;
+}
+.show__device .phone__shots img.was-on {
+  opacity: 0.001;
+  transform: translate3d(0, -5%, 0) scale(0.93);
+  transition:
+    opacity 0.6s ease 0.15s,
+    transform 0.85s var(--ease);
+}
+/* light runs across the glass when the screen changes */
+.phone__sheen {
+  position: absolute;
+  z-index: 3;
+  inset: 9px;
+  overflow: hidden;
+  border-radius: 35px;
+  pointer-events: none;
+}
+.phone__sheen::before {
+  content: '';
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: 0;
+  width: 42%;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.2) 50%, rgba(255, 255, 255, 0));
+  transform: translate3d(-110%, 0, 0) skewX(-14deg);
+  animation: sheen 1.05s var(--ease) 0.12s both;
+}
+@keyframes sheen {
+  to {
+    transform: translate3d(330%, 0, 0) skewX(-14deg);
+  }
 }
 .phone--inline {
   display: none;
@@ -645,6 +859,14 @@
   }
   .phone--inline {
     display: block;
+  }
+  .show__track {
+    padding-left: 0;
+  }
+  .show__line,
+  .step::before,
+  .step::after {
+    display: none;
   }
 }
 /* tablets in portrait (and wide phones): steps with their screen beside them */
@@ -718,15 +940,16 @@
   .scn__more {
     display: none;
   }
-  .stats__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 28px 20px;
+  .board__row {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 14px 0 16px;
   }
 }
-/* small phones (360 px and below): two calls stacked full width, the numbers a size down */
+/* small phones (360 px and below): the board a size down */
 @media (max-width: 380px) {
-  .stats__grid dt {
-    font-size: 34px;
+  .board dt {
+    font-size: 23px;
   }
 }
 /* phones turned sideways (short screens): headline only, beside the map */
@@ -743,10 +966,14 @@
 @media (prefers-reduced-motion: reduce) {
   .rise > span,
   .stats__sub,
-  .stats__grid > div,
+  .board__row,
   .stats__art {
     opacity: 1;
     transform: none;
+  }
+  .ring,
+  .ring__orbit {
+    animation: none;
   }
   .scn__ink {
     opacity: 1;
@@ -772,6 +999,7 @@
   --hair: rgba(255, 255, 255, 0.14);
   --e-mask: cubic-bezier(0.16, 1, 0.3, 1);
   --e-line: cubic-bezier(0.65, 0, 0.35, 1);
+  --e-wipe: cubic-bezier(0.77, 0, 0.18, 1);
 }
 .ch {
   position: relative;
@@ -797,6 +1025,137 @@
 .scn:not(.is-on) {
   /* still drawn (at 0.001), so a view never rasterises in the frame it fades in */
   opacity: 0.001;
+}
+/* a chapter change: the new view wipes in from the rail's side (a rectangular clip: no repaint of the picture) over the
+   old one, which slides back a little; an edge of coral light leads the wipe */
+.scn.is-on {
+  z-index: 2;
+}
+.scn.is-prev {
+  z-index: 1;
+  opacity: 1;
+  transition: none;
+  animation: scn-under 1s var(--e-wipe) both;
+}
+.scn.is-wipe {
+  opacity: 1;
+  transition: none;
+  animation: scn-wipe 1s var(--e-wipe) both;
+}
+@keyframes scn-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes scn-under {
+  to {
+    transform: translate3d(-5%, 0, 0) scale(1.02);
+  }
+}
+.ch__edge {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: -96px;
+  width: 96px;
+  pointer-events: none;
+  animation:
+    edge-run 1s var(--e-wipe) both,
+    edge-fade 1s linear both;
+}
+/* a hairline of light with a short, faint wake: the cut of a film, not a band of colour */
+.ch__edge i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 106, 82, 0),
+    rgba(255, 106, 82, 0.05) 70%,
+    rgba(255, 140, 118, 0.22) calc(100% - 3px),
+    rgba(255, 226, 218, 0.95) calc(100% - 1.5px),
+    rgba(255, 226, 218, 0.95) 100%
+  );
+}
+@keyframes edge-run {
+  to {
+    transform: translate3d(100vw, 0, 0);
+  }
+}
+@keyframes edge-fade {
+  0%,
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* the views sit in two wrappers: the stage (moved by the scroll as the page leaves the opening) and the zoom (the
+   camera coming in through the clock face after "Giờ Bến Thành") */
+.ch__stage,
+.ch__zoom {
+  position: absolute;
+  inset: 0;
+}
+.ch__zoom {
+  transform-origin: 50% 44%;
+}
+.ch__zoom.is-zoom {
+  animation: hero-zoom 1.6s var(--e-mask) both;
+}
+@keyframes hero-zoom {
+  from {
+    transform: scale(1.22);
+  }
+}
+/* leaving the opening, the view sinks slower than the page and the words lift away; arriving at the showcase, the phone
+   settles flat. CSS scroll-driven animations run on the compositor (Chrome, Edge, Android); other desktop browsers get
+   the same through GSAP (fx.ts), the rest stay still */
+.ch {
+  view-timeline: --hero block;
+}
+.show__body {
+  view-timeline: --showbody block;
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .ch__stage {
+      animation: hero-stage linear both;
+      animation-timeline: --hero;
+      animation-range: exit 0% exit 100%;
+    }
+    .ch__copy {
+      animation: hero-copy linear both;
+      animation-timeline: --hero;
+      animation-range: exit 0% exit 55%;
+    }
+    .show__device .phone {
+      animation: phone-in linear both;
+      animation-timeline: --showbody;
+      animation-range: entry 0% entry 100%;
+    }
+  }
+}
+@keyframes hero-stage {
+  to {
+    transform: translate3d(0, 32%, 0) scale(1.08);
+  }
+}
+@keyframes hero-copy {
+  to {
+    transform: translate3d(0, -14vh, 0);
+    opacity: 0;
+  }
+}
+@keyframes phone-in {
+  from {
+    transform: perspective(1400px) rotateX(24deg) rotateZ(-6deg) translate3d(0, 90px, 0) scale(0.84);
+    opacity: 0.2;
+  }
 }
 .ch__shade {
   position: absolute;
@@ -961,13 +1320,7 @@
   width: min(820px, 100% - 48px);
   text-align: center;
 }
-.ch__k {
-  font: 700 12px/1 var(--label);
-  letter-spacing: 0.22em;
-  color: #ffb4a6;
-}
 .ch__h {
-  margin-top: 18px;
   font-family: var(--font);
   font-weight: 700;
   text-transform: uppercase;
@@ -977,19 +1330,41 @@
 }
 .ch__row {
   display: block;
-  overflow: hidden;
-  padding: 0.04em 0 0.06em;
 }
-.ch__rise {
-  display: block;
-  transition: transform 0.9s var(--e-mask);
-}
-.ch__rise--hl {
+.ch__row--hl {
   color: var(--coral);
 }
-.is-swapping .ch__rise {
-  transform: translate3d(0, 112%, 0);
-  transition: transform 0.45s var(--e-mask);
+/* every word in its own slot (room above for the marks over Vietnamese capitals: Ế, Ở, Ữ) */
+.ch__w {
+  display: inline-block;
+  vertical-align: top;
+  overflow: hidden;
+  padding: 0.07em 0.03em 0.09em;
+  margin: -0.07em -0.03em -0.09em;
+}
+.ch__w > span {
+  display: inline-block;
+  transform-origin: 0 100%;
+}
+/* the first headline rises with the entrance; later ones as soon as they mount; on a change the old words lift out */
+.ch--anim .ch__h--first .ch__w > span {
+  animation: word-up 1s var(--e-mask) calc(0.46s + var(--k) * 70ms) both;
+}
+.ch__h:not(.ch__h--first) .ch__w > span {
+  animation: word-up 0.85s var(--e-mask) calc(0.02s + var(--k) * 60ms) both;
+}
+.ch__copy.is-swapping .ch__h .ch__w > span {
+  animation: word-out 0.34s cubic-bezier(0.55, 0, 1, 0.45) calc(var(--k) * 24ms) forwards;
+}
+@keyframes word-up {
+  from {
+    transform: translate3d(0, 118%, 0) rotate(5deg);
+  }
+}
+@keyframes word-out {
+  to {
+    transform: translate3d(0, -118%, 0) rotate(-3deg);
+  }
 }
 .ch__sub {
   margin: 20px auto 0;
@@ -1029,7 +1404,8 @@
   clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
   transition:
     background-color 0.25s ease,
-    transform 0.3s var(--e-mask);
+    transform 0.3s var(--e-mask),
+    translate 0.4s var(--e-mask);
 }
 .cta--coral {
   background: var(--coral);
@@ -1169,15 +1545,6 @@
 .ch--anim .rail {
   animation: fade 0.5s linear 0.6s both;
 }
-.ch--anim .ch__k {
-  animation: fade 0.4s linear 0.3s both;
-}
-.ch--anim .ch__row:nth-child(1) .ch__rise {
-  animation: mask-up 0.9s var(--e-mask) 0.42s both;
-}
-.ch--anim .ch__row:nth-child(2) .ch__rise {
-  animation: mask-up 0.9s var(--e-mask) 0.52s both;
-}
 .ch--anim .ch__sub {
   animation: settle 0.72s var(--e-mask) 0.7s both;
 }
@@ -1221,7 +1588,6 @@
   }
   .ch__h {
     font-size: clamp(26px, 8vw, 36px);
-    margin-top: 12px;
   }
   .ch__sub {
     font-size: 14.5px;
@@ -1274,10 +1640,243 @@
   }
 }
 
-/* off screen (.is-away, set by an IntersectionObserver), nothing in the opening or around the mark keeps animating */
+/* ---------- Saigon's street names, drifting with the scroll (StreetBand.tsx) ---------- */
+.band {
+  position: relative;
+  overflow: hidden;
+  background: #04070d;
+  color: var(--cream);
+  padding: clamp(26px, 4vw, 54px) 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.band__row {
+  overflow: hidden;
+  /* room for the marks above Vietnamese capitals */
+  padding: 0.1em 0 0.02em;
+}
+.band__track {
+  display: inline-flex;
+  white-space: nowrap;
+  will-change: transform;
+}
+.band__track span {
+  display: inline-flex;
+  align-items: center;
+  padding-right: 0.42em;
+  font: 700 clamp(40px, 7.2vw, 116px) / 1.14 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+.band__track i {
+  flex: none;
+  width: 0.15em;
+  height: 0.15em;
+  margin-left: 0.42em;
+  border-radius: 50%;
+  background: var(--coral);
+}
+.band__row--1 span {
+  color: transparent;
+  -webkit-text-stroke: 1.2px rgba(244, 241, 234, 0.4);
+}
+.band__row--1 i {
+  background: #c026d3;
+}
+
+/* ---------- the opening, "Giờ Bến Thành" (Intro.tsx) ---------- */
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  color: var(--cream);
+  --m: 120px;
+  --cy: 44vh;
+  --r: 12px;
+  --S: 70;
+}
+.intro--open {
+  pointer-events: none;
+}
+.intro__veil {
+  position: absolute;
+  inset: 0;
+  background: #04070d;
+  transform-origin: 50% var(--cy);
+  will-change: transform;
+}
+/* the face becomes a window: a hole exactly where it was (painted once), then the veil scales until the hole covers it all */
+.intro--open .intro__veil {
+  background: radial-gradient(circle at 50% var(--cy), rgba(4, 7, 13, 0) var(--r), #04070d calc(var(--r) + 0.8px));
+  animation: iris 0.95s cubic-bezier(0.76, 0, 0.22, 1) 0.07s both;
+}
+@keyframes iris {
+  to {
+    transform: scale(var(--S));
+  }
+}
+.intro__mark {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: var(--m);
+  height: var(--m);
+  margin: calc(var(--m) / -2) 0 0 calc(var(--m) / -2);
+  transform-origin: 50% 44.06%;
+  will-change: transform, opacity;
+}
+.intro__mark .bt {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* the tower flies past the camera */
+.intro--open .intro__mark {
+  animation: through 0.62s cubic-bezier(0.55, 0, 1, 0.45) both;
+}
+@keyframes through {
+  to {
+    transform: scale(3.6);
+    opacity: 0;
+  }
+}
+.intro--open .bt__face,
+.intro--open .bt__hand {
+  opacity: 0;
+  transition: opacity 0.12s linear;
+}
+.intro__words {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(44% + var(--m) / 2 + 22px);
+  text-align: center;
+  transition: opacity 0.22s linear;
+}
+.intro--open .intro__words {
+  opacity: 0;
+}
+.intro__name {
+  font: 700 13px/1 var(--label);
+  letter-spacing: 0.34em;
+  padding-left: 0.34em;
+}
+.intro__time {
+  margin-top: 12px;
+  font: 600 11px/1 var(--label);
+  letter-spacing: 0.26em;
+  padding-left: 0.26em;
+  color: rgba(244, 241, 234, 0.5);
+}
+/* the top bar waits under the opening, then fades in as the face opens (its transition is in info.css) */
+.top.top--hold {
+  opacity: 0;
+}
+
+/* the Bến Thành clock tower (BenThanh.tsx): coral building, paper openings and face, hands on the time in Saigon */
+.bt {
+  overflow: visible;
+}
+.bt__part,
+.bt__hand {
+  fill: #f0533c;
+}
+.bt__part,
+.bt__open,
+.bt__street,
+.bt__face,
+.bt__hand {
+  transform-box: fill-box;
+}
+.bt__hand--h {
+  transform-origin: 50% 79.5%;
+  transform: rotate(var(--hr));
+}
+.bt__hand--m {
+  transform-origin: 50% 86.9%;
+  transform: rotate(var(--mn));
+}
+/* the market rises from the street: the street draws out, the wings and the tower grow up from it, the cornices
+   spread, the lantern and spire top it, the gate and windows open, the face appears and the hands sweep to the time */
+.bt--build .bt__street {
+  transform-origin: 50% 50%;
+  animation: bt-x 0.5s var(--e-line) both;
+}
+.bt--build .bt__wings {
+  transform-origin: 50% 100%;
+  animation: bt-y 0.5s var(--e-mask) 0.12s both;
+}
+.bt--build .bt__cornice {
+  transform-origin: 50% 50%;
+  animation: bt-x 0.4s var(--e-mask) 0.34s both;
+}
+.bt--build .bt__tower {
+  transform-origin: 50% 100%;
+  animation: bt-y 0.55s var(--e-mask) 0.24s both;
+}
+.bt--build .bt__tcornice {
+  transform-origin: 50% 50%;
+  animation: bt-x 0.36s var(--e-mask) 0.52s both;
+}
+.bt--build .bt__lantern {
+  transform-origin: 50% 100%;
+  animation: bt-y 0.32s var(--e-mask) 0.62s both;
+}
+.bt--build .bt__spire {
+  transform-origin: 50% 100%;
+  animation: bt-y 0.3s var(--e-mask) 0.72s both;
+}
+.bt--build .bt__open {
+  transform-origin: 50% 100%;
+  animation: bt-y 0.42s var(--e-mask) 0.48s both;
+}
+.bt--build .bt__face {
+  transform-origin: 50% 50%;
+  animation: bt-s 0.42s var(--e-mask) 0.58s both;
+}
+.bt--build .bt__hand--h {
+  animation: bt-hr 0.8s var(--e-mask) 0.68s both;
+}
+.bt--build .bt__hand--m {
+  animation: bt-mn 0.85s var(--e-mask) 0.68s both;
+}
+@keyframes bt-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes bt-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes bt-s {
+  from {
+    transform: scale(0);
+  }
+}
+@keyframes bt-hr {
+  from {
+    transform: rotate(calc(var(--hr) - 100deg));
+    opacity: 0;
+  }
+}
+@keyframes bt-mn {
+  from {
+    transform: rotate(calc(var(--mn) - 360deg));
+    opacity: 0;
+  }
+}
+
+/* off screen (.is-away, set by an IntersectionObserver), nothing in the opening, around the mark or on the metro tracks
+   keeps animating */
 .ch.is-away *,
 .ch.is-away *::after,
 .stats.is-away .stats__art img,
-.stats.is-away .stats__art::before {
+.stats.is-away .stats__art::before,
+.stats.is-away .ring,
+.stats.is-away .ring__orbit,
+.ed.is-away .trk b,
+.ed.is-away .trk b::after,
+.end.is-away::before {
   animation-play-state: paused !important;
 }
