@@ -1,4 +1,5 @@
 import type { GroupContent } from '../team/data';
+import { accountHint } from './gsi';
 import { currentLang } from './i18n';
 
 export type ReportType = 'construction' | 'metro_works' | 'closure' | 'accident' | 'jam' | 'flood' | 'hazard' | 'police' | 'speed_camera' | 'map_edit';
@@ -435,13 +436,17 @@ export const api = {
   leaderboard: (limit = 50) =>
     request<{ total: number; top: ContributorProfile[]; points: { reports: number; confirms: number; places: number } }>(`/api/leaderboard?limit=${limit}`),
   contributor: (id: string) => request<{ profile: ContributorProfile }>(`/api/accounts/${encodeURIComponent(id)}`),
-  myAccount: () => request<{ account: ContributorProfile | null }>('/api/account/me'),
+  myAccount: () =>
+    request<{ account: ContributorProfile | null }>('/api/account/me').then((r) => {
+      accountHint.set(!!r.account);
+      return r;
+    }),
   googleSignIn: (credential: string, linkCode?: string) =>
     request<{ account: ContributorProfile }>('/api/account/google', { method: 'POST', body: json({ credential, linkCode }) }),
   linkAppDevice: (code: string) => request<{ linked: boolean; account: ContributorProfile }>('/api/account/link', { method: 'POST', body: json({ code }) }),
   renameAccount: (name: string) => request<{ account: ContributorProfile }>('/api/account/me', { method: 'PATCH', body: json({ name }) }),
-  signOutAccount: () => request<{ ok: boolean }>('/api/account/logout', { method: 'POST' }),
-  deleteAccount: () => request<{ ok: boolean }>('/api/account/me', { method: 'DELETE' }),
+  signOutAccount: () => request<{ ok: boolean }>('/api/account/logout', { method: 'POST' }).finally(() => accountHint.set(false)),
+  deleteAccount: () => request<{ ok: boolean }>('/api/account/me', { method: 'DELETE' }).finally(() => accountHint.set(false)),
   suggestPlace: (body: { name: string; address?: string; note?: string; lat: number; lng: number }) =>
     request<{ suggestion: { id: string; name: string; status: string } }>('/api/places/suggest', { method: 'POST', body: json(body) }),
   eraseMyData: () => request<{ ok: boolean; reports: number; feedback: number }>('/api/device/data', { method: 'DELETE' }),

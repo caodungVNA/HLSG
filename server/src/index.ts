@@ -15,6 +15,7 @@ import { setupRealtime } from './realtime.js';
 import { graphStore } from './routing/store.js';
 import { loadPlaces, setCustomPlaces, type CustomPlace } from './search.js';
 import { loadAccounts } from './accounts.js';
+import { refreshGoogleKeys } from './google-id-token.js';
 import { initLearnedPlaces } from './maps.js';
 import { checkAiKey } from './moderation/ai-compat.js';
 import { checkTomtomKey } from './routing/live-sources.js';
@@ -125,6 +126,8 @@ async function main() {
   await maintenance.load();
   await siteSettings.load();
   await loadAccounts();
+  // Google's keys ready before the first sign-in
+  if (config.googleClientId) refreshGoogleKeys().catch((err) => console.warn('[accounts] Google keys:', (err as Error).message));
   if (maintenance.on) console.log('[maintenance] ON – public site shows /maintenance until a moderator turns it off');
 
   setupRealtime(server);

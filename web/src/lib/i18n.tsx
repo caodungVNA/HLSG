@@ -391,6 +391,8 @@ const dict = {
   },
   backToApp: { vi: 'Quay lại ứng dụng HLSG', en: 'Back to the HLSG app' },
   linkedApp: { vi: 'Đã liên kết tài khoản với ứng dụng.', en: 'Your account is linked to the app.' },
+  signInButton: { vi: 'Đăng nhập bằng Google', en: 'Sign in with Google' },
+  signingIn: { vi: 'Đang đăng nhập…', en: 'Signing in…' },
   signInOff: { vi: 'Máy chủ chưa bật đăng nhập Google (thiếu GOOGLE_CLIENT_ID).', en: 'Google sign-in is not set up on this server (GOOGLE_CLIENT_ID missing).' },
   deleteAccount: { vi: 'Xoá tài khoản', en: 'Delete account' },
   deleteAccountConfirm: {

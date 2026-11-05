@@ -39,6 +39,8 @@ import { useRiseIn, useSmoothScroll, useStaggerIn } from '../lib/motion';
 import { Brand, SiteFooter } from '../components/TopBar';
 import { LanguageSheet, LANGUAGES, SettingsSheet } from '../components/Settings';
 import { Segmented, Sheet, Spinner, useMediaQuery, useToast } from '../components/ui';
+import { Link } from 'react-router-dom';
+import { preloadGsi } from '../lib/gsi';
 import { api, ApiError, reportText, type CityCamera, type ContributorProfile, type LatLng, type PlanResult, type Profile, type Report, type TrafficOverlay, type Camera, type TransitLine, type TransitStop, type SpeedSign } from '../lib/api';
 import { useApp } from '../lib/app';
 import { fmtAgo, fmtClock, fmtDistance, fmtDuration, haversine } from '../lib/format';
@@ -1044,6 +1046,12 @@ function TrafficBar({ runs }: { runs: NonNullable<PlanResult['routes'][number]['
 
 /** One menu for everything that is not the map: contribute, my reports, feedback, language, theme, settings. */
 /** Avatar beside the search field: the signed-in contributor's picture, or a person icon that leads to signing in. */
+/** About to open the profile: the page and Google's sign-in script start downloading now. */
+const preloadSignIn = () => {
+  void import('./Leaderboard');
+  preloadGsi();
+};
+
 function ProfileButton() {
   const { t } = useI18n();
   const [me, setMe] = useState<ContributorProfile | null>(null);
@@ -1063,9 +1071,9 @@ function ProfileButton() {
   }, []);
   const label = me ? `${t('myProfile')} – ${me.name}` : t('myProfile');
   return (
-    <a className="icon-btn profile-btn" href="/xep-hang/toi" aria-label={label} title={label}>
+    <Link className="icon-btn profile-btn" to="/xep-hang/toi" onPointerEnter={preloadSignIn} onPointerDown={preloadSignIn} aria-label={label} title={label}>
       {me?.picture ? <img src={me.picture} alt="" referrerPolicy="no-referrer" width={28} height={28} /> : me ? <b>{me.name.slice(0, 1).toUpperCase()}</b> : <IconUser size={20} />}
-    </a>
+    </Link>
   );
 }
 
@@ -1110,9 +1118,9 @@ function AppMenu({ onFeedback, onAddPlace }: { onFeedback: () => void; onAddPlac
             <button className="menu__item" role="menuitem" onClick={pick(onFeedback)}>
               <IconChat size={18} /> {t('feedback')}
             </button>
-            <a className="menu__item" href="/xep-hang/toi" role="menuitem">
+            <Link className="menu__item" to="/xep-hang/toi" onPointerEnter={preloadSignIn} onPointerDown={preloadSignIn} role="menuitem">
               <IconUser size={18} /> {t('myProfile')}
-            </a>
+            </Link>
             <a className="menu__item" href={PLAY_URL} target="_blank" rel="noopener noreferrer" role="menuitem">
               <IconAndroid size={18} /> {t('getAndroid')}
             </a>

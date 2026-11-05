@@ -1,47 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Brand, Prefs } from '../components/TopBar';
 import { Spinner, useToast } from '../components/ui';
 import GooeyNav from '../components/reactbits/GooeyNav';
 import { api, ApiError, type ContributorProfile } from '../lib/api';
+import { accountHint, loadGsi } from '../lib/gsi';
 import { useApp } from '../lib/app';
 import { useI18n } from '../lib/i18n';
 import { useStaggerIn } from '../lib/motion';
 import GradientText from '../components/reactbits/GradientText';
-import SplitText from '../components/reactbits/SplitText';
 
-interface GoogleId {
-  accounts: {
-    id: {
-      initialize: (o: { client_id: string; callback: (r: { credential: string }) => void; ux_mode?: string; auto_select?: boolean }) => void;
-      renderButton: (el: HTMLElement, o: Record<string, unknown>) => void;
-      disableAutoSelect: () => void;
-    };
-  };
-}
-declare global {
-  interface Window {
-    google?: GoogleId;
-  }
-}
+// The title's animation brings GSAP: never something the sign-in has to wait for
+const SplitText = lazy(() => import('../components/reactbits/SplitText'));
 
 /** One-time code from the Android app ("?code=…"): signing in here also counts the app's contributions. */
 const appLinkCode = () => new URLSearchParams(window.location.search).get('code') ?? undefined;
-
-/** Google's sign-in script, loaded only on this page and only once. */
-let gsiLoad: Promise<GoogleId> | null = null;
-const loadGsi = () =>
-  (gsiLoad ??= new Promise<GoogleId>((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = 'https://accounts.google.com/gsi/client';
-    s.async = true;
-    s.onload = () => (window.google ? resolve(window.google) : reject(new Error('gsi')));
-    s.onerror = () => {
-      gsiLoad = null;
-      reject(new Error('gsi'));
-    };
-    document.head.appendChild(s);
-  }));
 
 function Avatar({ p, size = 44 }: { p: ContributorProfile; size?: number }) {
   return p.picture ? (
@@ -105,6 +78,8 @@ function SignIn({ onSignedIn }: { onSignedIn: (p: ContributorProfile) => void })
   const { config, theme } = useApp();
   const toast = useToast();
   const box = useRef<HTMLDivElement>(null);
+  const prompted = useRef(false);
+  const [busy, setBusy] = useState(false);
   const clientId = config?.googleClientId;
   useEffect(() => {
     if (!clientId || !box.current) return;
@@ -114,13 +89,26 @@ function SignIn({ onSignedIn }: { onSignedIn: (p: ContributorProfile) => void })
         if (!alive || !box.current) return;
         g.accounts.id.initialize({
           client_id: clientId,
-          callback: (r) =>
+          callback: (r) => {
+            setBusy(true);
             void api
               .googleSignIn(r.credential, appLinkCode())
-              .then((res) => onSignedIn(res.account))
-              .catch((e) => toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error')),
+              .then((res) => {
+                accountHint.set(true);
+                onSignedIn(res.account);
+              })
+              .catch((e) => {
+                setBusy(false);
+                toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error');
+              });
+          },
         });
         g.accounts.id.renderButton(box.current, { theme: theme === 'dark' ? 'filled_black' : 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: lang });
+        // a Google session in this browser: its account dialog right away, one tap instead of the button and a window
+        if (!prompted.current) {
+          prompted.current = true;
+          g.accounts.id.prompt();
+        }
       })
       .catch(() => toast(t('errorGeneric'), 'error'));
     return () => {
@@ -130,14 +118,22 @@ function SignIn({ onSignedIn }: { onSignedIn: (p: ContributorProfile) => void })
   return (
     <div className="lb-signin">
       <p>{t('signInWhy')}</p>
-      {clientId ? <div ref={box} className="lb-signin__btn" /> : <p className="hint hint--warn">{t('signInOff')}</p>}
+      {config && !clientId ? (
+        <p className="hint hint--warn">{t('signInOff')}</p>
+      ) : (
+        <div ref={box} className="lb-signin__btn" data-label={t('signInButton')} aria-busy={busy} />
+      )}
+      {busy && <p className="hint">{t('signingIn')}</p>}
     </div>
   );
 }
 
-/** Opened from the Android app (?code=…): once linked, a button takes the user straight back into the app. */
+/** Opened from the Android app (?code=…): once linked, straight back into the app; the button is there if the browser holds that back. */
 function BackToApp() {
   const { t } = useI18n();
+  useEffect(() => {
+    if (appLinkCode() && new URLSearchParams(window.location.search).get('from') === 'app') window.location.href = 'hlsg://linked';
+  }, []);
   if (!appLinkCode() || !/Android/i.test(navigator.userAgent)) return null;
   return (
     <div className="lb-back">
@@ -152,7 +148,8 @@ function BackToApp() {
 function MyProfile() {
   const { t } = useI18n();
   const toast = useToast();
-  const [me, setMe] = useState<ContributorProfile | null | undefined>(undefined);
+  // not signed in last time: the button straight away, while the server confirms in the background
+  const [me, setMe] = useState<ContributorProfile | null | undefined>(() => (accountHint.get() ? undefined : null));
   const [name, setName] = useState('');
   useEffect(() => {
     api
@@ -162,10 +159,11 @@ function MyProfile() {
         // already signed in on this browser and opened from the app: just link the app
         const code = appLinkCode();
         if (acc && code) acc = (await api.linkAppDevice(code).catch(() => null))?.account ?? acc;
-        setMe(acc);
-        setName(acc?.name ?? '');
+        // (a sign-in that finished in the meantime stands)
+        setMe((cur) => acc ?? cur ?? null);
+        if (acc) setName(acc.name);
       })
-      .catch(() => setMe(null));
+      .catch(() => setMe((cur) => cur ?? null));
   }, []);
   if (me === undefined) return <Spinner size={24} />;
   if (!me)
@@ -318,7 +316,13 @@ export default function Leaderboard({ tab = 'board' }: { tab?: 'board' | 'me' | 
         <section className="lb-hero">
           <div className="lb-head">
             <span aria-hidden="true">🏆</span>
-            <SplitText key={t('leaderboard')} text={t('leaderboard')} tag="h1" splitType="chars" effect="rise" trigger="load" delay={35} duration={0.7} />
+            {tab === 'me' ? (
+              <h1>{t('leaderboard')}</h1>
+            ) : (
+              <Suspense fallback={<h1 style={{ visibility: 'hidden' }}>{t('leaderboard')}</h1>}>
+                <SplitText key={t('leaderboard')} text={t('leaderboard')} tag="h1" splitType="chars" effect="rise" trigger="load" delay={35} duration={0.7} />
+              </Suspense>
+            )}
           </div>
           <p className="lead">{t('leaderboardIntro')}</p>
         </section>

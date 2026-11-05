@@ -4876,6 +4876,26 @@ button.banner {
 }
 /* Google's button is an iframe in a light colour scheme: on a dark page the browser paints an opaque white backdrop
    behind it unless the frame's owner uses the same scheme */
+/* Until Google's button arrives: a pill of the same size with the same words, so the page is never empty and nothing jumps */
+.lb-signin__btn {
+  min-height: 40px;
+}
+.lb-signin__btn:empty::before {
+  content: attr(data-label);
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 0.6;
+}
+.lb-signin__btn[aria-busy='true'] {
+  opacity: 0.45;
+  pointer-events: none;
+}
 .lb-signin__btn,
 .lb-signin__btn iframe {
   color-scheme: light;

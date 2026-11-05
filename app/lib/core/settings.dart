@@ -135,6 +135,16 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Last answer for the profile tab (this device's account and the leaderboard): shown at once while a fresh one loads.
+  String? get profileCache => _prefs.getString('profileCache');
+  set profileCache(String? v) {
+    if (v == null) {
+      _prefs.remove('profileCache');
+    } else {
+      _prefs.setString('profileCache', v);
+    }
+  }
+
   bool get showCityCameras => _prefs.getBool('citycams') ?? true;
   set showCityCameras(bool v) {
     _prefs.setBool('citycams', v);

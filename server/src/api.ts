@@ -24,7 +24,7 @@ import { siteSettings } from './site-settings.js';
 import { groupSchema, groupSite } from './group-site.js';
 import { persistPhotos, validateAndStore } from './moderation/photos.js';
 import { inRegion, regionForClients } from './region.js';
-import { AccountError, accountOf, accountOfDevice, createLinkCode, deleteAccount, deviceProfile, linkWithCode, leaderboard, POINTS, profile, rename, setAccountCookie, signInWithGoogle, signOut, unlinkDevice } from './accounts.js';
+import { AccountError, accountOf, accountOfDevice, accountStats, createLinkCode, deleteAccount, deviceProfile, linkWithCode, leaderboard, POINTS, profile, rename, setAccountCookie, signInWithGoogle, signOut, unlinkDevice } from './accounts.js';
 import { METRO_PROJECTS, METRO_UPDATED_AT, METRO_VISION } from './metro-projects.js';
 import { decideSuggestion, eraseSuggestions, pendingSuggestions, readSuggestions, suggestPlace, SuggestionError } from './place-suggestions.js';
 import { addCustomPlace, searchPlaces, setCustomPlaces, type CustomPlace } from './search.js';
@@ -60,6 +60,15 @@ async function requireDevice(req: Request, _res: Response, next: NextFunction) {
   } catch (err) {
     next(err);
   }
+}
+
+/** For sign-in and account reads, which only need to know who asks: the device record is refreshed in the background, no database wait. */
+function requireDeviceId(req: Request, _res: Response, next: NextFunction) {
+  const id = String(req.header('x-device-id') ?? '');
+  if (!DEVICE_ID_RE.test(id)) return next(new HttpError(400, MSG.badDevice));
+  req.device = { id } as Device;
+  store.devices.touch(id, String(req.header('x-platform') ?? '').slice(0, 40) || undefined).catch((err) => console.warn('[devices] touch:', (err as Error).message));
+  next();
 }
 
 /** Path ids are always plain strings of a fixed alphabet (never objects or operators). */
@@ -157,6 +166,7 @@ export function apiRouter() {
       ok: true,
       store: store.kind,
       cpu: cpuInfo(),
+      accounts: accountStats(),
       memory: (() => {
         const m = process.memoryUsage();
         return { rssMb: Math.round(m.rss / 1048576), heapMb: Math.round(m.heapUsed / 1048576), heapLimitMb: Math.round(v8.getHeapStatistics().heap_size_limit / 1048576) };
@@ -556,14 +566,16 @@ export function apiRouter() {
   );
   r.post(
     '/account/google',
-    requireDevice,
+    requireDeviceId,
     limiter(60 * 60_000, 20),
     wrap(async (req, res) => {
       const b = z.object({ credential: z.string().min(20).max(4096), linkCode: z.string().max(64).optional() }).strict().parse(req.body);
+      const t0 = performance.now();
       try {
         const { account, token } = await signInWithGoogle(b.credential, req.device!.id);
         await linkWithCode(account, b.linkCode);
         setAccountCookie(req, res, token);
+        res.set('Server-Timing', `signin;dur=${(performance.now() - t0).toFixed(1)}`);
         res.json({ account: profile(account.id) });
       } catch (err) {
         accountErr(res, err);
@@ -573,7 +585,7 @@ export function apiRouter() {
   // the watch (and phones without Google Play services): a one-time code for signing in on the website (see accounts.ts)
   r.post(
     '/account/link-code',
-    requireDevice,
+    requireDeviceId,
     limiter(60 * 60_000, 20),
     wrap(async (req, res) => {
       res.set('Cache-Control', 'no-store');
@@ -583,7 +595,7 @@ export function apiRouter() {
   // the apps: which account this device is linked to (profile tab), and signing the device out again
   r.get(
     '/account/device',
-    requireDevice,
+    requireDeviceId,
     wrap(async (req, res) => {
       res.set('Cache-Control', 'no-store');
       res.json({ account: deviceProfile(req.device!.id) });

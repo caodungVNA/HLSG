@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -44,8 +45,10 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserver {
   List<Contributor>? _top;
   Contributor? _me;
-  bool _meLoaded = false;
   bool _busy = false;
+  bool _started = false;
+  // the profile comes from Google's answer; the server's (points, rank) is on its way
+  bool _syncing = false;
   String? _error;
   // the newest load (or sign-in / sign-out) wins: a load answered after it must not bring back the old state
   int _loads = 0;
@@ -65,17 +68,37 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
   // back from the browser after signing in: show the profile straight away
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) _load();
+    // (not while signing in here: Google's sheet closing also resumes the app)
+    if (state == AppLifecycleState.resumed && mounted && !_busy) _load();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_top == null && _error == null) _load();
+    if (_started) return;
+    _started = true;
+    // the last answer straight away, then the fresh one
+    final st = ServicesScope.of(context).settings;
+    try {
+      final j = jsonDecode(st.profileCache ?? '') as Map<String, dynamic>;
+      if (j['device'] == st.deviceId) _assign(j['top'], j['me']);
+    } catch (_) {/* no usable copy */}
+    _load();
+  }
+
+  void _assign(Object? top, Object? me) {
+    _top = ((top as List?) ?? const []).map((e) => Contributor.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+    _me = me is Map ? Contributor.fromJson(Map<String, dynamic>.from(me)) : null;
+  }
+
+  void _warmUpSignIn() {
+    final clientId = ServicesScope.of(context).config.value?.googleClientId;
+    if (clientId != null) GoogleAuth.warmUp(clientId);
   }
 
   Future<void> _load() async {
-    final api = ServicesScope.of(context).api;
+    final services = ServicesScope.of(context);
+    final api = services.api;
     final n = ++_loads;
     try {
       final res = await Future.wait([api.get('/api/leaderboard?limit=50'), api.get('/api/account/device')]);
@@ -83,11 +106,11 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
       final board = res[0] as Map<String, dynamic>;
       final me = (res[1] as Map<String, dynamic>)['account'];
       setState(() {
-        _top = ((board['top'] as List?) ?? const []).map((e) => Contributor.fromJson(Map<String, dynamic>.from(e as Map))).toList();
-        _me = me is Map ? Contributor.fromJson(Map<String, dynamic>.from(me)) : null;
-        _meLoaded = true;
+        _assign(board['top'], me);
         _error = null;
       });
+      services.settings.profileCache = jsonEncode({'device': services.settings.deviceId, 'top': board['top'], 'me': me});
+      if (me is! Map) _warmUpSignIn();
     } catch (e) {
       if (mounted && n == _loads) setState(() => _error = '$e');
     }
@@ -101,14 +124,29 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
     if (await _signInHere()) return;
     if (!mounted) return;
     final api = ServicesScope.of(context).api;
+    setState(() => _busy = true);
     var url = '${api.base}/xep-hang/toi';
     try {
       final j = await api.post('/api/account/link-code', const {}) as Map<String, dynamic>;
-      url += '?code=${Uri.encodeQueryComponent(j['code'] as String)}';
+      url += '?from=app&code=${Uri.encodeQueryComponent(j['code'] as String)}';
     } catch (_) {/* still open the page: signing in works, the app is just not linked */}
     // a Custom Tab over the app (Google does not allow its sign-in in an embedded web view); the page's "Back to the
     // app" button (hlsg://linked) returns here, and the profile refreshes when the app resumes
-    await launchUrl(Uri.parse(url), mode: LaunchMode.inAppBrowserView);
+    try {
+      await launchUrl(Uri.parse(url), mode: LaunchMode.inAppBrowserView);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// The claims in Google's ID token, to show the person straight away (the server checks the token itself).
+  static Map<String, dynamic>? _claims(String idToken) {
+    try {
+      final body = utf8.decode(base64Url.decode(base64Url.normalize(idToken.split('.')[1])));
+      return Map<String, dynamic>.from(jsonDecode(body) as Map);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Google's account sheet over the app. False when this phone cannot sign in here, so the website is used instead.
@@ -121,17 +159,28 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
     try {
       final token = await GoogleAuth.idToken(clientId);
       if (token == null) return true; // the sheet was closed
+      // signed in as far as the person can tell: the profile shows now, the server's numbers follow
+      final c = _claims(token);
+      if (c != null && mounted) {
+        final given = (c['given_name'] ?? c['name'] ?? '') as String;
+        final family = (c['family_name'] ?? '') as String;
+        setState(() {
+          _me = Contributor.fromJson({'id': '', 'name': family.isEmpty ? given : '$given ${family.characters.first}.', 'picture': c['picture']});
+          _syncing = true;
+        });
+      }
       final j = await services.api.post('/api/account/google', {'credential': token}) as Map<String, dynamic>;
       final me = j['account'];
       if (mounted && me is Map) {
         setState(() {
           _me = Contributor.fromJson(Map<String, dynamic>.from(me));
-          _meLoaded = true;
+          _syncing = false;
         });
         unawaited(_load()); // the rank and the leaderboard with this account in it
       }
       return true;
     } on ApiException catch (e) {
+      if (mounted) setState(() => _me = null);
       _snack(e.code == 'BAD_TOKEN'
           ? (vi ? 'Google chưa xác nhận được tài khoản, thử lại nhé.' : 'Google could not confirm the account, please try again.')
           : e.message);
@@ -144,7 +193,12 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
           : 'In-app sign-in is not available on this phone${why == null ? '' : ' ($why)'}. Opening the sign-in page…');
       return false;
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _syncing = false;
+        });
+      }
     }
   }
 
@@ -155,7 +209,11 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
       await api.post('/api/account/device/unlink', const {});
       unawaited(GoogleAuth.signOut());
       _loads++;
-      if (mounted) setState(() => _me = null);
+      if (mounted) {
+        setState(() => _me = null);
+        ServicesScope.of(context).settings.profileCache = null;
+        _warmUpSignIn();
+      }
     } catch (e) {
       _snack('$e');
     } finally {
@@ -189,6 +247,7 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
     try {
       await services.api.post('/api/account/device/delete-account', const {});
       unawaited(GoogleAuth.signOut());
+      services.settings.profileCache = null;
       if (mounted) setState(() => _me = null);
       _snack(vi ? 'Đã xoá tài khoản.' : 'Account deleted.');
       if (mounted) unawaited(_load()); // the leaderboard without it
@@ -221,9 +280,7 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
                     child: Text(vi ? 'Hồ sơ của tôi' : 'My profile',
                         style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -0.8)),
                   ),
-                  if (!_meLoaded && _error == null)
-                    const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
-                  else if (_me != null)
+                  if (_me != null)
                     _profileCard(context, _me!, vi)
                   else
                     _signInCard(vi),
@@ -293,9 +350,10 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
 
   Widget _profileCard(BuildContext context, Contributor me, bool vi) {
     final hint = Theme.of(context).hintColor;
+    String number(int n) => _syncing ? '–' : '$n';
     Widget stat(int n, String label) => Expanded(
           child: Column(children: [
-            Text('$n', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
+            Text(number(n), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
             Text(label, style: TextStyle(color: hint, fontSize: 12.5)),
           ]),
         );
@@ -310,12 +368,12 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(me.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-                Text(me.rank != null ? (vi ? 'Hạng #${me.rank}' : 'Rank #${me.rank}') : (vi ? 'Chưa có hạng' : 'Not ranked yet'),
+                Text(_syncing ? (vi ? 'Đang cập nhật…' : 'Updating…') : me.rank != null ? (vi ? 'Hạng #${me.rank}' : 'Rank #${me.rank}') : (vi ? 'Chưa có hạng' : 'Not ranked yet'),
                     style: TextStyle(color: hint)),
               ]),
             ),
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text('${me.points}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: Brand.accent)),
+              Text(number(me.points), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: Brand.accent)),
               Text(vi ? 'điểm' : 'points', style: TextStyle(color: hint, fontSize: 12.5)),
             ]),
           ]),

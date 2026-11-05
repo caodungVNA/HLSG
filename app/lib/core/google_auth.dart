@@ -20,6 +20,12 @@ class GoogleAuth {
     }
   }
 
+  /// The profile tab is open and nobody is signed in: Android 14+ prepares the account sheet, so a tap opens it at once.
+  static void warmUp(String clientId) {
+    if (!available) return;
+    _channel.invokeMethod<void>('warmUp', {'clientId': clientId}).catchError((_) {});
+  }
+
   /// Signed out on this phone: Google forgets which account the app used.
   static Future<void> signOut() async {
     if (!available) return;

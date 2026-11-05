@@ -45,6 +45,8 @@
     <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- every page needs the config: it starts with the page, not after the app has downloaded -->
+    <link rel="preload" as="fetch" href="/api/config" crossorigin="anonymous" />
     <!-- the web font never blocks the first paint: system font first, Inter Tight (one variable file for every weight) swaps in when loaded -->
     <link
       rel="preload"

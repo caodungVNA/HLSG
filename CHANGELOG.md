@@ -8,6 +8,22 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [1.0.36] – 2026-11-05
 
+### Nhanh hơn – đăng nhập Google
+- **Trang đăng nhập web** (`/xep-hang/toi`, cũng là đường dự phòng của app và đường của đồng hồ): trước đây tải nối tiếp
+  (JS → `maplibre-gl` 291 KB → GSAP → `/api/config` → `/api/account/me` → script Google). Giờ trang không có bản đồ thì không
+  tải `maplibre`, tiêu đề không kéo GSAP, `/api/config` bắt đầu cùng lúc với trang (`link rel=preload`, nhanh hơn cả trang
+  bản đồ), script Google tải song song, nút hiện ngay không chờ `/api/account/me` (có nút giữ chỗ cùng cỡ).
+- Trình duyệt đã có phiên Google: hộp chọn tài khoản hiện ngay (One Tap), khỏi bấm nút rồi chờ cửa sổ. Từ app sang: xong tự
+  quay lại app (`hlsg://linked`, nút vẫn còn nếu trình duyệt chặn). Có dòng "Đang đăng nhập…" trong lúc chờ máy chủ.
+- Từ bản đồ sang Hồ sơ không tải lại trang.
+- **Máy chủ tự kiểm tra token** bằng khoá công khai của Google (tải lúc khởi động, làm mới nền; Google khuyên làm vậy, tokeninfo
+  chỉ để gỡ lỗi): 0,05 ms một lần, không còn gọi Google ở mỗi lần đăng nhập, không còn gửi token đi đâu. Không chờ database khi
+  trả lời đăng nhập và đọc tài khoản (ghi nền). `/api/health` có `accounts.signIns` (`app` / `web`) để biết đăng nhập trong app
+  đã chạy thật chưa.
+- **Android**: tab Hồ sơ hiện ngay từ bản lưu trên máy, không còn vòng xoay chờ máy chủ, nút đăng nhập có ngay; Android 14+
+  chuẩn bị sẵn bảng tài khoản Google khi mở tab (lỗi thì đi đường thường); chọn tài khoản xong hồ sơ hiện ngay từ thông tin của
+  Google, điểm và hạng cập nhật ngay sau; có vòng xoay khi đang chuyển sang trang web.
+
 ### Thêm – Lớp camera giao thông của thành phố
 - **591 camera giao thông** thành chấm trên bản đồ (web, ứng dụng web, Android; bật / tắt trong bảng lớp). Danh sách do nhóm
   cung cấp (CSV), nhập bằng `npm run import:city-cameras -- file.csv`; cả 591 điểm nằm trong vùng phục vụ.

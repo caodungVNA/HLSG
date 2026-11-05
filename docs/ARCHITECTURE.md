@@ -205,8 +205,8 @@ Socket.IO, phòng theo vùng (ô 0,1°) → mỗi client chỉ nhận cảnh bá
 
 ## Tài khoản đóng góp và bảng xếp hạng (1.0.24)
 
-- **Đăng nhập Google** (tuỳ chọn, `GOOGLE_CLIENT_ID`): trình duyệt nhận ID token từ Google Identity Services; máy chủ kiểm
-  tra qua `oauth2.googleapis.com/tokeninfo` (đúng `aud`, `iss`, còn hạn), tạo phiên riêng (cookie `hlsg_acct`,
+- **Đăng nhập Google** (tuỳ chọn, `GOOGLE_CLIENT_ID`): trình duyệt nhận ID token từ Google Identity Services; máy chủ tự kiểm
+  tra bằng khoá công khai của Google (RS256, `google-id-token.ts`: tải lúc khởi động, làm mới nền; đúng `aud`, `iss`, còn hạn), tạo phiên riêng (cookie `hlsg_acct`,
   HttpOnly, 90 ngày, lưu bản băm SHA-256). Không lưu email; tên công khai = tên + chữ cái đầu của họ, sửa được.
 - **Điểm**: báo cáo chuyển sang *đang hiện* (AI, cộng đồng hay moderator duyệt) +10 · lần đầu xác nhận "vẫn còn" một cảnh báo
   đang hiện +2 · địa điểm gợi ý được duyệt +15. Điểm cộng cho mọi thiết bị đã liên kết với tài khoản; khi liên kết lần đầu,

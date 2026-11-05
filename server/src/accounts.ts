@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { Request, Response } from 'express';
 import { config } from './config.js';
+import { verifyGoogleIdToken, type GoogleClaims } from './google-id-token.js';
 import { store } from './store/index.js';
 
 /**
@@ -75,14 +76,22 @@ export class AccountError extends Error {
   }
 }
 
-/** Google ID token (from Sign in with Google) checked by Google itself; only our client id is accepted. */
+/** Sign-ins since the server started, by where they came from (an Android OAuth client, or the website). */
+const signIns = { app: 0, web: 0 };
+export const accountStats = () => ({ accounts: byId.size, signIns: { ...signIns } });
+
+/** Google ID token (from Sign in with Google) checked with Google's keys (google-id-token.ts); only our client id is accepted. */
 async function verifyGoogle(credential: string): Promise<{ sub: string; name: string; picture: string | null }> {
   if (!config.googleClientId) throw new AccountError(503, 'GOOGLE_NOT_CONFIGURED');
-  const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`, { signal: AbortSignal.timeout(8000) });
-  if (!res.ok) throw new AccountError(401, 'BAD_TOKEN');
-  const t = (await res.json()) as { aud?: string; iss?: string; exp?: string; sub?: string; name?: string; given_name?: string; family_name?: string; picture?: string };
-  const iss = t.iss === 'accounts.google.com' || t.iss === 'https://accounts.google.com';
-  if (t.aud !== config.googleClientId || !iss || !t.sub || Number(t.exp) * 1000 < Date.now()) throw new AccountError(401, 'BAD_TOKEN');
+  let t: GoogleClaims | null;
+  try {
+    t = await verifyGoogleIdToken(credential, config.googleClientId);
+  } catch (err) {
+    console.warn('[accounts] Google keys unavailable:', (err as Error).message);
+    throw new AccountError(503, 'GOOGLE_UNREACHABLE');
+  }
+  if (!t) throw new AccountError(401, 'BAD_TOKEN');
+  signIns[t.azp && t.azp !== t.aud ? 'app' : 'web']++;
   // public name: first name + initial of the family name ("Dũng C."), never the e-mail
   const given = (t.given_name ?? t.name ?? 'Người đóng góp').trim();
   const initial = t.family_name?.trim()?.[0];
@@ -147,7 +156,8 @@ export async function signInWithGoogle(credential: string, deviceId: string): Pr
   a.picture = g.picture ?? a.picture;
   a.lastSeen = now;
   index(a);
-  await store.accounts.save(a);
+  // memory answers from here on; the database catches up without holding up the person signing in
+  void save(a);
   return { account: a, token };
 }
 
