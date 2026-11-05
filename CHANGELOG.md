@@ -6,6 +6,22 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+## [1.0.35] – 2026-11-05
+
+### Sửa – Android: đăng nhập Google ngay trong ứng dụng, không mở trình duyệt
+- Bấm **Đăng nhập Google** ở tab *Hồ sơ*: bảng chọn tài khoản Google của chính điện thoại hiện lên trên app (Credential
+  Manager), chọn tài khoản là xong, hồ sơ hiện ngay. Máy chưa có tài khoản Google thì hiện màn "Sign in with Google" đầy đủ
+  (thêm tài khoản được). App lấy ID token rồi gửi `POST /api/account/google` (đã có sẵn), máy chủ gắn thiết bị vào tài khoản.
+- Máy không có Google Play services, hoặc bản cài có khoá ký chưa đăng ký với Google, mới mở trang đăng nhập web như
+  trước (Custom Tab, mã liên kết một lần), có ghi lý do. Wear OS vẫn mở trang đăng nhập trên điện thoại.
+- Cần làm một lần trong Google Cloud Console: OAuth client loại **Android** cho `vn.trackerrt.trackerrt` với SHA-1 của khoá
+  ký (APK trên Releases và Google Play), xem `docs/DEPLOY.md`; không cần biến môi trường mới.
+- **Xoá tài khoản ngay trong app** (tab *Hồ sơ* → *Xoá tài khoản*, `POST /api/account/device/delete-account`): tài khoản
+  tạo được trong app thì xoá được trong app, như Google Play yêu cầu. `/privacy` và `/delete-data` ghi thêm cách đăng
+  nhập trong app và cách xoá tài khoản.
+- Đăng xuất trên điện thoại cũng xoá trạng thái đăng nhập Google của app. Một lượt tải hồ sơ cũ trả lời muộn không còn ghi
+  đè trạng thái vừa đăng nhập. APK chỉ nặng thêm ~0,15 MB.
+
 ### Đổi – /info đầu tư chuyển động: "Giờ Bến Thành" và thế giới metro
 - **Mở đầu "Giờ Bến Thành"** (mỗi phiên một lần, bấm / chạm / cuộn là bỏ qua, không có khi bật giảm chuyển động): chợ
   Bến Thành (đúng hình logo) dựng lên từ mặt đường – cánh, tháp, đèn lồng, chóp, cổng và cửa sổ –, mặt đồng hồ hiện ra và

@@ -90,8 +90,10 @@ async function verifyGoogle(credential: string): Promise<{ sub: string; name: st
 }
 
 /**
- * The Android app signs in through the website: it asks for a one-time code bound to its own device, opens the
- * website with it, and the account signed in there also counts the app's contributions. Codes last 10 minutes.
+ * The Android app signs in itself (Google's account sheet gives it an ID token for `POST /api/account/google`). The
+ * watch, and phones without Google Play services, sign in through the website: they ask for a one-time code bound to
+ * their own device, open the website with it, and the account signed in there also counts their contributions. Codes
+ * last 10 minutes.
  */
 const linkCodes = new Map<string, { deviceId: string; exp: number }>();
 export function createLinkCode(deviceId: string): string {
@@ -211,7 +213,9 @@ export async function unlinkDevice(deviceId: string) {
   await save(a);
 }
 
-/** The account this device is linked to (the apps sign in on the website with a one-time code), or null. */
+/** The account this device is linked to (signed in in the app, or on the website with a one-time code), or null. */
+export const accountOfDevice = (deviceId: string): Account | null => byDevice.get(deviceId) ?? null;
+
 export function deviceProfile(deviceId: string): PublicProfile | null {
   const a = byDevice.get(deviceId);
   return a ? profile(a.id) : null;

@@ -128,10 +128,25 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
    | `TOMTOM_API_KEY` | (tuỳ chọn) giao thông trực tiếp TomTom: lớp phủ trên bản đồ + tốc độ thực dọc tuyến khi chỉ đường (gói miễn phí 2.500 lượt/ngày) |
    | `TOMTOM_DAILY_LIMIT` | số lượt TomTom tối đa mỗi ngày cho tốc độ dọc tuyến (mặc định `2000`) |
    | `VIETMAP_DAILY_LIMIT` | số lượt gọi Vietmap tối đa mỗi ngày (mặc định `1000`; một lần tìm = 1 autocomplete + tối đa 3 tra toạ độ) |
-   | `GOOGLE_CLIENT_ID` | (tuỳ chọn) OAuth Client ID loại *Web application* (Google Cloud Console → APIs & Services → Credentials); *Authorized JavaScript origins*: `https://incident404.com`. Bật nút "Đăng nhập Google" ở bảng xếp hạng. Không phải bí mật |
+   | `GOOGLE_CLIENT_ID` | (tuỳ chọn) OAuth Client ID loại *Web application* (Google Cloud Console → APIs & Services → Credentials); *Authorized JavaScript origins*: `https://incident404.com`. Bật nút "Đăng nhập Google" ở bảng xếp hạng và trong app (app Android còn cần OAuth client loại *Android*, xem dưới bảng). Không phải bí mật |
    | `AI_REASONING` | mức "suy nghĩ" của Gemini khi duyệt ảnh (mặc định `low` – nhanh; `off` = không gửi) |
    | `CAMERAS_FEED_URL` | (tuỳ chọn) danh sách camera giao thông chính thức dạng GeoJSON (điểm; thuộc tính `kind` = speed / red_light / traffic, `maxspeed`, `name`), nhập lại mỗi 6 giờ |
    | `OFFICIAL_FEED_URL` | (tuỳ chọn) GeoJSON thông báo chính thức (thi công, cấm đường…) – tự nhập thành cảnh báo nguồn *chính thức* |
+
+   **Đăng nhập Google ngay trong app Android** (Credential Manager): trong **cùng project** với client web ở trên, tạo một
+   OAuth client loại *Android* cho mỗi khoá ký (Google Cloud Console → *Google Auth Platform → Clients → Create client →
+   Android*), package `vn.trackerrt.trackerrt`:
+
+   | Bản cài | SHA-1 của chứng chỉ ký |
+   |---|---|
+   | APK trên GitLab / GitHub Releases (khoá debug của máy phát hành) | `79:87:B3:58:83:71:82:52:AF:F8:F5:03:C3:A4:0C:41:49:02:16:29` |
+   | Google Play (khoá ký ứng dụng do Play giữ) | Play Console → *Test and release → App integrity → App signing* → *App signing key certificate* → SHA-1 |
+   | AAB ký bằng upload key cài thẳng (thử nội bộ, không cần cho người dùng) | `0B:48:41:F0:50:25:03:F3:90:25:87:26:56:9F:0C:FC:DF:D4:2B:2D` |
+
+   Không cần biến môi trường mới hay bản app mới: app lấy client web từ `/api/config`, Google nhận client mới sau vài phút.
+   Thiếu client Android thì app ghi lý do (ví dụ "Developer console is not set up correctly") rồi mở trang đăng nhập web như
+   cũ. Lấy lại SHA-1: `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android` (APK),
+   `keytool -printcert -jarfile <file>.aab` (upload key).
 
    Dữ liệu đường của toàn thành phố đã được đóng gói sẵn trong nhánh `deploy` (CI build từ bản OSM Geofabrik mỗi lần
    push), nên chỉ đường chạy ngay, không phụ thuộc máy chủ Overpass công cộng.

@@ -31,7 +31,8 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- "Back to the app" on incident404.com/xep-hang/toi after signing in from the app -->
+            <!-- "Back to the app" on incident404.com/xep-hang/toi after signing in on the website (phones that cannot sign in
+                 inside the app, see MainActivity.kt) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>

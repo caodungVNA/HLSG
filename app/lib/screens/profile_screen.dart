@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/api.dart';
+import '../core/google_auth.dart';
 import '../core/services.dart';
 import '../ui/glass.dart';
 import '../ui/theme.dart';
@@ -27,8 +32,9 @@ class Contributor {
 }
 
 /// "Hồ sơ" tab: my profile (once this phone is linked to a Google account) and the contribution leaderboard.
-/// Signing in happens on the website (Sign in with Google) with a one-time code from this device; when the app comes
-/// back to the front it asks the server which account the device now belongs to.
+/// Signing in happens inside the app: Google's account sheet returns an ID token and the server links this device to
+/// that account. Phones that cannot do that (no Google Play services) sign in on the website with a one-time code from
+/// this device; when the app comes back to the front it asks the server which account the device now belongs to.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
   @override
@@ -41,6 +47,8 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
   bool _meLoaded = false;
   bool _busy = false;
   String? _error;
+  // the newest load (or sign-in / sign-out) wins: a load answered after it must not bring back the old state
+  int _loads = 0;
 
   @override
   void initState() {
@@ -68,9 +76,10 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
 
   Future<void> _load() async {
     final api = ServicesScope.of(context).api;
+    final n = ++_loads;
     try {
       final res = await Future.wait([api.get('/api/leaderboard?limit=50'), api.get('/api/account/device')]);
-      if (!mounted) return;
+      if (!mounted || n != _loads) return;
       final board = res[0] as Map<String, dynamic>;
       final me = (res[1] as Map<String, dynamic>)['account'];
       setState(() {
@@ -80,11 +89,17 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
         _error = null;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+      if (mounted && n == _loads) setState(() => _error = '$e');
     }
   }
 
+  void _snack(String text) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
   Future<void> _signIn() async {
+    if (await _signInHere()) return;
+    if (!mounted) return;
     final api = ServicesScope.of(context).api;
     var url = '${api.base}/xep-hang/toi';
     try {
@@ -96,14 +111,89 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
     await launchUrl(Uri.parse(url), mode: LaunchMode.inAppBrowserView);
   }
 
+  /// Google's account sheet over the app. False when this phone cannot sign in here, so the website is used instead.
+  Future<bool> _signInHere() async {
+    final services = ServicesScope.of(context);
+    final clientId = services.config.value?.googleClientId;
+    if (!GoogleAuth.available || clientId == null) return false;
+    final vi = services.settings.s.vi;
+    setState(() => _busy = true);
+    try {
+      final token = await GoogleAuth.idToken(clientId);
+      if (token == null) return true; // the sheet was closed
+      final j = await services.api.post('/api/account/google', {'credential': token}) as Map<String, dynamic>;
+      final me = j['account'];
+      if (mounted && me is Map) {
+        setState(() {
+          _me = Contributor.fromJson(Map<String, dynamic>.from(me));
+          _meLoaded = true;
+        });
+        unawaited(_load()); // the rank and the leaderboard with this account in it
+      }
+      return true;
+    } on ApiException catch (e) {
+      _snack(e.code == 'BAD_TOKEN'
+          ? (vi ? 'Google chưa xác nhận được tài khoản, thử lại nhé.' : 'Google could not confirm the account, please try again.')
+          : e.message);
+      return true;
+    } catch (e) {
+      final why = e is PlatformException ? e.message : null;
+      debugPrint('[sign-in] in-app sign-in unavailable: $e');
+      _snack(vi
+          ? 'Chưa đăng nhập ngay trong ứng dụng được${why == null ? '' : ' ($why)'}. Mở trang đăng nhập…'
+          : 'In-app sign-in is not available on this phone${why == null ? '' : ' ($why)'}. Opening the sign-in page…');
+      return false;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _signOut() async {
     final api = ServicesScope.of(context).api;
     setState(() => _busy = true);
     try {
       await api.post('/api/account/device/unlink', const {});
+      unawaited(GoogleAuth.signOut());
+      _loads++;
       if (mounted) setState(() => _me = null);
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      _snack('$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// The account can be created in the app, so it can be deleted here too (not only on the website).
+  Future<void> _deleteAccount() async {
+    final services = ServicesScope.of(context);
+    final vi = services.settings.s.vi;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(vi ? 'Xoá tài khoản?' : 'Delete the account?'),
+        content: Text(vi
+            ? 'Tên, ảnh và điểm bị xoá ngay, trên mọi máy đã đăng nhập; các báo cáo bạn đã gửi vẫn ở trên bản đồ nhưng không còn gắn tên.'
+            : 'Name, picture and points are removed at once, on every device signed in; your reports stay on the map without your name.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(vi ? 'Huỷ' : 'Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(vi ? 'Xoá' : 'Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await services.api.post('/api/account/device/delete-account', const {});
+      unawaited(GoogleAuth.signOut());
+      if (mounted) setState(() => _me = null);
+      _snack(vi ? 'Đã xoá tài khoản.' : 'Account deleted.');
+      if (mounted) unawaited(_load()); // the leaderboard without it
+    } catch (e) {
+      _snack('$e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -191,9 +281,11 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
                 : 'Get your name and points on the leaderboard; reports already sent from this phone count too. Your e-mail is never shown.'),
             const SizedBox(height: 14),
             FilledButton.icon(
-              icon: const Icon(Icons.login_rounded),
+              icon: _busy
+                  ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
+                  : const Icon(Icons.login_rounded),
               label: Text(vi ? 'Đăng nhập Google' : 'Sign in with Google'),
-              onPressed: _signIn,
+              onPressed: _busy ? null : _signIn,
             ),
           ]),
         ),
@@ -243,6 +335,11 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
             TextButton(
               onPressed: _busy ? null : _signOut,
               child: Text(vi ? 'Đăng xuất khỏi máy này' : 'Sign out on this phone'),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+              onPressed: _busy ? null : _deleteAccount,
+              child: Text(vi ? 'Xoá tài khoản' : 'Delete account'),
             ),
           ]),
         ]),

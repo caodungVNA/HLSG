@@ -31,8 +31,12 @@ Trên CI: lưu keystore dạng base64 vào secret `ANDROID_KEYSTORE_BASE64` cùn
 
 1. `flutter build appbundle --release --dart-define=API_URL=https://<domain>` → `app-release.aab`.
 2. Play Console → *Create app* → tải AAB lên *Internal testing* → *Production*.
-3. Khai báo *Data safety*: Location (approximate + precise, không chia sẻ, không bắt buộc tài khoản), Photos.
+3. Khai báo *Data safety*: Location (approximate + precise, không chia sẻ, không bắt buộc tài khoản), Photos; từ 1.0.35
+   (đăng nhập Google ngay trong app) thêm *Personal info* và mục tạo / xoá tài khoản – xem
+   `docs/wiki/quyen-rieng-tu-va-google-play.md`.
 4. Application ID mặc định `vn.trackerrt.trackerrt` – đổi trong `app/android/app/build.gradle.kts` trước lần phát hành đầu.
+5. Đăng nhập Google trong app: SHA-1 của *App signing key* (Play Console → *App integrity → App signing*) phải có OAuth
+   client loại Android trong Google Cloud – xem `docs/DEPLOY.md`. Thiếu thì bản cài từ Play mở trang đăng nhập web.
 
 ### Wear OS
 

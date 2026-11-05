@@ -14,7 +14,10 @@ nhận, góp ý, địa điểm gửi còn chờ duyệt, bản ghi thiết bị
 ## Tài khoản bảng xếp hạng (1.0.24, tuỳ chọn)
 Đăng nhập Google **trên web** (`/xep-hang`): lưu mã định danh Google, tên + chữ cái đầu của họ (sửa được), ảnh đại diện,
 điểm và số đóng góp. **Không lưu email.** Nút **Xoá tài khoản** xoá ngay các thông tin này; báo cáo vẫn ở lại, ẩn danh.
-App Android không gọi Google Sign-In trong app (tab Hồ sơ mở web với mã liên kết một lần), nên mục *Data safety* của app không đổi.
+Từ **1.0.35** app Android đăng nhập Google **ngay trong app** (Credential Manager): Google trả cho app một ID token (có tên,
+ảnh, email), app gửi nó cho máy chủ; máy chủ kiểm tra rồi lưu như trên, **không lưu email**. Tài khoản tạo được trong app
+nên **xoá được trong app**: tab *Hồ sơ* → *Xoá tài khoản* (trên web: `/xep-hang/toi`); cách làm ghi ở `/delete-data`.
+Wear OS và máy không có Google Play services vẫn đăng nhập trên web bằng mã liên kết một lần.
 
 ## Phiên bản trên Play
 - App điện thoại và đồng hồ dùng chung một trang Play (`vn.trackerrt.trackerrt`).
@@ -27,3 +30,10 @@ App Android không gọi Google Sign-In trong app (tab Hồ sơ mở web với m
 Thu thập: vị trí chính xác (tuỳ chọn), ảnh (tuỳ chọn), mã thiết bị, nội dung do người dùng tạo, lịch sử tìm kiếm (xử lý
 tạm thời), email nếu tự nhập vào góp ý. Không chia sẻ (các bên như Google Gemini, TomTom là nhà cung cấp dịch vụ). Mã
 hoá khi truyền: có. Cho phép yêu cầu xoá: có – URL trang xoá dữ liệu ở trên.
+
+Từ 1.0.35 (đăng nhập trong app) thêm:
+- *Thông tin cá nhân* → **Tên**, **Mã người dùng** (mã tài khoản Google) và **Thông tin khác** (ảnh đại diện Google): thu thập,
+  không chia sẻ, tuỳ chọn, mục đích *Chức năng ứng dụng* và *Quản lý tài khoản*. **Địa chỉ email**: thu thập, *xử lý tạm thời*
+  (nằm trong ID token, máy chủ đọc để kiểm tra rồi bỏ, không lưu).
+- Câu hỏi tạo tài khoản: **có** (đăng nhập bằng Google). URL xoá tài khoản: https://incident404.com/delete-data (mục "Xoá
+  tài khoản đóng góp"); trong app: *Hồ sơ* → *Xoá tài khoản*.

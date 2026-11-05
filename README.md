@@ -30,7 +30,8 @@ Tài liệu: [CHANGELOG](CHANGELOG.md) · [Kiến trúc](docs/ARCHITECTURE.md) �
   kiểm duyệt viên quyết ca chưa chắc. Rào chắn / công trình từ TomTom tự cập nhật mỗi 30 phút.
 - **Tìm kiếm kiểu Việt**: không dấu, viết tắt (`HCMUE`, `hagl`), số nhà, phường mới sau 1/7/2025; hơn 180 nghìn địa điểm
   có sẵn + Vietmap, TomTom, Nominatim chạy song song.
-- **Hồ sơ & xếp hạng**: đăng nhập Google trên web; app Android có tab **Hồ sơ**, đồng hồ có màn **Xếp hạng**.
+- **Hồ sơ & xếp hạng**: đăng nhập Google trên web và ngay trong app Android (tab **Hồ sơ**: bảng tài khoản Google của máy,
+  không mở trình duyệt; xoá tài khoản ngay trong app); đồng hồ có màn **Xếp hạng**.
 - **Tiến độ các tuyến metro** (nút bên phải bản đồ), lớp metro / xe buýt / biển báo tốc độ (tắt sẵn để mở nhanh).
 - **Bảo trì**: kiểm duyệt viên bật / tắt trong `/mod`, mọi nền tảng chuyển sang trang bảo trì.
 - **Quyền riêng tư** theo Nghị định 13/2023: ảnh xoá EXIF/GPS, [chính sách](https://incident404.com/privacy),

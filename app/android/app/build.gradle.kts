@@ -71,3 +71,10 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Sign in with Google inside the app: Google's account sheet over the app (Credential Manager), see MainActivity.kt
+    implementation("androidx.credentials:credentials:1.6.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
+}

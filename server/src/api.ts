@@ -24,7 +24,7 @@ import { siteSettings } from './site-settings.js';
 import { groupSchema, groupSite } from './group-site.js';
 import { persistPhotos, validateAndStore } from './moderation/photos.js';
 import { inRegion, regionForClients } from './region.js';
-import { AccountError, accountOf, createLinkCode, deleteAccount, deviceProfile, linkWithCode, leaderboard, POINTS, profile, rename, setAccountCookie, signInWithGoogle, signOut, unlinkDevice } from './accounts.js';
+import { AccountError, accountOf, accountOfDevice, createLinkCode, deleteAccount, deviceProfile, linkWithCode, leaderboard, POINTS, profile, rename, setAccountCookie, signInWithGoogle, signOut, unlinkDevice } from './accounts.js';
 import { METRO_PROJECTS, METRO_UPDATED_AT, METRO_VISION } from './metro-projects.js';
 import { decideSuggestion, eraseSuggestions, pendingSuggestions, readSuggestions, suggestPlace, SuggestionError } from './place-suggestions.js';
 import { addCustomPlace, searchPlaces, setCustomPlaces, type CustomPlace } from './search.js';
@@ -562,7 +562,7 @@ export function apiRouter() {
       }
     }),
   );
-  // the Android app: a one-time code for signing in on the website (see accounts.ts)
+  // the watch (and phones without Google Play services): a one-time code for signing in on the website (see accounts.ts)
   r.post(
     '/account/link-code',
     requireDevice,
@@ -587,6 +587,19 @@ export function apiRouter() {
     limiter(60 * 60_000, 30),
     wrap(async (req, res) => {
       await unlinkDevice(req.device!.id);
+      res.json({ ok: true });
+    }),
+  );
+  // the apps: deleting the account this device is linked to (accounts are created in the app, so they can be deleted there)
+  r.post(
+    '/account/device/delete-account',
+    requireDevice,
+    limiter(60 * 60_000, 10),
+    wrap(async (req, res) => {
+      const a = accountOfDevice(req.device!.id);
+      if (!a) return res.status(404).json({ error: 'NOT_LINKED', code: 'NOT_LINKED' });
+      await deleteAccount(a);
+      await store.audit.log('device', 'account.delete', a.id.slice(0, 8), null, null);
       res.json({ ok: true });
     }),
   );

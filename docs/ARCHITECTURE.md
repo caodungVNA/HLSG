@@ -202,13 +202,21 @@ Socket.IO, phòng theo vùng (ô 0,1°) → mỗi client chỉ nhận cảnh bá
 - **Điểm**: báo cáo chuyển sang *đang hiện* (AI, cộng đồng hay moderator duyệt) +10 · lần đầu xác nhận "vẫn còn" một cảnh báo
   đang hiện +2 · địa điểm gợi ý được duyệt +15. Điểm cộng cho mọi thiết bị đã liên kết với tài khoản; khi liên kết lần đầu,
   các báo cáo đã duyệt trước đó của thiết bị cũng được tính.
-- **App Android / Wear OS**: tab *Hồ sơ* xin **mã liên kết một lần** (10 phút) rồi mở web để đăng nhập Google; khi quay lại
-  app đọc `GET /api/account/device` để hiện hồ sơ, `POST /api/account/device/unlink` để đăng xuất khỏi máy. Báo cáo từ app
-  tính cho đúng tài khoản. Không ai liên kết được thiết bị của người khác.
+- **App Android** (1.0.35): tab *Hồ sơ* đăng nhập ngay trong app. Credential Manager (`MainActivity.kt`, kênh
+  `vn.trackerrt/google`) mở bảng tài khoản Google của máy với `serverClientId` = client web `GOOGLE_CLIENT_ID` (app đọc từ
+  `/api/config`), trả về ID token; app gửi `POST /api/account/google` kèm mã thiết bị, máy chủ kiểm tra như trên rồi gắn
+  thiết bị vào tài khoản. Google chỉ cấp token khi gói `vn.trackerrt.trackerrt` + SHA-1 khoá ký có OAuth client Android
+  trong cùng project (`docs/DEPLOY.md`).
+- **Wear OS** và điện thoại không đăng nhập trong app được (không có Google Play services…): xin **mã liên kết một lần**
+  (10 phút) rồi mở web để đăng nhập Google. Các app đọc `GET /api/account/device` để hiện hồ sơ,
+  `POST /api/account/device/unlink` để đăng xuất khỏi máy, `POST /api/account/device/delete-account` để xoá tài khoản (tài
+  khoản tạo được trong app thì xoá được trong app). Báo cáo từ app tính cho đúng tài khoản. Không ai liên kết được thiết
+  bị của người khác.
 - Tài khoản nạp hết vào RAM khi khởi động (bảng `accounts` SQLite / collection `accounts` MongoDB). "Xoá dữ liệu của tôi"
   gỡ thiết bị khỏi tài khoản; "Xoá tài khoản" xoá tên, ảnh, điểm (báo cáo vẫn ở lại, ẩn danh).
 - API: `GET /api/leaderboard`, `GET /api/accounts/:id`, `GET|PATCH|DELETE /api/account/me`, `POST /api/account/google`,
-  `POST /api/account/logout`, `POST /api/account/link-code`, `POST /api/account/link`.
+  `POST /api/account/logout`, `POST /api/account/link-code`, `POST /api/account/link`, `GET /api/account/device`,
+  `POST /api/account/device/unlink`, `POST /api/account/device/delete-account`.
 
 ## Tiến độ metro (1.0.24)
 

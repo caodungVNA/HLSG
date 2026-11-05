@@ -56,6 +56,17 @@ test('Google sign-in links the device; contributions earn points, rank and a pub
     assert.equal(acc.profile(q.id), null);
     assert.deepEqual(acc.leaderboard().top.map((p) => p.name), ['Dũng C.']);
     assert.equal((await store.accounts.all()).some((a) => a.id === q.id), false);
+
+    // the app deletes the account of the device it runs on: every device of that account is anonymous again
+    await store.devices.touch('dev-acc-3');
+    await acc.signInWithGoogle('good', 'dev-acc-3');
+    const mine = acc.accountOfDevice('dev-acc-3');
+    assert.equal(mine?.id, account.id, 'a second phone joins the same account');
+    assert.equal(acc.accountOfDevice('dev-unknown'), null);
+    await acc.deleteAccount(mine!);
+    assert.equal(acc.accountOfDevice('dev-acc-1'), null);
+    assert.equal(acc.deviceProfile('dev-acc-3'), null);
+    assert.equal(acc.leaderboard().top.length, 0);
   } finally {
     globalThis.fetch = realFetch;
   }
