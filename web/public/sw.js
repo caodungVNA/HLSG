@@ -3,7 +3,7 @@
 // - icons (/icon.svg, /ios/*, same names across versions): network first, the cached copy only when offline, so a new
 //   logo shows up on the next visit
 // - map tiles (OpenFreeMap vector tiles, fonts, sprites): cache first, refreshed in the background, at most ~600 kept
-// - pages: network first (always the newest build), the cached page only when offline
+// - pages: network first (always the newest build, with navigation preload), the cached page only when offline
 // - /api, /socket.io, uploads: never cached (live traffic and reports must be fresh)
 // v2: drops the icons v1 kept forever (the old logo)
 const APP = 'trt-app-v2';
@@ -16,6 +16,8 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       for (const key of await caches.keys()) if (![APP, TILES].includes(key)) await caches.delete(key);
+      // the page request leaves at once instead of waiting for this worker to wake up
+      await self.registration.navigationPreload?.enable();
       await self.clients.claim();
     })(),
   );
@@ -30,6 +32,12 @@ async function trim(cacheName, max) {
 /** Only real, readable responses are kept (opaque cross-site images would bloat the storage quota). */
 const cacheable = (res) => res && res.ok && (res.type === 'basic' || res.type === 'cors');
 
+/** Copied right away: once the response is handed to the page its body is taken, and a later copy would fail. */
+function keep(key, res) {
+  const copy = res.clone();
+  caches.open(APP).then((c) => c.put(key, copy));
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -41,7 +49,7 @@ self.addEventListener('fetch', (event) => {
       event.respondWith(
         fetch(req)
           .then((res) => {
-            if (cacheable(res)) caches.open(APP).then((c) => c.put(req, res.clone()));
+            if (cacheable(res)) keep(req, res);
             return res;
           })
           .catch(async () => (await caches.match(req)) || Response.error()),
@@ -62,12 +70,15 @@ self.addEventListener('fetch', (event) => {
     }
     if (req.mode === 'navigate') {
       event.respondWith(
-        fetch(req)
-          .then((res) => {
-            if (cacheable(res) && url.pathname === '/') caches.open(APP).then((c) => c.put('/', res.clone()));
+        (async () => {
+          try {
+            const res = (await event.preloadResponse) || (await fetch(req));
+            if (cacheable(res) && url.pathname === '/') keep('/', res);
             return res;
-          })
-          .catch(async () => (await caches.match(req)) || (await caches.match('/')) || Response.error()),
+          } catch {
+            return (await caches.match(req)) || (await caches.match('/')) || Response.error();
+          }
+        })(),
       );
     }
     return;

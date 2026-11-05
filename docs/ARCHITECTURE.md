@@ -245,5 +245,5 @@ tuyến metro*; app: nút lớp bản đồ → *Tiến độ các tuyến metro
 - Điện thoại: bản đồ vector vẽ ở mật độ điểm ảnh ≤ 1,5x, cập nhật mỗi 32 ms khi đang kéo; ghim ẩn trong lúc zoom; ô TomTom
   tải khi bản đồ dừng.
 - Lần đầu vào web: style, sprite, font và tile của khung nhìn đầu tải song song với thư viện bản đồ. Lần sau: khởi động từ bản config đã
-  lưu, dữ liệu bản đồ lấy từ service worker. Android: tile nền lưu trên đĩa (`core/tile_cache_io.dart`), khởi động từ config và danh sách
+  lưu, dữ liệu bản đồ lấy từ service worker, request của trang đi ngay nhờ navigation preload (`web/public/sw.js`). Android: tile nền lưu trên đĩa (`core/tile_cache_io.dart`), khởi động từ config và danh sách
   camera đã lưu.

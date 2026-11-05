@@ -22,6 +22,10 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 ### Nhanh hơn – bản đồ và camera
 - **Web, bản đồ**: style, sprite, font và các tile của khung nhìn đầu tiên tải song song với thư viện bản đồ, thay vì chờ thư viện rồi chờ
   lần lượt từng thứ. Lần sau khởi động từ bản config đã lưu (`/api/config` làm mới phía sau), không còn màn hình chờ.
+- **Mở lại trang**: request của trang đi ngay, không chờ service worker thức dậy (navigation preload).
+- **Lớp TomTom**: kết nối tới TomTom được mở sẵn thay cho kết nối tới OSM vốn không dùng lúc khởi động. Riêng bắt tay kết nối từng mất 0,5–1,3 s;
+  một tile TomTom mất ~1 s và TomTom cấm lưu (`no-store`), nên đây là phần còn lại không rút thêm được.
+- **Sửa lỗi cũ**: bản sao trang cho offline được chép sau khi trang đã đọc response, nên có thể không ghi được; giờ chép ngay.
 - **Sửa lỗi cũ**: mỗi lần làm mới config (10 phút một lần) bản đồ nền bị xoá và dựng lại; giờ chỉ dựng lại khi thực sự đổi bản đồ.
 - **Danh sách camera** tải ngay khi có bản đồ, không chờ giai đoạn nhàn rỗi; máy chủ gửi bản nén sẵn (brotli), không tốn CPU cho mỗi lần
   gọi; trình duyệt giữ một ngày.
