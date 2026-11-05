@@ -68,9 +68,10 @@ giờ mà không phải lạc vào đoạn bị chặn, và cảnh báo trên b�
 **Ràng buộc phải giữ:**
 - **Không gọi là "thời gian thực" / "real-time"**: màu giao thông không dùng camera nên bản chất là **dự đoán và cập nhật
   liên tục**. Dùng đúng cách gọi này trong mọi nội dung.
-- **Camera giao thông của thành phố chỉ là lớp điểm và đường dẫn** (1.0.36): danh sách do nhóm cung cấp; bấm một điểm mở trang
-  của Cổng thông tin giao thông TP.HCM. Không cào cổng; máy chủ không gọi cổng; không hiện hình trong app, không cho AI đọc
-  hình khi đơn vị quản lý chưa cho phép (Sở chưa trả lời; hình có người và biển số xe). Moderator tắt được lớp này ngay trong `/mod`.
+- **Camera giao thông của thành phố** (1.0.37): danh sách điểm do nhóm cung cấp; bấm một điểm hiện **trang player của Cổng thông tin
+  giao thông TP.HCM** ngay trong popup (khung nhúng, máy người xem tự tải). Không cào cổng; máy chủ không gọi cổng, không trung gian,
+  không lưu hình; không dùng riêng link ảnh của cổng; AI không đọc hình. Đơn vị quản lý chưa cho phép (Sở chưa trả lời; hình có người
+  và biển số xe), đây là quyết định của nhóm: họ yêu cầu thì tắt ngay trong `/mod`.
 - Hạn mức dịch vụ ngoài: TomTom (giữ lượt cho lớp giao thông), Vietmap 1000 lượt/ngày.
 - Dữ liệu cá nhân theo Nghị định 13/2023: ảnh báo cáo xoá EXIF/GPS, có trang chính sách quyền riêng tư và xoá dữ liệu.
 - Hiệu năng là yêu cầu cứng: mở nhanh, kéo/zoom bản đồ không giật trên điện thoại phổ thông.

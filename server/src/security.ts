@@ -25,7 +25,8 @@ const COMMON_CSP = [
 const WEB_CSP = [
   ...COMMON_CSP,
   "script-src 'self' https://accounts.google.com/gsi/client",
-  "frame-src https://accounts.google.com/gsi/",
+  // the city's own camera page, inside a traffic camera's popup (city-cameras.ts)
+  "frame-src https://accounts.google.com/gsi/ https://giaothong.hochiminhcity.gov.vn",
   "connect-src 'self' wss: ws: https://tiles.openfreemap.org https://accounts.google.com/gsi/",
 ].join('; ');
 // /info (product page + group website): its own scripts only, plus the prototype video player (YouTube privacy mode, Google
@@ -39,6 +40,7 @@ const TEAM_CSP = [
 ].join('; ');
 const FLUTTER_CSP = [
   ...COMMON_CSP,
+  'frame-src https://giaothong.hochiminhcity.gov.vn',
   "script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com",
   "connect-src 'self' wss: ws: https://www.gstatic.com https://fonts.gstatic.com https:",
 ].join('; ');

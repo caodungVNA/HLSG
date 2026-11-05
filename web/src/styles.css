@@ -4487,19 +4487,37 @@ button.banner {
   background: #0284c7;
   color: #fff;
 }
-/* The way out of a traffic camera's popup: to the city's own page */
-.mpop__open {
-  justify-self: start;
-  margin: 4px 0 2px;
-  padding: 7px 12px;
-  border-radius: 9px;
-  background: var(--primary);
-  color: #fff !important;
-  font-weight: 700;
-  text-decoration: none;
+/* A traffic camera in its popup: the city's own page in a frame, cut to the picture (its name line and control bar stay outside
+   the window); hidden until it has loaded, so the page never flashes white */
+.mpop__view {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #0b0f14;
 }
-.mpop__open:hover {
-  filter: brightness(1.08);
+.mpop__wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 12px;
+  text-align: center;
+  font-size: 13px;
+  color: #9aa4b2;
+}
+.mpop__view iframe {
+  position: absolute;
+  left: 0;
+  top: -17px;
+  width: 100%;
+  height: calc(100% + 70px);
+  border: 0;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.mpop__view iframe.is-on {
+  opacity: 1;
 }
 /* Speed-limit sign */
 .sign {

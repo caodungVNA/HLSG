@@ -84,7 +84,7 @@ và theo điều khoản / giấy phép nào. Ngày truy cập: tháng 10/2026.
 | 42 | Quốc hội (2025). *Nghị quyết số 202/2025/QH15 về việc sắp xếp đơn vị hành chính cấp tỉnh* (hiệu lực 01/7/2025). | Phạm vi TP.HCM mới (TP.HCM + Bình Dương + Bà Rịa – Vũng Tàu) |
 | 43 | Ủy ban Thường vụ Quốc hội (2025). *Nghị quyết số 1685/NQ-UBTVQH15 về việc sắp xếp các đơn vị hành chính cấp xã của Thành phố Hồ Chí Minh năm 2025*. | Tên phường / xã mới trong tìm kiếm và địa chỉ |
 | 44 | Ban Quản lý Đường sắt đô thị TP.HCM (MAUR). https://maur.hochiminhcity.gov.vn | Thông tin tuyến metro số 1, số 2 và công trường thi công |
-| 45 | Sở Giao thông vận tải TP.HCM. *Cổng thông tin giao thông*. https://giaothong.hochiminhcity.gov.vn | Bối cảnh: hệ thống camera giao thông của thành phố (không có API / dữ liệu mở công khai, máy chủ HLSG không gọi cổng). Từ 1.0.36: bản đồ có 591 điểm camera theo danh sách nhóm cung cấp, bấm một điểm mở trang player của cổng |
+| 45 | Sở Giao thông vận tải TP.HCM. *Cổng thông tin giao thông*. https://giaothong.hochiminhcity.gov.vn | Bối cảnh: hệ thống camera giao thông của thành phố (không có API / dữ liệu mở công khai, máy chủ HLSG không gọi cổng). Từ 1.0.36: bản đồ có 591 điểm camera theo danh sách nhóm cung cấp; từ 1.0.37 bấm một điểm hiện trang player của cổng ngay trong popup |
 | 46 | Tuổi Trẻ Online (19/01/2025). *Người dân TP.HCM có thể xem camera giao thông và hỏi đáp trực tuyến*. https://tuoitre.vn/nguoi-dan-tp-hcm-co-the-xem-camera-giao-thong-va-hoi-dap-truc-tuyen-20250119152331947.htm | Bối cảnh camera giao thông công khai của thành phố |
 | 47 | UBND TP.HCM. *Cổng dữ liệu mở TP.HCM*. https://data.hochiminhcity.gov.vn | Đã tra cứu: chưa có bộ dữ liệu camera giao thông |
 

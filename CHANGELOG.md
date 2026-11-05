@@ -6,6 +6,19 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+## [1.0.37] – 2026-11-05
+
+### Đổi – Xem camera giao thông ngay trên bản đồ
+- Bấm một chấm: hình hiện ngay trong popup (web) hoặc bảng (Android, ứng dụng web), không còn mở tab. Đó là chính trang player
+  của Cổng thông tin giao thông TP.HCM trong khung nhúng (iframe, WebView trên Android), cắt gọn còn phần hình, tự làm mới theo
+  nhịp của trang đó; đóng lại là dừng. Vẫn có nút **Mở riêng**.
+- Máy người xem tự tải hình từ thành phố: máy chủ HLSG vẫn không gọi cổng, không nhận, không lưu hình, AI không đọc. Không dùng
+  riêng các link ảnh của cổng. Khung nhúng bị giới hạn (`sandbox`, Android chỉ đi trong trang đó). Thành phố chặn nhúng thì khung
+  không hiện và người xem dùng "Mở riêng". Đơn vị quản lý cổng chưa cho phép: họ yêu cầu thì tắt ngay trong `/mod`.
+- Đo: mở lần đầu 2,9–6,5 s, các lần sau 1–1,4 s (trang của thành phố nặng, ~95 tệp, chỉ tải khi bấm). Trong lúc chờ có dòng "Đang
+  tải hình từ thành phố…". Android thêm `webview_flutter`, chưa thử được trên máy thật.
+- Thẻ "Cài HLSG" không còn che tên camera khi popup tự cuộn lên.
+
 ## [1.0.36] – 2026-11-05
 
 ### Nhanh hơn – đăng nhập Google

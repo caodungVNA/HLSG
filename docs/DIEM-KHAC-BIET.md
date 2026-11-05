@@ -66,7 +66,7 @@ Bản đồ tô màu "dự đoán theo giờ" cho cả thành phố, nhưng **ch
 | Độ phủ dữ liệu địa điểm | Kém Google/Apple: nguồn mở và gói miễn phí không có mọi toà nhà/cửa hàng. Đã bù bằng nhiều nguồn + tự học, nhưng vẫn có chỗ chưa ra |
 | Mật độ dữ liệu giao thông thực | Phụ thuộc số người dùng TrackerRT và hạn mức TomTom miễn phí (~2.500 lượt/ngày) |
 | Phạm vi | Một thành phố; metro / xe buýt mới ở mức hiển thị tuyến (chưa chỉ đường bằng xe buýt); chưa có 3D, Street View |
-| Camera giao thông trực tiếp | Có lớp 591 điểm camera của thành phố, bấm mở hình trên trang của cổng thành phố. Hình không hiện trong app và AI không đọc hình vì thành phố chưa mở dữ liệu |
+| Camera giao thông trực tiếp | Có lớp 591 điểm camera của thành phố, bấm là xem ngay trong popup (trang của cổng thành phố, máy người xem tự tải). Máy chủ không nhận hình và AI không đọc hình vì thành phố chưa mở dữ liệu |
 | Quy mô | Chưa kiểm chứng ở hàng triệu người dùng đồng thời |
 
 **Kết luận cho buổi trình bày:** TrackerRT không cạnh tranh "bản đồ tốt hơn Google" – nó giải một bài toán hẹp mà các ứng dụng

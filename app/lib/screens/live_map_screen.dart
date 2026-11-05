@@ -18,6 +18,7 @@ import '../core/services.dart';
 import '../ui/glass.dart';
 import '../ui/metro_icon.dart';
 import '../ui/theme.dart';
+import '../widgets/city_camera_view.dart';
 import '../widgets/forms.dart';
 import '../widgets/metro_progress.dart';
 import '../widgets/trt_map.dart';
@@ -298,20 +299,16 @@ class LiveMapScreenState extends State<LiveMapScreen> {
 
   void _openCityCamera(CityCamera c) {
     final s = _services.settings.s;
-    _infoSheet(s.t('camTraffic'), [
-      Text(c.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 12),
-      SizedBox(
-        width: double.infinity,
-        child: FilledButton.icon(
-          icon: const Icon(Icons.open_in_new_rounded, size: 18),
-          label: Text(s.t('cityCamOpen')),
-          // a Custom Tab over the app: the city's own page, the picture does not pass through HLSG
-          onPressed: () => launchUrl(Uri.parse('${_cityCams?.viewer ?? ''}${c.id}'), mode: LaunchMode.inAppBrowserView),
-        ),
-      ),
+    final url = '${_cityCams?.viewer ?? ''}${c.id}';
+    _infoSheet(c.name, [
+      CityCameraView(url: url, waiting: s.t('cityCamWait'), failed: s.t('cityCamFail')),
       const SizedBox(height: 10),
-      Text('${s.t('cityCamSource')}. ${s.t('cityCamNote')}', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13)),
+      Text(s.t('cityCamNote'), style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13)),
+      TextButton.icon(
+        icon: const Icon(Icons.open_in_new_rounded, size: 16),
+        label: Text(s.t('cityCamOpen')),
+        onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.inAppBrowserView),
+      ),
     ]);
   }
 

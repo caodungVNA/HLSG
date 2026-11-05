@@ -46,8 +46,7 @@ interface Props {
   cityCameras?: { viewer: string; cameras: CityCamera[] } | null;
   /** texts for the popups (the map has no i18n of its own) */
   labels?: {
-    cityCam: string;
-    cityCamSource: string;
+    cityCamWait: string;
     cityCamOpen: string;
     cityCamNote: string;
     line: string;
@@ -473,12 +472,18 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
       }
       if (!best) return;
       const lb = cb.current.labels;
-      L.popup({ className: 'mpop-wrap', offset: [0, -2] })
+      const url = esc(city.viewer + best.id);
+      const w = Math.min(m.getSize().x - 40, 400);
+      // the city's own page in a frame, loaded by this browser and gone when the popup closes; it shows once it has loaded
+      const hint = document.querySelector('.install-hint')?.getBoundingClientRect().bottom ?? 0;
+      const popup = L.popup({ className: 'mpop-wrap', minWidth: w, maxWidth: w, offset: [0, -2], autoPanPaddingTopLeft: [10, Math.max(70, hint + 8)], autoPanPaddingBottomRight: [10, 70] })
         .setLatLng([best.lat, best.lng])
         .setContent(
-          `<div class="mpop"><small class="muted">${esc(lb?.cityCam ?? '')}</small><b>${esc(best.name)}</b><a class="mpop__open" href="${esc(city.viewer + best.id)}" target="_blank" rel="noopener noreferrer">${esc(lb?.cityCamOpen ?? '')} ↗</a><small class="muted">${esc(lb?.cityCamSource ?? '')}. ${esc(lb?.cityCamNote ?? '')}</small></div>`,
+          `<div class="mpop"><b>${esc(best.name)}</b><div class="mpop__view"><span class="mpop__wait">${esc(lb?.cityCamWait ?? '')}</span><iframe src="${url}" title="${esc(best.name)}" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin"></iframe></div><small class="muted">${esc(lb?.cityCamNote ?? '')} <a href="${url}" target="_blank" rel="noopener noreferrer">${esc(lb?.cityCamOpen ?? '')} ↗</a></small></div>`,
         )
         .openOn(m);
+      const frame = popup.getElement()?.querySelector('iframe');
+      frame?.addEventListener('load', () => frame.classList.add('is-on'), { once: true });
     });
     m.on('contextmenu', (e: L.LeafletMouseEvent) =>
       cb.current.onContextMenu?.({ lat: e.latlng.lat, lng: e.latlng.lng }, { x: e.containerPoint.x, y: e.containerPoint.y }),

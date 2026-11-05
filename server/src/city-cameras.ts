@@ -3,10 +3,11 @@ import { inRegion } from './region.js';
 
 /**
  * The city's traffic cameras as a map layer: points and names only. The list comes from a CSV the team supplied
- * (`npm run import:city-cameras -- file.csv`); this server never contacts the city's portal. Tapping a point opens the
- * portal's own camera page in the viewer's browser, so the picture goes straight from the city to that person: it does
- * not pass through HLSG, is not stored, and no AI reads it (those would need the city's permission). Moderators can
- * turn the layer off at once in /mod (site options).
+ * (`npm run import:city-cameras -- file.csv`); this server never contacts the city's portal. Tapping a point shows the
+ * portal's own camera page, framed in the popup and loaded by the viewer's device, so the picture goes straight from the
+ * city to that person: it does not pass through HLSG, is not stored, and no AI reads it (those would need the city's
+ * permission). The page is framed whole, never its image handlers on their own. Moderators can turn the layer off at
+ * once in /mod (site options).
  */
 export const CITY_CAMERA_VIEWER = 'https://giaothong.hochiminhcity.gov.vn/expandcameraplayer/?camId=';
 const ID_RE = /^[0-9a-f]{24}$/;

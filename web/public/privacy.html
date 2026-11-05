@@ -80,7 +80,7 @@ dữ liệu được gửi tới các dịch vụ sau, chỉ trong phạm vi c�
   <tr><td>TomTom</td><td>Toạ độ các đoạn đường trên tuyến; nội dung tìm kiếm kèm khu vực gần đúng</td><td>Tốc độ giao thông, sự cố, tìm địa điểm</td></tr>
   <tr><td>Esri, OpenStreetMap Nominatim, Photon (Komoot)</td><td>Nội dung tìm kiếm, khu vực gần đúng</td><td>Tìm địa chỉ, địa điểm</td></tr>
   <tr><td>OpenFreeMap, OpenStreetMap, Esri (bản đồ nền)</td><td>Yêu cầu tải ảnh bản đồ (kèm địa chỉ IP như mọi trang web)</td><td>Hiển thị bản đồ</td></tr>
-  <tr><td>Cổng thông tin giao thông TP.HCM</td><td>HLSG không gửi gì. Chỉ khi bạn tự bấm xem một camera giao thông, thiết bị của bạn mở trang của cổng (trang đó thấy địa chỉ IP như mọi trang web)</td><td>Xem hình camera; hình đi thẳng từ thành phố tới bạn, HLSG không nhận và không lưu</td></tr>
+  <tr><td>Cổng thông tin giao thông TP.HCM</td><td>HLSG không gửi gì. Chỉ khi bạn tự bấm xem một camera giao thông, thiết bị của bạn tải trang của cổng ngay trên bản đồ (trang đó thấy địa chỉ IP như mọi trang web)</td><td>Xem hình camera; hình đi thẳng từ thành phố tới bạn, HLSG không nhận và không lưu</td></tr>
   <tr><td>Nhà cung cấp máy chủ (Vibe Host) và cơ sở dữ liệu MongoDB</td><td>Dữ liệu ở mục 2 được lưu trên máy chủ</td><td>Vận hành dịch vụ</td></tr>
 </table></div>
 <p>Các yêu cầu tìm kiếm, giao thông và AI do <strong>máy chủ HLSG</strong> gửi đi, không kèm mã thiết bị của bạn.
@@ -157,8 +157,8 @@ needed to: <strong>Google Gemini</strong> (report photos without metadata and re
 <strong>Esri, OpenStreetMap Nominatim, Photon</strong> (search text, approximate area); map tile providers
 <strong>OpenFreeMap, OpenStreetMap, Esri</strong> (tile requests, which include your IP address like any website); and our
 hosting provider <strong>Vibe Host</strong> with a <strong>MongoDB</strong> database. Requests to these services are made
-by the HLSG server and do not include your device ID. If you choose to view a traffic camera, your own device opens the page
-of the <strong>HCMC traffic information portal</strong>, which sees your IP address like any website; HLSG sends it nothing and
+by the HLSG server and do not include your device ID. If you choose to view a traffic camera, your own device loads the page
+of the <strong>HCMC traffic information portal</strong> right on the map, which sees your IP address like any website; HLSG sends it nothing and
 neither receives nor stores the picture. We may disclose data when required by law.</p>
 
 <h2>4. Retention</h2>

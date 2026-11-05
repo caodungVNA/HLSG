@@ -166,8 +166,7 @@ export default function LiveMap() {
   }, [warm, showCityCams, cityCamsAllowed, cityCams]);
   const mapLabels = useMemo(
     () => ({
-      cityCam: t('camTraffic'),
-      cityCamSource: t('cityCamSource'),
+      cityCamWait: t('cityCamWait'),
       cityCamOpen: t('cityCamOpen'),
       cityCamNote: t('cityCamNote'),
       line: t('transitLineHint'),

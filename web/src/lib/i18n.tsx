@@ -262,12 +262,12 @@ const dict = {
   transitStop: { vi: 'Trạm xe buýt · các tuyến dừng', en: 'Bus stop · routes calling' },
   transitStationTitle: { vi: 'Ga metro · các tuyến', en: 'Metro station · lines' },
   cityCamLayer: { vi: 'Camera giao thông', en: 'Traffic cameras' },
-  cityCamLayerHint: { vi: 'Bấm một chấm để xem hình trên cổng giao thông của thành phố', en: "Tap a dot to see the picture on the city's traffic portal" },
-  cityCamSource: { vi: 'Cổng thông tin giao thông TP.HCM', en: 'HCMC traffic information portal' },
-  cityCamOpen: { vi: 'Xem hình trên trang thành phố', en: "View on the city's page" },
+  cityCamLayerHint: { vi: 'Bấm một chấm để xem hình camera ngay trên bản đồ', en: 'Tap a dot to see the camera right on the map' },
+  cityCamWait: { vi: 'Đang tải hình từ thành phố…', en: 'Loading the picture from the city…' },
+  cityCamOpen: { vi: 'Mở riêng', en: 'Open separately' },
   cityCamNote: {
-    vi: 'Hình do thành phố phát, không qua HLSG; có lúc camera không có hình.',
-    en: 'The picture comes straight from the city, not through HLSG; a camera is sometimes without a picture.',
+    vi: 'Hình từ Cổng thông tin giao thông TP.HCM, không qua HLSG; có lúc camera không có hình.',
+    en: 'Picture from the HCMC traffic information portal, not through HLSG; a camera is sometimes without a picture.',
   },
   cityCamsSwitch: { vi: 'Lớp camera giao thông của thành phố', en: "The city's traffic camera layer" },
   cityCamsSwitchHint: {

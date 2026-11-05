@@ -33,8 +33,8 @@ Tài liệu: [CHANGELOG](CHANGELOG.md) · [Kiến trúc](docs/ARCHITECTURE.md) �
 - **Hồ sơ & xếp hạng**: đăng nhập Google trên web và ngay trong app Android (tab **Hồ sơ**: bảng tài khoản Google của máy,
   không mở trình duyệt; xoá tài khoản ngay trong app); đồng hồ có màn **Xếp hạng**.
 - **Tiến độ các tuyến metro** (nút bên phải bản đồ), lớp metro / xe buýt / biển báo tốc độ (tắt sẵn để mở nhanh).
-- **Camera giao thông**: 591 camera của thành phố thành chấm trên bản đồ; bấm một chấm mở hình trên trang của Cổng thông tin
-  giao thông TP.HCM (hình không đi qua HLSG).
+- **Camera giao thông**: 591 camera của thành phố thành chấm trên bản đồ; bấm một chấm là xem hình ngay trong popup (trang của
+  Cổng thông tin giao thông TP.HCM, máy bạn tải trực tiếp, không đi qua HLSG).
 - **Bảo trì**: kiểm duyệt viên bật / tắt trong `/mod`, mọi nền tảng chuyển sang trang bảo trì.
 - **Quyền riêng tư** theo Nghị định 13/2023: ảnh xoá EXIF/GPS, [chính sách](https://incident404.com/privacy),
   [xoá dữ liệu](https://incident404.com/delete-data).
