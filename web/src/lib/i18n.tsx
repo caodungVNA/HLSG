@@ -288,11 +288,6 @@ const dict = {
   camerasPaste: { vi: 'Dán danh sách', en: 'Paste a list' },
   camerasImport: { vi: 'Nhập danh sách', en: 'Import list' },
   camerasAdded: { vi: 'Đã thêm {n} camera', en: '{n} camera(s) added' },
-  trafficLive: { vi: 'Giao thông trực tiếp (HLSG)', en: 'Live traffic (HLSG)' },
-  trafficLiveHint: {
-    vi: 'Tô màu từ tốc độ GPS ẩn danh của người dùng, so với mức bình thường của khung giờ này.',
-    en: 'Coloured from anonymous GPS speeds, compared with what is normal at this hour.',
-  },
   trafficProvidersHint: {
     vi: 'Thêm GOOGLE_MAPS_KEY hoặc TOMTOM_API_KEY trên máy chủ để bật lớp giao thông trực tiếp của Google / TomTom.',
     en: 'Set GOOGLE_MAPS_KEY or TOMTOM_API_KEY on the server to add Google / TomTom live traffic.',
@@ -300,7 +295,6 @@ const dict = {
   flowGreen: { vi: 'Thông thoáng', en: 'Flowing' },
   flowYellow: { vi: 'Đông hơn bình thường', en: 'Busier than usual' },
   flowRed: { vi: 'Kẹt xe', en: 'Congested' },
-  flowNoData: { vi: 'Chưa có xe gửi GPS trong khu vực này', en: 'No live GPS in this area yet' },
   flowPredicted: { vi: 'dự báo theo giờ', en: 'usual for this hour' },
   flowPredictedHint: {
     vi: 'Chưa có người dùng gửi GPS ở đây: màu là mức đông thường gặp vào khung giờ này (nét đứt). Màu liền là đo trực tiếp.',

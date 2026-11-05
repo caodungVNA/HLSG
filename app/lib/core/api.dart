@@ -128,15 +128,6 @@ class Api {
     );
   }
 
-  /// Usual-for-this-hour colours of the main roads in view (shown where nobody is measuring right now).
-  Future<List<FlowSegment>> predictedTraffic(String bbox) async {
-    final res = await get('/api/traffic?bbox=$bbox') as Map;
-    return ((res['predicted'] as List?) ?? const [])
-        .map((f) => FlowSegment.fromJson(Map<String, dynamic>.from(f as Map)))
-        .where((f) => f.points.length >= 2)
-        .toList(growable: false);
-  }
-
   Future<List<Report>> reports(String bbox, {bool community = false}) async {
     final j = await get('/api/reports?bbox=$bbox&status=${community ? 'community' : 'active'}') as Map<String, dynamic>;
     return (j['reports'] as List).map((r) => Report.fromJson(r as Map<String, dynamic>)).toList();

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -81,7 +80,6 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     _services.location.start();
     // Safety net against missed realtime events: full resync every 60 s.
     _resync = Timer.periodic(const Duration(seconds: 60), (_) => _loadReports());
-    _predictedTimer = Timer.periodic(const Duration(minutes: 2), (_) => _loadPredicted());
     // Light start: metro / bus lines join once the map is up, not during the first frames.
     Future<void>.delayed(const Duration(milliseconds: 1800), () {
       if (mounted) _loadTransit();
@@ -106,13 +104,10 @@ class LiveMapScreenState extends State<LiveMapScreen> {
       s.cancel();
     }
     _resync?.cancel();
-    _predictedTimer?.cancel();
     _navRefresh?.cancel();
-    _predictedDebounce?.cancel();
     _reportsDebounce?.cancel();
     _streetDebounce?.cancel();
     _highlightTimer?.cancel();
-    _predicted.dispose();
     _services.location.fix.removeListener(_onFix);
     _services.config.removeListener(_onConfig);
     WakelockPlus.disable();
@@ -189,8 +184,6 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     // a few quick pans in a row load the reports once, not once per pan (each load rebuilds the screen)
     _reportsDebounce?.cancel();
     _reportsDebounce = Timer(const Duration(milliseconds: 250), _loadReports);
-    _predictedDebounce?.cancel();
-    _predictedDebounce = Timer(const Duration(milliseconds: 600), _loadPredicted);
     _streetDebounce?.cancel();
     _streetDebounce = Timer(const Duration(milliseconds: 400), _loadStreetLayers);
   }
@@ -335,11 +328,6 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     ]);
   }
 
-  /// Usual-for-this-hour colours (live colours come over the socket every few seconds).
-  final _predicted = ValueNotifier<List<FlowSegment>>(const []);
-  Timer? _predictedDebounce;
-  Timer? _predictedTimer;
-
 
   // Public transport: each mode downloaded once, when first switched on.
   final _transit = <String, ({List<TransitLine> lines, List<TransitStop> stops})>{};
@@ -364,18 +352,6 @@ class LiveMapScreenState extends State<LiveMapScreen> {
 
     final _warnedCams = <String>{};
   Timer? _navRefresh;
-
-  Future<void> _loadPredicted() async {
-    final b = _bbox;
-    if (b == null) return;
-    if (!_services.settings.showTraffic) return;
-    try {
-      final segs = await _services.api.predictedTraffic(b);
-      if (mounted && b == _bbox) _predicted.value = segs;
-    } catch (_) {
-      /* keep the last colours */
-    }
-  }
 
   // ---------------- routing ----------------
   Future<void> _computeRoute({bool fit = true}) async {
@@ -674,8 +650,6 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             controller: _map,
             center: cfg?.center ?? const LatLng(10.7769, 106.7009),
             reports: reports,
-            flow: services.settings.showTraffic ? _services.realtime.flow : null,
-            predicted: services.settings.showTraffic && _mode != MapMode.navigate ? _predicted : null,
             // enforcement cameras of the route, announced while navigating
             cameras: _mode == MapMode.navigate ? (_tracker?.route.cameras ?? const []) : const [],
             transitLines: _mode == MapMode.navigate ? const [] : _transitLines,
@@ -709,13 +683,13 @@ class LiveMapScreenState extends State<LiveMapScreen> {
           ),
         ),
         if (_mode != MapMode.navigate) _topBar(s, pad),
-        if (_mode != MapMode.navigate && services.settings.showTraffic)
+        if (_mode != MapMode.navigate && (cfg?.trafficLayers ?? const <TrafficOverlayInfo>[]).any((o) => services.settings.trafficOverlayOn(o.id)))
           Positioned(
             top: pad.top + 76,
             left: wide ? 420 : 10,
             right: wide ? null : 10,
             child: Align(
-                alignment: wide ? Alignment.centerLeft : Alignment.center, child: _TrafficLegend(flow: _services.realtime.flow, s: s)),
+                alignment: wide ? Alignment.centerLeft : Alignment.center, child: _TrafficLegend(s: s)),
           ),
         if (_mode == MapMode.navigate && _tracker != null) ..._navOverlay(s, pad),
         if (_mode != MapMode.navigate)
@@ -1249,17 +1223,6 @@ class LiveMapScreenState extends State<LiveMapScreen> {
                 style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: Theme.of(context).hintColor)),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              value: services.settings.showTraffic,
-              title: Text(s.t('trafficLive')),
-              subtitle: Text(s.t('trafficLiveHint')),
-              onChanged: (v) {
-                services.settings.showTraffic = v;
-                setLocal(() {});
-                setState(() {});
-              },
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
               value: services.settings.showMetro,
               title: Text('🚇 ${s.t('transitMetro')}'),
               subtitle: Text(s.t('transitMetroHint')),
@@ -1443,8 +1406,7 @@ class _MapTypePicker extends StatelessWidget {
 
 /// Green / yellow / red legend for the live traffic colours.
 class _TrafficLegend extends StatelessWidget {
-  const _TrafficLegend({required this.flow, required this.s});
-  final ValueListenable<List<FlowSegment>> flow;
+  const _TrafficLegend({required this.s});
   final S s;
 
   @override
@@ -1464,20 +1426,16 @@ class _TrafficLegend extends StatelessWidget {
         ]);
     return Glass(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      child: ValueListenableBuilder<List<FlowSegment>>(
-        valueListenable: flow,
-        builder: (_, segs, __) => Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 14,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            item(FlowSegment.colors[0], s.t('flowGreen')),
-            item(FlowSegment.colors[1], s.t('flowYellow')),
-            item(FlowSegment.colors[2], s.t('flowRed')),
-            if (segs.isEmpty) Text(s.t('flowNoData'), style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
-          ],
-        ),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 14,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          item(FlowSegment.colors[0], s.t('flowGreen')),
+          item(FlowSegment.colors[1], s.t('flowYellow')),
+          item(FlowSegment.colors[2], s.t('flowRed')),
+        ],
       ),
     );
   }

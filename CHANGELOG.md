@@ -8,6 +8,12 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [1.0.38] – 2026-11-06
 
+### Bỏ – Lớp "Giao thông trực tiếp (HLSG)"
+- Web và Android không còn vẽ các đường xanh / vàng / đỏ riêng của HLSG và công tắc của chúng; **giao thông trên bản đồ chỉ còn lớp TomTom**
+  (bật / tắt trong bảng lớp). App nhẹ đi: không tải `/api/traffic` (60 KB), không nhận khung giao thông mỗi 3 giây, không vẽ hàng nghìn đường.
+- Tốc độ từ GPS ẩn danh vẫn nuôi chỉ đường và màn `/mod`; máy chủ chỉ dựng khung giao thông khi có moderator đang xem. Đồng hồ Wear OS vẫn
+  đọc `/api/traffic` (bản đồ đồng hồ không có lớp TomTom). App bản cũ mất các đường trực tiếp ngay, không lỗi.
+
 ### Đổi – Icon camera rõ ràng
 - Camera giao thông là **icon máy ảnh** (trắng trên nền xám xanh, viền trắng) thay cho chấm, 26 px từ zoom 14, 17 px ở zoom 12–13, ẩn khi
   nhìn toàn vùng. Ở zoom 12–13 mỗi ô màn hình chỉ hiện một camera để không chồng lên tuyến metro; zoom 14 trở lên hiện đủ. Vẫn nhẹ:

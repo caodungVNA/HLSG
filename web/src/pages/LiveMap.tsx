@@ -69,7 +69,6 @@ export default function LiveMap() {
   const [mode, setMode] = useState<Mode>('explore');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [follow, setFollow] = useState(false);
-  const [showHeat, setShowHeat] = useState(true);
   const [layersOpen, setLayersOpen] = useState(false);
   const [panelHidden, setPanelHidden] = useState(false);
   // Full-width slots under the search rows where suggestions appear (instead of narrow popups over the panel).
@@ -240,7 +239,7 @@ export default function LiveMap() {
     if (geoPerm === 'granted') setGeoKey((k) => k + 1);
   }, [geoPerm]);
   const { fix, problem: geoError } = useGeolocation(true, true, geoKey);
-  const { reports, setReports, flow, predicted } = useLiveMap(bbox);
+  const { reports, setReports } = useLiveMap(bbox);
   const overlays = useMemo<TrafficOverlay[]>(
     () => (config?.trafficLayers ?? []).filter((o) => !overlaysOff.includes(o.id)),
     [config?.trafficLayers, overlaysOff],
@@ -529,9 +528,7 @@ export default function LiveMap() {
         provider={provider}
         initial={config.defaultCenter}
         reports={reportList}
-        flow={showHeat && warm ? flow : []}
         cameras={mode === 'navigate' ? (activeRoute?.cameras ?? []) : []}
-        predicted={showHeat && warm && mode !== 'navigate' ? predicted : []}
         overlays={warm ? overlays : NO_OVERLAYS}
         routes={mode === 'explore' ? [] : (plan?.routes ?? [])}
         selectedRoute={selected}
@@ -721,8 +718,6 @@ export default function LiveMap() {
           </button>
           {layersOpen && (
             <LayersPopover
-              showFlow={showHeat}
-              onShowFlow={setShowHeat}
               overlayIds={overlayIds}
               onOverlay={toggleOverlay}
               showMetro={showMetro}
@@ -750,7 +745,7 @@ export default function LiveMap() {
         </Suspense>
       </div>
 
-      {(showHeat || overlays.length > 0) && <TrafficLegend live={flow.length} predicted={predicted.length} metro={showMetro && !!transitData.metro} />}
+      {(overlays.length > 0 || (showMetro && !!transitData.metro)) && <TrafficLegend traffic={overlays.length > 0} metro={showMetro && !!transitData.metro} />}
       {mode !== 'navigate' && <SiteFooter />}
 
       {geoError && !fix && mode === 'navigate' && (
@@ -1014,7 +1009,7 @@ function TrafficBar({ runs }: { runs: NonNullable<PlanResult['routes'][number]['
   const live = runs.some((r) => r.live);
   const share = (l: number) => Math.round((parts.filter((p) => p.l === l).reduce((a, b) => a + b.m, 0) / total) * 100);
   return (
-    <div className="tbar" title={live ? t('trafficLive') : t('flowPredictedHint')}>
+    <div className="tbar" title={live ? t('trafficNow') : t('flowPredictedHint')}>
       <div className="tbar__track" aria-hidden="true">
         {parts.map((p, i) => (
           <i
@@ -1147,8 +1142,6 @@ function AppMenu({ onFeedback, onAddPlace }: { onFeedback: () => void; onAddPlac
 }
 
 function LayersPopover(props: {
-  showFlow: boolean;
-  onShowFlow: (v: boolean) => void;
   overlayIds: string[];
   onOverlay: (id: string, on: boolean) => void;
   showMetro: boolean;
@@ -1197,13 +1190,6 @@ function LayersPopover(props: {
         ))}
       </select>
       <h4>{t('trafficLayers')}</h4>
-      <label className="switch-row">
-        <input type="checkbox" checked={props.showFlow} onChange={(e) => props.onShowFlow(e.target.checked)} />
-        <span>
-          <b>{t('trafficLive')}</b>
-          <small>{t('trafficLiveHint')}</small>
-        </span>
-      </label>
       {(config.trafficLayers ?? []).map((o) => (
         <label key={o.id} className="switch-row">
           <input type="checkbox" checked={props.overlayIds.includes(o.id)} onChange={(e) => props.onOverlay(o.id, e.target.checked)} />
@@ -1249,22 +1235,26 @@ function LayersPopover(props: {
   );
 }
 
-function TrafficLegend({ live, predicted, metro }: { live: number; predicted: number; metro: boolean }) {
+function TrafficLegend({ traffic, metro }: { traffic: boolean; metro: boolean }) {
   const { t } = useI18n();
   return (
-    <div className="legend" aria-label={t('trafficLayers')} title={live === 0 ? t('flowPredictedHint') : undefined}>
-      <span>
-        <i style={{ background: FLOW_COLORS[0] }} />
-        {t('flowGreen')}
-      </span>
-      <span>
-        <i style={{ background: FLOW_COLORS[1] }} />
-        {t('flowYellow')}
-      </span>
-      <span>
-        <i style={{ background: FLOW_COLORS[2] }} />
-        {t('flowRed')}
-      </span>
+    <div className="legend" aria-label={t('trafficLayers')}>
+      {traffic && (
+        <>
+          <span>
+            <i style={{ background: FLOW_COLORS[0] }} />
+            {t('flowGreen')}
+          </span>
+          <span>
+            <i style={{ background: FLOW_COLORS[1] }} />
+            {t('flowYellow')}
+          </span>
+          <span>
+            <i style={{ background: FLOW_COLORS[2] }} />
+            {t('flowRed')}
+          </span>
+        </>
+      )}
       {metro && (
         <>
           <span>
@@ -1277,7 +1267,6 @@ function TrafficLegend({ live, predicted, metro }: { live: number; predicted: nu
           </span>
         </>
       )}
-      {live === 0 && <small>{predicted > 0 ? t('flowPredicted') : t('flowNoData')}</small>}
     </div>
   );
 }

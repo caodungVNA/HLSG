@@ -465,7 +465,6 @@ export const api = {
       `/api/geocode?q=${encodeURIComponent(q)}${near ? `&lat=${near.lat}&lng=${near.lng}` : ''}${fast ? '&fast=1' : ''}`,
       { signal },
     ),
-  traffic: (bbox: string) => request<{ segments: FlowSegment[]; predicted?: FlowSegment[]; at: number }>(`/api/traffic?bbox=${bbox}`),
   reverse: (p: LatLng) => request<{ result: Place | null }>(`/api/reverse?lat=${p.lat}&lng=${p.lng}`),
   submitReport: (data: Record<string, unknown>, photos: File[]) => {
     const fd = new FormData();

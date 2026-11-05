@@ -1,7 +1,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { forwardRef, isValidElement, memo, useEffect, useImperativeHandle, useRef, type ReactNode } from 'react';
-import type { Camera, CityCamera, SpeedSign, TransitLine, TransitStop, FlowSegment, LatLng, PlannedRoute, Report, ReportType, TileProvider, TrafficOverlay } from '../lib/api';
+import type { Camera, CityCamera, SpeedSign, TransitLine, TransitStop, LatLng, PlannedRoute, Report, ReportType, TileProvider, TrafficOverlay } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useI18n } from '../lib/i18n';
 import { ReportGlyph, TYPE_COLOR } from './Icons';
@@ -32,7 +32,6 @@ interface Props {
   heat?: HeatCell[];
   showHeat?: boolean;
   /** road segments coloured from live GPS (green / yellow / red) */
-  flow?: FlowSegment[];
   /** road shown in the road card */
   /** traffic cameras (shown from neighbourhood zoom) */
   cameras?: Camera[];
@@ -62,7 +61,6 @@ interface Props {
     planned?: string;
   };
   /** main roads usually busy at this hour (drawn lighter and dashed: a prediction, not a measurement) */
-  predicted?: FlowSegment[];
   /** third-party live traffic overlays to draw (Google, TomTom) */
   overlays?: TrafficOverlay[];
   routes?: PlannedRoute[];
@@ -185,7 +183,8 @@ function loadVector() {
  */
 let prefetched = false;
 function prefetchVectorView(styleUrl: string, m: L.Map) {
-  if (prefetched) return;
+  // a return visit has all of it in the service worker's cache: fetching it here too only doubled the work
+  if (prefetched || navigator.serviceWorker?.controller) return;
   prefetched = true;
   void (async () => {
     const style = (await (await fetch(styleUrl)).json()) as {
@@ -460,7 +459,6 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
     reports: L.layerGroup(),
     pending: L.layerGroup(),
     heat: L.layerGroup(),
-    flow: L.layerGroup(),
     routes: L.layerGroup(),
     user: L.layerGroup(),
     endpoints: L.layerGroup(),
@@ -469,7 +467,6 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
     stops: L.layerGroup(),
     signs: L.layerGroup(),
     cityCams: L.layerGroup(),
-    predicted: L.layerGroup(),
     draft: L.layerGroup(),
   });
   const cb = useRef(props);
@@ -894,51 +891,6 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
       }).addTo(m),
     );
   }, [props.overlays]);
-
-  // Usual colours for this hour: one multi-line per colour (thousands of roads = 3 canvas paths, not thousands of
-  // layers), redrawn only when the prediction changes – never on every live update.
-  useEffect(() => {
-    const g = layers.current.predicted;
-    g.clearLayers();
-    const byLevel: [number, number][][][] = [[], [], []];
-    for (const f of props.predicted ?? []) byLevel[f.l]?.push(f.p);
-    byLevel.forEach((lines, l) => {
-      if (lines.length)
-        L.polyline(lines, { color: FLOW_COLORS[l], weight: l ? 3.5 : 2.5, opacity: l ? 0.7 : 0.5, lineCap: 'round', lineJoin: 'round', smoothFactor: 1.5, interactive: false, pane: 'overlay' }).addTo(g);
-    });
-    // live measurements stay on top of the usual colours
-    layers.current.flow.eachLayer((l) => (l as L.Path).bringToFront());
-  }, [props.predicted]);
-
-  // Roads coloured from live GPS: a light casing keeps green/yellow/red readable on any base map.
-  // Live frames arrive every few seconds: a frame equal to the one on screen is skipped, and a new one waits until the
-  // user stops zooming or panning (redrawing thousands of roads mid-gesture was the zoom stutter on phones).
-  const flowShown = useRef('');
-  useEffect(() => {
-    const m = map.current;
-    const segs = props.flow ?? [];
-    // levels of every road + where a sample of them start: same picture = same signature
-    let sig = String(segs.length);
-    for (let i = 0; i < segs.length; i += 1) sig += i % 64 === 0 ? `${segs[i].l}${segs[i].p[0]?.[0]},${segs[i].p[0]?.[1]};` : segs[i].l;
-    if (sig === flowShown.current) return;
-    const draw = () => {
-      flowShown.current = sig;
-      const g = layers.current.flow;
-      g.clearLayers();
-      if (!segs.length) return;
-      // casing first, then the colours, so neighbouring segments join into one continuous line
-      L.polyline(segs.map((f) => f.p), { color: '#ffffff', weight: 9, opacity: 0.8, lineCap: 'round', lineJoin: 'round', smoothFactor: 2, interactive: false, pane: 'overlay' }).addTo(g);
-      const byLevel: [number, number][][][] = [[], [], []];
-      for (const f of segs) byLevel[f.l]?.push(f.p);
-      byLevel.forEach((lines, l) => {
-        if (lines.length) L.polyline(lines, { color: FLOW_COLORS[l], weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round', smoothFactor: 2, interactive: false, pane: 'overlay' }).addTo(g);
-      });
-    };
-    const moving = m && ((m as unknown as { _animatingZoom?: boolean })._animatingZoom || (m as unknown as { dragging?: { moving: () => boolean } }).dragging?.moving());
-    if (!m || !moving) return draw();
-    m.once('moveend', draw);
-    return () => void m.off('moveend', draw);
-  }, [props.flow]);
 
   // Routes: unselected alternatives first, selected on top with a casing for contrast on any basemap.
   useEffect(() => {

@@ -55,8 +55,8 @@ giờ mà không phải lạc vào đoạn bị chặn, và cảnh báo trên b�
 ## Capabilities and Constraints
 
 **Có thật trong sản phẩm:**
-- Màu giao thông xanh – vàng – đỏ so với chính con đường đó vào khung giờ này; nguồn: mô hình giờ-trong-tuần học từ lịch sử,
-  TomTom, tốc độ GPS ẩn danh của người dùng.
+- Giao thông trên bản đồ: lớp TomTom xanh – cam – đỏ. Chỉ đường dự đoán tốc độ từ mô hình giờ-trong-tuần học từ lịch sử, TomTom và
+  tốc độ GPS ẩn danh của người dùng.
 - Chỉ đường tối đa 5 phương án (nhanh nhất, ít kẹt nhất, đường lớn dễ đi, ngắn nhất, tuyến khác), thuật toán A* có phân
   cấp đường cho chặng xa (hẻm chỉ gần điểm đi / đến), tự tránh đoạn rào chắn, dẫn đường bằng giọng nói, cảnh báo camera phạt nguội phía trước.
 - Báo cáo cộng đồng có ảnh, AI duyệt (Gemini), hàng chờ kiểm duyệt, bảng chất lượng AI học từ kết quả cộng đồng.
@@ -66,7 +66,7 @@ giờ mà không phải lạc vào đoạn bị chặn, và cảnh báo trên b�
 - Website nhóm sửa nội dung trong `/mod` (thông tin, thành viên, ảnh, video prototype, hoạt động, hợp đồng nhóm).
 
 **Ràng buộc phải giữ:**
-- **Không gọi là "thời gian thực" / "real-time"**: màu giao thông không dùng camera nên bản chất là **dự đoán và cập nhật
+- **Không gọi là "thời gian thực" / "real-time"**: chỉ đường không đọc hình camera nên bản chất là **dự đoán và cập nhật
   liên tục**. Dùng đúng cách gọi này trong mọi nội dung.
 - **Camera giao thông của thành phố** (1.0.37): danh sách điểm do nhóm cung cấp; bấm một điểm hiện **trang player của Cổng thông tin
   giao thông TP.HCM** ngay trong popup (khung nhúng, máy người xem tự tải). Không cào cổng; máy chủ không gọi cổng, không trung gian,

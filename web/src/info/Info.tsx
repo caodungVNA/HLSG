@@ -40,8 +40,8 @@ const T = {
     en: ['One map', 'for the metro years.'],
   },
   statsSub: {
-    vi: 'Dự đoán và cập nhật liên tục từ lịch sử giao thông, TomTom, GPS ẩn danh và cảnh báo của cộng đồng đã được kiểm chứng. Không có camera, nên HLSG nói rõ đó là dự đoán.',
-    en: 'Predicted and updated continuously from traffic history, TomTom, anonymous GPS and verified community alerts. No cameras, so HLSG says plainly that it is a forecast.',
+    vi: 'Dự đoán và cập nhật liên tục từ lịch sử giao thông, TomTom, GPS ẩn danh và cảnh báo của cộng đồng đã được kiểm chứng. Chỉ đường không đọc hình camera, nên HLSG nói rõ đây là dự đoán.',
+    en: 'Predicted and updated continuously from traffic history, TomTom, anonymous GPS and verified community alerts. Routing does not read camera pictures, so HLSG says plainly that this is a forecast.',
   },
   showTitle: {
     vi: ['Ứng dụng thật,', 'ngay trên tay lái.'],

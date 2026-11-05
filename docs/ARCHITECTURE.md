@@ -87,6 +87,9 @@ báo cáo cần ảnh; tất cả chờ moderator (an toàn mặc định). AI t
 
 ## 6. Màu giao thông
 
+Từ 1.0.38 web và Android **không vẽ** các màu này nữa: giao thông trên bản đồ là lớp TomTom. Mô hình dưới đây vẫn nuôi chỉ đường; `/mod` xem
+qua `traffic:all` (máy chủ chỉ dựng khung khi có moderator đang xem), đồng hồ Wear OS đọc `GET /api/traffic`.
+
 | Màu | Ý nghĩa |
 |---|---|
 | 🟢 Xanh | Thông thoáng |
@@ -237,7 +240,10 @@ tuyến metro*; app: nút lớp bản đồ → *Tiến độ các tuyến metro
 
 ## Khởi động nhẹ và hiệu năng bản đồ (1.0.24)
 
-- Vài giây đầu chỉ có bản đồ nền + cảnh báo; màu giao thông, metro, biển tốc độ, lớp TomTom bật khi trình duyệt rảnh
+- Vài giây đầu chỉ có bản đồ nền + cảnh báo; metro, biển tốc độ, lớp TomTom bật khi trình duyệt rảnh
   (`requestIdleCallback`, tối đa 2,5 s) hoặc ngay lần chạm đầu tiên. App Android: tuyến metro/xe buýt tải sau 1,8 s.
 - Điện thoại: bản đồ vector vẽ ở mật độ điểm ảnh ≤ 1,5x, cập nhật mỗi 32 ms khi đang kéo; ghim ẩn trong lúc zoom; ô TomTom
-  tải khi bản đồ dừng; khung màu giao thông giống khung đang hiện thì bỏ qua, khung mới đợi người dùng zoom/kéo xong mới vẽ.
+  tải khi bản đồ dừng.
+- Lần đầu vào web: style, sprite, font và tile của khung nhìn đầu tải song song với thư viện bản đồ. Lần sau: khởi động từ bản config đã
+  lưu, dữ liệu bản đồ lấy từ service worker. Android: tile nền lưu trên đĩa (`core/tile_cache_io.dart`), khởi động từ config và danh sách
+  camera đã lưu.

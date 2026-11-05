@@ -167,26 +167,12 @@ export function setupRealtime(http: HttpServer) {
     }
   }
 
-  // Live traffic heat cells, broadcast per region every 3 s (only regions with listeners receive data).
+  // The speeds keep feeding the routing; the live picture is for moderators (the map's traffic layer is TomTom's), computed only
+  // while one of them is watching.
   setInterval(() => {
     traffic.refresh();
-    if (io.engine.clientsCount === 0) return; // idle server: no heatmap work (keeps CPU near zero on small plans)
-    const cells = traffic.heatmap();
-    const flow = traffic.flowSegments();
-    const byRegion = new Map<string, { cells: typeof cells; flow: typeof flow }>();
-    const bucket = (k: string) => {
-      let b = byRegion.get(k);
-      if (!b) byRegion.set(k, (b = { cells: [], flow: [] }));
-      return b;
-    };
-    for (const c of cells) bucket(regionKey(c.lat, c.lng)).cells.push(c);
-    for (const f of flow) bucket(regionKey(f.p[0][0], f.p[0][1])).flow.push(f);
-    // volatile: if a client is behind, drop stale frames instead of queueing them (keeps the UI snappy).
-    const at = Date.now();
-    // Watched regions without live data get an empty frame too, so old colours disappear on the map.
-    for (const room of io.sockets.adapter.rooms.keys()) if (room.startsWith('r:') && !byRegion.has(room)) bucket(room);
-    for (const [room, b] of byRegion) io.to(room).volatile.emit('traffic', { region: room, cells: b.cells, flow: b.flow, at });
-    io.to('mods').volatile.emit('traffic:all', { cells, flow, online: traffic.onlineCount, navigating: traffic.sessions.size, at });
+    if (!io.sockets.adapter.rooms.get('mods')?.size) return;
+    io.to('mods').volatile.emit('traffic:all', { cells: traffic.heatmap(), flow: traffic.flowSegments(), online: traffic.onlineCount, navigating: traffic.sessions.size, at: Date.now() });
   }, 3000).unref();
 
   setInterval(async () => {

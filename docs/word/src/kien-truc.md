@@ -5,7 +5,7 @@
 TrackerRT gồm một **máy chủ** và ba **ứng dụng** dùng chung máy chủ đó:
 
 - Website, ứng dụng Android và ứng dụng đồng hồ gửi yêu cầu (tìm đường, tìm địa điểm, gửi báo cáo) lên máy chủ.
-- Máy chủ trả kết quả và **đẩy thông tin mới ngay lập tức** (cảnh báo, màu giao thông) xuống các ứng dụng đang mở.
+- Máy chủ trả kết quả và **đẩy thông tin mới ngay lập tức** (cảnh báo) xuống các ứng dụng đang mở.
 - Máy chủ lưu báo cáo, tài khoản người kiểm duyệt và lịch sử quyết định trong cơ sở dữ liệu.
 
 Dữ liệu đầu vào đến từ: bản đồ mở OpenStreetMap, dữ liệu địa điểm Overture Maps, dịch vụ giao thông TomTom, và các
@@ -48,6 +48,8 @@ TrackerRT xử lý như sau:
 4. Khi có cảnh báo mới trên tuyến đang đi, ứng dụng tự gợi ý đường khác.
 
 ## 5. Màu giao thông
+
+Từ phiên bản 1.0.38, bản đồ dùng lớp giao thông của TomTom; mức đông dưới đây được dùng để chỉ đường.
 
 | Màu | Ý nghĩa |
 |---|---|

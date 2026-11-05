@@ -29,8 +29,6 @@ class TrtMap extends StatelessWidget {
     this.reports = const [],
     this.pending = const [],
     this.heat = const [],
-    this.flow,
-    this.predicted,
     this.cameras = const [],
     this.transitLines = const [],
     this.transitStops = const [],
@@ -70,9 +68,6 @@ class TrtMap extends StatelessWidget {
   final List<Report> pending;
   final List<HeatCell> heat;
 
-  /// Roads coloured from live GPS; only the coloured layer rebuilds when it changes.
-  final ValueListenable<List<FlowSegment>>? flow;
-
   /// Traffic cameras (badge; speed cameras show their limit like a road sign).
   final List<Camera> cameras;
 
@@ -93,9 +88,6 @@ class TrtMap extends StatelessWidget {
   final void Function(TransitLine)? onLineTap;
   final void Function(TransitStop)? onStopTap;
   final void Function(SpeedSign)? onSignTap;
-
-  /// Usual traffic for this hour where nothing is measured live: thinner and lighter than live colours.
-  final ValueListenable<List<FlowSegment>>? predicted;
 
   /// Third-party live traffic tiles (Google / TomTom) drawn over the base map.
   final List<TrafficOverlayInfo> overlays;
@@ -339,31 +331,6 @@ class TrtMap extends StatelessWidget {
                   ),
                 ),
           ]),
-        if (predicted != null)
-          calm(ValueListenableBuilder<List<FlowSegment>>(
-            valueListenable: predicted!,
-            builder: (_, segs, __) => PolylineLayer(
-              // fewer points per road while zooming out: thousands of roads redraw on every frame of a pinch
-              simplificationTolerance: lite ? 2.5 : 1.2,
-              polylines: [
-                for (final f in segs)
-                  // solid and thin: dashes cost a lot to draw for thousands of roads
-                  Polyline(points: f.points, strokeWidth: f.level == 0 ? 2.5 : 3.5, color: f.color.withValues(alpha: f.level == 0 ? 0.5 : 0.75)),
-              ],
-            ),
-          )),
-        if (flow != null)
-          calm(ValueListenableBuilder<List<FlowSegment>>(
-            valueListenable: flow!,
-            builder: (_, segs, __) => PolylineLayer(
-              simplificationTolerance: lite ? 2.5 : 1.2,
-              polylines: [
-                if (!lite)
-                  for (final f in segs) Polyline(points: f.points, strokeWidth: 9, color: const Color(0xCCFFFFFF)),
-                for (final f in segs) Polyline(points: f.points, strokeWidth: 5, color: f.color),
-              ],
-            ),
-          )),
         PolylineLayer(
           polylines: [
             for (final r in reports)

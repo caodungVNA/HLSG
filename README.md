@@ -21,8 +21,8 @@ Tài liệu: [CHANGELOG](CHANGELOG.md) · [Kiến trúc](docs/ARCHITECTURE.md) �
 
 ## Tính năng
 
-- **Màu giao thông** xanh – vàng – đỏ so với chính con đường đó vào khung giờ này (dự đoán từ lịch sử, TomTom và GPS ẩn danh;
-  không phải camera).
+- **Giao thông**: lớp TomTom xanh – cam – đỏ trên bản đồ. Chỉ đường dự đoán tốc độ từng đoạn từ lịch sử, TomTom và GPS ẩn danh
+  (không đọc hình camera).
 - **Chỉ đường A\*** tới 5 phương án (nhanh nhất, ít kẹt, đường lớn, ngắn nhất, tuyến khác), phân cấp đường cho chặng xa
   (hẻm chỉ gần điểm đi / đến, giữa đi đường lớn), tự tránh đoạn rào chắn, chia luồng khi một tuyến sắp đông, dẫn đường
   bằng giọng nói, cảnh báo camera phạt nguội phía trước.

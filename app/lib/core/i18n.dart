@@ -82,11 +82,6 @@ class S {
     'mapTypeMap': {'vi': 'Bản đồ', 'en': 'Map'},
     'mapTypeSatellite': {'vi': 'Vệ tinh', 'en': 'Satellite'},
     'trafficLayers': {'vi': 'Giao thông', 'en': 'Traffic'},
-    'trafficLive': {'vi': 'Giao thông trực tiếp (HLSG)', 'en': 'Live traffic (HLSG)'},
-    'trafficLiveHint': {
-      'vi': 'Tô màu từ tốc độ GPS ẩn danh của người dùng, so với mức bình thường của khung giờ này.',
-      'en': 'Coloured from anonymous GPS speeds, compared with what is normal at this hour.'
-    },
     'trafficProvidersHint': {
       'vi': 'Thêm GOOGLE_MAPS_KEY hoặc TOMTOM_API_KEY trên máy chủ để bật lớp giao thông trực tiếp của Google / TomTom.',
       'en': 'Set GOOGLE_MAPS_KEY or TOMTOM_API_KEY on the server to add Google / TomTom live traffic.'
@@ -96,7 +91,6 @@ class S {
     'flowRed': {'vi': 'Kẹt xe', 'en': 'Congested'},
     'flowPredicted': {'vi': 'dự báo theo giờ', 'en': 'usual for this hour'},
     'trafficNow': {'vi': 'đo trực tiếp', 'en': 'live'},
-    'flowNoData': {'vi': 'Chưa có xe gửi GPS ở đây', 'en': 'No live GPS here yet'},
     'textSize': {'vi': 'Cỡ chữ', 'en': 'Text size'},
     'textMd': {'vi': 'Vừa', 'en': 'Normal'},
     'textLg': {'vi': 'Lớn', 'en': 'Large'},

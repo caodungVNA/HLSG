@@ -45,7 +45,7 @@ Các ứng dụng lớn đưa *mỗi người* tuyến nhanh nhất – khi hàn
 
 ### 2.3. Hiểu **giao thông "thường ngày" của từng con đường**
 Bấm vào một đoạn đường để xem nó *thường* kẹt lúc mấy giờ, vào thứ mấy, trung bình 7 và 30 ngày – học từ GPS ẩn danh.
-Bản đồ tô màu "dự đoán theo giờ" cho cả thành phố, nhưng **chỉ tô đỏ khi có số liệu thật** (không vẽ đỏ vì phỏng đoán).
+Mức đông này nuôi chỉ đường, và **chỉ tính là kẹt khi có số liệu thật** (không coi là kẹt vì phỏng đoán). Lớp màu trên bản đồ là của TomTom.
 
 ### 2.4. Sinh ra cho **TP.HCM sau sáp nhập 2025**
 - Hiển thị theo **phường mới** (Chợ Quán, Bến Thành, Chánh Hưng…), nhưng vẫn hiểu khi người dùng gõ quận/phường cũ:

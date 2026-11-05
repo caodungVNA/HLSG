@@ -80,12 +80,6 @@ class SettingsScreen extends StatelessWidget {
                       contentPadding: EdgeInsets.zero, value: st.voice, onChanged: (v) => st.voice = v, title: Text(s.t('voice'))),
                   SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      value: st.showTraffic,
-                      onChanged: (v) => st.showTraffic = v,
-                      title: Text(s.t('trafficLive')),
-                      subtitle: Text(s.t('trafficLiveHint'))),
-                  SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
                       value: st.performanceMode,
                       onChanged: (v) => st.performanceMode = v,
                       title: Text(s.t('performanceMode')),

@@ -1,8 +1,10 @@
 # Camera và dữ liệu giao thông
 
-## Màu giao thông
-GPS ẩn danh của người dùng → tốc độ thực từng đoạn; **TomTom Traffic Flow** trên các tuyến được đề xuất; khi không có số
-đo: mô hình giờ cao điểm TP.HCM (nét đứt = dự đoán). Xanh / vàng / đỏ so với **chính đoạn đường đó ở khung giờ này**.
+## Giao thông
+Trên bản đồ: lớp **TomTom** (xanh / cam / đỏ, bật tắt trong bảng lớp). Lớp màu riêng của HLSG đã bỏ ở 1.0.38.
+
+Chỉ đường vẫn dự đoán tốc độ: GPS ẩn danh của người dùng → tốc độ thực từng đoạn; **TomTom Traffic Flow** trên các tuyến được đề xuất; khi
+không có số đo: mô hình giờ cao điểm TP.HCM. Xanh / vàng / đỏ trên tuyến so với **chính đoạn đường đó ở khung giờ này**.
 
 ## Chốt chặn, đường cấm, công trình
 **TomTom Traffic Incidents** mỗi 30 phút: đường cấm, công trình, đóng làn, tai nạn, ngập – kèm ngày dự kiến kết thúc,

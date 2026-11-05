@@ -4,17 +4,17 @@ Mã phiên bản / version code: điện thoại 36 · Wear OS 1000036
 Chính sách quyền riêng tư / Privacy policy: https://incident404.com/privacy
 Xoá dữ liệu / Data deletion: https://incident404.com/delete-data
 
-=== GHI CHÚ PHÁT HÀNH – TIẾNG VIỆT (Có gì mới) (264/500 ký tự) ===
+=== GHI CHÚ PHÁT HÀNH – TIẾNG VIỆT (Có gì mới) (299/500 ký tự) ===
 Phiên bản 1.0.38 – HLSG (Hết Lạc Sài Gòn):
 • Camera giao thông: 591 camera có icon trên bản đồ, chạm là xem hình ngay.
-• Bản đồ mở nhanh hơn, lần sau tải từ máy.
+• Bản đồ gọn và mở nhanh hơn: giao thông theo lớp TomTom, lần sau tải từ máy.
 • Đăng nhập Google ngay trong ứng dụng; xoá tài khoản trong app.
 • Chỉ đường chặng xa nhanh hơn nhiều.
 
-=== RELEASE NOTES – ENGLISH (What's new) (317/500 ký tự) ===
+=== RELEASE NOTES – ENGLISH (What's new) (346/500 ký tự) ===
 Version 1.0.38 – HLSG (HCMC Line Smart Guide):
 • Traffic cameras: 591 city cameras with icons on the map; tap one to see the picture right there.
-• The map opens faster and loads from the phone next time.
+• A cleaner, faster map: TomTom's traffic layer, and it loads from the phone next time.
 • Sign in with Google right in the app; delete your account in the app.
 • Much faster directions for long trips.
 
@@ -34,7 +34,7 @@ NỔI BẬT
 • Cảnh báo đã kiểm chứng: báo cáo kèm ảnh được AI kiểm tra hai lượt độc lập, đối chiếu với tốc độ giao thông thực tế; trường hợp chưa chắc chắn do người kiểm duyệt quyết định. Báo cáo sai hoặc giả không được đăng.
 • Chia tách đám đông: khi một tuyến sắp đông, ứng dụng gợi ý tuyến khác cho một phần người đi, để không ai cũng bị dồn vào cùng một đường.
 • Chỉ đường thông minh: tối đa 5 phương án (nhanh nhất, ít kẹt nhất, đường lớn dễ đi, ngắn nhất, tuyến khác), tự tránh đoạn đang rào chắn, dẫn đường từng bước bằng giọng nói, cảnh báo camera phạt nguội phía trước.
-• Màu giao thông xanh – vàng – đỏ so với chính con đường đó vào khung giờ này, dự đoán từ lịch sử, TomTom và GPS ẩn danh.
+• Lớp giao thông TomTom trên bản đồ; chỉ đường dự đoán từ lịch sử, TomTom và GPS ẩn danh.
 • Tìm kiếm kiểu Việt: không dấu, viết tắt (HCMUE, hagl, pmh…), số nhà, tên phường mới sau sáp nhập 2025; hơn 180 nghìn địa điểm có sẵn nên gợi ý hiện gần như ngay lập tức.
 • Metro và xe buýt: 2 tuyến metro, 168 tuyến xe buýt, khoảng 4.500 trạm; biển báo tốc độ khi phóng to bản đồ. Xem tiến độ xây dựng các tuyến metro, kèm nguồn báo chí.
 • Đồng hồ Wear OS: bản đồ, chỉ đường, rung trước chỗ rẽ, báo cáo nhanh.
@@ -67,7 +67,7 @@ HIGHLIGHTS
 • Verified alerts: reports with photos are checked by two independent AI passes and against real traffic speeds; unclear cases go to human moderators. False or fake reports are not published.
 • Crowd balancing: when a route is about to fill up, part of the drivers are offered another route, so nobody gets pushed onto the same road.
 • Smart directions: up to 5 options (fastest, least traffic, main roads, shortest, alternative), automatic avoidance of blocked stretches, voice turn-by-turn navigation and speed camera warnings.
-• Green – yellow – red traffic colours compared with the same road at this hour, predicted from history, TomTom and anonymous GPS.
+• TomTom traffic layer on the map; directions predicted from history, TomTom and anonymous GPS.
 • Search the Vietnamese way: no accents needed, abbreviations (HCMUE, hagl, pmh…), house numbers, the new 2025 ward names; over 180,000 built-in places for near-instant suggestions.
 • Metro and buses: 2 metro lines, 168 bus routes, about 4,500 stops; speed limit signs when zoomed in. See the construction progress of the metro lines, with press sources.
 • Wear OS watch app: map, directions, vibration before each turn, quick reports.

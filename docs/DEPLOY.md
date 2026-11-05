@@ -151,10 +151,10 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
    Dữ liệu đường của toàn thành phố đã được đóng gói sẵn trong nhánh `deploy` (CI build từ bản OSM Geofabrik mỗi lần
    push), nên chỉ đường chạy ngay, không phụ thuộc máy chủ Overpass công cộng.
 
-   **Màu giao thông** (xanh / vàng / đỏ) được tính từ GPS ẩn danh của người dùng TrackerRT: đỏ = kẹt (< 8 km/h hoặc
+   **Giao thông**: bản đồ hiện lớp TomTom (cần `TOMTOM_API_KEY`), không còn vẽ màu riêng. Mức đông tính từ GPS ẩn danh của người dùng
+   vẫn nuôi chỉ đường: đỏ = kẹt (< 8 km/h hoặc
    < 40 % tốc độ thông thoáng), vàng = chậm hơn mức bình thường *của chính đoạn đường đó trong khung giờ này* (máy chủ
-   tự học theo từng giờ trong tuần, lưu ở `traffic-baseline.json`), xanh = thông thoáng. Google / TomTom (khi có key)
-   hiển thị thêm giao thông trực tiếp của họ.
+   tự học theo từng giờ trong tuần, lưu ở `traffic-baseline.json`), xanh = thông thoáng.
 
    Mật khẩu có ký tự đặc biệt phải URL-encode (`@` → `%40`, `:` → `%3A`, `/` → `%2F`).
 4. **Tên miền**: Vibe Host cấp sẵn `https://trackerrt.n1.tinhgon.xyz` (HTTPS); tên miền chính hiện tại là

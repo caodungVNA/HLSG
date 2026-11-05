@@ -157,11 +157,6 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool get showTraffic => _prefs.getBool('traffic') ?? true;
-  set showTraffic(bool v) {
-    _prefs.setBool('traffic', v);
-    notifyListeners();
-  }
 }
 
 /// Inherited access to settings anywhere in the tree; rebuilds dependents on change.

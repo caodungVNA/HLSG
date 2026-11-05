@@ -27,7 +27,7 @@ ngữ người xem), giao diện sáng và tối. Người dùng tự xoá đư�
 ## 3. Tính năng chính
 
 ### Bản đồ và giao thông
-- Màu đường theo tình trạng: **xanh** thông thoáng, **vàng** đông hơn bình thường, **đỏ** kẹt xe.
+- Lớp giao thông TomTom trên bản đồ: **xanh** thông thoáng, **cam** đông hơn bình thường, **đỏ** kẹt xe.
 - Dữ liệu lấy từ vị trí ẩn danh của người dùng, từ dịch vụ giao thông TomTom và từ mô hình giờ cao điểm của thành phố.
 - **Chốt chặn, đường cấm, công trình** đang diễn ra được cập nhật mỗi 30 phút, có ghi ngày dự kiến kết thúc.
 - Lớp **metro và xe buýt**: 2 tuyến metro, 168 tuyến xe buýt, khoảng 4.500 trạm có biểu tượng riêng.
