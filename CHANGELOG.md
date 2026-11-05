@@ -34,6 +34,18 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 - **Popup camera** vẫn phụ thuộc trang của thành phố: 93 tệp, 3,3 MB lần đầu (3–9 s tuỳ lúc), các lần sau kiểm tra lại cả 93 tệp (1–3 s). Muốn
   gần như tức thì phải lấy thẳng ảnh, việc đó cần đơn vị quản lý cổng cho phép.
 
+### Số đo trên production
+Máy chủ 0,5 core, mỗi loại 3 lượt, đo sau khi máy chủ khởi động xong (ngay sau khi khởi động lại chậm hơn hẳn, có lượt tới 10 s). "Điện thoại" là
+giả lập: CPU chậm 4 lần, 4G.
+
+| | Điện thoại, lần đầu | Điện thoại, lần sau | Máy tính, lần đầu | Máy tính, lần sau |
+|---|---|---|---|---|
+| Bản đồ nền xong | 4,4–4,9 s | 1,9 s | 2,2–4,4 s | 1,0–1,2 s |
+| Đủ cả màu TomTom (90% hình cuối) | 5,3–5,9 s | 2,7–2,8 s | 2,7–4,9 s | 1,8–2,5 s |
+
+So với trước khi có navigation preload và kết nối mở sẵn: 8 tile TomTom trên điện thoại từ 1,7–2,0 s còn 0,7–1,0 s; điện thoại mở lại từ 2,9–5,8 s
+còn 2,7–2,8 s. Số 90% của 1.0.37 (5,8–6,5 / 2,7–2,9 / 4,4–7,6 / 1,3–1,7 s) đo khi hình cuối còn đường HLSG, nên không so trực tiếp từng số được.
+
 ## [1.0.37] – 2026-11-05
 
 ### Đổi – Xem camera giao thông ngay trên bản đồ
