@@ -6,6 +6,23 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+## [1.0.36] – 2026-11-05
+
+### Thêm – Lớp camera giao thông của thành phố
+- **591 camera giao thông** thành chấm trên bản đồ (web, ứng dụng web, Android; bật / tắt trong bảng lớp). Danh sách do nhóm
+  cung cấp (CSV), nhập bằng `npm run import:city-cameras -- file.csv`; cả 591 điểm nằm trong vùng phục vụ.
+- Bấm một chấm: tên nút giao và nút **Xem hình trên trang thành phố**, mở trang player của Cổng thông tin giao thông TP.HCM
+  (tab mới trên web, Custom Tab trên Android). Hình đi thẳng từ thành phố tới người xem: máy chủ HLSG không gọi cổng,
+  không nhận, không lưu hình, AI không đọc hình. Thử 5 camera: 3 có hình, 2 báo "IMAGE NOT AVAILABLE" (phía thành phố); chưa
+  thử cả 591 để không quét cổng. Link stream `:8007/Render/CameraHandler.ashx` trong file trả 403 nên không dùng.
+- **Công tắc trong `/mod`** (Tuỳ chọn trang): tắt là lớp biến mất ngay khỏi web và ứng dụng, ví dụ khi đơn vị quản lý cổng
+  yêu cầu (`config.cityCameras`, không cần phát hành lại).
+- Nhẹ: danh sách 15,6 KB (gzip), tải một lần sau khi bản đồ đã lên; một canvas (web) / một lớp vẽ (Android) cho mọi chấm,
+  không có phần tử riêng cho từng camera; ẩn khi nhìn toàn vùng (dưới zoom 12), nhỏ và dịu ở zoom 12–13, đủ cỡ từ zoom 14,
+  không hiện khi dẫn đường. Đo kéo bản đồ với CPU chậm 4 lần, bật / tắt xen kẽ (sau lượt khởi động): 3 khung quá 50 ms trên
+  ~640 khung khi bật, 3 trên ~840 khi tắt, chênh lệch nằm trong sai số đo. Camera thành phố không tính vào cảnh báo camera phạt
+  nguội khi dẫn đường.
+
 ## [1.0.35] – 2026-11-05
 
 ### Sửa – Android: đăng nhập Google ngay trong ứng dụng, không mở trình duyệt

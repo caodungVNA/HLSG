@@ -1519,10 +1519,14 @@ function SiteOptions() {
   const { t } = useI18n();
   const toast = useToast();
   const [guard, setGuard] = useState<boolean | null>(null);
+  const [cityCams, setCityCams] = useState(true);
   useEffect(() => {
     api.mod
       .site()
-      .then((s) => setGuard(s.devtoolsGuard))
+      .then((s) => {
+        setGuard(s.devtoolsGuard);
+        setCityCams(s.cityCameras);
+      })
       .catch(() => setGuard(null));
   }, []);
   if (guard === null) return null;
@@ -1544,6 +1548,24 @@ function SiteOptions() {
         <span>
           <b>{t('devtoolsGuard')}</b>
           <small>{t('devtoolsGuardHint')}</small>
+        </span>
+      </label>
+      <label className="switch-row">
+        <input
+          type="checkbox"
+          checked={cityCams}
+          onChange={(e) => {
+            const on = e.target.checked;
+            setCityCams(on);
+            api.mod.setSite({ cityCameras: on }).catch((err) => {
+              setCityCams(!on);
+              toast(err instanceof ApiError ? err.message : t('errorGeneric'), 'error');
+            });
+          }}
+        />
+        <span>
+          <b>{t('cityCamsSwitch')}</b>
+          <small>{t('cityCamsSwitchHint')}</small>
         </span>
       </label>
     </article>

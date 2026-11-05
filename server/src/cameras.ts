@@ -8,7 +8,7 @@ import { inRegion } from './region.js';
  * Enforcement cameras ("camera phạt nguội": speed / red light) announced along a route while navigating.
  * Sources: OpenStreetMap (graph-seed/cameras.json.gz, built with `npm run build:cameras`), the community's
  * "Camera phạt nguội" reports, cameras added by moderators in /mod, and CAMERAS_FEED_URL (GeoJSON) when set.
- * There is no camera map layer and no live view (the city's camera portal has no open data).
+ * No map layer and no live view here; the city's traffic cameras are a separate layer of points (city-cameras.ts).
  */
 export type CameraKind = 'speed' | 'red_light' | 'traffic';
 

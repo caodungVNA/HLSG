@@ -16,6 +16,8 @@ App Android: Cài đặt → Khu vực kiểm duyệt (hàng chuyển mục nằ
   tên / địa chỉ / vị trí → **Duyệt & thêm vào tìm kiếm**; hoặc ✓ duyệt nhanh, ✕ từ chối. Dòng "⚠ Có thể trùng" nghĩa là
   bản đồ đã có tên giống trong 150 m – thường nên từ chối.
 - **Camera phạt nguội**: chọn điểm → loại + tốc độ; hoặc dán nhiều dòng `vĩ độ, kinh độ, loại, tốc độ, tên`, hoặc GeoJSON.
+- **Lớp camera giao thông của thành phố** (Tuỳ chọn trang): tắt là lớp 591 điểm biến mất ngay khỏi web và app, ví dụ khi đơn
+  vị quản lý cổng giao thông yêu cầu.
 - **Bảo trì**: bật / tắt trang bảo trì cho web và app (kèm thông báo, giờ dự kiến).
 - **Website nhóm** (quyền "Sửa website nhóm"): sửa phần Nhóm 8 của trang https://incident404.com/info – giới thiệu,
   thành viên (MSSV, liên hệ, thế mạnh, ảnh, màu), **link video prototype** (YouTube, Google Drive – nhớ bật "Bất kỳ ai có

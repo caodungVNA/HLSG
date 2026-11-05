@@ -184,6 +184,8 @@ export interface AppConfig {
   maintenance?: Maintenance;
   /** block F12 / right-click inspect on the public site (switched in /mod) */
   devtoolsGuard?: boolean;
+  /** the map layer of the city's traffic cameras is on (moderators can switch it off) */
+  cityCameras?: boolean;
   /** Sign in with Google for the contribution leaderboard (null = sign-in not set up on this server). */
   googleClientId?: string | null;
   /** Service area (Ho Chi Minh City after the 2025 merger). */
@@ -230,6 +232,14 @@ export interface TransitLine {
   segs: [number, number][][];
 }
 /** Posted speed limit shown as a road sign (OSM maxspeed). */
+/** One of the city's traffic cameras: a point on the map; `viewer + id` is the city's own page for it. */
+export interface CityCamera {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+}
+
 export interface SpeedSign {
   lat: number;
   lng: number;
@@ -438,6 +448,7 @@ export const api = {
   camera: (id: string) => request<{ camera: Camera }>(`/api/cameras/${encodeURIComponent(id)}`),
   transitStops: (bbox: string) => request<{ stops: TransitStop[] }>(`/api/transit/stops?bbox=${bbox}`),
   speedSigns: (bbox: string) => request<{ signs: SpeedSign[] }>(`/api/speed-limits?bbox=${bbox}`),
+  cityCameras: () => request<{ viewer: string; cameras: CityCamera[] }>('/api/city-cameras'),
   transit: (modes: TransitMode[]) => request<{ lines: TransitLine[]; stops: TransitStop[] }>(`/api/transit?modes=${modes.join(',')}`),
   reports: (bbox: string, status: 'active' | 'community' = 'active') =>
     request<{ reports: Report[] }>(`/api/reports?bbox=${bbox}&status=${status}`),
@@ -504,7 +515,7 @@ export const api = {
   mod: {
     whoami: () => request<{ name: string; username: string; role: 'owner' | 'mod'; permissions: Permission[] }>('/api/mod/whoami'),
     maintenance: () => request<Maintenance & { by: string | null }>('/api/mod/maintenance'),
-    site: () => request<{ devtoolsGuard: boolean }>('/api/mod/site'),
+    site: () => request<{ devtoolsGuard: boolean; cityCameras: boolean }>('/api/mod/site'),
     group: () => request<{ content: GroupContent | null; updatedAt: number; updatedBy: string | null }>('/api/mod/group'),
     setGroup: (body: GroupContent) => request<{ content: GroupContent; updatedAt: number; updatedBy: string | null }>('/api/mod/group', { method: 'PUT', body: json(body) }),
     groupPhoto: (file: Blob) => {
@@ -512,7 +523,8 @@ export const api = {
       fd.append('photo', file, 'photo.jpg');
       return request<{ url: string }>('/api/mod/group/photo', { method: 'POST', body: fd });
     },
-    setSite: (body: { devtoolsGuard?: boolean }) => request<{ devtoolsGuard: boolean }>('/api/mod/site', { method: 'PUT', body: json(body) }),
+    setSite: (body: { devtoolsGuard?: boolean; cityCameras?: boolean }) =>
+      request<{ devtoolsGuard: boolean; cityCameras: boolean }>('/api/mod/site', { method: 'PUT', body: json(body) }),
     places: () => request<{ places: CustomPlace[] }>('/api/mod/places'),
     cameras: () => request<{ cameras: Camera[] }>('/api/mod/cameras'),
     addCameras: (list: Omit<Camera, 'id' | 'source'>[]) =>

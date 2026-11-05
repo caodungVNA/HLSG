@@ -25,8 +25,20 @@ Nguồn chính thức khác: `OFFICIAL_FEED_URL` (GeoJSON). Trạng thái: `/api
 
 Khi dẫn đường, mỗi phương án ghi số camera trên tuyến và app đọc cảnh báo ~300 m trước camera.
 
-**Lớp camera giao thông (xem hình trực tiếp, AI đọc hình) đã gỡ ở 1.0.18**: cổng giaothong.hochiminhcity.gov.vn không
-mở dữ liệu (đơn vị quản lý chỉ tổng hợp nguồn), nên TrackerRT không hiển thị camera giám sát của thành phố.
+## Camera giao thông của thành phố (1.0.36)
+Lớp **591 điểm** trên bản đồ (bảng lớp → *Camera giao thông*). Bấm một điểm mở **trang player của Cổng thông tin giao thông
+TP.HCM** (tab mới trên web, Custom Tab trên Android).
+
+| | |
+|---|---|
+| Nguồn danh sách | File CSV nhóm cung cấp; nhập lại: `cd server && npm run import:city-cameras -- file.csv` rồi commit `src/city-cameras-data.ts` |
+| Hình | Đi thẳng từ thành phố tới người xem. Máy chủ HLSG không gọi cổng, không nhận, không lưu hình |
+| Link stream `:8007/Render/CameraHandler.ashx` | Trả 403, không dùng, không tìm cách vượt qua |
+| Hình trong app, AI đọc hình | Chưa làm: cần đơn vị quản lý cho phép (cổng không mở dữ liệu, Sở chưa trả lời; hình có người và biển số xe). Lớp xem hình + AI cũ đã gỡ ở 1.0.18 |
+| Tắt | `/mod` → Tuỳ chọn trang → *Lớp camera giao thông của thành phố*: lớp biến mất ngay khỏi web và app, không cần phát hành lại |
+
+Có lúc trang của cổng báo "IMAGE NOT AVAILABLE" (thử 5 camera: 3 có hình, 2 báo vậy; chưa thử hết để không quét cổng). Trang của
+cổng có chữ "null" ở đầu, đó là của trang đó khi mở thẳng link.
 
 ## Giao thông công cộng và biển báo
 - Metro (2 tuyến, 14 ga) + 168 tuyến xe buýt, ~4.500 trạm – từ OSM (`npm run build:transit`).

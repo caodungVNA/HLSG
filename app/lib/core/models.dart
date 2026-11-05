@@ -173,6 +173,17 @@ class SpeedSign {
   final String? road;
 }
 
+/// One of the city's traffic cameras: a dot on the map; its picture is on the city's own page.
+class CityCamera {
+  CityCamera.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        name = j['name'] as String? ?? '',
+        point = LatLng(_d(j['lat']), _d(j['lng']));
+  final String id;
+  final String name;
+  final LatLng point;
+}
+
 class TransitStop {
   TransitStop.fromJson(Map<String, dynamic> j)
       : mode = j['mode'] as String? ?? 'bus',
@@ -349,6 +360,7 @@ class AppConfig {
         center = LatLng(_d((j['defaultCenter'] as Map)['lat']), _d((j['defaultCenter'] as Map)['lng'])),
         minClient = ((j['version'] as Map?)?['minClient'] as String?) ?? '0.0.0',
         googleClientId = switch (j['googleClientId']) { String id when id.isNotEmpty => id, _ => null },
+        cityCameras = j['cityCameras'] == true,
         regionOutline = (((j['region'] as Map?)?['outline'] as List?) ?? const [])
             .map((ring) => (ring as List).map((p) => LatLng(_d((p as List)[0]), _d(p[1]))).toList())
             .toList(),
@@ -375,6 +387,9 @@ class AppConfig {
   /// Web OAuth client id of Sign in with Google (null = sign-in not set up on the server); the Android app asks Google
   /// for an ID token addressed to it.
   final String? googleClientId;
+
+  /// The map layer of the city's traffic cameras is on (moderators can switch it off for everyone).
+  final bool cityCameras;
 }
 
 class HeatCell {

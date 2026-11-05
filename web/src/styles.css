@@ -4487,6 +4487,20 @@ button.banner {
   background: #0284c7;
   color: #fff;
 }
+/* The way out of a traffic camera's popup: to the city's own page */
+.mpop__open {
+  justify-self: start;
+  margin: 4px 0 2px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  background: var(--primary);
+  color: #fff !important;
+  font-weight: 700;
+  text-decoration: none;
+}
+.mpop__open:hover {
+  filter: brightness(1.08);
+}
 /* Speed-limit sign */
 .sign {
   width: 24px;

@@ -135,6 +135,12 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool get showCityCameras => _prefs.getBool('citycams') ?? true;
+  set showCityCameras(bool v) {
+    _prefs.setBool('citycams', v);
+    notifyListeners();
+  }
+
   bool get showTraffic => _prefs.getBool('traffic') ?? true;
   set showTraffic(bool v) {
     _prefs.setBool('traffic', v);

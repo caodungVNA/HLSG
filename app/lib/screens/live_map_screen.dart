@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:latlong2/latlong.dart' hide Path;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../core/api.dart';
@@ -81,8 +82,12 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     _predictedTimer = Timer.periodic(const Duration(minutes: 2), (_) => _loadPredicted());
     // Light start: metro / bus lines join once the map is up, not during the first frames.
     Future<void>.delayed(const Duration(milliseconds: 1800), () {
-      if (mounted) _loadTransit();
+      if (mounted) {
+        _loadTransit();
+        _loadCityCameras();
+      }
     });
+    _services.config.addListener(_onConfig);
     try {
       _tts = FlutterTts();
     } catch (_) {
@@ -104,6 +109,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     _highlightTimer?.cancel();
     _predicted.dispose();
     _services.location.fix.removeListener(_onFix);
+    _services.config.removeListener(_onConfig);
     WakelockPlus.disable();
     super.dispose();
   }
@@ -191,6 +197,13 @@ class LiveMapScreenState extends State<LiveMapScreen> {
   List<TransitStop> _busStops = const [];
   List<SpeedSign> _signs = const [];
   Future<void> _loadStreetLayers() async {
+    final z = _map.camera.zoom;
+    if ((z >= 12) != _cityCamsNear || (z >= 14) != _cityCamsBig) {
+      setState(() {
+        _cityCamsNear = z >= 12;
+        _cityCamsBig = z >= 14;
+      });
+    }
     final b = _bbox;
     final st = _services.settings;
     final street = b != null && _map.camera.zoom >= 15 && _mode != MapMode.navigate;
@@ -256,6 +269,49 @@ class LiveMapScreenState extends State<LiveMapScreen> {
       ]),
       const SizedBox(height: 8),
       Text(s.t('signSource'), style: TextStyle(color: Theme.of(context).hintColor)),
+    ]);
+  }
+
+  // The city's traffic cameras: the list loads once (not during the first frames); dots once a district fills the view. Moderators can
+  // turn the layer off for everyone (config.cityCameras, re-read every 10 minutes).
+  ({String viewer, List<CityCamera> cameras})? _cityCams;
+  bool _cityCamsBusy = false;
+  bool _cityCamsNear = true;
+  bool _cityCamsBig = false;
+  void _loadCityCameras() {
+    if (_cityCams != null || _cityCamsBusy || _services.config.value?.cityCameras != true || !_services.settings.showCityCameras) return;
+    _cityCamsBusy = true;
+    _services.api.cityCameras().then((r) {
+      if (mounted) setState(() => _cityCams = r);
+    }).catchError((_) {}).whenComplete(() => _cityCamsBusy = false);
+  }
+
+  void _onConfig() {
+    if (!mounted) return;
+    setState(() {});
+    _loadCityCameras();
+  }
+
+  List<CityCamera> get _cityCamsOnMap => _mode != MapMode.navigate && _cityCamsNear && _services.settings.showCityCameras && _services.config.value?.cityCameras == true
+      ? (_cityCams?.cameras ?? const [])
+      : const [];
+
+  void _openCityCamera(CityCamera c) {
+    final s = _services.settings.s;
+    _infoSheet(s.t('camTraffic'), [
+      Text(c.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 12),
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          icon: const Icon(Icons.open_in_new_rounded, size: 18),
+          label: Text(s.t('cityCamOpen')),
+          // a Custom Tab over the app: the city's own page, the picture does not pass through HLSG
+          onPressed: () => launchUrl(Uri.parse('${_cityCams?.viewer ?? ''}${c.id}'), mode: LaunchMode.inAppBrowserView),
+        ),
+      ),
+      const SizedBox(height: 10),
+      Text('${s.t('cityCamSource')}. ${s.t('cityCamNote')}', style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13)),
     ]);
   }
 
@@ -608,6 +664,9 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             transitStops: _mode == MapMode.navigate ? const [] : _transitStops,
             busStops: _mode == MapMode.navigate ? const [] : _busStops,
             speedSigns: _mode == MapMode.navigate ? const [] : _signs,
+            cityCameras: _cityCamsOnMap,
+            cityCameraDotsBig: _cityCamsBig,
+            onCityCameraTap: _mode == MapMode.navigate ? null : _openCityCamera,
             onLineTap: _mode == MapMode.navigate ? null : _openLine,
             onStopTap: _mode == MapMode.navigate ? null : _openStop,
             onSignTap: _mode == MapMode.navigate ? null : _openSign,
@@ -1216,6 +1275,19 @@ class LiveMapScreenState extends State<LiveMapScreen> {
                 setState(() {});
               },
             ),
+            if (cfg?.cityCameras == true)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: services.settings.showCityCameras,
+                title: Text('📷 ${s.t('cityCamLayer')}'),
+                subtitle: Text(s.t('cityCamLayerHint')),
+                onChanged: (v) {
+                  services.settings.showCityCameras = v;
+                  _loadCityCameras();
+                  setLocal(() {});
+                  setState(() {});
+                },
+              ),
             for (final o in cfg?.trafficLayers ?? const <TrafficOverlayInfo>[])
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

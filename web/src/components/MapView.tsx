@@ -1,7 +1,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { forwardRef, isValidElement, memo, useEffect, useImperativeHandle, useRef, type ReactNode } from 'react';
-import type { Camera, SpeedSign, TransitLine, TransitStop, FlowSegment, LatLng, PlannedRoute, Report, ReportType, TileProvider, TrafficOverlay } from '../lib/api';
+import type { Camera, CityCamera, SpeedSign, TransitLine, TransitStop, FlowSegment, LatLng, PlannedRoute, Report, ReportType, TileProvider, TrafficOverlay } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useI18n } from '../lib/i18n';
 import { ReportGlyph, TYPE_COLOR } from './Icons';
@@ -42,8 +42,14 @@ interface Props {
   busStops?: TransitStop[];
   /** speed-limit signs in view (street zoom) */
   speedSigns?: SpeedSign[];
+  /** the city's traffic cameras: dots on the map, a tap opens `viewer + id` (the city's own page) */
+  cityCameras?: { viewer: string; cameras: CityCamera[] } | null;
   /** texts for the popups (the map has no i18n of its own) */
   labels?: {
+    cityCam: string;
+    cityCamSource: string;
+    cityCamOpen: string;
+    cityCamNote: string;
     line: string;
     stop: string;
     station: string;
@@ -92,6 +98,8 @@ interface GlMap {
 export const preloadVectorMap = () => void loadVector();
 /** Phones and tablets: touch screens with 2–3x pixel density, where every extra pixel drawn costs a smooth zoom. */
 const COARSE = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+/** Traffic camera dots: full size from here, small and quiet below. */
+const CITY_CAM_BIG_ZOOM = 14;
 
 let vectorLoader: Promise<(style: string, attribution: string) => L.Layer> | null = null;
 function loadVector() {
@@ -365,6 +373,7 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
     transit: L.layerGroup(),
     stops: L.layerGroup(),
     signs: L.layerGroup(),
+    cityCams: L.layerGroup(),
     predicted: L.layerGroup(),
     draft: L.layerGroup(),
   });
@@ -436,6 +445,11 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
     const labelsPane = m.createPane('labels');
     labelsPane.style.zIndex = '450';
     labelsPane.style.pointerEvents = 'none';
+    // The city's traffic cameras over the street names; no pointer events, so this canvas never covers what lies under it
+    // (a tap is matched to the nearest dot in the map's click handler).
+    const camsPane = m.createPane('cityCams');
+    camsPane.style.zIndex = '460';
+    camsPane.style.pointerEvents = 'none';
     Object.values(layers.current).forEach((l) => l.addTo(m));
     let alive = true;
     const emitMove = () => {
@@ -444,7 +458,28 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
       cb.current.onMoveEnd?.([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((v) => v.toFixed(5)).join(','), m.getZoom());
     };
     m.on('moveend', emitMove);
-    m.on('click', (e: L.LeafletMouseEvent) => cb.current.onMapClick?.({ lat: e.latlng.lat, lng: e.latlng.lng }));
+    m.on('click', (e: L.LeafletMouseEvent) => {
+      cb.current.onMapClick?.({ lat: e.latlng.lat, lng: e.latlng.lng });
+      // a tap near a traffic camera's dot opens it (a finger's reach; the dots' canvas takes no pointer events)
+      const city = cb.current.cityCameras;
+      if (!city) return;
+      let best: CityCamera | null = null;
+      const big = m.getZoom() >= CITY_CAM_BIG_ZOOM;
+      let bestD = (COARSE ? (big ? 24 : 16) : big ? 14 : 8) ** 2;
+      for (const c of city.cameras) {
+        const q = m.latLngToContainerPoint([c.lat, c.lng]);
+        const d = (q.x - e.containerPoint.x) ** 2 + (q.y - e.containerPoint.y) ** 2;
+        if (d < bestD) (bestD = d), (best = c);
+      }
+      if (!best) return;
+      const lb = cb.current.labels;
+      L.popup({ className: 'mpop-wrap', offset: [0, -2] })
+        .setLatLng([best.lat, best.lng])
+        .setContent(
+          `<div class="mpop"><small class="muted">${esc(lb?.cityCam ?? '')}</small><b>${esc(best.name)}</b><a class="mpop__open" href="${esc(city.viewer + best.id)}" target="_blank" rel="noopener noreferrer">${esc(lb?.cityCamOpen ?? '')} ↗</a><small class="muted">${esc(lb?.cityCamSource ?? '')}. ${esc(lb?.cityCamNote ?? '')}</small></div>`,
+        )
+        .openOn(m);
+    });
     m.on('contextmenu', (e: L.LeafletMouseEvent) =>
       cb.current.onContextMenu?.({ lat: e.latlng.lat, lng: e.latlng.lng }, { x: e.containerPoint.x, y: e.containerPoint.y }),
     );
@@ -672,6 +707,33 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
         .addTo(g);
     }
   }, [props.busStops]);
+
+  // The city's traffic cameras: one canvas of small dots (nothing per camera in the page), so hundreds in view stay cheap;
+  // small and quiet while a whole district is in view, full size from neighbourhood zoom.
+  useEffect(() => {
+    const g = layers.current.cityCams;
+    const m = map.current;
+    if (!props.cityCameras || !m) return;
+    const renderer = L.canvas({ pane: 'cityCams' });
+    let big = m.getZoom() >= CITY_CAM_BIG_ZOOM;
+    const style = () => (big ? { radius: 4.5, weight: 1.5, opacity: 1, fillOpacity: 1 } : { radius: 2.5, weight: 0.75, opacity: 0.55, fillOpacity: 0.85 });
+    const dots = props.cityCameras.cameras.map((c) =>
+      L.circleMarker([c.lat, c.lng], { renderer, interactive: false, color: '#ffffff', fillColor: '#475569', ...style() }).addTo(g),
+    );
+    const onZoom = () => {
+      const now = m.getZoom() >= CITY_CAM_BIG_ZOOM;
+      if (now === big) return;
+      big = now;
+      const st = style();
+      for (const d of dots) d.setStyle(st).setRadius(st.radius);
+    };
+    m.on('zoomend', onZoom);
+    return () => {
+      m.off('zoomend', onZoom);
+      g.clearLayers();
+      m.removeLayer(renderer);
+    };
+  }, [props.cityCameras]);
 
   // Speed-limit signs (street zoom): a red-ringed sign with the number, popup with the road.
   useEffect(() => {

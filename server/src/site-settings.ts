@@ -4,9 +4,11 @@ import { store } from './store/index.js';
 export interface SiteSettings {
   /** Block F12 / right-click "Inspect" / view-source shortcuts on the public website (deterrent only). */
   devtoolsGuard: boolean;
+  /** The map layer of the city's traffic cameras (off = it disappears from the website and the apps at once). */
+  cityCameras: boolean;
 }
 
-const DEFAULTS: SiteSettings = { devtoolsGuard: true };
+const DEFAULTS: SiteSettings = { devtoolsGuard: true, cityCameras: true };
 let current: SiteSettings = { ...DEFAULTS };
 
 export const siteSettings = {

@@ -33,6 +33,9 @@ class TrtMap extends StatelessWidget {
     this.transitStops = const [],
     this.busStops = const [],
     this.speedSigns = const [],
+    this.cityCameras = const [],
+    this.cityCameraDotsBig = true,
+    this.onCityCameraTap,
     this.onLineTap,
     this.onStopTap,
     this.onSignTap,
@@ -77,6 +80,13 @@ class TrtMap extends StatelessWidget {
   /// Street zoom: bus stops and speed-limit signs in view; taps open their info.
   final List<TransitStop> busStops;
   final List<SpeedSign> speedSigns;
+
+  /// The city's traffic cameras: small dots in one painter (no widget per camera); a tap near one opens it.
+  final List<CityCamera> cityCameras;
+
+  /// Full-size dots at neighbourhood zoom; small and quiet while a whole district is in view.
+  final bool cityCameraDotsBig;
+  final void Function(CityCamera)? onCityCameraTap;
   final void Function(TransitLine)? onLineTap;
   final void Function(TransitStop)? onStopTap;
   final void Function(SpeedSign)? onSignTap;
@@ -139,6 +149,48 @@ class TrtMap extends StatelessWidget {
     );
   }
 
+  /// The nearest traffic camera within a finger's reach of a tap on the map.
+  CityCamera? _cityCameraAt(LatLng p) {
+    if (cityCameras.isEmpty || onCityCameraTap == null) return null;
+    final cam = controller.camera;
+    final tap = cam.latLngToScreenPoint(p);
+    CityCamera? best;
+    final reach = cityCameraDotsBig ? 24.0 : 16.0;
+    var bestD = reach * reach;
+    for (final c in cityCameras) {
+      final q = cam.latLngToScreenPoint(c.point);
+      final d = (q.x - tap.x) * (q.x - tap.x) + (q.y - tap.y) * (q.y - tap.y);
+      if (d < bestD) {
+        bestD = d;
+        best = c;
+      }
+    }
+    return best;
+  }
+
+  // the dots are made once per list: the map rebuilds often
+  static List<CityCamera>? _dotsOf;
+  static bool _dotsBig = true;
+  static List<CircleMarker> _dots = const [];
+  List<CircleMarker> _cityCameraDots() {
+    if (!identical(_dotsOf, cityCameras) || _dotsBig != cityCameraDotsBig) {
+      _dotsOf = cityCameras;
+      _dotsBig = cityCameraDotsBig;
+      final big = cityCameraDotsBig;
+      _dots = [
+        for (final c in cityCameras)
+          CircleMarker(
+            point: c.point,
+            radius: big ? 4.5 : 2.5,
+            color: big ? const Color(0xFF475569) : const Color(0xD9475569),
+            borderColor: big ? Colors.white : const Color(0x8CFFFFFF),
+            borderStrokeWidth: big ? 1.5 : 0.75,
+          ),
+      ];
+    }
+    return _dots;
+  }
+
   /// Metro line 1's colour (metro-projects.ts): stations and lines without a colour of their own.
   static const metroColour = Color(0xFFC026D3);
 
@@ -196,7 +248,16 @@ class TrtMap extends StatelessWidget {
         maxZoom: 21,
         backgroundColor: brightness == Brightness.dark ? const Color(0xFF0E1525) : const Color(0xFFE8ECF4),
         interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
-        onTap: onTap == null ? null : (_, p) => onTap!(p),
+        onTap: onTap == null && onCityCameraTap == null
+            ? null
+            : (_, p) {
+                final cam = _cityCameraAt(p);
+                if (cam != null) {
+                  onCityCameraTap!(cam);
+                } else {
+                  onTap?.call(p);
+                }
+              },
         onLongPress: onLongPress == null ? null : (_, p) => onLongPress!(p),
         onMapReady: () => onMoved?.call(bboxOf(controller.camera)),
         onPositionChanged: (camera, hasGesture) {
@@ -361,6 +422,7 @@ class TrtMap extends StatelessWidget {
               maxNativeZoom: provider.maxZoom.clamp(1, 20).toInt(),
               retinaMode: url.contains('{r}') && RetinaMode.isHighDensity(context),
             ),
+        if (cityCameras.isNotEmpty) calm(CircleLayer(circles: _cityCameraDots())),
         if (speedSigns.isNotEmpty)
           calm(MarkerLayer(markers: [
             for (final sg in speedSigns)

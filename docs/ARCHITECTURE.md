@@ -115,8 +115,17 @@ trung bình theo ngày của từng đoạn trong 35 ngày, cùng file `traffic-
 `graph-seed/cameras.json.gz` (OSM: `highway=speed_camera`, `enforcement`, `man_made=surveillance` vùng giao thông) + báo
 cáo "Camera phạt nguội" đang hiệu lực + camera do moderator thêm (`settings.customCameras`) + `CAMERAS_FEED_URL`.
 `/api/route` gắn `cameras` (chỉ camera tốc độ / đèn đỏ cách tuyến ≤ 30 m, kèm khoảng cách từ điểm đầu) cho từng phương án;
-app đọc cảnh báo khi tới gần. Không có lớp camera trên bản đồ và không có hình trực tiếp: cổng camera của thành phố
-(giaothong.hochiminhcity.gov.vn) không mở dữ liệu, nên phần này đã gỡ ở 1.0.18.
+app đọc cảnh báo khi tới gần.
+
+### Camera giao thông của thành phố (1.0.36)
+
+`server/src/city-cameras.ts`, dữ liệu `city-cameras-data.ts` (sinh từ CSV nhóm cung cấp bằng `npm run import:city-cameras`).
+`GET /api/city-cameras` trả `{ viewer, cameras: [{ id, name, lat, lng }] }`; `viewer + id` là trang player của cổng thành phố.
+Máy chủ **không gọi** cổng; hình đi thẳng từ thành phố tới trình duyệt của người xem khi họ bấm, nên HLSG không nhận, không lưu
+và AI không đọc hình (phần đó cần đơn vị quản lý cho phép; đã gỡ ở 1.0.18 vì lý do này). Link stream `:8007` trả 403, không dùng.
+`settings.site.cityCameras` (công tắc trong `/mod`) → `config.cityCameras`: tắt là web và app bỏ lớp, API trả danh sách rỗng.
+Vẽ: web một canvas riêng (`pane cityCams`, không nhận sự kiện chuột), Android một `CircleLayer`; chạm thì tìm chấm gần nhất
+trong tầm ngón tay. Không nằm trong `allCameras()` nên không vào cảnh báo camera phạt nguội.
 
 ### Chốt chặn, công trình đang diễn ra
 

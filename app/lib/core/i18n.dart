@@ -200,6 +200,14 @@ class S {
     'transitStop': {'vi': 'Trạm xe buýt · các tuyến dừng', 'en': 'Bus stop · routes calling'},
     'transitStation': {'vi': 'Ga metro · các tuyến', 'en': 'Metro station · lines'},
     'transitLine': {'vi': 'Tuyến', 'en': 'Line'},
+    'cityCamLayer': {'vi': 'Camera giao thông', 'en': 'Traffic cameras'},
+    'cityCamLayerHint': {'vi': 'Chạm một chấm để xem hình trên cổng giao thông của thành phố', 'en': "Tap a dot to see the picture on the city's traffic portal"},
+    'cityCamSource': {'vi': 'Cổng thông tin giao thông TP.HCM', 'en': 'HCMC traffic information portal'},
+    'cityCamOpen': {'vi': 'Xem hình trên trang thành phố', 'en': "View on the city's page"},
+    'cityCamNote': {
+      'vi': 'Hình do thành phố phát, không qua HLSG; có lúc camera không có hình.',
+      'en': 'The picture comes straight from the city, not through HLSG; a camera is sometimes without a picture.'
+    },
     'signsLayer': {'vi': 'Biển báo tốc độ', 'en': 'Speed-limit signs'},
     'signsLayerHint': {'vi': 'Hiện khi phóng to tới mức đường phố', 'en': 'Shown at street zoom'},
     'signLimit': {'vi': 'Tốc độ tối đa {n} km/h', 'en': 'Speed limit {n} km/h'},

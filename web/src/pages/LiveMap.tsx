@@ -39,7 +39,7 @@ import { useRiseIn, useSmoothScroll, useStaggerIn } from '../lib/motion';
 import { Brand, SiteFooter } from '../components/TopBar';
 import { LanguageSheet, LANGUAGES, SettingsSheet } from '../components/Settings';
 import { Segmented, Sheet, Spinner, useMediaQuery, useToast } from '../components/ui';
-import { api, ApiError, reportText, type ContributorProfile, type LatLng, type PlanResult, type Profile, type Report, type TrafficOverlay, type Camera, type TransitLine, type TransitStop, type SpeedSign } from '../lib/api';
+import { api, ApiError, reportText, type CityCamera, type ContributorProfile, type LatLng, type PlanResult, type Profile, type Report, type TrafficOverlay, type Camera, type TransitLine, type TransitStop, type SpeedSign } from '../lib/api';
 import { useApp } from '../lib/app';
 import { fmtAgo, fmtClock, fmtDistance, fmtDuration, haversine } from '../lib/format';
 import { getOnce, useGeolocation, useGeoPermission, type GeoProblem } from '../lib/geo';
@@ -153,8 +153,21 @@ export default function LiveMap() {
     const tm = setTimeout(() => api.speedSigns(bbox).then((r) => setSigns(r.signs)).catch(() => {}), 350);
     return () => clearTimeout(tm);
   }, [bbox, street, showSigns, warm]);
+  // The city's traffic cameras: the list loads once (when the layer is on and the light start is over); moderators can turn
+  // the layer off for everyone (config.cityCameras). Dots once a district fills the view; not while navigating.
+  const [showCityCams, setShowCityCams] = useState(() => readFlag('trt.citycams', true));
+  const [cityCams, setCityCams] = useState<{ viewer: string; cameras: CityCamera[] } | null>(null);
+  const cityCamsAllowed = config?.cityCameras === true;
+  useEffect(() => {
+    if (!warm || !showCityCams || !cityCamsAllowed || cityCams) return;
+    api.cityCameras().then(setCityCams).catch(() => {});
+  }, [warm, showCityCams, cityCamsAllowed, cityCams]);
   const mapLabels = useMemo(
     () => ({
+      cityCam: t('camTraffic'),
+      cityCamSource: t('cityCamSource'),
+      cityCamOpen: t('cityCamOpen'),
+      cityCamNote: t('cityCamNote'),
       line: t('transitLineHint'),
       stop: t('transitStop'),
       station: t('transitStationTitle'),
@@ -536,6 +549,7 @@ export default function LiveMap() {
         transit={mode === 'navigate' ? null : transit}
         busStops={busStops}
         speedSigns={signs}
+        cityCameras={showCityCams && cityCamsAllowed && mode !== 'navigate' && zoom >= 12 ? cityCams : null}
         labels={mapLabels}
         onRouteClick={(i) => setSelected(i)}
         onMapClick={() => {
@@ -715,6 +729,8 @@ export default function LiveMap() {
               showBus={showBus}
               onShowBus={setFlag('trt.bus', setShowBus)}
               showSigns={showSigns}
+              showCityCams={showCityCams}
+              onShowCityCams={setFlag('trt.citycams', setShowCityCams)}
               onShowSigns={setFlag('trt.signs', setShowSigns)}
             />
           )}
@@ -1134,6 +1150,8 @@ function LayersPopover(props: {
   onShowBus: (on: boolean) => void;
   showSigns: boolean;
   onShowSigns: (on: boolean) => void;
+  showCityCams: boolean;
+  onShowCityCams: (on: boolean) => void;
 }) {
   const { t, lang } = useI18n();
   const { config, provider, setProviderId, theme } = useApp();
@@ -1211,6 +1229,15 @@ function LayersPopover(props: {
           <small>{t('signsLayerHint')}</small>
         </span>
       </label>
+      {config.cityCameras === true && (
+        <label className="switch-row">
+          <input type="checkbox" checked={props.showCityCams} onChange={(e) => props.onShowCityCams(e.target.checked)} />
+          <span>
+            <b>📷 {t('cityCamLayer')}</b>
+            <small>{t('cityCamLayerHint')}</small>
+          </span>
+        </label>
+      )}
     </div>
   );
 }

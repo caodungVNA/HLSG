@@ -30,6 +30,7 @@ import { decideSuggestion, eraseSuggestions, pendingSuggestions, readSuggestions
 import { addCustomPlace, searchPlaces, setCustomPlaces, type CustomPlace } from './search.js';
 import { bboxForTrip, lookupRoute, planRoutes, replanRoutes, RouteError } from './routing/router.js';
 import { camerasAlong, setCustomCameras, type Camera } from './cameras.js';
+import { cityCameraLayer } from './city-cameras.js';
 import { transitIn, transitStopsIn, type TransitMode } from './transit.js';
 import { speedSignsIn } from './speed-limits.js';
 import { incidentStats } from './incidents.js';
@@ -195,6 +196,7 @@ export function apiRouter() {
         defaultCenter: { lat: 10.7769, lng: 106.7009, zoom: 13 },
         maintenance: maintenance.public(),
         devtoolsGuard: siteSettings.get().devtoolsGuard,
+        cityCameras: siteSettings.get().cityCameras,
         googleClientId: config.googleClientId || null,
       });
     }),
@@ -398,6 +400,12 @@ export function apiRouter() {
       res.json({ stops: transitStopsIn(bbox) });
     }),
   );
+
+  /** The city's traffic cameras as map points; a tap opens the city's own page (see city-cameras.ts). */
+  r.get('/city-cameras', limiter(60_000, 60), (_req, res) => {
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.json(cityCameraLayer(siteSettings.get().cityCameras));
+  });
 
   /** Posted speed limits (OSM maxspeed) as map signs, for a small box (street zoom). */
   r.get(
@@ -936,7 +944,7 @@ export function apiRouter() {
     '/site',
     requirePerm('site.maintenance'),
     wrap(async (req, res) => {
-      const b = z.object({ devtoolsGuard: z.boolean().optional() }).strict().parse(req.body);
+      const b = z.object({ devtoolsGuard: z.boolean().optional(), cityCameras: z.boolean().optional() }).strict().parse(req.body);
       const s = await siteSettings.set(b);
       await store.audit.log(actor(req), 'site.settings', null, b, req.ip ?? null);
       res.json(s);

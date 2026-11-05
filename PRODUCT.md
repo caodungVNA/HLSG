@@ -66,10 +66,11 @@ giờ mà không phải lạc vào đoạn bị chặn, và cảnh báo trên b�
 - Website nhóm sửa nội dung trong `/mod` (thông tin, thành viên, ảnh, video prototype, hoạt động, hợp đồng nhóm).
 
 **Ràng buộc phải giữ:**
-- **Không gọi là "thời gian thực" / "real-time"**: không có camera nên bản chất là **dự đoán và cập nhật liên tục**. Dùng
-  đúng cách gọi này trong mọi nội dung.
-- **Không có dữ liệu camera giao thông của thành phố**: cổng giaothong.hochiminhcity.gov.vn chặn truy cập bên ngoài; không
-  cào dữ liệu. Chỉ dùng nguồn chính thức (`CAMERAS_FEED_URL`) khi Sở cấp.
+- **Không gọi là "thời gian thực" / "real-time"**: màu giao thông không dùng camera nên bản chất là **dự đoán và cập nhật
+  liên tục**. Dùng đúng cách gọi này trong mọi nội dung.
+- **Camera giao thông của thành phố chỉ là lớp điểm và đường dẫn** (1.0.36): danh sách do nhóm cung cấp; bấm một điểm mở trang
+  của Cổng thông tin giao thông TP.HCM. Không cào cổng; máy chủ không gọi cổng; không hiện hình trong app, không cho AI đọc
+  hình khi đơn vị quản lý chưa cho phép (Sở chưa trả lời; hình có người và biển số xe). Moderator tắt được lớp này ngay trong `/mod`.
 - Hạn mức dịch vụ ngoài: TomTom (giữ lượt cho lớp giao thông), Vietmap 1000 lượt/ngày.
 - Dữ liệu cá nhân theo Nghị định 13/2023: ảnh báo cáo xoá EXIF/GPS, có trang chính sách quyền riêng tư và xoá dữ liệu.
 - Hiệu năng là yêu cầu cứng: mở nhanh, kéo/zoom bản đồ không giật trên điện thoại phổ thông.
