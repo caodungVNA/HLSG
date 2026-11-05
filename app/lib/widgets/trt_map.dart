@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -6,6 +8,7 @@ import 'package:latlong2/latlong.dart' hide Path;
 import '../core/location.dart';
 import '../core/models.dart';
 import '../core/services.dart';
+import '../core/tile_cache.dart';
 import '../ui/theme.dart';
 
 /// Shared map used by the live map, editor and moderator screens.
@@ -34,7 +37,7 @@ class TrtMap extends StatelessWidget {
     this.busStops = const [],
     this.speedSigns = const [],
     this.cityCameras = const [],
-    this.cityCameraDotsBig = true,
+    this.cityCameraIconsBig = true,
     this.onCityCameraTap,
     this.onLineTap,
     this.onStopTap,
@@ -81,11 +84,11 @@ class TrtMap extends StatelessWidget {
   final List<TransitStop> busStops;
   final List<SpeedSign> speedSigns;
 
-  /// The city's traffic cameras: small dots in one painter (no widget per camera); a tap near one opens it.
+  /// The city's traffic cameras: camera icons stamped by one painter (no widget per camera); a tap near one opens it.
   final List<CityCamera> cityCameras;
 
-  /// Full-size dots at neighbourhood zoom; small and quiet while a whole district is in view.
-  final bool cityCameraDotsBig;
+  /// Full-size icons at neighbourhood zoom; smaller while a whole district is in view.
+  final bool cityCameraIconsBig;
   final void Function(CityCamera)? onCityCameraTap;
   final void Function(TransitLine)? onLineTap;
   final void Function(TransitStop)? onStopTap;
@@ -155,7 +158,7 @@ class TrtMap extends StatelessWidget {
     final cam = controller.camera;
     final tap = cam.latLngToScreenPoint(p);
     CityCamera? best;
-    final reach = cityCameraDotsBig ? 24.0 : 16.0;
+    final reach = cityCameraIconsBig ? 24.0 : 16.0;
     var bestD = reach * reach;
     for (final c in cityCameras) {
       final q = cam.latLngToScreenPoint(c.point);
@@ -166,29 +169,6 @@ class TrtMap extends StatelessWidget {
       }
     }
     return best;
-  }
-
-  // the dots are made once per list: the map rebuilds often
-  static List<CityCamera>? _dotsOf;
-  static bool _dotsBig = true;
-  static List<CircleMarker> _dots = const [];
-  List<CircleMarker> _cityCameraDots() {
-    if (!identical(_dotsOf, cityCameras) || _dotsBig != cityCameraDotsBig) {
-      _dotsOf = cityCameras;
-      _dotsBig = cityCameraDotsBig;
-      final big = cityCameraDotsBig;
-      _dots = [
-        for (final c in cityCameras)
-          CircleMarker(
-            point: c.point,
-            radius: big ? 4.5 : 2.5,
-            color: big ? const Color(0xFF475569) : const Color(0xD9475569),
-            borderColor: big ? Colors.white : const Color(0x8CFFFFFF),
-            borderStrokeWidth: big ? 1.5 : 0.75,
-          ),
-      ];
-    }
-    return _dots;
   }
 
   /// Metro line 1's colour (metro-projects.ts): stations and lines without a colour of their own.
@@ -282,6 +262,8 @@ class TrtMap extends StatelessWidget {
               TileLayer(
                 key: ValueKey(provider.id),
                 urlTemplate: provider.url,
+                // kept on the phone: a return visit draws the map from disk
+                tileProvider: baseMapTileProvider(),
                 subdomains: provider.subdomains.isEmpty ? const ['a', 'b', 'c'] : provider.subdomains,
                 userAgentPackageName: 'vn.trackerrt.app',
                 maxNativeZoom: provider.maxZoom.toInt(),
@@ -422,7 +404,7 @@ class TrtMap extends StatelessWidget {
               maxNativeZoom: provider.maxZoom.clamp(1, 20).toInt(),
               retinaMode: url.contains('{r}') && RetinaMode.isHighDensity(context),
             ),
-        if (cityCameras.isNotEmpty) calm(CircleLayer(circles: _cityCameraDots())),
+        if (cityCameras.isNotEmpty) calm(_CityCameraLayer(cameras: cityCameras, big: cityCameraIconsBig)),
         if (speedSigns.isNotEmpty)
           calm(MarkerLayer(markers: [
             for (final sg in speedSigns)
@@ -654,6 +636,90 @@ class _UserDot extends StatelessWidget {
 }
 
 /// Round speed-limit sign: white disc, red ring, the number.
+/// The city's traffic cameras: one badge image stamped in one draw call, only those in view.
+class _CityCameraLayer extends StatelessWidget {
+  const _CityCameraLayer({required this.cameras, required this.big});
+  final List<CityCamera> cameras;
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) {
+    final camera = MapCamera.of(context);
+    return MobileLayerTransformer(
+      child: CustomPaint(
+        painter: _CityCameraPainter(cameras, camera, big ? 26 : 17, MediaQuery.devicePixelRatioOf(context)),
+        size: Size(camera.size.x, camera.size.y),
+        isComplex: true,
+      ),
+    );
+  }
+}
+
+class _CityCameraPainter extends CustomPainter {
+  _CityCameraPainter(this.cameras, this.camera, this.size, this.ratio);
+  final List<CityCamera> cameras;
+  final MapCamera camera;
+  final double size;
+  final double ratio;
+
+  static final _badges = <String, ui.Image>{};
+
+  /// White camera on slate with a white ring, as on the website.
+  static ui.Image _badge(double size, double ratio) => _badges.putIfAbsent('$size@$ratio', () {
+        final recorder = ui.PictureRecorder();
+        final c = Canvas(recorder)..scale(ratio);
+        final r = size / 2;
+        c.drawCircle(Offset(r, r), r, Paint()..color = Colors.white);
+        c.drawCircle(Offset(r, r), r - (size * 0.07 < 1 ? 1 : size * 0.07), Paint()..color = const Color(0xFF334155));
+        final k = size * 0.66 / 24;
+        c.translate(r - 12 * k, r - 12.2 * k);
+        c.scale(k);
+        final body = Path()
+          ..moveTo(4, 7)
+          ..lineTo(7, 7)
+          ..lineTo(8.5, 5)
+          ..lineTo(15.5, 5)
+          ..lineTo(17, 7)
+          ..lineTo(20, 7)
+          ..arcToPoint(const Offset(21, 8), radius: const Radius.circular(1))
+          ..lineTo(21, 18)
+          ..arcToPoint(const Offset(20, 19), radius: const Radius.circular(1))
+          ..lineTo(4, 19)
+          ..arcToPoint(const Offset(3, 18), radius: const Radius.circular(1))
+          ..lineTo(3, 8)
+          ..arcToPoint(const Offset(4, 7), radius: const Radius.circular(1))
+          ..close()
+          ..addOval(Rect.fromCircle(center: const Offset(12, 13.5), radius: 3.5))
+          ..fillType = PathFillType.evenOdd;
+        c.drawPath(body, Paint()..color = Colors.white);
+        final picture = recorder.endRecording();
+        final px = (size * ratio).ceil();
+        final image = picture.toImageSync(px, px);
+        picture.dispose();
+        return image;
+      });
+
+  @override
+  void paint(Canvas canvas, Size canvasSize) {
+    final badge = _badge(size, ratio);
+    final half = badge.width / 2;
+    final source = Rect.fromLTWH(0, 0, badge.width.toDouble(), badge.height.toDouble());
+    final transforms = <RSTransform>[];
+    final rects = <Rect>[];
+    for (final c in cameras) {
+      final o = camera.getOffsetFromOrigin(c.point);
+      if (o.dx < -size || o.dy < -size || o.dx > canvasSize.width + size || o.dy > canvasSize.height + size) continue;
+      transforms.add(RSTransform.fromComponents(rotation: 0, scale: 1 / ratio, anchorX: half, anchorY: half, translateX: o.dx, translateY: o.dy));
+      rects.add(source);
+    }
+    if (transforms.isEmpty) return;
+    canvas.drawAtlas(badge, transforms, rects, null, null, null, Paint()..filterQuality = FilterQuality.medium);
+  }
+
+  @override
+  bool shouldRepaint(_CityCameraPainter old) => true;
+}
+
 class SpeedSignBadge extends StatelessWidget {
   const SpeedSignBadge({super.key, required this.limit, this.size = 24});
   final int limit;

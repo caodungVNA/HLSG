@@ -262,7 +262,7 @@ const dict = {
   transitStop: { vi: 'Trạm xe buýt · các tuyến dừng', en: 'Bus stop · routes calling' },
   transitStationTitle: { vi: 'Ga metro · các tuyến', en: 'Metro station · lines' },
   cityCamLayer: { vi: 'Camera giao thông', en: 'Traffic cameras' },
-  cityCamLayerHint: { vi: 'Bấm một chấm để xem hình camera ngay trên bản đồ', en: 'Tap a dot to see the camera right on the map' },
+  cityCamLayerHint: { vi: 'Bấm một camera để xem hình ngay trên bản đồ', en: 'Tap a camera to see the picture right on the map' },
   cityCamWait: { vi: 'Đang tải hình từ thành phố…', en: 'Loading the picture from the city…' },
   cityCamOpen: { vi: 'Mở riêng', en: 'Open separately' },
   cityCamNote: {

@@ -38,7 +38,7 @@ TP.HCM** ngay trong popup (web) hoặc bảng (Android); nút *Mở riêng* mở
 | Không làm | Lấy riêng link ảnh của cổng, máy chủ trung gian, lưu hình, AI đọc hình: cần đơn vị quản lý cho phép. Lớp AI cũ đã gỡ ở 1.0.18 |
 | Tắt | `/mod` → Tuỳ chọn trang → *Lớp camera giao thông của thành phố*: lớp biến mất ngay khỏi web và app, không cần phát hành lại |
 
-Có lúc trang của cổng báo "IMAGE NOT AVAILABLE" (thử 5 camera: 3 có hình, 2 báo vậy; chưa thử hết để không quét cổng). Mở lần đầu 2,9–6,5 s (trang của cổng nặng, ~95 tệp), các lần sau 1–1,4 s.
+Có lúc trang của cổng báo "IMAGE NOT AVAILABLE" (thử 5 camera: 3 có hình, 2 báo vậy; chưa thử hết để không quét cổng). Trang của cổng nặng: 93 tệp, 3,3 MB lần đầu (3–9 s tuỳ lúc), các lần sau kiểm tra lại cả 93 tệp (1–3 s).
 
 ## Giao thông công cộng và biển báo
 - Metro (2 tuyến, 14 ga) + 168 tuyến xe buýt, ~4.500 trạm – từ OSM (`npm run build:transit`).

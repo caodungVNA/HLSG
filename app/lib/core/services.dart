@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import 'api.dart';
@@ -46,12 +48,21 @@ class Services {
 
   /// Loads config with retry; refreshed every 10 minutes so tile sessions/providers never go stale.
   Future<void> loadConfig() async {
+    // a return visit starts from the last copy at once (the map cannot ask for a tile without it); the fresh one follows
+    if (config.value == null) {
+      try {
+        final copy = settings.configCopy;
+        if (copy != null) config.value = AppConfig.fromJson(jsonDecode(copy) as Map<String, dynamic>);
+      } catch (_) {/* an older format: wait for the fresh one */}
+    }
     var attempt = 0;
     while (true) {
       try {
         api.onMaintenance ??= (m) => maintenance.value = m;
-        final c = await api.config();
+        final json = await api.get('/api/config') as Map<String, dynamic>;
+        final c = AppConfig.fromJson(json);
         config.value = c;
+        settings.configCopy = jsonEncode(json);
         maintenance.value = c.maintenance;
         configError.value = null;
         return;

@@ -30,7 +30,7 @@ import { decideSuggestion, eraseSuggestions, pendingSuggestions, readSuggestions
 import { addCustomPlace, searchPlaces, setCustomPlaces, type CustomPlace } from './search.js';
 import { bboxForTrip, lookupRoute, planRoutes, replanRoutes, RouteError } from './routing/router.js';
 import { camerasAlong, setCustomCameras, type Camera } from './cameras.js';
-import { cityCameraLayer } from './city-cameras.js';
+import { cityCameraLayer, packedCityCameras } from './city-cameras.js';
 import { transitIn, transitStopsIn, type TransitMode } from './transit.js';
 import { speedSignsIn } from './speed-limits.js';
 import { incidentStats } from './incidents.js';
@@ -412,9 +412,16 @@ export function apiRouter() {
   );
 
   /** The city's traffic cameras as map points; a tap opens the city's own page (see city-cameras.ts). */
-  r.get('/city-cameras', limiter(60_000, 60), (_req, res) => {
-    res.set('Cache-Control', 'public, max-age=3600');
-    res.json(cityCameraLayer(siteSettings.get().cityCameras));
+  r.get('/city-cameras', limiter(60_000, 60), (req, res) => {
+    if (!siteSettings.get().cityCameras) return res.set('Cache-Control', 'no-cache').json(cityCameraLayer(false));
+    const p = packedCityCameras();
+    // rarely changes, and config.cityCameras is what turns the layer off: a browser's copy can stay a day
+    res.set({ 'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800', ETag: p.etag, Vary: 'Accept-Encoding', 'Content-Type': 'application/json; charset=utf-8' });
+    if (req.headers['if-none-match'] === p.etag) return res.status(304).end();
+    const accepts = String(req.headers['accept-encoding'] ?? '');
+    if (/\bbr\b/.test(accepts)) return res.set('Content-Encoding', 'br').end(p.br);
+    if (/\bgzip\b/.test(accepts)) return res.set('Content-Encoding', 'gzip').end(p.gz);
+    return res.end(p.json);
   });
 
   /** Posted speed limits (OSM maxspeed) as map signs, for a small box (street zoom). */

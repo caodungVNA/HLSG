@@ -41,9 +41,19 @@ const write = (k: string, v: string) => {
 };
 
 const CONFIG_REFRESH_MS = 10 * 60_000;
+/** The last config: a return visit starts from this copy at once, the fresh one follows a moment later. */
+const CONFIG_COPY = 'trt.configCopy';
+const readConfigCopy = (): AppConfig | null => {
+  try {
+    const c = read(CONFIG_COPY);
+    return c ? (JSON.parse(c) as AppConfig) : null;
+  } catch {
+    return null;
+  }
+};
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [config, setConfig] = useState<AppConfig | null>(null);
+  const [config, setConfig] = useState<AppConfig | null>(readConfigCopy);
   const [configError, setConfigError] = useState<string | null>(null);
   const [maintenance, setMaintenance] = useState<Maintenance | null>(null);
   // One-time move to the OpenStreetMap defaults: they follow the 2025 city map (new wards, no districts).
@@ -84,6 +94,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         .then((c) => {
           if (cancelled) return;
           setConfig(c);
+          write(CONFIG_COPY, JSON.stringify(c));
           setConfigError(null);
           setMaintenance(c.maintenance ?? null);
           timer = setTimeout(() => load(0), CONFIG_REFRESH_MS);

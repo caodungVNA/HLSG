@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -83,12 +84,15 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     _predictedTimer = Timer.periodic(const Duration(minutes: 2), (_) => _loadPredicted());
     // Light start: metro / bus lines join once the map is up, not during the first frames.
     Future<void>.delayed(const Duration(milliseconds: 1800), () {
-      if (mounted) {
-        _loadTransit();
-        _loadCityCameras();
-      }
+      if (mounted) _loadTransit();
     });
     _services.config.addListener(_onConfig);
+    // the cameras from the last copy at once, then the fresh list
+    try {
+      final copy = _services.settings.cityCamerasCopy;
+      if (copy != null) _cityCams = cityCamerasFromJson(jsonDecode(copy) as Map);
+    } catch (_) {/* an older format */}
+    _loadCityCameras();
     try {
       _tts = FlutterTts();
     } catch (_) {
@@ -198,13 +202,8 @@ class LiveMapScreenState extends State<LiveMapScreen> {
   List<TransitStop> _busStops = const [];
   List<SpeedSign> _signs = const [];
   Future<void> _loadStreetLayers() async {
-    final z = _map.camera.zoom;
-    if ((z >= 12) != _cityCamsNear || (z >= 14) != _cityCamsBig) {
-      setState(() {
-        _cityCamsNear = z >= 12;
-        _cityCamsBig = z >= 14;
-      });
-    }
+    final z = _map.camera.zoom.round();
+    if (z != _cityCamsZ) setState(() => _cityCamsZ = z);
     final b = _bbox;
     final st = _services.settings;
     final street = b != null && _map.camera.zoom >= 15 && _mode != MapMode.navigate;
@@ -273,17 +272,22 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     ]);
   }
 
-  // The city's traffic cameras: the list loads once (not during the first frames); dots once a district fills the view. Moderators can
+  // The city's traffic cameras: the list loads once a visit; icons once a district fills the view. Moderators can
   // turn the layer off for everyone (config.cityCameras, re-read every 10 minutes).
   ({String viewer, List<CityCamera> cameras})? _cityCams;
   bool _cityCamsBusy = false;
-  bool _cityCamsNear = true;
-  bool _cityCamsBig = false;
+  bool _cityCamsFresh = false;
+  int _cityCamsZ = 13;
+  List<CityCamera> _cityCamsThin = const [];
+  List<CityCamera>? _cityCamsThinOf;
+  int _cityCamsThinZ = -1;
   void _loadCityCameras() {
-    if (_cityCams != null || _cityCamsBusy || _services.config.value?.cityCameras != true || !_services.settings.showCityCameras) return;
+    if (_cityCamsFresh || _cityCamsBusy || _services.config.value?.cityCameras != true || !_services.settings.showCityCameras) return;
     _cityCamsBusy = true;
-    _services.api.cityCameras().then((r) {
-      if (mounted) setState(() => _cityCams = r);
+    _services.api.cityCamerasJson().then((j) {
+      _cityCamsFresh = true;
+      _services.settings.cityCamerasCopy = jsonEncode(j);
+      if (mounted) setState(() => _cityCams = cityCamerasFromJson(j));
     }).catchError((_) {}).whenComplete(() => _cityCamsBusy = false);
   }
 
@@ -293,9 +297,28 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     _loadCityCameras();
   }
 
-  List<CityCamera> get _cityCamsOnMap => _mode != MapMode.navigate && _cityCamsNear && _services.settings.showCityCameras && _services.config.value?.cityCameras == true
-      ? (_cityCams?.cameras ?? const [])
-      : const [];
+  // At city zoom one camera per cell of the screen, so the icons never pile up over the metro; all of them from neighbourhood zoom.
+  List<CityCamera> get _cityCamsOnMap {
+    final all = _cityCams?.cameras;
+    if (all == null || _mode == MapMode.navigate || _cityCamsZ < 12 || !_services.settings.showCityCameras || _services.config.value?.cityCameras != true) return const [];
+    if (_cityCamsZ >= 14) return all;
+    if (!identical(_cityCamsThinOf, all) || _cityCamsThinZ != _cityCamsZ) {
+      _cityCamsThinOf = all;
+      _cityCamsThinZ = _cityCamsZ;
+      final cell = _cityCamsZ == 13 ? 32 : 40;
+      const crs = Epsg3857();
+      final seen = <String>{};
+      _cityCamsThin = [
+        for (final c in all)
+          if (seen.add(() {
+            final p = crs.latLngToPoint(c.point, _cityCamsZ.toDouble());
+            return '${p.x ~/ cell},${p.y ~/ cell}';
+          }()))
+            c,
+      ];
+    }
+    return _cityCamsThin;
+  }
 
   void _openCityCamera(CityCamera c) {
     final s = _services.settings.s;
@@ -662,7 +685,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             busStops: _mode == MapMode.navigate ? const [] : _busStops,
             speedSigns: _mode == MapMode.navigate ? const [] : _signs,
             cityCameras: _cityCamsOnMap,
-            cityCameraDotsBig: _cityCamsBig,
+            cityCameraIconsBig: _cityCamsZ >= 14,
             onCityCameraTap: _mode == MapMode.navigate ? null : _openCityCamera,
             onLineTap: _mode == MapMode.navigate ? null : _openLine,
             onStopTap: _mode == MapMode.navigate ? null : _openStop,

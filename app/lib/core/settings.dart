@@ -135,6 +135,12 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The last config and traffic camera list: the app starts from these at once, the fresh ones follow.
+  String? get configCopy => _prefs.getString('configCopy');
+  set configCopy(String? v) => v == null ? _prefs.remove('configCopy') : _prefs.setString('configCopy', v);
+  String? get cityCamerasCopy => _prefs.getString('cityCamerasCopy');
+  set cityCamerasCopy(String? v) => v == null ? _prefs.remove('cityCamerasCopy') : _prefs.setString('cityCamerasCopy', v);
+
   /// Last answer for the profile tab (this device's account and the leaderboard): shown at once while a fresh one loads.
   String? get profileCache => _prefs.getString('profileCache');
   set profileCache(String? v) {

@@ -126,8 +126,8 @@ trong trang đó), đóng lại là dừng. Máy chủ **không gọi** cổng; 
 không lưu và AI không đọc hình (lớp AI đọc hình đã gỡ ở 1.0.18, cần đơn vị quản lý cho phép). Chỉ nhúng cả trang, không dùng riêng
 link ảnh của cổng; link stream `:8007` trả 403, không dùng.
 `settings.site.cityCameras` (công tắc trong `/mod`) → `config.cityCameras`: tắt là web và app bỏ lớp, API trả danh sách rỗng.
-Vẽ: web một canvas riêng (`pane cityCams`, không nhận sự kiện chuột), Android một `CircleLayer`; chạm thì tìm chấm gần nhất
-trong tầm ngón tay. Không nằm trong `allCameras()` nên không vào cảnh báo camera phạt nguội.
+Vẽ: icon vẽ sẵn đóng dấu lên một canvas riêng trên web (`pane cityCams`, không nhận sự kiện chuột), một lệnh `drawAtlas` trên Android; ở
+zoom 12–13 mỗi ô màn hình một camera; chạm thì tìm icon gần nhất trong tầm ngón tay. `/api/city-cameras` gửi bản nén sẵn (`packedCityCameras`). Không nằm trong `allCameras()` nên không vào cảnh báo camera phạt nguội.
 
 ### Chốt chặn, công trình đang diễn ra
 

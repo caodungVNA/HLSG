@@ -6,6 +6,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import 'core/models.dart';
 import 'core/services.dart';
+import 'core/tile_cache.dart';
 import 'core/settings.dart';
 import 'screens/editor_screen.dart';
 import 'screens/profile_screen.dart';
@@ -18,6 +19,7 @@ import 'ui/theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final settings = await AppSettings.load();
+  await initTileCache();
   final services = Services(settings);
   unawaited(services.loadConfig());
   // Keep provider list / tile sessions fresh in long-running sessions.

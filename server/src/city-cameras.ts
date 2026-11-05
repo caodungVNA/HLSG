@@ -1,3 +1,4 @@
+import zlib from 'node:zlib';
 import { CITY_CAMERA_ROWS, type CityCameraRow } from './city-cameras-data.js';
 import { inRegion } from './region.js';
 
@@ -24,6 +25,16 @@ const cameras: CityCamera[] = CITY_CAMERA_ROWS.map(([id, name, lat, lng]) => ({ 
 /** What the map layer needs; an empty list when moderators switched the layer off. */
 export function cityCameraLayer(enabled: boolean): { viewer: string; cameras: CityCamera[] } {
   return { viewer: CITY_CAMERA_VIEWER, cameras: enabled ? cameras : [] };
+}
+
+/** The list as sent: serialised and compressed once, so each request costs this small host nothing. */
+let packed: { json: Buffer; br: Buffer; gz: Buffer; etag: string } | null = null;
+export function packedCityCameras() {
+  if (packed) return packed;
+  const json = Buffer.from(JSON.stringify(cityCameraLayer(true)));
+  const br = zlib.brotliCompressSync(json, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: json.length } });
+  packed = { json, br, gz: zlib.gzipSync(json, { level: 9 }), etag: `"cams-${CITY_CAMERA_ROWS.length}-${json.length}"` };
+  return packed;
 }
 
 function csvRows(text: string): string[][] {

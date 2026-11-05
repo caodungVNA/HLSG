@@ -97,8 +97,59 @@ interface GlMap {
 export const preloadVectorMap = () => void loadVector();
 /** Phones and tablets: touch screens with 2–3x pixel density, where every extra pixel drawn costs a smooth zoom. */
 const COARSE = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
-/** Traffic camera dots: full size from here, small and quiet below. */
+/** Traffic camera icons: full size from here, smaller below. */
 const CITY_CAM_BIG_ZOOM = 14;
+const CITY_CAM_SIZE = { big: 26, small: 17 };
+
+/** At city zoom one camera per cell of the screen, so the icons never pile up over the metro; all of them from neighbourhood zoom. */
+function thinCityCams(m: L.Map, cams: CityCamera[], z: number) {
+  if (z >= CITY_CAM_BIG_ZOOM) return cams;
+  const cell = z === 13 ? 32 : 40;
+  const seen = new Set<string>();
+  return cams.filter((c) => {
+    const p = m.project([c.lat, c.lng], z);
+    const k = `${Math.floor(p.x / cell)},${Math.floor(p.y / cell)}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+/** A traffic camera's badge (white camera on slate, white ring), drawn once and stamped: nothing per camera in the page. */
+const camSprites = new Map<number, HTMLCanvasElement>();
+function cityCamSprite(size: number) {
+  let c = camSprites.get(size);
+  if (c) return c;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2) * 2;
+  c = document.createElement('canvas');
+  c.width = c.height = Math.ceil(size * dpr);
+  const x = c.getContext('2d')!;
+  x.scale(dpr, dpr);
+  const r = size / 2;
+  x.fillStyle = '#ffffff';
+  x.beginPath();
+  x.arc(r, r, r, 0, Math.PI * 2);
+  x.fill();
+  x.fillStyle = '#334155';
+  x.beginPath();
+  x.arc(r, r, r - Math.max(1, size * 0.07), 0, Math.PI * 2);
+  x.fill();
+  const k = (size * 0.66) / 24;
+  x.translate(r - 12 * k, r - 12.2 * k);
+  x.scale(k, k);
+  x.fillStyle = '#ffffff';
+  x.fill(new Path2D('M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm8 3a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z'), 'evenodd');
+  camSprites.set(size, c);
+  return c;
+}
+
+/** A canvas circle marker that stamps the badge instead of drawing a circle; the renderer still handles bounds and redraws. */
+const CityCamMark = L.CircleMarker.extend({
+  _updatePath(this: { _point: L.Point; _radius: number; _renderer: { _ctx: CanvasRenderingContext2D } }) {
+    const r = this._radius;
+    this._renderer._ctx.drawImage(cityCamSprite(r * 2), this._point.x - r, this._point.y - r, r * 2, r * 2);
+  },
+}) as unknown as new (at: L.LatLngExpression, o: L.CircleMarkerOptions) => L.CircleMarker;
 
 let vectorLoader: Promise<(style: string, attribution: string) => L.Layer> | null = null;
 function loadVector() {
@@ -126,6 +177,51 @@ function loadVector() {
       });
   });
   return vectorLoader;
+}
+
+/**
+ * The style, the tile index and the tiles of the first view start downloading now, alongside the map library (they used to wait for
+ * it, and then for each other); the library then finds them in the browser's cache. Plain fetches, the same shape as its own.
+ */
+let prefetched = false;
+function prefetchVectorView(styleUrl: string, m: L.Map) {
+  if (prefetched) return;
+  prefetched = true;
+  void (async () => {
+    const style = (await (await fetch(styleUrl)).json()) as {
+      sources?: Record<string, { type?: string; url?: string }>;
+      sprite?: unknown;
+      glyphs?: string;
+      layers?: { layout?: { 'text-font'?: unknown } }[];
+    };
+    const later = (url: string) => void fetch(url).then((r) => r.arrayBuffer()).catch(() => {});
+    if (typeof style.sprite === 'string') {
+      const at = (window.devicePixelRatio || 1) > 1 ? '@2x' : '';
+      later(`${style.sprite}${at}.png`);
+      later(`${style.sprite}${at}.json`);
+    }
+    // the label fonts of the style: the ranges Vietnamese uses
+    const fonts = new Set((style.layers ?? []).map((l) => l.layout?.['text-font']).filter((f): f is string[] => Array.isArray(f) && f.every((x) => typeof x === 'string')).map((f) => f.join(',')));
+    if (style.glyphs) for (const f of fonts) for (const range of ['0-255', '256-511', '7680-7935']) later(style.glyphs.replace('{fontstack}', encodeURIComponent(f)).replace('{range}', range));
+    const source = Object.values(style.sources ?? {}).find((s) => s.type === 'vector' && s.url);
+    if (!source?.url) return;
+    const template = ((await (await fetch(source.url)).json()) as { tiles?: string[] }).tiles?.[0];
+    if (!template) return;
+    // the library draws 512 px tiles at one zoom level less than Leaflet's, on a canvas 15% wider each way (padding in loadVector)
+    const z = Math.floor(m.getZoom()) - 1;
+    const b = m.getBounds().pad(0.15);
+    const n = 2 ** z;
+    const tx = (lng: number) => Math.floor(((lng + 180) / 360) * n);
+    const ty = (lat: number) => {
+      const s = Math.sin((lat * Math.PI) / 180);
+      return Math.floor((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n);
+    };
+    for (let x = tx(b.getWest()); x <= tx(b.getEast()); x++) {
+      for (let y = ty(b.getNorth()); y <= ty(b.getSouth()); y++) {
+        later(template.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y)));
+      }
+    }
+  })().catch(() => {});
 }
 
 type GLLayer = {
@@ -378,6 +474,8 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
   });
   const cb = useRef(props);
   cb.current = props;
+  // the traffic cameras on screen at this zoom: what a tap can reach
+  const shownCams = useRef<CityCamera[]>([]);
   const region = useApp().config?.region;
 
   useImperativeHandle(ref, () => ({
@@ -445,7 +543,7 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
     labelsPane.style.zIndex = '450';
     labelsPane.style.pointerEvents = 'none';
     // The city's traffic cameras over the street names; no pointer events, so this canvas never covers what lies under it
-    // (a tap is matched to the nearest dot in the map's click handler).
+    // (a tap is matched to the nearest icon in the map's click handler).
     const camsPane = m.createPane('cityCams');
     camsPane.style.zIndex = '460';
     camsPane.style.pointerEvents = 'none';
@@ -459,13 +557,13 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
     m.on('moveend', emitMove);
     m.on('click', (e: L.LeafletMouseEvent) => {
       cb.current.onMapClick?.({ lat: e.latlng.lat, lng: e.latlng.lng });
-      // a tap near a traffic camera's dot opens it (a finger's reach; the dots' canvas takes no pointer events)
+      // a tap near a traffic camera opens it (a finger's reach; the icons' canvas takes no pointer events)
       const city = cb.current.cityCameras;
       if (!city) return;
       let best: CityCamera | null = null;
       const big = m.getZoom() >= CITY_CAM_BIG_ZOOM;
       let bestD = (COARSE ? (big ? 24 : 16) : big ? 14 : 8) ** 2;
-      for (const c of city.cameras) {
+      for (const c of shownCams.current) {
         const q = m.latLngToContainerPoint([c.lat, c.lng]);
         const d = (q.x - e.containerPoint.x) ** 2 + (q.y - e.containerPoint.y) ** 2;
         if (d < bestD) (bestD = d), (best = c);
@@ -535,7 +633,9 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
       mask.remove();
       edge.remove();
     };
-  }, [region]);
+    // (the same area in each config refresh: nothing to redraw)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [region?.bbox.s, region?.bbox.w, region?.bbox.n, region?.bbox.e]);
 
   // Base tiles
   useEffect(() => {
@@ -545,6 +645,7 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
     base.current.forEach((l) => l.remove());
     base.current = [];
     if (p.vectorStyle) {
+      prefetchVectorView(p.vectorStyle, m);
       let cancelled = false;
       void loadVector().then((make) => {
         if (cancelled || !map.current) return;
@@ -588,7 +689,9 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
       }).addTo(m),
     );
     base.current = [main, ...labels];
-  }, [props.provider]);
+    // only a real change of map rebuilds it: each config refresh (every 10 minutes) brings a new provider object with the same map
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.provider?.id, props.provider?.url, props.provider?.vectorStyle]);
 
   // Reports: keyed diff instead of clear-and-redraw, so realtime updates only touch what changed
   // (no flicker, no layout thrash with hundreds of markers).
@@ -713,28 +816,29 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
     }
   }, [props.busStops]);
 
-  // The city's traffic cameras: one canvas of small dots (nothing per camera in the page), so hundreds in view stay cheap;
-  // small and quiet while a whole district is in view, full size from neighbourhood zoom.
+  // The city's traffic cameras: one canvas of stamped icons, so hundreds in view stay cheap; smaller while a whole district is in
+  // view, full size from neighbourhood zoom.
   useEffect(() => {
     const g = layers.current.cityCams;
     const m = map.current;
-    if (!props.cityCameras || !m) return;
+    const cams = props.cityCameras?.cameras;
+    if (!cams || !m) return;
     const renderer = L.canvas({ pane: 'cityCams' });
-    let big = m.getZoom() >= CITY_CAM_BIG_ZOOM;
-    const style = () => (big ? { radius: 4.5, weight: 1.5, opacity: 1, fillOpacity: 1 } : { radius: 2.5, weight: 0.75, opacity: 0.55, fillOpacity: 0.85 });
-    const dots = props.cityCameras.cameras.map((c) =>
-      L.circleMarker([c.lat, c.lng], { renderer, interactive: false, color: '#ffffff', fillColor: '#475569', ...style() }).addTo(g),
-    );
-    const onZoom = () => {
-      const now = m.getZoom() >= CITY_CAM_BIG_ZOOM;
-      if (now === big) return;
-      big = now;
-      const st = style();
-      for (const d of dots) d.setStyle(st).setRadius(st.radius);
+    let z = -1;
+    const draw = () => {
+      const now = Math.round(m.getZoom());
+      if (now === z) return;
+      z = now;
+      g.clearLayers();
+      shownCams.current = thinCityCams(m, cams, z);
+      const radius = (z >= CITY_CAM_BIG_ZOOM ? CITY_CAM_SIZE.big : CITY_CAM_SIZE.small) / 2;
+      for (const c of shownCams.current) new CityCamMark([c.lat, c.lng], { renderer, interactive: false, radius }).addTo(g);
     };
-    m.on('zoomend', onZoom);
+    draw();
+    m.on('zoomend', draw);
     return () => {
-      m.off('zoomend', onZoom);
+      m.off('zoomend', draw);
+      shownCams.current = [];
       g.clearLayers();
       m.removeLayer(renderer);
     };

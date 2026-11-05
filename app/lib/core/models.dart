@@ -184,6 +184,12 @@ class CityCamera {
   final LatLng point;
 }
 
+/// The list with the address of the city's own page for one camera (`viewer` + id).
+({String viewer, List<CityCamera> cameras}) cityCamerasFromJson(Map<dynamic, dynamic> res) => (
+      viewer: res['viewer'] as String? ?? '',
+      cameras: ((res['cameras'] as List?) ?? const []).map((x) => CityCamera.fromJson(Map<String, dynamic>.from(x as Map))).toList(growable: false),
+    );
+
 class TransitStop {
   TransitStop.fromJson(Map<String, dynamic> j)
       : mode = j['mode'] as String? ?? 'bus',

@@ -6,6 +6,24 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+## [1.0.38] – 2026-11-06
+
+### Đổi – Icon camera rõ ràng
+- Camera giao thông là **icon máy ảnh** (trắng trên nền xám xanh, viền trắng) thay cho chấm, 26 px từ zoom 14, 17 px ở zoom 12–13, ẩn khi
+  nhìn toàn vùng. Ở zoom 12–13 mỗi ô màn hình chỉ hiện một camera để không chồng lên tuyến metro; zoom 14 trở lên hiện đủ. Vẫn nhẹ:
+  một ảnh icon vẽ sẵn, đóng dấu lên một canvas (web) hoặc một lệnh vẽ (Android), không có phần tử riêng cho từng camera.
+
+### Nhanh hơn – bản đồ và camera
+- **Web, bản đồ**: style, sprite, font và các tile của khung nhìn đầu tiên tải song song với thư viện bản đồ, thay vì chờ thư viện rồi chờ
+  lần lượt từng thứ. Lần sau khởi động từ bản config đã lưu (`/api/config` làm mới phía sau), không còn màn hình chờ.
+- **Sửa lỗi cũ**: mỗi lần làm mới config (10 phút một lần) bản đồ nền bị xoá và dựng lại; giờ chỉ dựng lại khi thực sự đổi bản đồ.
+- **Danh sách camera** tải ngay khi có bản đồ, không chờ giai đoạn nhàn rỗi; máy chủ gửi bản nén sẵn (brotli), không tốn CPU cho mỗi lần
+  gọi; trình duyệt giữ một ngày.
+- **Android**: tile bản đồ nền lưu trên đĩa (tối đa 4.000 tile, mới trong 14 ngày, offline vẫn dùng bản cũ), mở lại vẽ từ máy; khởi động từ
+  bản config và danh sách camera đã lưu, không còn chờ máy chủ mới biết tải tile từ đâu.
+- **Popup camera** vẫn phụ thuộc trang của thành phố: 93 tệp, 3,3 MB lần đầu (3–9 s tuỳ lúc), các lần sau kiểm tra lại cả 93 tệp (1–3 s). Muốn
+  gần như tức thì phải lấy thẳng ảnh, việc đó cần đơn vị quản lý cổng cho phép.
+
 ## [1.0.37] – 2026-11-05
 
 ### Đổi – Xem camera giao thông ngay trên bản đồ

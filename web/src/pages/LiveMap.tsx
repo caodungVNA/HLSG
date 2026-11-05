@@ -155,15 +155,15 @@ export default function LiveMap() {
     const tm = setTimeout(() => api.speedSigns(bbox).then((r) => setSigns(r.signs)).catch(() => {}), 350);
     return () => clearTimeout(tm);
   }, [bbox, street, showSigns, warm]);
-  // The city's traffic cameras: the list loads once (when the layer is on and the light start is over); moderators can turn
-  // the layer off for everyone (config.cityCameras). Dots once a district fills the view; not while navigating.
+  // The city's traffic cameras: the list loads once, as soon as the layer is on; moderators can turn the layer off for everyone
+  // (config.cityCameras). Icons once a district fills the view; not while navigating.
   const [showCityCams, setShowCityCams] = useState(() => readFlag('trt.citycams', true));
   const [cityCams, setCityCams] = useState<{ viewer: string; cameras: CityCamera[] } | null>(null);
   const cityCamsAllowed = config?.cityCameras === true;
   useEffect(() => {
-    if (!warm || !showCityCams || !cityCamsAllowed || cityCams) return;
+    if (!showCityCams || !cityCamsAllowed || cityCams) return;
     api.cityCameras().then(setCityCams).catch(() => {});
-  }, [warm, showCityCams, cityCamsAllowed, cityCams]);
+  }, [showCityCams, cityCamsAllowed, cityCams]);
   const mapLabels = useMemo(
     () => ({
       cityCamWait: t('cityCamWait'),

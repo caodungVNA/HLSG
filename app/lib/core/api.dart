@@ -116,14 +116,8 @@ class Api {
     return ((res['signs'] as List?) ?? const []).map((x) => SpeedSign.fromJson(Map<String, dynamic>.from(x as Map))).toList(growable: false);
   }
 
-  /// The city's traffic cameras, with the address of the city's own page for one (`viewer` + id).
-  Future<({String viewer, List<CityCamera> cameras})> cityCameras() async {
-    final res = await get('/api/city-cameras') as Map;
-    return (
-      viewer: res['viewer'] as String? ?? '',
-      cameras: ((res['cameras'] as List?) ?? const []).map((x) => CityCamera.fromJson(Map<String, dynamic>.from(x as Map))).toList(growable: false),
-    );
-  }
+  /// The city's traffic cameras as sent by the server (see cityCamerasFromJson).
+  Future<Map<String, dynamic>> cityCamerasJson() async => Map<String, dynamic>.from(await get('/api/city-cameras') as Map);
 
   /// Metro / rail / bus lines of the city (and metro stations).
   Future<({List<TransitLine> lines, List<TransitStop> stops})> transit(List<String> modes) async {
