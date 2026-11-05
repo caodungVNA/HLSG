@@ -15,7 +15,9 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
   bản đồ), script Google tải song song, nút hiện ngay không chờ `/api/account/me` (có nút giữ chỗ cùng cỡ).
 - Trình duyệt đã có phiên Google: hộp chọn tài khoản hiện ngay (One Tap), khỏi bấm nút rồi chờ cửa sổ. Từ app sang: xong tự
   quay lại app (`hlsg://linked`, nút vẫn còn nếu trình duyệt chặn). Có dòng "Đang đăng nhập…" trong lúc chờ máy chủ.
-- Từ bản đồ sang Hồ sơ không tải lại trang.
+- Từ bản đồ sang Hồ sơ không tải lại trang (58 ms).
+- Đo trên production, điện thoại giả lập CPU chậm 4 lần + 4G, không có cache: nút Google hiện sau 2,4–5,7 s (trước 4,3–6,3 s), dao
+  động theo tải của host (đang 0,5 core). Phần máy chủ vốn không phải nút thắt: kiểm tra đăng nhập ~0,2 s cả trước và sau, kể cả TLS.
 - **Máy chủ tự kiểm tra token** bằng khoá công khai của Google (tải lúc khởi động, làm mới nền; Google khuyên làm vậy, tokeninfo
   chỉ để gỡ lỗi): 0,05 ms một lần, không còn gọi Google ở mỗi lần đăng nhập, không còn gửi token đi đâu. Không chờ database khi
   trả lời đăng nhập và đọc tài khoản (ghi nền). `/api/health` có `accounts.signIns` (`app` / `web`) để biết đăng nhập trong app
