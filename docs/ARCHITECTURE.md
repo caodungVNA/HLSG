@@ -27,21 +27,59 @@
   (TP.HCM nội thành: 49k nút, 61k cạnh, dựng trong ~180 ms).
 - Lưu dạng mảng định kiểu (CSR) + lưới không gian 0,005° để bắt điểm (snap) vào đoạn đường gần nhất (không chỉ nút).
 - Theo phương tiện: một chiều, cấm xe máy trên cao tốc, `access=*`, phố đi bộ; tốc độ theo loại đường và `maxspeed`.
+- **Cổng và chắn** (`barrier=*` trên đường) thành nút riêng của đồ thị, mang mã: mở, chưa rõ, đóng (`access=no/private`, khối bê tông), chỉ xe máy lọt.
+- **Đường cắt qua nhà hoặc tường** (`ACCESS_SEALED`): khi dựng seed, đường nhỏ nào có ≥12 m nằm trong tòa nhà hoặc cắt ngang tường/rào mà không có nút chung thì
+  bị đánh dấu. Bỏ qua cầu, hầm, đường có mái che và đường từ cấp `tertiary` trở lên (ở đó thường do bản đồ vẽ lệch). Chỉ dùng tòa nhà vẽ bằng `way`; nhà vẽ bằng `multipolygon` chưa tính.
+- **Lối chỉ để đến nơi** (`ACCESS_LOCAL`): lối xe, bãi đỗ, `access=destination/customers/permit`.
+- **Luật rẽ** (`restrictions.json.gz`): từ đường nào, qua nút nào, sang đường nào; theo loại xe (`except=motorcycle…` rất phổ biến ở đây) và theo giờ Việt Nam. Luật đi qua một
+  `way` (744 luật) chưa hỗ trợ.
 
-## 2. A\* (Dijkstra + heuristic tham lam)
+## 2. A\* trên cung có hướng
 
-`f(n) = g(n) + h(n)`, với `g` là **thời gian di chuyển** tích luỹ và `h = khoảng cách đường chim bay / vận tốc tối đa`
-của phương tiện – heuristic **chấp nhận được** nên A\* luôn cho kết quả tối ưu như Dijkstra nhưng mở ít nút hơn
-(có test so sánh trực tiếp với Dijkstra). Điểm đầu/cuối nằm giữa đoạn đường được xử lý bằng nhiều nút nguồn và một
-**nút đích ảo**. Hàng đợi ưu tiên là binary heap trên `Float64Array`.
+`f(s) = g(s) + h(s)`, với `g` là **thời gian di chuyển** tích luỹ và `h = khoảng cách đường chim bay / vận tốc ước lượng`.
+Trạng thái là "vừa đi xong một cung có hướng" chứ không phải "đang ở nút giao", nên một nút giao có thể được tới theo nhiều hướng. Đây là điều kiện để luật cấm rẽ đúng: khi cấm
+rẽ trái, tuyến phải vòng qua khối nhà rồi quay lại **chính nút đó** từ hướng khác, điều mà tìm kiếm theo nút giao đã loại vì coi nút là "đã thăm". Điểm đầu/cuối nằm giữa đoạn
+đường là các trạng thái nguồn và một **trạng thái đích ảo**. Hàng đợi ưu tiên là binary heap trên `Float64Array`.
 
-Chi phí một cạnh:
+Chi phí một cung:
 
 ```
 thời_gian = độ_dài / min(tốc_độ_loại_đường, tốc_độ_GPS_thực_tế)       (tốc độ thực từ ≥3 mẫu trong 5 phút)
           × hệ_số_cảnh_báo   (công trình ×4, rào metro ×6, ngập ×5, kẹt ×2,2, đường chặn ×1000; theo mức độ)
           × BPR = 1 + 0.15·(v/c)^4                                    (v = số người đang dẫn đường trên cạnh × CROWD_SCALE)
+          × mức_không_muốn   (chỉ khi chọn tuyến, không vào thời gian hiển thị)
 ```
+
+`mức_không_muốn`: đường cắt qua nhà/tường ×8; lối chỉ để đến nơi ×5 (×1,5 trong 350 m quanh điểm đi/đến); `service` không tên ×2,5 (×1,2 quanh hai đầu), có tên ×1,1. Ô tô thêm ×1,6
+trên `service`, ×1,3 trên đường dân cư không tên vì hẻm thường không vừa xe.
+
+Chi phí qua một nút (giây, xe máy; đường xe chạy bên phải nên rẽ trái cắt ngang luồng ngược chiều):
+
+| | Đi thẳng | Rẽ phải | Rẽ trái | Gắt | Quay đầu | Cổng đóng | Cổng chưa rõ |
+|---|---|---|---|---|---|---|---|
+| Khi chọn tuyến | 0 | 3 | 8 | 12 | 30 | 900 | 90 |
+| Thời gian hiển thị | 0 | 3 | 8 | 12 | 30 | 30 | 15 |
+
+Ô tô: rẽ phải 5, rẽ trái 12, gắt 18, quay đầu 45. Rẽ bị cấm là vô hạn; nếu vì thế không còn đường tới đích thì coi như bản đồ sai và bỏ qua luật cấm.
+
+**Bắt điểm đầu/cuối** (`snapEnd`): không lấy thẳng đường gần nhất, vì đó thường là lối xe, con hẻm sau nhà hoặc cầu vượt. Trong 150 m: đường ghi trong địa chỉ thắng mọi đường khác;
+còn lại chấm điểm theo khoảng cách cộng phần phạt (`service` không tên +35 m, lối chỉ để đến nơi +40 m, đường nối/cao tốc +80 m, cầu/hầm +40 m, cắt qua nhà +200 m). Địa chỉ có
+số kiểu `87/4` nghĩa là trong hẻm, nên bỏ phần phạt đường nhỏ. Điểm xuất phát không có địa chỉ (GPS) chỉ phạt một nửa. Địa chỉ lấy từ `address` của địa điểm web gửi lên, hoặc tra
+trong danh bạ theo toạ độ (app chỉ gửi toạ độ).
+
+**Tốc độ.** `h` dùng vận tốc ước lượng (xe máy 32 km/h, ô tô 50 km/h, giảm theo giờ cao điểm, tối thiểu ×0,5) thấp hơn tốc độ tối đa thật, nên tuyến không còn bảo đảm tối ưu tuyệt đối
+nhưng xét ít đường hơn hẳn. Các phương án thay thế dùng ×0,6 vì chỉ cần khác biệt và hợp lý. Chuyến > 5 km chỉ dùng đường dưới cấp `tertiary` trong bán kính 1,5 km (hoặc 20% quãng đường)
+quanh hai đầu. Đo trên 300 chuyến thật ở máy phát triển, so với tìm kiếm chính xác:
+
+| | Trung vị / p90 xe máy (ms) | Chậm hơn tối ưu | Trung vị / p90 ô tô (ms) | Chậm hơn tối ưu |
+|---|---|---|---|---|
+| Bản cũ (cao điểm) | 103 / 191 | – | 138 / 238 | – |
+| Bản mới, cao điểm | 22 / 52 | 1,6% (p95 5,5%, tệ nhất 12%) | 49 / 110 | 0,5% (p95 2,2%, tệ nhất 6%) |
+| Bản mới, buổi trưa | 13 / 33 | 0,5% (p95 2,6%, tệ nhất 8%) | 32 / 80 | 0% |
+| Bản mới, ban đêm | 14 / 33 | 0,5% (p95 2,7%, tệ nhất 10%) | 33 / 84 | 0% |
+
+Máy chủ không dựng lại đồ thị (10–12 s trên host 0,5 CPU) nếu hai đầu nằm trong ô đã nạp đủ đường và đường thẳng giữa chúng đều đã nạp (`GraphStore.covers`); chỉ khi không tìm được tuyến
+mới nạp thêm. TomTom chỉ được chờ 120 ms: số đã có trong cache kịp dùng ngay, phần đang tải về giữ cho lần tìm sau.
 
 ## 3. Phương án thay thế & chia tách đám đông
 

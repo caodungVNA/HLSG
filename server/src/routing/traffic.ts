@@ -53,9 +53,16 @@ export interface FlowSegment {
 
 /** Hour of the week in Vietnam time (UTC+7), 0 = Monday 00:00. */
 export function hourOfWeek(ts = Date.now()): number {
+  // Asked for every road a search looks at, and a Date per road was a sixth of a route's whole time: remembered per minute.
+  const minute = Math.floor(ts / 60_000);
+  if (minute === howMinute) return howValue;
   const d = new Date(ts + 7 * 3_600_000);
-  return ((d.getUTCDay() + 6) % 7) * 24 + d.getUTCHours();
+  howMinute = minute;
+  howValue = ((d.getUTCDay() + 6) % 7) * 24 + d.getUTCHours();
+  return howValue;
 }
+let howMinute = -1;
+let howValue = 0;
 
 /**
  * Colour rule shared with the clients' legend.

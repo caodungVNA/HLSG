@@ -6,6 +6,33 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Sửa – Chỉ đường không còn đi xuyên tường, xuyên cổng
+Áp dụng ngay cho web, app Android và đồng hồ vì tuyến được tính trên máy chủ, không cần cập nhật app.
+
+- **Biết cổng và tường**: dữ liệu đường trước đây bỏ qua toàn bộ cổng, chốt chắn, tường và nhà, kể cả khoảng 1.300 cổng ghi rõ đóng hoặc riêng tư. Giờ cổng đóng chỉ đi
+  qua khi nơi cần đến thật sự nằm sau cổng; đường vẽ cắt qua nhà hoặc tường là lựa chọn cuối cùng.
+- **Đến đúng đường trong địa chỉ**: điểm đến trước đây bám vào đường gần nhất theo đường chim bay, thường là một lối xe hay con hẻm phía sau. Giờ ưu tiên đường ghi
+  trong địa chỉ. Địa chỉ kiểu 87/4 vẫn dẫn vào hẻm; điểm xuất phát theo GPS không bị kéo ra khỏi con hẻm bạn đang đứng.
+- **Không đi tắt qua khuôn viên**: lối `service` không tên, lối xe, bãi đỗ chỉ dùng ở đầu và cuối chuyến. Hẻm có tên vẫn đi bình thường.
+- **Đúng luật rẽ**: áp dụng 2.628 luật cấm rẽ, cấm quay đầu của thành phố, gồm cả luật theo giờ và luật miễn cho xe máy.
+- **Tính cả công rẽ**: mỗi lần rẽ có chi phí riêng, rẽ trái tốn hơn rẽ phải, nên tuyến bớt lắt léo. Thời gian dự kiến vì vậy dài hơn 7–10% nhưng sát thực tế hơn.
+
+Đo trên 600 chuyến thật giữa các địa điểm trong thành phố, cùng điều kiện cho bản cũ và bản mới:
+
+| | Bản cũ | Bản mới |
+|---|---|---|
+| Đường nhỏ cắt qua nhà hoặc tường | 6 chuyến | 0 |
+| Đi qua cổng đóng | 11 chuyến | 4, cả 4 đều do điểm đi/đến nằm ngay sau cổng |
+| Rẽ vào hướng bị cấm | 40 chuyến | 0 |
+| Đến đúng đường trong địa chỉ (2.500 địa điểm) | 1.547 | 2.017 |
+| Đến nhầm đường khác dù đúng đường ở rất gần | 497 | 28 |
+| Số lần rẽ mỗi km (xe máy) | 1,33 | 1,11 |
+
+### Đổi – Chỉ đường nhanh hơn
+- Tính tuyến nhanh hơn 3–7 lần: xe máy từ 104 ms xuống 13–22 ms, ô tô từ 138 ms xuống 32–49 ms (trung vị trên máy phát triển, cả 3 phương án). Tuyến chậm hơn tối ưu 0,5–1,6%.
+- Không còn chờ TomTom nửa giây cho mỗi yêu cầu: chỉ dùng số đã có, phần trả lời sau được giữ cho lần tìm kế tiếp.
+- Chuyến trong vùng đã nạp không còn dựng lại toàn bộ đồ thị đường (10–12 s, mọi người khác cũng phải chờ).
+
 ### Sửa – Dải tên đường trên /info
 - **Tên đường không còn mất dấu** (THẮNG từng hiện thành THĂNG): mỗi hàng bị cắt theo phần đệm tính từ cỡ chữ 16 px thay vì cỡ chữ lớn, nên mất tới 19 px
   phía trên và 1,5 px phía dưới. Giờ cả 13 tên đủ dấu ở mọi cỡ màn hình.

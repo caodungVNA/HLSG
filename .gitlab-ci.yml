@@ -129,7 +129,14 @@ seed:
     - osmium extract -b "$BBOX" -s complete_ways --overwrite osm/vietnam.osm.pbf -o osm/hcm.osm.pbf
     - osmium tags-filter --overwrite osm/hcm.osm.pbf w/highway -o osm/hw.osm.pbf
     - osmium add-locations-to-ways --overwrite osm/hw.osm.pbf -f opl,add_metadata=false -o osm/hw.opl
-    - (cd server && npm run -s graph:seed -- ../osm/hw.opl graph-seed)
+    # gates and barriers on the roads, buildings and walls the roads must not run through, and the turn bans (same files as scripts/osm-extract.py)
+    - osmium tags-filter -R --overwrite osm/hcm.osm.pbf n/barrier -o osm/bar.osm.pbf
+    - osmium cat -t node --overwrite osm/bar.osm.pbf -f opl,add_metadata=false -o osm/barriers.opl
+    - osmium tags-filter -R --overwrite osm/hcm.osm.pbf w/building w/barrier=wall,fence,hedge,retaining_wall,city_wall -o osm/obs.osm.pbf
+    - osmium add-locations-to-ways --overwrite osm/obs.osm.pbf -f opl,add_metadata=false -o osm/obstacles.opl
+    - osmium tags-filter -R --overwrite osm/hcm.osm.pbf r/type=restriction -o osm/rel.osm.pbf
+    - osmium cat -t relation --overwrite osm/rel.osm.pbf -f opl,add_metadata=false -o osm/restrictions.opl
+    - (cd server && npm run -s graph:seed -- ../osm/hw.opl graph-seed --barriers ../osm/barriers.opl --obstacles ../osm/obstacles.opl --restrictions ../osm/restrictions.opl)
     - >
       osmium tags-filter --overwrite osm/hcm.osm.pbf nwr/amenity nwr/tourism nwr/historic
       nwr/leisure=park,stadium,sports_centre,water_park nwr/shop=mall,supermarket,department_store,marketplace

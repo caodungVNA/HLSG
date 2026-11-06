@@ -1,4 +1,3 @@
-import { haversine } from '../geo.js';
 import type { Graph } from './graph.js';
 
 /** Binary min-heap keyed by float priority, storing int32 ids. Lazy deletion is handled by the caller. */
@@ -66,16 +65,25 @@ export interface Seed {
   node: number;
   /** Cost (seconds) to reach the node from the true start point. */
   cost: number;
+  /** The road the trip arrives at `node` on, so the first junction can charge its turn. */
+  seg?: number;
+  dir?: number;
 }
 
 export interface Goal {
   node: number;
   /** Cost (seconds) from the node to the true end point. */
   cost: number;
+  /** The road the trip leaves `node` on to reach the end point, so the last junction can charge its turn. */
+  seg?: number;
+  dir?: number;
 }
 
 /** Cost (seconds) of traversing `seg` in direction `dir` (1 = A->B). Return Infinity if not allowed. */
 export type EdgeCost = (seg: number, dir: number) => number;
+
+/** Cost (seconds) of passing `node` from one road to the next: the turn and any barrier. Infinity = forbidden. */
+export type TurnCost = (inSeg: number, inDir: number, node: number, outSeg: number, outDir: number) => number;
 
 export interface AStarResult {
   cost: number;
@@ -89,9 +97,9 @@ export interface AStarResult {
 }
 
 /**
- * Search state shared by every A* run (the server searches one at a time). A node's slots count as fresh (cost Infinity,
+ * Search state shared by every A* run (the server searches one at a time). A state's slots count as fresh (cost Infinity,
  * open, no parent) until this run's generation stamps them, so a run costs what it explores, not the size of the graph:
- * a 3 km trip in a 500k-segment graph no longer clears seven graph-sized arrays first.
+ * a 3 km trip in a 500k-segment graph no longer clears graph-sized arrays first.
  */
 const pool = {
   cap: 0,
@@ -99,10 +107,7 @@ const pool = {
   stamp: new Uint32Array(0),
   gScore: new Float64Array(0),
   closed: new Uint8Array(0),
-  prevNode: new Int32Array(0),
-  prevSeg: new Int32Array(0),
-  prevDir: new Uint8Array(0),
-  goalCost: new Float64Array(0),
+  prev: new Int32Array(0),
 };
 
 function claim(size: number) {
@@ -113,10 +118,7 @@ function claim(size: number) {
     pool.stamp = new Uint32Array(cap);
     pool.gScore = new Float64Array(cap);
     pool.closed = new Uint8Array(cap);
-    pool.prevNode = new Int32Array(cap);
-    pool.prevSeg = new Int32Array(cap);
-    pool.prevDir = new Uint8Array(cap);
-    pool.goalCost = new Float64Array(cap);
+    pool.prev = new Int32Array(cap);
   }
   if (++pool.gen === 0xffffffff) {
     pool.stamp.fill(0);
@@ -125,12 +127,21 @@ function claim(size: number) {
   return pool;
 }
 
+const DEG_M = 111_195 * 0.999;
+
 /**
- * A* search (Dijkstra's uniform-cost expansion guided by a greedy, admissible distance heuristic):
- *   f(n) = g(n) + h(n),  h(n) = straightLineDistance(n, target) / vmax
+ * A* over directed road pieces rather than junctions:
+ *   f(s) = g(s) + h(s),  h(s) = straightLineDistance(head of s, target) / vmax
  *
- * Multiple seeds and goals let the search start/end in the middle of a road segment:
- * a virtual goal node (index = nodeCount) is reached from every goal node with its extra cost.
+ * A state is "just drove half-edge p", so a junction can be reached several ways at once. That is what makes turns and turn
+ * bans exact: when the left turn from one road is banned, the way round the block can still come back to the same junction
+ * from another road and turn there, which a search over junctions would have thrown away as already visited.
+ *
+ * Seeds and goals let the search start/end in the middle of a road segment: seeds are extra states after the half-edges,
+ * and a virtual goal state (the last one) is reached from every goal node with its extra cost.
+ *
+ * With vmaxMs at or above every real speed the heuristic is admissible and the result optimal; a lower vmaxMs trades a
+ * little optimality for far fewer states (weighted A*).
  */
 export function astar(
   g: Graph,
@@ -140,90 +151,122 @@ export function astar(
   target: { lat: number; lng: number },
   vmaxMs: number,
   maxExpanded = 2_000_000,
+  turn?: TurnCost,
 ): AStarResult | null {
-  const N = g.nodeCount;
-  const GOAL = N;
-  const { gen, stamp, gScore, closed, prevNode, prevSeg, prevDir, goalCost } = claim(N + 1);
-  const touch = (n: number) => {
-    if (stamp[n] !== gen) {
-      stamp[n] = gen;
-      gScore[n] = Infinity;
-      closed[n] = 0;
-      prevNode[n] = -1;
-      prevSeg[n] = -1;
-      goalCost[n] = Infinity;
+  const { adjStart, adjSeg, adjDir, segA, segB, lat, lng } = g;
+  const H = adjSeg.length;
+  const GOAL = H + seeds.length;
+  const { gen, stamp, gScore, closed, prev } = claim(GOAL + 1);
+  const touch = (s: number) => {
+    if (stamp[s] !== gen) {
+      stamp[s] = gen;
+      gScore[s] = Infinity;
+      closed[s] = 0;
+      prev[s] = -1;
     }
   };
   touch(GOAL);
-  for (const gl of goals) {
-    touch(gl.node);
-    if (gl.cost < goalCost[gl.node]) goalCost[gl.node] = gl.cost;
-  }
 
-  const invV = 1 / vmaxMs;
-  const h = (n: number) => (n === GOAL ? 0 : haversine(g.lat[n], g.lng[n], target.lat, target.lng) * invV);
+  // Equirectangular distance: as good as haversine at this scale, and this runs for every state pushed.
+  const invV = DEG_M / vmaxMs;
+  const kx = Math.cos((target.lat * Math.PI) / 180);
+  const tLat = target.lat;
+  const tLng = target.lng;
+  const h = (n: number) => {
+    const dy = lat[n] - tLat;
+    const dx = (lng[n] - tLng) * kx;
+    return Math.sqrt(dx * dx + dy * dy) * invV;
+  };
 
   const heap = new MinHeap(4096);
-  for (const s of seeds) {
-    touch(s.node);
-    if (s.cost < gScore[s.node]) {
-      gScore[s.node] = s.cost;
-      heap.push(s.cost + h(s.node), s.node);
-    }
+  for (let i = 0; i < seeds.length; i++) {
+    const st = H + i;
+    touch(st);
+    gScore[st] = seeds[i].cost;
+    heap.push(seeds[i].cost + h(seeds[i].node), st);
   }
 
   let expanded = 0;
+  let pick = -1;
   while (heap.size > 0) {
-    const u = heap.pop();
-    if (closed[u]) continue;
-    closed[u] = 1;
-    if (u === GOAL) break;
+    const st = heap.pop();
+    if (closed[st]) continue;
+    closed[st] = 1;
+    if (st === GOAL) break;
     if (++expanded > maxExpanded) return null;
-    const gu = gScore[u];
+    const gu = gScore[st];
 
-    const gc = goalCost[u];
-    if (gc < Infinity && gu + gc < gScore[GOAL]) {
-      gScore[GOAL] = gu + gc;
-      prevNode[GOAL] = u;
-      prevSeg[GOAL] = -1;
-      heap.push(gScore[GOAL], GOAL);
+    // where this state stands, and on which road it got there
+    let u: number;
+    let inSeg: number;
+    let inDir: number;
+    if (st >= H) {
+      const s = seeds[st - H];
+      u = s.node;
+      inSeg = s.seg ?? -1;
+      inDir = s.dir ?? 0;
+    } else {
+      inSeg = adjSeg[st];
+      inDir = adjDir[st];
+      u = inDir === 1 ? segB[inSeg] : segA[inSeg];
     }
 
-    for (let p = g.adjStart[u], end = g.adjStart[u + 1]; p < end; p++) {
-      const seg = g.adjSeg[p];
-      const dir = g.adjDir[p];
-      const v = dir === 1 ? g.segB[seg] : g.segA[seg];
-      touch(v);
-      if (closed[v]) continue;
+    for (let i = 0; i < goals.length; i++) {
+      const gl = goals[i];
+      if (gl.node !== u) continue;
+      const t = turn && inSeg >= 0 && gl.seg !== undefined ? turn(inSeg, inDir, u, gl.seg, gl.dir ?? 1) : 0;
+      if (t === Infinity) continue;
+      const total = gu + t + gl.cost;
+      if (total < gScore[GOAL]) {
+        gScore[GOAL] = total;
+        prev[GOAL] = st;
+        pick = i;
+        heap.push(total, GOAL);
+      }
+    }
+
+    const first = adjStart[u];
+    const end = adjStart[u + 1];
+    const deadEnd = end - first <= 1;
+    for (let p = first; p < end; p++) {
+      const seg = adjSeg[p];
+      // no driving straight back down the road just driven, unless it is the only way out
+      if (seg === inSeg && !deadEnd) continue;
+      touch(p);
+      if (closed[p]) continue;
+      const dir = adjDir[p];
       const c = edgeCost(seg, dir);
       if (!(c < Infinity)) continue;
-      const ng = gu + c;
-      if (ng < gScore[v]) {
-        gScore[v] = ng;
-        prevNode[v] = u;
-        prevSeg[v] = seg;
-        prevDir[v] = dir;
-        heap.push(ng + h(v), v);
+      const t = turn && inSeg >= 0 ? turn(inSeg, inDir, u, seg, dir) : 0;
+      if (t === Infinity) continue;
+      const ng = gu + c + t;
+      if (ng < gScore[p]) {
+        gScore[p] = ng;
+        prev[p] = st;
+        heap.push(ng + h(dir === 1 ? segB[seg] : segA[seg]), p);
       }
     }
   }
 
-  if (!(gScore[GOAL] < Infinity)) return null;
+  if (pick < 0 || !(gScore[GOAL] < Infinity)) return null;
 
-  const goalNode = prevNode[GOAL];
+  const goalNode = goals[pick].node;
   const nodes: number[] = [];
   const segs: number[] = [];
   const dirs: number[] = [];
-  let cur = goalNode;
-  while (cur !== -1) {
-    nodes.push(cur);
-    if (prevSeg[cur] === -1) break;
-    segs.push(prevSeg[cur]);
-    dirs.push(prevDir[cur]);
-    cur = prevNode[cur];
+  let cur = prev[GOAL];
+  while (cur < H) {
+    const seg = adjSeg[cur];
+    const dir = adjDir[cur];
+    segs.push(seg);
+    dirs.push(dir);
+    nodes.push(dir === 1 ? segB[seg] : segA[seg]);
+    cur = prev[cur];
   }
+  const startNode = seeds[cur - H].node;
+  nodes.push(startNode);
   nodes.reverse();
   segs.reverse();
   dirs.reverse();
-  return { cost: gScore[GOAL], nodes, segs, dirs, startNode: nodes[0], goalNode, expanded };
+  return { cost: gScore[GOAL], nodes, segs, dirs, startNode, goalNode, expanded };
 }

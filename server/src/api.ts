@@ -27,7 +27,7 @@ import { inRegion, regionForClients } from './region.js';
 import { AccountError, accountOf, accountOfDevice, accountStats, createLinkCode, deleteAccount, deviceProfile, linkWithCode, leaderboard, POINTS, profile, rename, setAccountCookie, signInWithGoogle, signOut, unlinkDevice } from './accounts.js';
 import { METRO_PROJECTS, METRO_UPDATED_AT, METRO_VISION } from './metro-projects.js';
 import { decideSuggestion, eraseSuggestions, pendingSuggestions, readSuggestions, suggestPlace, SuggestionError } from './place-suggestions.js';
-import { addCustomPlace, searchPlaces, setCustomPlaces, type CustomPlace } from './search.js';
+import { addCustomPlace, addressAt, searchPlaces, setCustomPlaces, streetOfAddress, type CustomPlace } from './search.js';
 import { bboxForTrip, lookupRoute, planRoutes, replanRoutes, RouteError } from './routing/router.js';
 import { camerasAlong, setCustomCameras, type Camera } from './cameras.js';
 import { cityCameraLayer, packedCityCameras } from './city-cameras.js';
@@ -292,10 +292,13 @@ export function apiRouter() {
     '/route',
     limiter(60_000, 40),
     wrap(async (req, res) => {
+      // A place picked from a search comes with its address: it says which street the place is really on. Only a hint: an
+      // address that is odd in any way is ignored, it never costs anyone their route.
+      const place = latLng.extend({ address: z.string().max(300).nullish().catch(null) });
       const body = z
         .object({
-          from: latLng,
-          to: latLng,
+          from: place,
+          to: place,
           profile: z.enum(['car', 'motorbike', 'bicycle', 'foot']).default('motorbike'),
           alternatives: z.number().int().min(1).max(4).optional(),
           avoidHazards: z.boolean().optional(),
@@ -329,13 +332,27 @@ export function apiRouter() {
           timing.push(`${name};dur=${Math.round(now - mark)}`);
           mark = now;
         };
+        const hint = (p: { lat: number; lng: number; address?: string | null }) => streetOfAddress(p.address || addressAt(p.lat, p.lng));
+        const opts = { ...body, fromPlace: hint(body.from), toPlace: hint(body.to), lang: langOf(req) };
         let result;
         let graph: Awaited<ReturnType<typeof load>>;
         try {
           const v0 = graphStore.graph?.version;
-          graph = await load(bbox);
+          // Most trips stay inside what is already loaded: plan on it rather than rebuild the graph for a margin the route will not use.
+          const covered = graphStore.covers(body.from, body.to);
+          if (covered) {
+            graph = graphStore.graph!;
+            if (traffic.graph !== graph) traffic.attach(graph);
+          } else graph = await load(bbox);
           lap(graph.version === v0 ? 'graph' : 'graph-rebuild');
-          result = planRoutes(graph, traffic, body.from, body.to, { ...body, lang: langOf(req) });
+          try {
+            result = planRoutes(graph, traffic, body.from, body.to, opts);
+          } catch (err) {
+            if (!covered || !(err instanceof RouteError) || err.code !== 'NO_ROUTE') throw err;
+            graph = await load(bbox);
+            lap('graph-corridor');
+            result = planRoutes(graph, traffic, body.from, body.to, opts);
+          }
         } catch (err) {
           // The only legal road may leave the straight corridor (motorbikes cannot use expressways, so HCMC -> Vung Tau
           // goes round via Bien Hoa on QL51): retry once with a much wider box – main roads only, so it stays fast.
@@ -344,21 +361,21 @@ export function apiRouter() {
           lap('no-route');
           graph = await load({ s: bbox.s - m, n: bbox.n + m, w: bbox.w - m, e: bbox.e + m });
           lap('graph-wide');
-          result = planRoutes(graph, traffic, body.from, body.to, { ...body, lang: langOf(req) });
+          result = planRoutes(graph, traffic, body.from, body.to, opts);
         }
         lap('plan');
         // Real traffic now (TomTom): sample current speeds along the candidate routes, then plan again so ETAs,
         // colours and the order of options reflect the road as it is right now.
         if (tomtomEnabled() && tomtomBudgetLeft() > 0) {
           const points = result.routes.flatMap((r) => traffic.samplePoints(lookupRoute(r.id)?.segKeys ?? [], 8)).slice(0, 28);
-          // Waits at most 0.5 s: slower answers keep arriving in the background and fill the cache (next search, nearby
-          // routes), instead of holding every route request.
-          const speeds = await Promise.race([tomtomSpeeds(points), new Promise<Map<string, { current: number; free: number }>>((r) => setTimeout(() => r(new Map()), 500))]);
+          // TomTom takes about a second per call, so only what it already answered can make this request. Fresh calls go on in
+          // the background and fill the cache for the next search, instead of adding half a second to every route.
+          const speeds = await Promise.race([tomtomSpeeds(points), new Promise<Map<string, { current: number; free: number }>>((r) => setTimeout(() => r(new Map()), 120))]);
           lap('tomtom');
           if (speeds.size) {
             for (const [k, v] of speeds) traffic.injectExternal(k, v.current, v.free);
             traffic.refresh();
-            result = replanRoutes(graph, traffic, result, body.from, body.to, { ...body, lang: langOf(req) });
+            result = replanRoutes(graph, traffic, result, body.from, body.to, opts);
             lap('replan');
           }
         }

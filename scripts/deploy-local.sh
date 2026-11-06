@@ -2,9 +2,10 @@
 # Deploys incident404.com from this machine, without GitLab CI minutes: builds the server, the web app and (when the app
 # changed, or with --app) the Flutter web page /app/, commits them on top of the `deploy` branch (the prebuilt bundle Vibe
 # Host runs) and asks Vibe Host to redeploy. The road data (server/graph-seed) is kept from the previous bundle; it is
-# rebuilt by the monthly CI schedule (or a manual pipeline with SEED=1).
+# rebuilt by the monthly CI schedule (or a manual pipeline with SEED=1), or on this machine and passed with --seed
+# (see docs/BUILD.md).
 #
-# usage: bash scripts/deploy-local.sh [--app] [--no-redeploy]
+# usage: bash scripts/deploy-local.sh [--app] [--no-redeploy] [--seed DIR]
 # needs: node, git push access to origin; Flutter at $FLUTTER (default C:/Users/cd72/flutter/bin/flutter.bat) for --app;
 #        the Vibe Host agent token in $VIBEHOST_TOKEN or the file $VIBEHOST_TOKEN_FILE (never printed)
 set -euo pipefail
@@ -17,13 +18,22 @@ VIBEHOST_PROJECT=${VIBEHOST_PROJECT:-cmvghuplz04eh0i5fewixinnq}
 VIBEHOST_TOKEN_FILE=${VIBEHOST_TOKEN_FILE:-$HOME/TrackerRT-keys/vibehost.token}
 APP=0
 REDEPLOY=1
-for a in "$@"; do
-  case "$a" in
+SEED_DIR=
+while [ $# -gt 0 ]; do
+  case "$1" in
     --app) APP=1 ;;
     --no-redeploy) REDEPLOY=0 ;;
-    *) echo "unknown option $a" >&2; exit 2 ;;
+    --seed) shift; SEED_DIR=${1:-} ;;
+    *) echo "unknown option $1" >&2; exit 2 ;;
   esac
+  shift
 done
+if [ -n "$SEED_DIR" ]; then
+  # a whole seed or nothing: the server would quietly fall back to Overpass for what is missing
+  for f in SEED.json places.json.gz streets.json.gz restrictions.json.gz; do
+    [ -s "$SEED_DIR/$f" ] || { echo "--seed: $SEED_DIR has no $f" >&2; exit 2; }
+  done
+fi
 
 cd "$ROOT"
 [ -z "$(git status --porcelain -- server web app deploy)" ] || { echo "commit server/, web/, app/ and deploy/ first" >&2; exit 1; }
@@ -66,6 +76,7 @@ cp -r server/dist server/package.json "$WT/server/"
 cp -r "$PROD/node_modules" "$WT/server/node_modules"
 cp -r web/dist "$WT/web/dist"
 if [ "$APP" = 1 ]; then rm -rf "$WT/app/build/web" && cp -r app/build/web "$WT/app/build/web"; fi
+if [ -n "$SEED_DIR" ]; then rm -rf "$WT/server/graph-seed" && cp -r "$SEED_DIR" "$WT/server/graph-seed"; fi
 cp deploy/bundle/Dockerfile deploy/bundle/package.json deploy/bundle/README.md deploy/bundle/.dockerignore "$WT/"
 rm -rf "$PROD"
 for f in server/dist/index.js server/node_modules server/graph-seed/places.json.gz web/dist/index.html app/build/web/index.html; do

@@ -2,22 +2,29 @@ import crypto from 'node:crypto';
 import { angleDiff, bearing, haversine } from '../geo.js';
 import type { LatLng, RouteProfile } from '../types.js';
 import { type Lang, MSG, type Msg, t as tr } from '../i18n.js';
-import { astar, type Goal, type Seed } from './astar.js';
+import { normalize } from '../search.js';
+import { astar, type Goal, type Seed, type TurnCost } from './astar.js';
 import {
+  ACCESS_LOCAL,
+  ACCESS_SEALED,
+  barrierAt,
+  barrierDelay,
   baseSpeedKmh,
   dirAllowed,
+  HW_INDEX,
   MAJOR_MAX_HW,
   roadNetworks,
   tripNetwork,
-  PROFILE_VMAX_MS,
+  SEARCH_VMAX_MS,
   segAllowed,
   segPoints,
   sliceSeg,
-  snap,
+  snapEnd,
+  turnBanned,
   type Graph,
   type Snap,
 } from './graph.js';
-import type { TrafficState } from './traffic.js';
+import { hourOfWeek, typicalFactor, type TrafficState } from './traffic.js';
 
 export interface RouteStep {
   instruction: string;
@@ -78,16 +85,25 @@ interface CostCtx {
   memo?: CostMemo;
   /** long trips: lanes and alleys only near the start and the end, main roads in between (the road hierarchy navigation apps use) */
   near?: Near;
+  /** the few hundred metres around each end, where service roads and driveways are how you get there */
+  ends?: Near;
+  /** the time a driver would really take: no route preferences, a shut gate counts only as the stop at it */
+  eta?: boolean;
+  /** a turn ban cut the destination off: the map must be wrong, so ignore bans rather than give no route */
+  noRules?: boolean;
 }
 
 interface CostMemo {
   time: Float64Array;
   /** a slot holds this plan's value only when stamped with its generation */
   stamp: Uint32Array;
+  /** the traffic level of a segment, same idea */
+  level: Uint8Array;
+  levelStamp: Uint32Array;
   gen: number;
 }
 
-const memoPool: CostMemo = { time: new Float64Array(0), stamp: new Uint32Array(0), gen: 0 };
+const memoPool: CostMemo = { time: new Float64Array(0), stamp: new Uint32Array(0), level: new Uint8Array(0), levelStamp: new Uint32Array(0), gen: 0 };
 
 /** A fresh cost cache for one plan; reuses the same buffers (plans run one at a time) instead of clearing a graph-sized array. */
 function newMemo(segCount: number): CostMemo {
@@ -95,14 +111,20 @@ function newMemo(segCount: number): CostMemo {
     const cap = Math.ceil(segCount * 1.25);
     memoPool.time = new Float64Array(cap);
     memoPool.stamp = new Uint32Array(cap);
+    memoPool.level = new Uint8Array(cap);
+    memoPool.levelStamp = new Uint32Array(cap);
     memoPool.gen = 0;
   }
   if (++memoPool.gen === 0xffffffff) {
     memoPool.stamp.fill(0);
+    memoPool.levelStamp.fill(0);
     memoPool.gen = 1;
   }
-  return { time: memoPool.time, stamp: memoPool.stamp, gen: memoPool.gen };
+  return { time: memoPool.time, stamp: memoPool.stamp, level: memoPool.level, levelStamp: memoPool.levelStamp, gen: memoPool.gen };
 }
+
+/** Measured against 300 real trips at rush hour, noon and night; see docs/ARCHITECTURE.md. */
+const TUNING = { nearTripM: 5_000, nearMin: 1_500, nearShare: 0.2, loose: 0.6, maxPenaltyTries: 3, rushFloor: 0.5 };
 
 interface Near {
   lat0: number;
@@ -115,12 +137,11 @@ interface Near {
   kx: number;
 }
 
-/** Trips longer than this search lanes and alleys only within NEAR_RADIUS of either end. */
-const NEAR_TRIP_M = 8_000;
-const nearRadiusM = (tripM: number) => (tripM <= 24_000 ? Math.min(6_000, Math.max(2_500, tripM * 0.25)) : Math.max(3_000, 6_000 - (tripM - 24_000) * 0.1));
+/** Trips longer than this search lanes and alleys only within nearRadiusM of either end. */
+const nearRadiusM = (tripM: number) => (tripM <= 24_000 ? Math.min(6_000, Math.max(TUNING.nearMin, tripM * TUNING.nearShare)) : Math.max(3_000, 6_000 - (tripM - 24_000) * 0.1));
 
 function makeNear(from: LatLng, to: LatLng, tripM: number): Near | undefined {
-  if (tripM <= NEAR_TRIP_M) return undefined;
+  if (tripM <= TUNING.nearTripM) return undefined;
   const r = nearRadiusM(tripM) / 111_320;
   return { lat0: from.lat, lng0: from.lng, lat1: to.lat, lng1: to.lng, r2: r * r, kx: Math.cos((((from.lat + to.lat) / 2) * Math.PI) / 180) };
 }
@@ -137,9 +158,47 @@ function isNear(g: Graph, n: Near, seg: number): boolean {
   return dy * dy + dx * dx < n.r2;
 }
 
+const END_ZONE_M = 350;
+const HW_SERVICE = HW_INDEX.get('service')!;
+const HW_TRACK = HW_INDEX.get('track')!;
+const HW_RESIDENTIAL = HW_INDEX.get('residential')!;
+const HW_TRUNK = HW_INDEX.get('trunk')!;
+
+function makeEnds(from: LatLng, to: LatLng): Near {
+  const r = END_ZONE_M / 111_320;
+  return { lat0: from.lat, lng0: from.lng, lat1: to.lat, lng1: to.lng, r2: r * r, kx: Math.cos((((from.lat + to.lat) / 2) * Math.PI) / 180) };
+}
+
+/**
+ * How unwilling a route is to use a road, on top of its travel time. Unnamed service roads on this map are mostly driveways and
+ * lanes inside compounds, joined at gates nobody mapped: fine for leaving or reaching a place on them, not a short cut. These
+ * factors shape the choice only and never reach the time shown (see `eta`).
+ */
+function makePreference(ctx: CostCtx) {
+  const { g, profile, ends } = ctx;
+  if (profile === 'foot') return (seg: number) => (g.segAccess[seg] & ACCESS_SEALED ? 3 : 1);
+  const car = profile === 'car';
+  return (seg: number) => {
+    const acc = g.segAccess[seg];
+    const cls = g.segClass[seg];
+    const unnamed = g.segName[seg] === 0;
+    if (!(acc & (ACCESS_LOCAL | ACCESS_SEALED)) && cls !== HW_SERVICE && cls !== HW_TRACK && !(car && cls === HW_RESIDENTIAL && unnamed)) return 1;
+    const atEnd = !!ends && isNear(g, ends, seg);
+    let f = 1;
+    if (acc & ACCESS_SEALED) f = 8;
+    if (acc & ACCESS_LOCAL) f = Math.max(f, atEnd ? 1.5 : 5);
+    if (cls === HW_SERVICE) f *= unnamed ? (atEnd ? 1.2 : 2.5) : 1.1;
+    else if (cls === HW_TRACK) f *= 1.5;
+    // a car does not fit down most of the city's lanes, and the map rarely says which
+    if (car && (cls === HW_SERVICE || (cls === HW_RESIDENTIAL && unnamed))) f *= cls === HW_SERVICE ? 1.6 : 1.3;
+    return f;
+  };
+}
+
 function makeEdgeCost(ctx: CostCtx) {
-  const { g, t, profile, live, extra, memo, near } = ctx;
+  const { g, t, profile, live, extra, memo, near, eta } = ctx;
   const now = Date.now();
+  const prefer = makePreference(ctx);
   const usesObs = profile === 'car' || profile === 'motorbike';
   const baseTime = (seg: number): number => {
     let speed = baseSpeedKmh(g, seg, profile);
@@ -159,7 +218,7 @@ function makeEdgeCost(ctx: CostCtx) {
   return (seg: number, dir: number): number => {
     if (!segAllowed(g, seg, profile) || !dirAllowed(g, seg, dir, profile)) return Infinity;
     if (near && g.segClass[seg] > MAJOR_MAX_HW && !isNear(g, near, seg)) return Infinity;
-    if (ctx.mode === 'shortest') return g.segLen[seg] * (extra?.get(seg) ?? 1);
+    if (ctx.mode === 'shortest') return g.segLen[seg] * prefer(seg) * (extra?.get(seg) ?? 1);
     let time: number;
     if (memo) {
       if (memo.stamp[seg] === memo.gen) time = memo.time[seg];
@@ -169,12 +228,59 @@ function makeEdgeCost(ctx: CostCtx) {
       }
     } else time = baseTime(seg);
     if (ctx.mode === 'least_traffic' && live && usesObs) {
-      const { level } = t.levelOf(g, seg, now);
+      let level: number;
+      if (memo && memo.levelStamp[seg] === memo.gen) level = memo.level[seg];
+      else {
+        level = t.levelOf(g, seg, now).level;
+        if (memo) {
+          memo.level[seg] = level;
+          memo.levelStamp[seg] = memo.gen;
+        }
+      }
       time *= level === 2 ? 2.2 : level === 1 ? 1.45 : 1;
     }
     if (ctx.mode === 'main_roads' && g.segClass[seg] > MAJOR_MAX_HW) time *= 1.9; // below tertiary: lanes and alleys
     if (extra) time *= extra.get(seg) ?? 1;
-    return time;
+    return eta ? time : time * prefer(seg);
+  };
+}
+
+/** Seconds at a junction, by how sharp the turn is (traffic drives on the right, so a left turn crosses the oncoming lanes). */
+const TURN_S: Record<RouteProfile, { right: number; left: number; sharp: number; uturn: number }> = {
+  car: { right: 5, left: 12, sharp: 18, uturn: 45 },
+  motorbike: { right: 3, left: 8, sharp: 12, uturn: 30 },
+  bicycle: { right: 2, left: 5, sharp: 8, uturn: 20 },
+  foot: { right: 0, left: 0, sharp: 0, uturn: 0 },
+};
+
+/** What it costs to pass a node from one road to the next: the turn, any barrier, and Infinity for a banned turn. */
+function makeTurn(ctx: CostCtx): TurnCost | undefined {
+  const { g, profile, eta, noRules } = ctx;
+  if (profile === 'foot') return undefined;
+  const { adjStart, segOutA, segOutB, nodeBar } = g;
+  const S = TURN_S[profile];
+  // 'shortest' counts metres: a turn is worth what the time would have covered
+  const unit = ctx.mode === 'shortest' ? 5 : 1;
+  const now = Date.now();
+  return (inSeg, inDir, node, outSeg, outDir) => {
+    let t = 0;
+    if (nodeBar[node] !== 0) {
+      const code = barrierAt(g, node);
+      if (code) t += barrierDelay(code, profile, eta);
+      if (!noRules && turnBanned(g, node, inSeg, outSeg, profile, now)) return Infinity;
+    }
+    if (outSeg === inSeg) t += S.uturn;
+    else if (adjStart[node + 1] - adjStart[node] > 2) {
+      // heading on arrival is the way back along the road, turned round
+      const back = inDir === 1 ? segOutB[inSeg] : segOutA[inSeg];
+      const out = outDir === 1 ? segOutA[outSeg] : segOutB[outSeg];
+      let d = (out - back - 180) % 360;
+      if (d > 180) d -= 360;
+      else if (d <= -180) d += 360;
+      const a = d < 0 ? -d : d;
+      if (a >= 30) t += a > 150 ? S.uturn : a > 120 ? S.sharp : d < 0 ? S.left : S.right;
+    }
+    return t * unit;
   };
 }
 
@@ -200,21 +306,25 @@ function search(g: Graph, ctx: CostCtx, from: Snap, to: Snap): RawPath | null {
   const seeds: Seed[] = [];
   const toA = part(S, 0, from.along);
   const toB = part(S, 1, lenS - from.along);
-  if (toA < Infinity) seeds.push({ node: g.segA[S], cost: toA });
-  if (toB < Infinity) seeds.push({ node: g.segB[S], cost: toB });
+  if (toA < Infinity) seeds.push({ node: g.segA[S], cost: toA, seg: S, dir: 0 });
+  if (toB < Infinity) seeds.push({ node: g.segB[S], cost: toB, seg: S, dir: 1 });
 
   const goals: Goal[] = [];
   const fromA = part(T, 1, to.along);
   const fromB = part(T, 0, lenT - to.along);
-  if (fromA < Infinity) goals.push({ node: g.segA[T], cost: fromA });
-  if (fromB < Infinity) goals.push({ node: g.segB[T], cost: fromB });
+  if (fromA < Infinity) goals.push({ node: g.segA[T], cost: fromA, seg: T, dir: 1 });
+  if (fromB < Infinity) goals.push({ node: g.segB[T], cost: fromB, seg: T, dir: 0 });
 
   let direct = Infinity;
   if (S === T) direct = to.along >= from.along ? part(S, 1, to.along - from.along) : part(S, 0, from.along - to.along);
 
-  // 'shortest' costs are metres, so its straight-line heuristic is in metres too (vmax 1 m per cost unit).
-  const vmax = ctx.mode === 'shortest' ? 1 : PROFILE_VMAX_MS[ctx.profile];
-  const res = seeds.length && goals.length ? astar(g, seeds, goals, cost, to, vmax) : null;
+  // 'shortest' costs are metres, so its straight-line heuristic is in metres too (1 m per cost unit). The options after the
+  // best route need not be exact, only different and sensible, so they may look at fewer roads still.
+  const loose = ctx.mode || ctx.extra ? TUNING.loose : 1;
+  // At rush hour every road is slower, so the estimate slows with them: the arterials' usual share of free flow at this hour.
+  const rush = ctx.live ? Math.max(TUNING.rushFloor, typicalFactor(HW_TRUNK, hourOfWeek())) : 1;
+  const vmax = ctx.mode === 'shortest' ? 0.85 : SEARCH_VMAX_MS[ctx.profile] * loose * rush;
+  const res = seeds.length && goals.length ? astar(g, seeds, goals, cost, to, vmax, undefined, makeTurn(ctx)) : null;
   if (direct < Infinity && (!res || direct <= res.cost)) {
     return { segs: [], dirs: [], startNode: -1, goalNode: -1, direct: true };
   }
@@ -222,8 +332,11 @@ function search(g: Graph, ctx: CostCtx, from: Snap, to: Snap): RawPath | null {
   return { segs: res.segs, dirs: res.dirs, startNode: res.startNode, goalNode: res.goalNode, direct: false };
 }
 
+/** The time and length of a found path, as the driver would see them. */
 function evaluate(g: Graph, ctx: CostCtx, p: RawPath, from: Snap, to: Snap) {
-  const cost = makeEdgeCost(ctx);
+  const shown: CostCtx = { ...ctx, eta: true, noRules: true };
+  const cost = makeEdgeCost(shown);
+  const turn = makeTurn(shown);
   const part = (seg: number, dir: number, m: number) => (cost(seg, dir) * m) / Math.max(0.01, g.segLen[seg]);
   if (p.direct) {
     const dir = to.along >= from.along ? 1 : 0;
@@ -234,10 +347,20 @@ function evaluate(g: Graph, ctx: CostCtx, p: RawPath, from: Snap, to: Snap) {
   const goalIsA = p.goalNode === g.segA[to.seg];
   let duration = startIsA ? part(from.seg, 0, from.along) : part(from.seg, 1, g.segLen[from.seg] - from.along);
   let distance = startIsA ? from.along : g.segLen[from.seg] - from.along;
+  let inSeg = from.seg;
+  let inDir = startIsA ? 0 : 1;
+  let node = p.startNode;
   for (let i = 0; i < p.segs.length; i++) {
-    duration += cost(p.segs[i], p.dirs[i]);
-    distance += g.segLen[p.segs[i]];
+    const seg = p.segs[i];
+    const dir = p.dirs[i];
+    if (turn) duration += turn(inSeg, inDir, node, seg, dir);
+    duration += cost(seg, dir);
+    distance += g.segLen[seg];
+    inSeg = seg;
+    inDir = dir;
+    node = dir === 1 ? g.segB[seg] : g.segA[seg];
   }
+  if (turn) duration += turn(inSeg, inDir, node, to.seg, goalIsA ? 1 : 0);
   duration += goalIsA ? part(to.seg, 1, to.along) : part(to.seg, 0, g.segLen[to.seg] - to.along);
   distance += goalIsA ? to.along : g.segLen[to.seg] - to.along;
   return { duration, distance };
@@ -251,7 +374,9 @@ interface Leg {
 }
 
 function buildLegs(g: Graph, ctx: CostCtx, p: RawPath, from: Snap, to: Snap): Leg[] {
-  const cost = makeEdgeCost(ctx);
+  const shown: CostCtx = { ...ctx, eta: true, noRules: true };
+  const cost = makeEdgeCost(shown);
+  const turn = makeTurn(shown);
   const name = (seg: number) => g.names[g.segName[seg]] || '';
   const legOf = (seg: number, dir: number, coords: [number, number][], meters: number): Leg => ({
     name: name(seg),
@@ -269,17 +394,25 @@ function buildLegs(g: Graph, ctx: CostCtx, p: RawPath, from: Snap, to: Snap): Le
   legs.push(
     legOf(from.seg, startIsA ? 0 : 1, sliceSeg(g, from.seg, from.along, startIsA ? 0 : lenS), startIsA ? from.along : lenS - from.along),
   );
+  let inSeg = from.seg;
+  let inDir = startIsA ? 0 : 1;
+  let node = p.startNode;
   for (let i = 0; i < p.segs.length; i++) {
     const seg = p.segs[i];
     const pts = segPoints(g, seg);
     if (p.dirs[i] === 0) pts.reverse();
-    legs.push(legOf(seg, p.dirs[i], pts, g.segLen[seg]));
+    const leg = legOf(seg, p.dirs[i], pts, g.segLen[seg]);
+    if (turn) leg.duration += turn(inSeg, inDir, node, seg, p.dirs[i]);
+    legs.push(leg);
+    inSeg = seg;
+    inDir = p.dirs[i];
+    node = inDir === 1 ? g.segB[seg] : g.segA[seg];
   }
   const goalIsA = p.goalNode === g.segA[to.seg];
   const lenT = g.segLen[to.seg];
-  legs.push(
-    legOf(to.seg, goalIsA ? 1 : 0, sliceSeg(g, to.seg, goalIsA ? 0 : lenT, to.along), goalIsA ? to.along : lenT - to.along),
-  );
+  const last = legOf(to.seg, goalIsA ? 1 : 0, sliceSeg(g, to.seg, goalIsA ? 0 : lenT, to.along), goalIsA ? to.along : lenT - to.along);
+  if (turn) last.duration += turn(inSeg, inDir, node, to.seg, goalIsA ? 1 : 0);
+  legs.push(last);
   return legs.filter((l) => l.coords.length >= 2 && l.length > 0.5);
 }
 
@@ -406,6 +539,16 @@ export interface PlanOptions {
   balanceCrowd?: boolean;
   random?: () => number;
   lang?: Lang;
+  /** What the chosen place's address says about where it is (see streetOfAddress). */
+  fromPlace?: PlaceHint | null;
+  toPlace?: PlaceHint | null;
+}
+
+export interface PlaceHint {
+  /** normalised street name */
+  street: string;
+  /** the address puts it down an alley off that street */
+  alley: boolean;
 }
 
 interface Found {
@@ -414,7 +557,21 @@ interface Found {
 }
 
 /** What a plan was built from, so it can be scored again with fresh traffic without searching the whole graph again. */
-const planInputs = new WeakMap<PlanResult, { found: Found[]; s1: Snap; s2: Snap; near?: Near }>();
+const planInputs = new WeakMap<PlanResult, { found: Found[]; s1: Snap; s2: Snap; near?: Near; ends: Near; noRules?: boolean }>();
+
+/** Is this road the street in the address? "Đường Nguyễn Văn Cừ" and "Nguyễn Văn Cừ" are; "Trần Văn Cừ" is not. */
+function streetMatcher(street: string) {
+  const memo = new Map<string, boolean>();
+  return (road: string) => {
+    let hit = memo.get(road);
+    if (hit === undefined) {
+      const r = normalize(road);
+      hit = r === street || r === `duong ${street}` || r === `pho ${street}` || (street.length >= 8 && r.endsWith(` ${street}`));
+      memo.set(road, hit);
+    }
+    return hit;
+  };
+}
 
 export function planRoutes(g: Graph, t: TrafficState, from: LatLng, to: LatLng, opts: PlanOptions): PlanResult {
   const t0 = performance.now();
@@ -423,19 +580,29 @@ export function planRoutes(g: Graph, t: TrafficState, from: LatLng, to: LatLng, 
   const net = tripNetwork(g, profile, from, to);
   const { label } = roadNetworks(g, profile);
   const onNet = net === null ? undefined : (seg: number) => label[seg] === net;
-  const s1 = snap(g, from.lat, from.lng, profile, 1500, onNet) ?? snap(g, from.lat, from.lng, profile, 1500);
+  const attach = (p: LatLng, hint: PlaceHint | null | undefined, weight: number) => {
+    const prefs = { street: hint && !hint.alley ? streetMatcher(hint.street) : undefined, alley: hint?.alley, weight };
+    return snapEnd(g, p.lat, p.lng, profile, 1500, { ...prefs, accept: onNet }) ?? snapEnd(g, p.lat, p.lng, profile, 1500, prefs);
+  };
+  // A start with no address is usually a GPS position, and the driver may really be in that lane.
+  const s1 = attach(from, opts.fromPlace, opts.fromPlace ? 1 : 0.5);
   if (!s1) throw new RouteError('NO_ROAD_NEAR_START', MSG.noRoadStart);
-  const s2 = snap(g, to.lat, to.lng, profile, 1500, onNet) ?? snap(g, to.lat, to.lng, profile, 1500);
+  const s2 = attach(to, opts.toPlace, 1);
   if (!s2) throw new RouteError('NO_ROAD_NEAR_END', MSG.noRoadEnd);
 
   const live = opts.avoidHazards !== false;
-  const baseCtx: CostCtx = { g, t, profile, live, memo: newMemo(g.segCount), near: makeNear(from, to, haversine(from.lat, from.lng, to.lat, to.lng)) };
+  const ends = makeEnds(from, to);
+  const baseCtx: CostCtx = { g, t, profile, live, memo: newMemo(g.segCount), ends, near: makeNear(from, to, haversine(from.lat, from.lng, to.lat, to.lng)) };
   const wanted = Math.max(1, Math.min(5, opts.alternatives ?? 4));
 
   let best = search(g, baseCtx, s1, s2);
   // A main road may be missing from the data around a long trip's middle: search every street before giving up.
   if (!best && baseCtx.near) {
     baseCtx.near = undefined;
+    best = search(g, baseCtx, s1, s2);
+  }
+  if (!best && g.rules.size) {
+    baseCtx.noRules = true;
     best = search(g, baseCtx, s1, s2);
   }
   if (!best) throw new RouteError('NO_ROUTE', MSG.noRoute);
@@ -460,7 +627,7 @@ export function planRoutes(g: Graph, t: TrafficState, from: LatLng, to: LatLng, 
     }
   }
   const extra = new Map<number, number>();
-  for (let attempt = 0; attempt < wanted * 2 && found.length < wanted && !best.direct; attempt++) {
+  for (let attempt = 0; attempt < TUNING.maxPenaltyTries && found.length < wanted && !best.direct; attempt++) {
     for (const f of found) for (const s of f.p.segs) extra.set(s, (extra.get(s) ?? 1) * 1.45);
     const alt = search(g, { ...baseCtx, extra }, s1, s2);
     if (!alt || alt.direct) break;
@@ -480,7 +647,7 @@ export function replanRoutes(g: Graph, t: TrafficState, prev: PlanResult, from: 
   const t0 = performance.now();
   const { s1, s2 } = inp;
   const live = opts.avoidHazards !== false;
-  const baseCtx: CostCtx = { g, t, profile: opts.profile, live, memo: newMemo(g.segCount), near: inp.near };
+  const baseCtx: CostCtx = { g, t, profile: opts.profile, live, memo: newMemo(g.segCount), near: inp.near, ends: inp.ends, noRules: inp.noRules };
   const best = search(g, baseCtx, s1, s2);
   const found: Found[] = [];
   if (best) found.push({ p: best, kind: 'fastest' });
@@ -496,7 +663,7 @@ export function replanRoutes(g: Graph, t: TrafficState, prev: PlanResult, from: 
 
 function buildPlan(g: Graph, t: TrafficState, found: Found[], s1: Snap, s2: Snap, baseCtx: CostCtx, opts: PlanOptions, t0: number): PlanResult {
   const lang: Lang = opts.lang ?? 'vi';
-  const freeCtx: CostCtx = { g, t, profile: opts.profile, live: false };
+  const freeCtx: CostCtx = { g, t, profile: opts.profile, live: false, ends: baseCtx.ends };
   const routes: PlannedRoute[] = found.map(({ p, kind }) => {
     const ev = evaluate(g, baseCtx, p, s1, s2);
     const free = evaluate(g, freeCtx, p, s1, s2);
@@ -613,7 +780,7 @@ function buildPlan(g: Graph, t: TrafficState, found: Found[], s1: Snap, s2: Snap
     snapped: { from: { lat: s1.lat, lng: s1.lng }, to: { lat: s2.lat, lng: s2.lng } },
     graphVersion: g.version,
   };
-  planInputs.set(plan, { found, s1, s2, near: baseCtx.near });
+  planInputs.set(plan, { found, s1, s2, near: baseCtx.near, ends: baseCtx.ends ?? makeEnds(s1, s2), noRules: baseCtx.noRules });
   return plan;
 }
 

@@ -43,6 +43,18 @@ export const PROFILE_VMAX_MS: Record<RouteProfile, number> = {
   foot: 6 / 3.6,
 };
 
+/**
+ * The speed the search assumes for its straight-line estimate. Lower than the real maximum on purpose: nobody crosses this
+ * city at the expressway limit, and a realistic estimate looks at far fewer roads. Measured on 300 real trips (see
+ * docs/ARCHITECTURE.md): routes stay within a few percent of the exact optimum at a fraction of the work.
+ */
+export const SEARCH_VMAX_MS: Record<RouteProfile, number> = {
+  car: 50 / 3.6,
+  motorbike: 32 / 3.6,
+  bicycle: 18 / 3.6,
+  foot: 5.5 / 3.6,
+};
+
 /** Rough per-direction capacity (vehicles in a ~100 m stretch) used by the BPR congestion function. */
 export const CLASS_CAPACITY = [120, 40, 100, 35, 80, 30, 60, 25, 45, 20, 25, 15, 6, 8, 15, 5, 5];
 
@@ -50,6 +62,21 @@ export const ACCESS_NO_CAR = 1;
 export const ACCESS_NO_MOTORBIKE = 2;
 export const ACCESS_NO_BICYCLE = 4;
 export const ACCESS_NO_FOOT = 8;
+/** Only for reaching something on it, never a short cut: a driveway, a parking aisle, access=destination / customers / permit. */
+export const ACCESS_LOCAL = 16;
+/** The line runs through a building or across a wall on the map (set when the seed is built): the last thing to choose. */
+export const ACCESS_SEALED = 32;
+/** A bridge or a tunnel: a road you pass along, not one you stop on to reach a place beside it. */
+export const ACCESS_STRUCTURE = 64;
+
+/** Barriers standing on a road, by what they mean for a trip. */
+export const BAR_SOFT = 1; // open to everyone: a short stop at most (permissive gate, toll booth)
+export const BAR_GATE = 2; // a gate of unknown state: may well be shut
+export const BAR_CLOSED = 3; // shut to vehicles (access=no / private, concrete blocks)
+export const BAR_NO_CAR = 4; // a motorbike fits, a car does not (bollards, stone blocks)
+const BAR_MASK = 7;
+/** Flag in nodeBar: this junction has turn rules. */
+const NODE_HAS_RULE = 8;
 
 const PROFILE_ACCESS_BIT: Record<RouteProfile, number> = {
   car: ACCESS_NO_CAR,
@@ -68,6 +95,34 @@ export interface WayRec {
   maxspeed: number; // km/h, 0 = unknown
   name: string;
   access: number; // ACCESS_* bitmask
+  /** Barriers on this way: flat pairs of [index into nodes, BAR_* code]. */
+  bar?: number[];
+}
+
+export const RULE_CAR = 1;
+export const RULE_MOTORBIKE = 2;
+export const RULE_BICYCLE = 4;
+
+/** One period a turn rule holds: [day mask (bit 0 = Monday), start minute, end minute], in Vietnam time. */
+export type RuleHours = [number, number, number][];
+
+/** A turn rule from the map, in OSM ids: no_left_turn and friends (`only` false), only_straight_on and friends (`only` true). */
+export interface RawTurnRule {
+  from: number;
+  via: number;
+  to: number;
+  only: boolean;
+  /** RULE_* bits: which vehicles it binds (most bans here exempt motorbikes). */
+  mask: number;
+  hours?: RuleHours | null;
+}
+
+interface TurnRule {
+  from: number; // way index
+  to: number; // way index
+  only: boolean;
+  mask: number;
+  hours: RuleHours | null;
 }
 
 export interface Graph {
@@ -92,6 +147,14 @@ export interface Graph {
   adjStart: Int32Array; // length nodeCount + 1
   adjSeg: Int32Array;
   adjDir: Uint8Array; // 1 = traverse A->B, 0 = B->A
+  /** Which way each segment came from (dense index), for turn rules. */
+  segWay: Int32Array;
+  /** Heading in degrees when leaving each end of a segment along it. */
+  segOutA: Int16Array;
+  segOutB: Int16Array;
+  /** Per node: a BAR_* code, plus NODE_HAS_RULE. */
+  nodeBar: Uint8Array;
+  rules: Map<number, TurnRule[]>;
   grid: Map<number, number[]>;
   bbox: { w: number; s: number; e: number; n: number };
 }
@@ -128,8 +191,91 @@ export function accessFromTags(hw: string, tags: Record<string, string>): number
   if (yes(tags.motorcycle)) bits &= ~ACCESS_NO_MOTORBIKE;
   if (yes(tags.bicycle)) bits &= ~ACCESS_NO_BICYCLE;
   if (yes(tags.foot)) bits &= ~ACCESS_NO_FOOT;
+  const local = (v: string | undefined) => v === 'destination' || v === 'customers' || v === 'delivery' || v === 'permit' || v === 'employees';
+  if (local(tags.access) || local(tags.vehicle) || local(tags.motor_vehicle)) bits |= ACCESS_LOCAL;
+  if (hw === 'service' && (tags.service === 'driveway' || tags.service === 'parking_aisle' || tags.service === 'drive-through' || tags.service === 'emergency_access')) bits |= ACCESS_LOCAL;
+  if (tags.indoor === 'yes') bits |= ACCESS_SEALED;
+  const raised = (v: string | undefined) => !!v && v !== 'no';
+  if (raised(tags.bridge) || (raised(tags.tunnel) && tags.tunnel !== 'building_passage')) bits |= ACCESS_STRUCTURE;
   return bits;
 }
+
+/** What a barrier node means for a trip (0 = nothing: a kerb, a height limit, a border post). */
+export function barrierFromTags(tags: Record<string, string>): number {
+  const type = tags.barrier;
+  if (!type) return 0;
+  const closed = (v: string | undefined) => v === 'no' || v === 'private';
+  const open = (v: string | undefined) => v === 'yes' || v === 'permissive' || v === 'designated';
+  const bikeOk = open(tags.motorcycle);
+  const carOk = open(tags.motorcar);
+  const stated = tags.motor_vehicle ?? tags.vehicle ?? tags.access;
+  let code: number;
+  if (closed(stated)) code = BAR_CLOSED;
+  else if (open(stated)) code = BAR_SOFT;
+  else if (stated === 'destination' || stated === 'customers' || stated === 'permit' || stated === 'delivery') code = BAR_GATE;
+  else if (type === 'gate' || type === 'lift_gate' || type === 'swing_gate' || type === 'sliding_gate' || type === 'hampshire_gate' || type === 'yes') code = BAR_GATE;
+  else if (type === 'toll_booth' || type === 'entrance' || type === 'cattle_grid') code = BAR_SOFT;
+  else if (type === 'bollard' || type === 'block' || type === 'chain' || type === 'cycle_barrier' || type === 'rope' || type === 'stile') code = BAR_NO_CAR;
+  else if (type === 'jersey_barrier' || type === 'wall' || type === 'fence' || type === 'turnstile' || type === 'debris' || type === 'log' || type === 'full-height_turnstile') code = BAR_CLOSED;
+  else return 0;
+  if (carOk) return BAR_SOFT;
+  if (bikeOk && code !== BAR_SOFT) return BAR_NO_CAR;
+  return code;
+}
+
+/**
+ * Seconds a barrier adds. For choosing a route a shut gate costs a quarter of an hour, so any real way round wins while a place
+ * truly behind it stays reachable; for the time shown to the driver (`eta`) it is only the stop at the gate.
+ */
+export function barrierDelay(code: number, profile: RouteProfile, eta = false): number {
+  if (profile === 'foot') return code === BAR_CLOSED ? (eta ? 15 : 120) : 0;
+  switch (code) {
+    case BAR_SOFT:
+      return 5;
+    case BAR_GATE:
+      return eta ? 15 : 90;
+    case BAR_CLOSED:
+      return eta ? 30 : 900;
+    case BAR_NO_CAR:
+      return profile === 'car' ? (eta ? 60 : 3600) : 5;
+    default:
+      return 0;
+  }
+}
+
+/** Does the rule hold at this moment? Periods are in Vietnam time (no daylight saving). */
+function ruleHolds(hours: RuleHours | null, ts: number): boolean {
+  if (!hours) return true;
+  const vn = new Date(ts + 7 * 3_600_000);
+  const day = (vn.getUTCDay() + 6) % 7; // Monday = 0
+  const min = vn.getUTCHours() * 60 + vn.getUTCMinutes();
+  for (const [days, a, b] of hours) {
+    if (!(days & (1 << day))) continue;
+    if (a <= b ? min >= a && min <= b : min >= a || min <= b) return true;
+  }
+  return false;
+}
+
+const PROFILE_RULE_BIT: Record<RouteProfile, number> = { car: RULE_CAR, motorbike: RULE_MOTORBIKE, bicycle: RULE_BICYCLE, foot: 0 };
+
+/** Is it forbidden to go from one segment to the next at this node right now? */
+export function turnBanned(g: Graph, node: number, inSeg: number, outSeg: number, profile: RouteProfile, ts: number): boolean {
+  if (!(g.nodeBar[node] & NODE_HAS_RULE)) return false;
+  const rules = g.rules.get(node);
+  if (!rules) return false;
+  const bit = PROFILE_RULE_BIT[profile];
+  const from = g.segWay[inSeg];
+  const to = g.segWay[outSeg];
+  for (const r of rules) {
+    if (!(r.mask & bit) || r.from !== from) continue;
+    if (r.only ? r.to === to : r.to !== to) continue;
+    if (ruleHolds(r.hours, ts)) return true;
+  }
+  return false;
+}
+
+/** The BAR_* code of a node. */
+export const barrierAt = (g: Graph, node: number) => g.nodeBar[node] & BAR_MASK;
 
 export function onewayFromTags(tags: Record<string, string>, hw: string): -1 | 0 | 1 {
   const o = tags.oneway;
@@ -142,7 +288,7 @@ export function onewayFromTags(tags: Record<string, string>, hw: string): -1 | 0
 }
 
 /** Build a compact junction graph: only intersections/endpoints become nodes; shape points live in segment geometry. */
-export function buildGraph(ways: Iterable<WayRec>): Graph {
+export function buildGraph(ways: Iterable<WayRec>, rawRules: RawTurnRule[] = []): Graph {
   const wayList = [...ways];
   // OSM node ids (~1e10) are slow Map keys: look each one up once, then work with dense indices and typed arrays.
   const dense = new Map<number, number>();
@@ -161,6 +307,8 @@ export function buildGraph(ways: Iterable<WayRec>): Graph {
       idx[i] = d;
       usage[d] += i === 0 || i === w.nodes.length - 1 ? 2 : 1;
     }
+    // a barrier must be a node of its own, or nothing could charge for passing it
+    if (w.bar) for (let b = 0; b < w.bar.length; b += 2) usage[idx[w.bar[b]]] += 2;
     wayIdx.push(idx);
   }
 
@@ -188,6 +336,9 @@ export function buildGraph(ways: Iterable<WayRec>): Graph {
   const sAcc: number[] = [];
   const sName: number[] = [];
   const sKey: string[] = [];
+  const sWay: number[] = [];
+  const sOutA: number[] = [];
+  const sOutB: number[] = [];
   const geomOff: number[] = [0];
   // Each segment stores its own points (shared junction points are repeated): at most two entries per way node.
   let totalPts = 0;
@@ -228,6 +379,9 @@ export function buildGraph(ways: Iterable<WayRec>): Graph {
         sAcc.push(w.access);
         sName.push(ni);
         sKey.push(`${w.id}:${w.nodes[startI]}`);
+        sWay.push(wi);
+        sOutA.push(headingDeg(c[startI * 2], c[startI * 2 + 1], c[startI * 2 + 2], c[startI * 2 + 3]));
+        sOutB.push(headingDeg(lat, lng, c[i * 2 - 2], c[i * 2 - 1]));
         for (let k = startI * 2, end = i * 2 + 2; k < end; k++) geomBuf[geomLen++] = c[k];
         geomOff.push(geomLen / 2);
       }
@@ -238,6 +392,32 @@ export function buildGraph(ways: Iterable<WayRec>): Graph {
 
   const nodeCount = nLat.length;
   const segCount = sA.length;
+
+  const nodeBar = new Uint8Array(nodeCount);
+  for (let wi = 0; wi < wayList.length; wi++) {
+    const bar = wayList[wi].bar;
+    if (!bar) continue;
+    for (let b = 0; b < bar.length; b += 2) {
+      const n = junction[wayIdx[wi][bar[b]]];
+      if (n >= 0) nodeBar[n] = Math.max(nodeBar[n], bar[b + 1]);
+    }
+  }
+  const rules = new Map<number, TurnRule[]>();
+  if (rawRules.length) {
+    const wayOf = new Map<number, number>();
+    for (let wi = 0; wi < wayList.length; wi++) wayOf.set(wayList[wi].id, wi);
+    for (const r of rawRules) {
+      const from = wayOf.get(r.from);
+      const to = wayOf.get(r.to);
+      const d = dense.get(r.via);
+      if (from === undefined || to === undefined || d === undefined || junction[d] < 0) continue; // outside the loaded tiles
+      const n = junction[d];
+      let list = rules.get(n);
+      if (!list) rules.set(n, (list = []));
+      list.push({ from, to, only: r.only, mask: r.mask, hours: r.hours ?? null });
+      nodeBar[n] |= NODE_HAS_RULE;
+    }
+  }
 
   // CSR adjacency (directed half-edges; oneway/access filtering happens at query time per profile)
   const deg = new Int32Array(nodeCount + 1);
@@ -315,9 +495,19 @@ export function buildGraph(ways: Iterable<WayRec>): Graph {
     adjStart,
     adjSeg,
     adjDir,
+    segWay: Int32Array.from(sWay),
+    segOutA: Int16Array.from(sOutA),
+    segOutB: Int16Array.from(sOutB),
+    nodeBar,
+    rules,
     grid,
     bbox: { w, s, e, n },
   };
+}
+
+/** Heading from one point to the next, in whole degrees: cheap, and exact enough to tell a turn from going straight on. */
+function headingDeg(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  return Math.round((Math.atan2((lng2 - lng1) * Math.cos((lat1 * Math.PI) / 180), lat2 - lat1) * 180) / Math.PI);
 }
 
 export function segAllowed(g: Graph, seg: number, profile: RouteProfile): boolean {
@@ -368,9 +558,17 @@ export function roadNetworks(g: Graph, profile: RouteProfile): { label: Int32Arr
  */
 export function tripNetwork(g: Graph, profile: RouteProfile, a: { lat: number; lng: number }, b: { lat: number; lng: number }, radiusM = 1500): number | null {
   const { label, size } = roadNetworks(g, profile);
+  // The grid cells around each end are enough to know which networks are there: no need to measure thousands of roads exactly.
   const near = (p: { lat: number; lng: number }) => {
     const ids = new Set<number>();
-    for (const s of segmentsNear(g, p.lat, p.lng, radiusM)) if (label[s] >= 0) ids.add(label[s]);
+    const rDeg = radiusM / 111_000 / Math.max(0.2, Math.cos((p.lat * Math.PI) / 180));
+    const y1 = Math.floor((p.lat + rDeg) / GRID_DEG);
+    const x1 = Math.floor((p.lng + rDeg) / GRID_DEG);
+    for (let y = Math.floor((p.lat - rDeg) / GRID_DEG); y <= y1; y++)
+      for (let x = Math.floor((p.lng - rDeg) / GRID_DEG); x <= x1; x++) {
+        const segs = g.grid.get(gridKey(y, x));
+        if (segs) for (const s of segs) if (label[s] >= 0) ids.add(label[s]);
+      }
     return ids;
   };
   const atB = near(b);
@@ -485,6 +683,111 @@ export function snap(g: Graph, lat: number, lng: number, profile: RouteProfile |
   }
   const result = best as Snap | null;
   return result && result.dist <= maxDistM ? result : null;
+}
+
+const HW_SERVICE = HW_INDEX.get('service')!;
+const HW_TRACK = HW_INDEX.get('track')!;
+const HW_TRUNK = HW_INDEX.get('trunk')!;
+const HW_SLIP_ROADS = new Set(['motorway', 'motorway_link', 'trunk_link', 'primary_link', 'secondary_link'].map((c) => HW_INDEX.get(c)!));
+const MEAN_DEG_M = 111_195;
+
+export interface SnapPrefs {
+  accept?: (seg: number) => boolean;
+  /** The road named in the place's address: it wins over any nearer road within SNAP_NEAR_M. */
+  street?: (roadName: string) => boolean;
+  /** The address says the place is down an alley (87/4 …): small lanes are then exactly where it is. */
+  alley?: boolean;
+  /** How much a lane must lose to a real street: 1 for a chosen place, less for a GPS position (the driver may really be in there). */
+  weight?: number;
+}
+
+const SNAP_NEAR_M = 150;
+
+/** Metres a road counts as farther away than it is when choosing where a trip attaches. */
+function attachPenalty(g: Graph, seg: number, profile: RouteProfile, alley: boolean): number {
+  const c = g.segClass[seg];
+  const acc = g.segAccess[seg];
+  const unnamed = g.segName[seg] === 0;
+  let p = 0;
+  if (acc & ACCESS_SEALED) p += 200;
+  if (acc & ACCESS_LOCAL) p += 40;
+  if (profile !== 'foot') {
+    if (acc & ACCESS_STRUCTURE) p += 40;
+    if (HW_SLIP_ROADS.has(c)) p += 80;
+    else if (c === HW_TRUNK) p += 10;
+  }
+  if (!alley) {
+    if (c === HW_SERVICE) p += unnamed ? 35 : 12;
+    else if (c === HW_TRACK) p += 45;
+    else if (unnamed) p += 12;
+  }
+  return p;
+}
+
+/**
+ * Where a trip should attach to the road network. The nearest line on the map is often the wrong one: a driveway beside the
+ * shop, the alley behind it, the flyover above it, and following it is what sends a route through the wall to get there.
+ * So: the street in the address if it is close, else the nearest road that counts as a place to arrive at, with lanes, service
+ * roads, slip roads and bridges counting as farther away than they are. Falls back to the plain nearest road.
+ */
+export function snapEnd(g: Graph, lat: number, lng: number, profile: RouteProfile, maxDistM: number, prefs: SnapPrefs = {}): Snap | null {
+  const { accept, street, alley = false, weight = 1 } = prefs;
+  const kx = Math.cos((lat * Math.PI) / 180);
+  const rDeg = SNAP_NEAR_M / 111_000 / Math.max(0.2, kx);
+  const y1 = Math.floor((lat + rDeg) / GRID_DEG);
+  const x1 = Math.floor((lng + rDeg) / GRID_DEG);
+  const tested = new Set<number>();
+  let bestSeg = -1;
+  let bestScore = Infinity;
+  for (let y = Math.floor((lat - rDeg) / GRID_DEG); y <= y1; y++)
+    for (let x = Math.floor((lng - rDeg) / GRID_DEG); x <= x1; x++) {
+      const segs = g.grid.get(gridKey(y, x));
+      if (!segs) continue;
+      for (const seg of segs) {
+        if (tested.has(seg)) continue;
+        tested.add(seg);
+        if (!segAllowed(g, seg, profile) || (accept && !accept(seg))) continue;
+        let d2 = Infinity;
+        for (let p = g.segGeomOff[seg], end = g.segGeomOff[seg + 1] - 1; p < end; p++) {
+          const ax = (g.geom[p * 2 + 1] - lng) * kx;
+          const ay = g.geom[p * 2] - lat;
+          const dx = (g.geom[p * 2 + 3] - lng) * kx - ax;
+          const dy = g.geom[p * 2 + 2] - lat - ay;
+          const len = dx * dx + dy * dy;
+          let t = len > 0 ? -(ax * dx + ay * dy) / len : 0;
+          t = t < 0 ? 0 : t > 1 ? 1 : t;
+          const cx = ax + t * dx;
+          const cy = ay + t * dy;
+          const dd = cx * cx + cy * cy;
+          if (dd < d2) d2 = dd;
+        }
+        const dist = Math.sqrt(d2) * MEAN_DEG_M;
+        if (dist > SNAP_NEAR_M) continue;
+        const named = street && g.segName[seg] !== 0 && street(g.names[g.segName[seg]]);
+        const score = named ? dist - 1000 : dist + attachPenalty(g, seg, profile, alley) * weight;
+        if (score < bestScore) {
+          bestScore = score;
+          bestSeg = seg;
+        }
+      }
+    }
+  if (bestSeg < 0) return snap(g, lat, lng, profile, maxDistM, accept);
+  // the chosen road: where on it, in metres from its start
+  let best: Snap | null = null;
+  let acc = 0;
+  for (let p = g.segGeomOff[bestSeg], end = g.segGeomOff[bestSeg + 1] - 1; p < end; p++) {
+    const alat = g.geom[p * 2];
+    const alng = g.geom[p * 2 + 1];
+    const blat = g.geom[p * 2 + 2];
+    const blng = g.geom[p * 2 + 3];
+    const r = pointToSegment(lat, lng, alat, alng, blat, blng);
+    const d = haversine(alat, alng, blat, blng);
+    if (!best || r.dist < best.dist) {
+      best = { seg: bestSeg, along: Math.min(g.segLen[bestSeg], acc + d * r.t), dist: r.dist, lat: alat + (blat - alat) * r.t, lng: alng + (blng - alng) * r.t };
+    }
+    acc += d;
+  }
+  return best;
 }
 
 /** Segments whose geometry passes within radiusM of a point (coarse grid prefilter + exact test). */

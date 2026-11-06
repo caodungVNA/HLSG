@@ -64,10 +64,29 @@ Website React tự phát hiện bản deploy mới (`/version.json`) và hiện 
 ```bash
 cd server
 npm ci
-npm test            # 103 test: A*, định tuyến, kiểm duyệt
+npm test            # 133 test: A*, định tuyến, kiểm duyệt
 npm run build       # dist/
 npm start           # production
 ```
+
+## Dữ liệu đường (`server/graph-seed`)
+
+Lịch CI hằng tháng tự dựng lại bằng `osmium` (job `seed` trong `.gitlab-ci.yml`). Khi cần dựng ngay mà không tốn phút CI (máy này không có `osmium`):
+
+```bash
+python -m venv venv && venv/Scripts/python -m pip install osmium
+curl -L -o vietnam-latest.osm.pbf https://download.geofabrik.de/asia/vietnam-latest.osm.pbf     # ~330 MB
+BOX=$(cd server && npm run -s graph:seed -- --bbox)
+venv/Scripts/python scripts/osm-extract.py vietnam-latest.osm.pbf osm "$BOX"                    # ~8 phút: hw, barriers, obstacles, restrictions .opl
+
+# seed mới: giữ các file không dựng lại ở bước này (địa điểm, camera, giao thông công cộng…) từ bản đang chạy
+cp ~/TrackerRT-deploy/server/graph-seed/{places,overture,cameras,transit,arterials}.json.gz osm-seed/
+(cd server && npm run -s graph:seed -- ../osm/hw.opl ../osm-seed --barriers ../osm/barriers.opl --obstacles ../osm/obstacles.opl --restrictions ../osm/restrictions.opl)
+
+bash scripts/deploy-local.sh --seed osm-seed     # đưa seed mới lên cùng bản deploy
+```
+
+Máy chủ đọc được cả seed cũ không có cổng và luật rẽ: khi đó tuyến vẫn tính được, chỉ thiếu các thông tin này.
 
 ## Bảng tóm tắt file xuất
 

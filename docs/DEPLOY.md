@@ -103,7 +103,7 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
      `MAX_LOADED_TILES=30` và `PREWARM_BBOX=` (tắt nạp sẵn).
    - Deploy từ máy (từ 2026-10-30, không tốn phút CI): commit rồi chạy `bash scripts/deploy-local.sh`. Script build
      server (kèm kiểm tra kiểu + test), web và – khi app đổi hoặc có `--app` – Flutter web `/app/`, ghi đè lên bản build
-     trước trong nhánh `deploy` (giữ `graph-seed/`), push rồi gọi Vibe Host deploy lại. Token Vibe Host đọc từ
+     trước trong nhánh `deploy` (giữ `graph-seed/`, hoặc thay bằng `--seed <thư mục>`, xem [BUILD.md](BUILD.md)), push rồi gọi Vibe Host deploy lại. Token Vibe Host đọc từ
      `$VIBEHOST_TOKEN` hoặc file `~/TrackerRT-keys/vibehost.token` (ngoài repo, không bao giờ in ra).
    - GitLab CI ([.gitlab-ci.yml](../.gitlab-ci.yml)) không chạy khi push nữa; chỉ còn lịch dữ liệu bản đồ hằng tháng (ngày 1,
      02:00) và pipeline chạy tay (`FULL=1`, `BUNDLE=1`, `SEED=1`, `PAGES=1`) khi cần.

@@ -2,9 +2,27 @@ import './setup.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { astar, MinHeap } from '../src/routing/astar.ts';
-import { buildGraph, HW_INDEX, snap, type WayRec } from '../src/routing/graph.ts';
+import {
+  ACCESS_LOCAL,
+  ACCESS_SEALED,
+  BAR_CLOSED,
+  BAR_GATE,
+  BAR_NO_CAR,
+  BAR_SOFT,
+  barrierAt,
+  barrierFromTags,
+  buildGraph,
+  HW_INDEX,
+  RULE_CAR,
+  RULE_MOTORBIKE,
+  snap,
+  type RawTurnRule,
+  type RuleHours,
+  type WayRec,
+} from '../src/routing/graph.ts';
 import { planRoutes, replanRoutes, RouteError } from '../src/routing/router.ts';
-import { TrafficState } from '../src/routing/traffic.ts';
+import { hourOfWeek, TrafficState } from '../src/routing/traffic.ts';
+import { streetOfAddress } from '../src/search.ts';
 import { haversine } from '../src/geo.ts';
 import type { Report } from '../src/types.ts';
 
@@ -356,4 +374,252 @@ test('replanning with fresh traffic keeps the options and follows a new jam', ()
   const fresh = planRoutes(g, t, P(0, 0), P(7, 7), opts);
   assert.equal(jammed.routes[0].duration, fresh.routes[0].duration, 'the fastest way is searched again with the new speeds');
   assert.ok(jammed.routes.length >= 2, 'the earlier options are kept as alternatives');
+});
+
+/** A way through grid points given as (row, col) in steps, with node ids from `at`. */
+function pathWay(id: number, name: string, hw: string, pts: [number, number][], ids: number[], extra: Partial<WayRec> = {}): WayRec {
+  return {
+    id,
+    nodes: ids,
+    coords: pts.flatMap(([r, c]) => [BASE_LAT + r * STEP, BASE_LNG + c * STEP]),
+    hw: HW_INDEX.get(hw)!,
+    oneway: 0,
+    maxspeed: 0,
+    name,
+    access: 0,
+    ...extra,
+  };
+}
+
+/**
+ * Road 1 runs east through junction J to K. Road 2 is a dead end north of J, so J is its only way in. Road 3 comes up to J from
+ * the south, and K joins it round the block. Banning the left turn from road 1 means coming back to the same junction J.
+ */
+function bannedTurnWays() {
+  const J = 2;
+  return [
+    pathWay(1, 'One', 'residential', [[0, 0], [0, 2], [0, 4]], [1, J, 3]),
+    pathWay(2, 'Two', 'residential', [[0, 2], [2, 2]], [J, 4]),
+    pathWay(3, 'Three', 'residential', [[0, 2], [-2, 2]], [J, 5]),
+    pathWay(4, 'Four', 'residential', [[0, 4], [-2, 4]], [3, 6]),
+    pathWay(5, 'Five', 'residential', [[-2, 4], [-2, 2]], [6, 5]),
+  ];
+}
+const planTurn = (rules: RawTurnRule[], profile: 'car' | 'motorbike') => {
+  const g = buildGraph(bannedTurnWays(), rules);
+  const t = new TrafficState();
+  t.attach(g);
+  return planRoutes(g, t, P(0, 0.2), P(1.5, 2), { profile, alternatives: 1, random: () => 0 }).routes[0];
+};
+
+test('a banned turn is obeyed by going round the block and back to the same junction', () => {
+  const direct = planTurn([], 'car');
+  assert.ok(direct.distance < 900, 'free to turn: straight there');
+  const banned = planTurn([{ from: 1, via: 2, to: 2, only: false, mask: RULE_CAR }], 'car');
+  assert.ok(banned.distance > 1500, `round the block, got ${banned.distance} m`);
+  assert.ok(banned.steps.some((s) => s.name === 'Three'), 'it comes back up road 3');
+});
+
+test('most bans here exempt motorbikes: a rule binds only the vehicles it names', () => {
+  const rule: RawTurnRule = { from: 1, via: 2, to: 2, only: false, mask: RULE_CAR };
+  assert.ok(planTurn([rule], 'motorbike').distance < 900);
+  assert.ok(planTurn([{ ...rule, mask: RULE_CAR | RULE_MOTORBIKE }], 'motorbike').distance > 1500);
+});
+
+test('an only_straight_on rule forbids every other way out', () => {
+  assert.ok(planTurn([{ from: 1, via: 2, to: 1, only: true, mask: RULE_CAR }], 'car').distance > 1500);
+  assert.ok(planTurn([{ from: 1, via: 2, to: 2, only: true, mask: RULE_CAR }], 'car').distance < 900, 'the one allowed turn is the one we want');
+});
+
+test('a timed ban holds only in its hours (Vietnam time)', () => {
+  const vn = new Date(Date.now() + 7 * 3_600_000);
+  const now = vn.getUTCHours() * 60 + vn.getUTCMinutes();
+  const at = (m: number) => ((m % 1440) + 1440) % 1440;
+  const rule = (hours: RuleHours): RawTurnRule => ({ from: 1, via: 2, to: 2, only: false, mask: RULE_CAR, hours });
+  assert.ok(planTurn([rule([[0x7f, at(now - 5), at(now + 5)]])], 'car').distance > 1500, 'in force now');
+  assert.ok(planTurn([rule([[0x7f, at(now + 60), at(now + 90)]])], 'car').distance < 900, 'not yet');
+});
+
+test('a turn ban that would cut the destination off gives a route anyway: the map must be wrong', () => {
+  const g = buildGraph(
+    [pathWay(1, 'One', 'residential', [[0, 0], [0, 2]], [1, 2]), pathWay(2, 'Two', 'residential', [[0, 2], [2, 2]], [2, 3])],
+    [{ from: 1, via: 2, to: 2, only: false, mask: RULE_CAR }],
+  );
+  const t = new TrafficState();
+  t.attach(g);
+  assert.ok(planRoutes(g, t, P(0, 0.2), P(1.5, 2), { profile: 'car', alternatives: 1 }).routes[0].distance > 300);
+});
+
+function gateWays(withWayRound: boolean, code = BAR_CLOSED) {
+  const ways = [
+    pathWay(1, 'Start', 'residential', [[-1, 0], [0, 0]], [1, 2]),
+    pathWay(2, 'Through the gate', 'residential', [[0, 0], [1, 0], [2, 0]], [2, 3, 4], { bar: [1, code] }),
+    pathWay(3, 'End', 'residential', [[2, 0], [3, 0]], [4, 5]),
+  ];
+  if (withWayRound) ways.push(pathWay(4, 'Round', 'residential', [[0, 0], [0, 1], [2, 1], [2, 0]], [2, 6, 7, 4]));
+  return ways;
+}
+
+test('a shut gate on the map is driven round, whatever the distance saved', () => {
+  const g = buildGraph(gateWays(true));
+  assert.equal(barrierAt(g, 2), BAR_CLOSED, 'the gate is a node of its own, in the middle of its way');
+  const t = new TrafficState();
+  t.attach(g);
+  const r = planRoutes(g, t, P(-0.5, 0), P(2.5, 0), { profile: 'motorbike', alternatives: 1, random: () => 0 }).routes[0];
+  assert.ok(r.steps.some((s) => s.name === 'Round'), 'it takes the way round');
+  assert.ok(!r.steps.some((s) => s.name === 'Through the gate'));
+});
+
+test('a place truly behind a shut gate is still reached, and the gate does not add a quarter of an hour to the time shown', () => {
+  const g = buildGraph(gateWays(false));
+  const t = new TrafficState();
+  t.attach(g);
+  const r = planRoutes(g, t, P(-0.5, 0), P(2.5, 0), { profile: 'motorbike', alternatives: 1, avoidHazards: false, random: () => 0 }).routes[0];
+  assert.ok(r.steps.some((s) => s.name === 'Through the gate'));
+  assert.ok(r.duration < 300, `shown ${r.duration} s`);
+});
+
+test('barrier tags: what is shut, what a motorbike fits through, what only slows you down', () => {
+  assert.equal(barrierFromTags({ barrier: 'gate', access: 'no' }), BAR_CLOSED);
+  assert.equal(barrierFromTags({ barrier: 'gate', access: 'private' }), BAR_CLOSED);
+  assert.equal(barrierFromTags({ barrier: 'gate', access: 'private', motorcycle: 'yes' }), BAR_NO_CAR);
+  assert.equal(barrierFromTags({ barrier: 'gate' }), BAR_GATE);
+  assert.equal(barrierFromTags({ barrier: 'lift_gate', access: 'permissive' }), BAR_SOFT);
+  assert.equal(barrierFromTags({ barrier: 'bollard' }), BAR_NO_CAR);
+  assert.equal(barrierFromTags({ barrier: 'jersey_barrier' }), BAR_CLOSED);
+  assert.equal(barrierFromTags({ barrier: 'toll_booth' }), BAR_SOFT);
+  assert.equal(barrierFromTags({ barrier: 'kerb' }), 0);
+  assert.equal(barrierFromTags({ barrier: 'height_restrictor' }), 0);
+  assert.equal(barrierFromTags({}), 0);
+});
+
+/** A long named street round three sides of a compound, and an unnamed service road straight across it. */
+function compoundWays(service: Partial<WayRec> = {}, name = '') {
+  return [
+    pathWay(1, 'Start', 'residential', [[-20, 0], [0, 0]], [1, 2]),
+    pathWay(2, 'Round the compound', 'residential', [[0, 0], [0, 6], [10, 6], [10, 0]], [2, 3, 4, 5]),
+    pathWay(3, name, 'service', [[0, 0], [10, 0]], [2, 5], service),
+    pathWay(4, 'End', 'residential', [[10, 0], [30, 0]], [5, 6]),
+  ];
+}
+const throughCompound = (ways: WayRec[]) => {
+  const g = buildGraph(ways);
+  const t = new TrafficState();
+  t.attach(g);
+  const r = planRoutes(g, t, P(-19, 0), P(29, 0), { profile: 'motorbike', alternatives: 1, avoidHazards: false, random: () => 0 }).routes[0];
+  return r.steps.some((s) => s.name === 'Round the compound');
+};
+
+test('an unnamed service road is not a short cut through a compound', () => {
+  assert.ok(throughCompound(compoundWays()), 'the street round it, though the service road is much shorter');
+});
+
+test('a named alley still is: on this map service=alley with a name is how much of the city gets around', () => {
+  assert.equal(throughCompound(compoundWays({}, 'Hẻm 12')), false);
+});
+
+test('a line drawn through a building or a wall is the last thing to choose, even with a name', () => {
+  assert.ok(throughCompound(compoundWays({ access: ACCESS_SEALED }, 'Hẻm 12')));
+  assert.ok(throughCompound(compoundWays({ access: ACCESS_LOCAL }, 'Hẻm 12')), 'nor is a driveway or a customers-only road');
+});
+
+test('the time shown is the real one: choosing against a road does not make it look slower', () => {
+  // only the service road exists, so it must be taken: the preference changes nothing about how long it takes
+  const ways = [pathWay(1, '', 'service', [[-30, 0], [30, 0]], [1, 2])];
+  const g = buildGraph(ways);
+  const t = new TrafficState();
+  t.attach(g);
+  const r = planRoutes(g, t, P(-29, 0), P(29, 0), { profile: 'motorbike', alternatives: 1, avoidHazards: false, random: () => 0 }).routes[0];
+  const expected = r.distance / (15 / 3.6);
+  assert.ok(Math.abs(r.duration - expected) < 5, `${r.duration} s, expected about ${Math.round(expected)} s`);
+});
+
+test('a U-turn is charged, and a left turn costs more than a right one', () => {
+  // from the west, straight east: left is north, right is south
+  const ways = [
+    pathWay(1, 'West', 'residential', [[0, -2], [0, 0]], [1, 2]),
+    pathWay(2, 'North', 'residential', [[0, 0], [2, 0]], [2, 3]),
+    pathWay(3, 'South', 'residential', [[0, 0], [-2, 0]], [2, 4]),
+    pathWay(4, 'East', 'residential', [[0, 0], [0, 2]], [2, 5]),
+  ];
+  const g = buildGraph(ways);
+  const t = new TrafficState();
+  t.attach(g);
+  const go = (r: number, c: number) => planRoutes(g, t, P(0, -1.5), P(r, c), { profile: 'motorbike', alternatives: 1, avoidHazards: false, random: () => 0 }).routes[0].duration;
+  const straight = go(0, 1.5);
+  const left = go(1.5, 0);
+  const right = go(-1.5, 0);
+  assert.ok(left > right, `left ${left} s, right ${right} s`);
+  assert.ok(right > straight, `right ${right} s, straight ${straight} s`);
+});
+
+/**
+ * The street runs along row 0. 24 m north of it, parallel, an unnamed service road joined to it at the east end. A place sits
+ * between them, nearer the service road: where does a trip end?
+ */
+function shopWays(serviceName = '') {
+  const lat = BASE_LAT;
+  const off = 24 / 111_195;
+  return [
+    pathWay(1, 'Trần Hưng Đạo', 'residential', [[0, -3], [0, 3]], [1, 2]),
+    {
+      id: 2,
+      nodes: [3, 2],
+      coords: [lat + off, BASE_LNG - STEP, BASE_LAT, BASE_LNG + 3 * STEP],
+      hw: HW_INDEX.get('service')!,
+      oneway: 0 as const,
+      maxspeed: 0,
+      name: serviceName,
+      access: 0,
+    },
+  ];
+}
+const shop = { lat: BASE_LAT + 20 / 111_195, lng: BASE_LNG };
+const onStreet = (p: { lat: number }) => Math.abs(p.lat - BASE_LAT) < 1e-5;
+const planShop = (ways: WayRec[], toPlace: { street: string; alley: boolean } | null, fromShop = false) => {
+  const g = buildGraph(ways);
+  const t = new TrafficState();
+  t.attach(g);
+  const far = P(0, -2.5);
+  return fromShop
+    ? planRoutes(g, t, shop, far, { profile: 'motorbike', alternatives: 1, random: () => 0 }).snapped.from
+    : planRoutes(g, t, far, shop, { profile: 'motorbike', alternatives: 1, toPlace, random: () => 0 }).snapped.to;
+};
+
+test('a trip arrives on the street, not on the driveway that happens to be nearer the shop', () => {
+  const nearest = snap(buildGraph(shopWays()), shop.lat, shop.lng, 'motorbike', 500)!;
+  assert.ok(!onStreet(nearest), 'the plain nearest road is the service road');
+  assert.ok(onStreet(planShop(shopWays(), null)), 'no address: a real street still beats an unnamed service road');
+});
+
+test('the street in the address wins over a nearer named road', () => {
+  const ways = shopWays('Hẻm 5');
+  assert.ok(!onStreet(planShop(ways, null)), 'a named lane this close is a fair place to arrive');
+  assert.ok(onStreet(planShop(ways, { street: 'tran hung dao', alley: false })));
+});
+
+test('an address down an alley stays in the alley', () => {
+  assert.ok(!onStreet(planShop(shopWays(), { street: 'tran hung dao', alley: true })), '87/4 Trần Hưng Đạo is off the street, not on it');
+});
+
+test('a GPS start stays in the lane the driver may really be in', () => {
+  assert.ok(!onStreet(planShop(shopWays(), null, true)));
+});
+
+test('addresses: which street, and whether it is down an alley', () => {
+  assert.deepEqual(streetOfAddress('227 Nguyễn Văn Cừ, Phường 4'), { street: 'nguyen van cu', alley: false });
+  assert.deepEqual(streetOfAddress('235B Đường Nguyễn Văn Cừ, Quận 1'), { street: 'nguyen van cu', alley: false });
+  assert.deepEqual(streetOfAddress('87/4 Bàu Cát 8, Quận Tân Bình'), { street: 'bau cat 8', alley: true });
+  assert.deepEqual(streetOfAddress('Hẻm 12 Nguyễn Trãi'), { street: 'nguyen trai', alley: true });
+  assert.deepEqual(streetOfAddress('Đường số 5 · Thủ Đức'), { street: 'so 5', alley: false });
+  assert.equal(streetOfAddress('Phường 4, Quận 5'), null);
+  assert.equal(streetOfAddress(''), null);
+  assert.equal(streetOfAddress(undefined), null);
+});
+
+test('hour of the week follows the clock across calls', () => {
+  // Monday 07:30 and 08:30 in Vietnam, an hour apart: the value remembered for one minute must not leak into the next
+  assert.equal(hourOfWeek(Date.UTC(2026, 9, 19, 0, 30)), 7);
+  assert.equal(hourOfWeek(Date.UTC(2026, 9, 19, 1, 30)), 8);
+  assert.equal(hourOfWeek(Date.UTC(2026, 9, 19, 0, 30)), 7);
 });

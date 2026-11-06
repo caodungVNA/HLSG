@@ -263,6 +263,40 @@ function add(name: string, alt: string[], kind: string, lat: number, lng: number
   }
 }
 
+/**
+ * The street an address puts a place on: "227 Nguyễn Văn Cừ, Phường 4" -> nguyen van cu. A house number with a slash means down
+ * an alley off that street ("87/4 Bàu Cát 8"). Null when the address names no street (only a ward, or a street with no number
+ * and no "Đường", which cannot be told from an area name).
+ */
+export function streetOfAddress(address: string | null | undefined): { street: string; alley: boolean } | null {
+  const first = address?.split(/[,·]/)[0]?.trim();
+  if (!first) return null;
+  const m = /^(?:số\s+)?(\d[\p{L}\d.-]*(?:\/[\p{L}\d.-]+)*)\s+(.+)$/iu.exec(first);
+  const hem = /^(hẻm|ngõ|ngách|kiệt)\s+(?:số\s+)?(\d[\p{L}\d./-]*)\s+(.+)$/iu.exec(first);
+  const raw = hem ? hem[3] : m ? m[2] : /^(đường|đ\.)\s*/iu.test(first) ? first : null;
+  if (!raw) return null;
+  const street = normalize(raw.replace(/^(đường|phố|đ\.)\s*/iu, ''));
+  return street.length >= 3 ? { street, alley: !!hem || (!!m && m[1].includes('/')) } : null;
+}
+
+const atKey = (lat: number, lng: number) => Math.round(lat * 1e5) * 1e9 + Math.round(lng * 1e5);
+let atIndex = new Map<number, number>();
+let atIndexSize = -1;
+
+/**
+ * The address of the indexed place at exactly these coordinates: apps send only a position, but it came from this index.
+ * The lookup table holds numbers only (a few MB) and is built on first use.
+ */
+export function addressAt(lat: number, lng: number): string | null {
+  if (atIndexSize !== entries.length) {
+    atIndex = new Map();
+    atIndexSize = entries.length;
+    for (let i = 0; i < entries.length; i++) if (entries[i].address && !AREA_KINDS.has(entries[i].kind)) atIndex.set(atKey(entries[i].lat, entries[i].lng), i);
+  }
+  const i = atIndex.get(atKey(lat, lng));
+  return i === undefined ? null : entries[i].address;
+}
+
 /** Loads the place and street index once (a few MB); silently stays empty if the files are missing (dev). */
 export function loadPlaces() {
   if (loaded) return;

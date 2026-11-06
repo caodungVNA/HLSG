@@ -3,7 +3,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { config } from '../config.js';
 import type { Bbox } from '../geo.js';
-import { accessFromTags, buildGraph, HW_CLASSES, HW_INDEX, MAJOR_MAX_HW, onewayFromTags, parseMaxspeed, type Graph, type WayRec } from './graph.js';
+import { accessFromTags, buildGraph, HW_CLASSES, HW_INDEX, MAJOR_MAX_HW, onewayFromTags, parseMaxspeed, type Graph, type RawTurnRule, type WayRec } from './graph.js';
 
 const TILE = config.graphTileDeg;
 const CACHE_TTL_MS = Math.max(1, config.graphRefreshHours) * 3_600_000;
@@ -232,6 +232,19 @@ export class GraphStore {
     return p;
   }
 
+  /** The map's turn rules, from the bundled seed (none when it has no such file: older seeds, Overpass-only setups). */
+  private turnRules: RawTurnRule[] | undefined;
+  private rules(): RawTurnRule[] {
+    if (this.turnRules) return this.turnRules;
+    try {
+      const rows = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(config.graphSeedDir, 'restrictions.json.gz'))).toString('utf8')) as [number, number, number, number, number, RawTurnRule['hours']][];
+      this.turnRules = rows.map(([from, via, to, only, mask, hours]) => ({ from, via, to, only: only === 1, mask, hours }));
+    } catch {
+      this.turnRules = [];
+    }
+    return this.turnRules;
+  }
+
   private rebuildNow() {
     const t0 = Date.now();
     const seen = new Set<number>();
@@ -242,7 +255,7 @@ export class GraphStore {
         seen.add(w.id);
         ways.push(w);
       }
-    const g = buildGraph(ways);
+    const g = buildGraph(ways, this.rules());
     this.graph = g;
     console.log(
       `[graph] v${g.version}: ${this.tiles.size} tiles, ${g.nodeCount} junctions, ${g.segCount} segments (${Date.now() - t0} ms)`,
@@ -309,6 +322,21 @@ export class GraphStore {
       load -= tileWeight(t);
       this.tiles.delete(k);
     }
+  }
+
+  /**
+   * Can this trip be planned on the graph as it is? Both ends need every street of their tile, the straight line between them
+   * at least the main roads. Loading more would mean rebuilding the whole graph (10 s and more on the small host, with every
+   * other request waiting) for a margin the route almost never uses; a trip that truly needs it still gets it when this fails.
+   */
+  covers(a: { lat: number; lng: number }, b: { lat: number; lng: number }): boolean {
+    if (!this.graph) return false;
+    const full = (p: { lat: number; lng: number }) => {
+      const t = this.tiles.get(tilesForBbox({ s: p.lat, n: p.lat, w: p.lng, e: p.lng })[0]);
+      return !!t && (t.level ?? 'full') === 'full';
+    };
+    if (!full(a) || !full(b)) return false;
+    return tilesForBbox({ s: Math.min(a.lat, b.lat), n: Math.max(a.lat, b.lat), w: Math.min(a.lng, b.lng), e: Math.max(a.lng, b.lng) }).every((k) => this.tiles.has(k));
   }
 
   /** Is the road tile around this point part of the current routing graph? */

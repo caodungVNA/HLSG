@@ -5,8 +5,78 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import zlib from 'node:zlib';
-import { parseOplWay, tilesOfWay, unescapeOpl } from '../src/cli/graph-seed.ts';
-import { HW_INDEX } from '../src/routing/graph.ts';
+import { Obstacles, parseOplBarrier, parseOplRestriction, parseOplWay, parseRuleHours, tilesOfWay, unescapeOpl } from '../src/cli/graph-seed.ts';
+import { ACCESS_LOCAL, ACCESS_SEALED, ACCESS_STRUCTURE, BAR_CLOSED, BAR_GATE, buildGraph, HW_INDEX, RULE_BICYCLE, RULE_CAR, RULE_MOTORBIKE } from '../src/routing/graph.ts';
+
+test('barrier nodes: what they mean, and that nothing else counts', () => {
+  assert.deepEqual(parseOplBarrier('n5 Tbarrier=gate,access=no x106.7 y10.7'), [5, BAR_CLOSED]);
+  assert.deepEqual(parseOplBarrier('n6 Tbarrier=gate x106.7 y10.7'), [6, BAR_GATE]);
+  assert.equal(parseOplBarrier('n7 Tbarrier=kerb x106.7 y10.7'), null);
+  assert.equal(parseOplBarrier('w8 Tbarrier=gate Nn1x1y1'), null);
+});
+
+test('a way picks up the barriers standing on it, and each becomes a node of the graph', () => {
+  const barriers = new Map([[2, BAR_CLOSED]]);
+  const w = parseOplWay('w1 Thighway=service Nn1x106.70y10.70,n2x106.71y10.70,n3x106.72y10.70', barriers)!;
+  assert.deepEqual(w.bar, [1, BAR_CLOSED]);
+  assert.equal(parseOplWay('w2 Thighway=service Nn1x106.70y10.70,n3x106.72y10.70', barriers)!.bar, undefined);
+  const g = buildGraph([w]);
+  assert.equal(g.nodeCount, 3, 'without its own node nothing could charge for passing the gate');
+  assert.equal(g.segCount, 2);
+});
+
+test('road tags: local-only roads, bridges and tunnels', () => {
+  const access = (tags: string) => parseOplWay(`w1 T${tags} Nn1x106.70y10.70,n2x106.71y10.70`)!.access;
+  assert.ok(access('highway=service,service=driveway') & ACCESS_LOCAL);
+  assert.ok(access('highway=service,service=parking_aisle') & ACCESS_LOCAL);
+  assert.equal(access('highway=service,service=alley') & ACCESS_LOCAL, 0, 'an alley is a street here');
+  assert.ok(access('highway=residential,access=customers') & ACCESS_LOCAL);
+  assert.ok(access('highway=residential,motor_vehicle=destination') & ACCESS_LOCAL);
+  assert.ok(access('highway=service,indoor=yes') & ACCESS_SEALED);
+  assert.ok(access('highway=primary,bridge=yes') & ACCESS_STRUCTURE);
+  assert.ok(access('highway=primary,tunnel=yes') & ACCESS_STRUCTURE);
+  assert.equal(access('highway=primary,bridge=no') & ACCESS_STRUCTURE, 0);
+  assert.equal(access('highway=service,tunnel=building_passage') & ACCESS_STRUCTURE, 0);
+});
+
+test('turn restrictions: who they bind, and through what', () => {
+  const r = parseOplRestriction('r1 Trestriction=no_left_turn,type=restriction Mw10@from,n20@via,w30@to')!;
+  assert.deepEqual(r, { from: 10, via: 20, to: 30, only: false, mask: RULE_CAR | RULE_MOTORBIKE | RULE_BICYCLE, hours: null });
+  assert.equal(parseOplRestriction('r2 Trestriction=only_straight_on,type=restriction Mw10@to,n20@via,w30@from')!.only, true);
+  assert.equal(parseOplRestriction('r2 Trestriction=only_straight_on,type=restriction Mw10@to,n20@via,w30@from')!.from, 30);
+  // the common shape in this city: cars only
+  const cars = parseOplRestriction('r3 Texcept=bicycle%3b%motorcycle%3b%mofa%3b%moped,restriction=no_left_turn,type=restriction Mw10@from,n20@via,w30@to')!;
+  assert.equal(cars.mask, RULE_CAR);
+  assert.equal(parseOplRestriction('r4 Trestriction:motorcycle=no_u_turn,type=restriction Mw10@from,n20@via,w30@to')!.mask, RULE_MOTORBIKE);
+  assert.equal(parseOplRestriction('r5 Trestriction=no_left_turn,type=restriction Mw10@from,w20@via,w30@to'), null, 'through a way: not handled');
+  assert.equal(parseOplRestriction('r6 Trestriction=no_left_turn,except=motorcar%3b%motorcycle%3b%bicycle,type=restriction Mw10@from,n20@via,w30@to'), null, 'binds nobody we route');
+  const timed = parseOplRestriction('r7 Trestriction:conditional=no_left_turn%20%@%20%(06:00-22:00),type=restriction Mw10@from,n20@via,w30@to')!;
+  assert.deepEqual(timed.hours, [[0x7f, 360, 1320]]);
+});
+
+test('the hours of a timed rule', () => {
+  assert.deepEqual(parseRuleHours('(06:00-09:00,16:00-19:30)'), [[0x7f, 360, 540], [0x7f, 960, 1170]]);
+  assert.deepEqual(parseRuleHours('Fr 19:00-23:59, Sa-Su 00:00-23:59'), [[1 << 4, 1140, 1439], [(1 << 5) | (1 << 6), 0, 1439]]);
+  assert.equal(parseRuleHours('sunset-sunrise'), null, 'unreadable: the rule then counts as always on');
+});
+
+test('buildings and walls: telling a road from a line through them', () => {
+  const o = new Obstacles();
+  // a square building and a wall, 100 m on a side around 10.70, 106.70 / 106.71
+  o.addOplLine('w1 Tbuilding=yes Nn1x106.7000y10.7000,n2x106.7010y10.7000,n3x106.7010y10.7010,n4x106.7000y10.7010,n1x106.7000y10.7000');
+  o.addOplLine('w2 Tbarrier=wall Nn5x106.7100y10.7000,n6x106.7100y10.7010');
+  const line = (a: number, b: number, c: number, d: number) => [a, b, c, d];
+  assert.equal(o.blocks(line(10.7005, 106.6990, 10.7005, 106.7020)), true, 'straight through the building');
+  assert.equal(o.blocks(line(10.7020, 106.6990, 10.7020, 106.7020)), false, 'past it');
+  assert.equal(o.blocks(line(10.7000, 106.69995, 10.70005, 106.70005)), false, 'clipping a corner is a drawing error, not a road through a house');
+  assert.equal(o.blocks(line(10.7005, 106.7090, 10.7005, 106.7110)), true, 'across the wall');
+  assert.equal(o.blocks(line(10.7020, 106.7090, 10.7020, 106.7110)), false, 'beyond the end of the wall');
+  // a building that is only a roof, or never closes, says nothing about the road under it
+  const roofs = new Obstacles();
+  roofs.addOplLine('w1 Tbuilding=roof Nn1x106.7000y10.7000,n2x106.7010y10.7000,n3x106.7010y10.7010,n1x106.7000y10.7000');
+  roofs.addOplLine('w2 Tbuilding=yes Nn1x106.7000y10.7000,n2x106.7010y10.7000,n3x106.7010y10.7010');
+  assert.equal(roofs.size, 0);
+});
 
 test('OPL way lines become routable WayRecs (tags unescaped, lat/lng order, non-roads dropped)', () => {
   const w = parseOplWay(
@@ -42,8 +112,12 @@ test('GraphStore routes from the bundled seed without any network access', async
   globalThis.fetch = (() => Promise.reject(new Error('network must not be used'))) as typeof fetch;
   try {
     const { GraphStore } = await import('../src/routing/store.ts');
-    const g = await new GraphStore().ensure({ s: 10.771, w: 106.701, n: 10.773, e: 106.703 });
+    const store = new GraphStore();
+    assert.equal(store.covers({ lat: 10.771, lng: 106.701 }, { lat: 10.773, lng: 106.703 }), false, 'nothing loaded yet');
+    const g = await store.ensure({ s: 10.771, w: 106.701, n: 10.773, e: 106.703 });
     assert.ok(g.segCount >= 1);
+    assert.equal(store.covers({ lat: 10.771, lng: 106.701 }, { lat: 10.773, lng: 106.703 }), true, 'both ends in a loaded tile: no rebuild needed');
+    assert.equal(store.covers({ lat: 10.771, lng: 106.701 }, { lat: 10.9, lng: 106.9 }), false, 'the other end is not');
   } finally {
     globalThis.fetch = realFetch;
   }
