@@ -61,5 +61,8 @@ Script build trên máy APK Android (universal) + APK Wear OS, ký bằng cùng 
 Release và GitHub Release (caodungVNA/HLSG). Gắn tag **không** chạy pipeline (tiết kiệm phút CI; đường cũ vẫn còn: chạy tay
 một pipeline trên tag). Bản cho Google Play (AAB, ký bằng upload key) build riêng như trên.
 
+GitHub công khai release ở bước cuối; bước này từng hỏng do mất kết nối (1.0.37) và HTTP 500 (1.0.38), nên script thử lại tối đa 4 lần và
+thoát với mã khác 0 nếu vẫn hỏng. Sau khi chạy, kiểm tra mã thoát và trang release của GitHub.
+
 **Khi GitLab CI không chạy được** (hết phút CI miễn phí, hoặc tài khoản chưa xác minh để dùng runner chung): build trên máy với
 `--dart-define=API_URL=https://incident404.com` (Android, Wear OS), tạo `SHA256SUMS.txt` rồi tạo Release bằng `glab release create vX.Y.Z <file…>`.

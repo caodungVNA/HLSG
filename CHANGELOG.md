@@ -6,6 +6,9 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Công cụ
+- `scripts/release-local.sh` thử lại bước GitHub tối đa 4 lần và báo lỗi rõ nếu vẫn hỏng: bước này từng hỏng ở 1.0.37 và 1.0.38.
+
 ## [1.0.38] – 2026-11-06
 
 ### Bỏ – Lớp "Giao thông trực tiếp (HLSG)"

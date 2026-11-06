@@ -47,6 +47,12 @@ BASE="https://gitlab.com/api/v4/$PKG"
 echo "https://gitlab.com/cttdung2620/TrackerRT/-/releases/$V"
 
 echo "== GitHub release"
-"$GH" release create "$V" --repo "$GITHUB_REPO" --verify-tag --title "HLSG ${V#v}" --notes-file "$NOTES" \
-  "$OUT/HLSG-android-universal.apk" "$OUT/HLSG-wearos.apk" "$OUT/SHA256SUMS.txt" >/dev/null
+# gh publishes in its last step and removes the draft if that fails, so the whole call can run again
+for try in 1 2 3 4; do
+  "$GH" release create "$V" --repo "$GITHUB_REPO" --verify-tag --title "HLSG ${V#v}" --notes-file "$NOTES" \
+    "$OUT/HLSG-android-universal.apk" "$OUT/HLSG-wearos.apk" "$OUT/SHA256SUMS.txt" >/dev/null && break
+  [ "$try" != 4 ] || { echo "ERROR: the GitHub release of $V was not published" >&2; exit 1; }
+  echo "GitHub release: try $try failed, trying again" >&2
+  sleep 30
+done
 echo "https://github.com/$GITHUB_REPO/releases/tag/$V"
