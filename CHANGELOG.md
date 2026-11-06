@@ -6,6 +6,10 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Sửa – Credits trên web
+- Câu credits dài hơn từng bị cắt mất tên thành viên ngay cả ở màn 1440 px. Giờ chân trang theo độ rộng: từ 1600 px cả câu; 900–1599 px nhóm, trường và
+  thành viên; điện thoại nhóm và trường. Rê chuột vào chân trang vẫn thấy đầy đủ.
+
 ## [1.0.40] – 2026-11-06
 
 ### Đổi – Bố cục và bo góc của app

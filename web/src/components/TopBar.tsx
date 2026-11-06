@@ -75,7 +75,10 @@ export function SiteFooter() {
       <span className="site-footer__full">
         © {t('creditLine')} {t('creditMembers')} {TEAM.join(', ')}.
       </span>
-      {/* a phone has room for one short line: the group and the school, not a sentence cut off halfway */}
+      {/* less room: the group, the school and the members, then the group and the school; never a sentence cut off halfway */}
+      <span className="site-footer__mid">
+        © {t('creditShort')} · {TEAM.join(', ')}
+      </span>
       <span className="site-footer__short">© {t('creditShort')}</span>{' '}
       <a href="/privacy" target="_blank" rel="noopener">
         {t('privacyPolicy')}

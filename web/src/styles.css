@@ -3710,8 +3710,17 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.site-footer__mid,
 .site-footer__short {
   display: none;
+}
+@media (max-width: 1599px) {
+  .site-footer__full {
+    display: none;
+  }
+  .site-footer__mid {
+    display: inline;
+  }
 }
 .site-footer a {
   flex: none;
@@ -3740,7 +3749,7 @@ body {
     font-size: 10.5px;
     height: 20px;
   }
-  .site-footer__full {
+  .site-footer__mid {
     display: none;
   }
   .site-footer__short {
