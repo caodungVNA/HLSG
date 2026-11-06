@@ -6,6 +6,12 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Sửa – Dải tên đường trên /info
+- **Tên đường không còn mất dấu** (THẮNG từng hiện thành THĂNG): mỗi hàng bị cắt theo phần đệm tính từ cỡ chữ 16 px thay vì cỡ chữ lớn, nên mất tới 19 px
+  phía trên và 1,5 px phía dưới. Giờ cả 13 tên đủ dấu ở mọi cỡ màn hình.
+- **Hai hàng cách nhau đủ rộng**: dấu của hàng trên và hàng dưới từng chồng lên nhau tới 21 px, giờ luôn tách nhau khi trôi ngược chiều. Chữ hoa vẫn nằm giữa dải.
+- **Chữ viền sạch hơn**: hết các đường thừa bên trong chữ, viền mảnh hơn trên điện thoại.
+
 ### Sửa – Credits trên web
 - Câu credits dài hơn từng bị cắt mất tên thành viên ngay cả ở màn 1440 px. Giờ chân trang theo độ rộng: từ 1600 px cả câu; 900–1599 px nhóm, trường và
   thành viên; điện thoại nhóm và trường. Rê chuột vào chân trang vẫn thấy đầy đủ.

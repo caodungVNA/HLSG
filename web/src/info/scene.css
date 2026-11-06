@@ -1646,16 +1646,19 @@
   overflow: hidden;
   background: #04070d;
   color: var(--cream);
-  padding: clamp(26px, 4vw, 54px) 0;
+  /* the size lives here so every em below follows the letters; the extra 0.16em at the foot centres the capitals in the band */
+  font: 700 clamp(40px, 7.2vw, 116px) / 1 var(--display);
+  padding: clamp(26px, 4vw, 54px) 0 calc(clamp(26px, 4vw, 54px) + 0.16em);
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 .band__row {
-  overflow: hidden;
-  /* room for the marks above Vietnamese capitals */
-  padding: 0.1em 0 0.02em;
+  /* Vietnamese capitals reach 1.12em above the baseline (Ắ) and 0.25em below (Ạ); a line of height 1 covers only 0.86em and
+     0.14em. This keeps the two rows' marks apart as they pass each other. Never clip a row: the band clips the sides. */
+  padding: 0.28em 0 0.12em;
 }
 .band__track {
   display: inline-flex;
+  vertical-align: top;
   white-space: nowrap;
   will-change: transform;
 }
@@ -1663,7 +1666,6 @@
   display: inline-flex;
   align-items: center;
   padding-right: 0.42em;
-  font: 700 clamp(40px, 7.2vw, 116px) / 1.14 var(--display);
   text-transform: uppercase;
   letter-spacing: 0.01em;
 }
@@ -1676,8 +1678,11 @@
   background: var(--coral);
 }
 .band__row--1 span {
-  color: transparent;
-  -webkit-text-stroke: 1.2px rgba(244, 241, 234, 0.4);
+  /* Inter's letters are built from overlapping shapes and a bare stroke shows the joins inside them. So: stroke first, then a
+     fill in the band's own colour over its inner half, so what shows is half of this: 0.8 px on a phone, 1.2 px at full size. */
+  color: #04070d;
+  -webkit-text-stroke: clamp(1.6px, 0.024em, 2.4px) rgba(244, 241, 234, 0.4);
+  paint-order: stroke fill;
 }
 .band__row--1 i {
   background: #c026d3;
