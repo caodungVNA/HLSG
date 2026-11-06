@@ -61,7 +61,7 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
             child: Glass(
-              radius: 24,
+              radius: Radii.card,
               padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
               child: Column(
                 mainAxisSize: MainAxisSize.min,

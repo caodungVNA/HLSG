@@ -513,6 +513,8 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final quiet = OutlineInputBorder(borderRadius: BorderRadius.circular(Radii.field), borderSide: BorderSide.none);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -529,7 +531,11 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
                 ? const Padding(
                     padding: EdgeInsets.all(14), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))
                 : widget.trailing,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide.none),
+            fillColor: cs.surfaceContainer,
+            contentPadding: const EdgeInsets.symmetric(vertical: 14),
+            border: quiet,
+            enabledBorder: quiet,
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(Radii.field), borderSide: BorderSide(color: cs.primary, width: 1.5)),
           ),
         ),
         if (_results.isNotEmpty)

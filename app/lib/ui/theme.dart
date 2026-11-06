@@ -1,5 +1,23 @@
 import 'package:flutter/material.dart';
 
+/// Corners: the scale in DESIGN.md. What touches an edge of the screen is square on that side and rounded only where it faces
+/// the map, so it looks right on phones with rounded and with square screen corners alike.
+class Radii {
+  static const row = 10.0;
+  static const control = 12.0;
+  static const field = 14.0;
+  static const fab = 16.0;
+  static const card = 18.0;
+  static const sheet = 22.0;
+  static const pill = 999.0;
+  static const sheetTop = BorderRadius.vertical(top: Radius.circular(sheet));
+  static const sheetBottom = BorderRadius.vertical(bottom: Radius.circular(sheet));
+}
+
+/// The bars docked to the top and bottom of the screen, without the system's insets.
+const kTopBarHeight = 56.0;
+const kTabBarHeight = 64.0;
+
 class Brand {
   // "Paper Atlas" like the web: warm paper surfaces, near-black ink and one coral accent taken from the logo
   static const ink = Color(0xFF0D0C0B);
@@ -87,33 +105,45 @@ ThemeData buildTheme(Brightness b) {
     visualDensity: VisualDensity.standard,
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.control)),
         minimumSize: const Size(52, 52),
         textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style:
-          OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), minimumSize: const Size(48, 48)),
+      style: OutlinedButton.styleFrom(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.control)), minimumSize: const Size(48, 48)),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.control))),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.field))),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: dark ? Brand.cardDark : Brand.card,
       border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: dark ? const Color(0xFF45413C) : const Color(0xFFD3CDC2))),
+          borderRadius: BorderRadius.circular(Radii.control), borderSide: BorderSide(color: dark ? const Color(0xFF45413C) : const Color(0xFFD3CDC2))),
       enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: dark ? const Color(0xFF45413C) : const Color(0xFFD3CDC2))),
+          borderRadius: BorderRadius.circular(Radii.control), borderSide: BorderSide(color: dark ? const Color(0xFF45413C) : const Color(0xFFD3CDC2))),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
-        shape: WidgetStateProperty.all(RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+        shape: WidgetStateProperty.all(RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.control))),
         minimumSize: WidgetStateProperty.all(const Size(48, 48)),
       ),
     ),
+    listTileTheme: ListTileThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.control))),
+    chipTheme: const ChipThemeData(shape: StadiumBorder()),
+    dialogTheme: DialogThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.sheet))),
+    bottomSheetTheme: const BottomSheetThemeData(shape: RoundedRectangleBorder(borderRadius: Radii.sheetTop)),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.control)),
+      // above the tab bar
+      insetPadding: const EdgeInsets.fromLTRB(12, 0, 12, kTabBarHeight + 8),
     ),
   );
 }

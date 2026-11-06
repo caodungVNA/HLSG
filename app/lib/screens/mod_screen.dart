@@ -234,7 +234,7 @@ class _ModScreenState extends State<ModScreen> {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Glass(
-                radius: 30,
+                radius: Radii.card,
                 padding: const EdgeInsets.all(24),
                 child: AutofillGroup(
                   child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
@@ -447,7 +447,7 @@ class _ModDashboardState extends State<_ModDashboard> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Glass(
-              radius: 999,
+              radius: Radii.card,
               padding: const EdgeInsets.fromLTRB(6, 4, 4, 4),
               child: Row(
                 children: [
@@ -515,7 +515,7 @@ class _ModDashboardState extends State<_ModDashboard> {
     if (q == null) return const Center(child: CircularProgressIndicator());
     if (q.isEmpty) return Center(child: Text(s.t('emptyQueue')));
     final list = Glass(
-      radius: 24,
+      radius: Radii.card,
       child: ListView.builder(
         padding: const EdgeInsets.all(8),
         itemCount: q.length,
@@ -560,7 +560,7 @@ class _ModDashboardState extends State<_ModDashboard> {
         const SizedBox(width: 10),
         Expanded(
           child: Glass(
-            radius: 24,
+            radius: Radii.card,
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(14),
               child: _ReviewDetail(key: ValueKey(sel.id), report: sel, onDone: _loadQueue),
@@ -579,7 +579,7 @@ class _Stat extends StatelessWidget {
   final Color? color;
   @override
   Widget build(BuildContext context) => Glass(
-        radius: 18,
+        radius: Radii.card,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -832,7 +832,7 @@ class _LiveOpsState extends State<_LiveOps> {
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(Radii.card),
         child: TrtMap(
           controller: _map,
           center: ServicesScope.of(context).config.value?.center ?? const LatLng(10.7769, 106.7009),
@@ -884,7 +884,7 @@ class _FeedbackInboxState extends State<_FeedbackInbox> {
         }
 
         return Glass(
-          radius: 22,
+          radius: Radii.card,
           padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -937,7 +937,7 @@ class _PublishState extends State<_Publish> {
     final s = services.settings.s;
     final wide = MediaQuery.of(context).size.width >= 900;
     final mapView = ClipRRect(
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(Radii.card),
       child: TrtMap(
         controller: _map,
         center: services.config.value?.center ?? const LatLng(10.7769, 106.7009),
@@ -946,7 +946,7 @@ class _PublishState extends State<_Publish> {
       ),
     );
     final form = Glass(
-      radius: 24,
+      radius: Radii.card,
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -1014,7 +1014,7 @@ class _AiQualityState extends State<_AiQuality> {
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Glass(
-              radius: 20,
+              radius: Radii.card,
               padding: const EdgeInsets.all(14),
               child: Row(
                 children: [

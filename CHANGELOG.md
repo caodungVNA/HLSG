@@ -6,6 +6,25 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+## [1.0.40] – 2026-11-06
+
+### Đổi – Bố cục và bo góc của app
+- **Dính sát mép màn hình**: thanh trên, thanh tab, panel bản đồ, thẻ cảnh báo, các bảng trượt và hai dải khi dẫn đường không còn nổi tách khỏi
+  mép. Phần chạm mép thì vuông ở phía đó và chỉ bo ở phía quay vào bản đồ, nên nhìn đúng trên cả máy góc vuông lẫn máy góc bo.
+- **Một thang bo góc** (`Radii`, đúng với DESIGN.md): hàng 10, nút 12, ô nhập 14, cụm nút nổi 16, thẻ 18, bảng trượt 22. Trước đây thanh trên và
+  cụm nút là viên thuốc, panel 18, thanh tab 16; lề lẫn lộn 8, 10, 12, giờ phần nổi trên bản đồ đều cách mép 12.
+- **Sửa lỗi cắt chữ**: thẻ cắt bo góc bên trong phần đệm nên xén cả nội dung (tiêu đề Cài đặt mất góc chữ đầu, nút "Tối" bị mẻ góc).
+- **Panel bản đồ gọn hơn**: khi đóng chỉ có ô tìm kiếm và số cảnh báo, không còn cắt ngang một hàng; chạm dòng đó để mở. Cụm nút nằm ngay trên panel
+  và tự theo chiều cao của nó, không còn vị trí cố định. Chạm một cảnh báo thì panel đóng lại, chỉ còn bản đồ và thẻ của cảnh báo đó.
+- **Chú giải giao thông** luôn một dòng, không rớt chữ thành hàng lệch.
+- **Một màu nhấn**: nút chỉ đường và nút "Bắt đầu" dùng màu san hô thay cho vàng hổ phách; ô tìm kiếm theo đúng mẫu (nền xám, không viền, 14). Bảng
+  lớp dùng icon thay cho emoji. Nhãn "Chờ xác nhận" ngắn lại để không mất con số đếm. Thông báo nổi nằm trên thanh tab, không che nó.
+- Trên Android, thanh trạng thái và thanh điều hướng của hệ thống lấy màu theo app, icon hệ thống luôn đọc được.
+
+### Đổi – Credits
+- Thêm **Trường Đại học Khoa học tự nhiên, ĐHQG TP. HCM (University of Science, VNU-HCM)** vào credits trên app, web và đồng hồ. Web trên điện thoại
+  hiện dòng ngắn "Nhóm 8 – Trường ĐH Khoa học tự nhiên, ĐHQG TP. HCM" thay vì một câu dài bị cắt giữa chừng.
+
 ## [1.0.39] – 2026-11-06
 
 ### Sửa – Đăng nhập Google trên Android

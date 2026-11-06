@@ -36,7 +36,7 @@
     <string name="kind_shortest">Ngắn nhất</string>
     <string name="kind_alternative">Tuyến khác</string>
     <string name="credits">Credits</string>
-    <string name="credits_text">© Dự án thuộc đồ án cuối kỳ I của nhóm 8 – bộ môn Kỹ năng mềm, năm học 2026/2027. Các thành viên gồm:</string>
+    <string name="credits_text">© Dự án thuộc đồ án cuối kỳ I của Nhóm 8 – Trường Đại học Khoa học tự nhiên, ĐHQG TP. HCM (University of Science, VNU-HCM), bộ môn Kỹ năng mềm, năm học 2026/2027. Các thành viên gồm:</string>
     <string name="credits_data">Dữ liệu bản đồ © OpenStreetMap · Ảnh nền © Esri · Giao thông © TomTom</string>
     <string name="type_speed_camera">Camera phạt nguội</string>
     <string name="theme_light">Nền sáng</string>

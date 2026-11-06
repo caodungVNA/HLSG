@@ -101,8 +101,8 @@ class S {
     'openModeratorHint': {'vi': 'Dành cho owner và moderator của nhóm.', 'en': 'For the team owner and moderators.'},
     'about': {'vi': 'Giới thiệu', 'en': 'About'},
     'creditLine': {
-      'vi': 'Dự án thuộc đồ án cuối kỳ I của Nhóm 8 – bộ môn Kỹ năng mềm, năm học 2026/2027.',
-      'en': 'A Semester I final project by Group 8 – Soft Skills course, academic year 2026/2027.'
+      'vi': 'Dự án thuộc đồ án cuối kỳ I của Nhóm 8 – Trường Đại học Khoa học tự nhiên, ĐHQG TP. HCM (University of Science, VNU-HCM), bộ môn Kỹ năng mềm, năm học 2026/2027.',
+      'en': 'A Semester I final project by Group 8 – University of Science, VNU-HCM, Soft Skills course, academic year 2026/2027.'
     },
     'creditMembers': {'vi': 'Thành viên:', 'en': 'Members:'},
     'server': {'vi': 'Máy chủ', 'en': 'Server'},
@@ -224,7 +224,7 @@ class S {
     'active': {'vi': 'Đang hiệu lực', 'en': 'Active'},
     'rejected': {'vi': 'Bị từ chối', 'en': 'Rejected'},
     'expired': {'vi': 'Hết hiệu lực', 'en': 'Expired'},
-    'communityQueue': {'vi': 'Chờ cộng đồng xác nhận', 'en': 'Awaiting community'},
+    'communityQueue': {'vi': 'Chờ xác nhận', 'en': 'Pending'},
     'editorIntro': {
       'vi': 'Đề xuất sửa bản đồ hoặc báo cáo công trình. AI và kiểm duyệt viên xác minh trước khi hiển thị.',
       'en': 'Suggest map fixes or report works. AI and moderators verify before anything goes live.'

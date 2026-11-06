@@ -309,10 +309,10 @@ const dict = {
   textXl: { vi: 'Rất lớn', en: 'Extra large' },
   textSizeHint: { vi: 'Phóng to chữ và nút bấm; bản đồ giữ nguyên.', en: 'Enlarges text and buttons; the map is unchanged.' },
   about: { vi: 'Giới thiệu', en: 'About' },
-  creditShort: { vi: 'Nhóm 8 · Kỹ năng mềm 2026/2027', en: 'Group 8 · Soft Skills 2026/2027' },
+  creditShort: { vi: 'Nhóm 8 – Trường ĐH Khoa học tự nhiên, ĐHQG TP. HCM', en: 'Group 8 – University of Science, VNU-HCM' },
   creditLine: {
-    vi: 'Dự án thuộc đồ án cuối kỳ I của Nhóm 8 – bộ môn Kỹ năng mềm, năm học 2026/2027.',
-    en: 'A Semester I final project by Group 8 – Soft Skills course, academic year 2026/2027.',
+    vi: 'Dự án thuộc đồ án cuối kỳ I của Nhóm 8 – Trường Đại học Khoa học tự nhiên, ĐHQG TP. HCM (University of Science, VNU-HCM), bộ môn Kỹ năng mềm, năm học 2026/2027.',
+    en: 'A Semester I final project by Group 8 – University of Science, VNU-HCM, Soft Skills course, academic year 2026/2027.',
   },
   creditMembers: { vi: 'Thành viên:', en: 'Members:' },
   firstOwner: { vi: 'Tạo tài khoản owner', en: 'Create the owner account' },

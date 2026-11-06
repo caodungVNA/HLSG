@@ -25,7 +25,7 @@ class SettingsScreen extends StatelessWidget {
     final serverCtrl = TextEditingController(text: st.apiUrl);
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(12, pad.top + 12, 12, pad.bottom + 110),
+      padding: EdgeInsets.fromLTRB(12, pad.top + 12, 12, pad.bottom + kTabBarHeight + 16),
       children: [
         Center(
           child: ConstrainedBox(

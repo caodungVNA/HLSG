@@ -71,10 +71,12 @@ export const TEAM = ['Cao Trần Tiến Dũng', 'Trần Lê Diễm Quỳnh', 'L�
 export function SiteFooter() {
   const { t } = useI18n();
   return (
-    <footer className="site-footer" title={`${t('creditMembers')} ${TEAM.join(', ')}`}>
-      <span>
+    <footer className="site-footer" title={`${t('creditLine')} ${t('creditMembers')} ${TEAM.join(', ')}`}>
+      <span className="site-footer__full">
         © {t('creditLine')} {t('creditMembers')} {TEAM.join(', ')}.
-      </span>{' '}
+      </span>
+      {/* a phone has room for one short line: the group and the school, not a sentence cut off halfway */}
+      <span className="site-footer__short">© {t('creditShort')}</span>{' '}
       <a href="/privacy" target="_blank" rel="noopener">
         {t('privacyPolicy')}
       </a>

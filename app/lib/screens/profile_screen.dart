@@ -286,7 +286,7 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: EdgeInsets.fromLTRB(12, pad.top + 12, 12, pad.bottom + 110),
+        padding: EdgeInsets.fromLTRB(12, pad.top + 12, 12, pad.bottom + kTabBarHeight + 16),
         children: [
           Center(
             child: ConstrainedBox(
@@ -345,7 +345,6 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
       );
 
   Widget _signInCard(bool vi) => Glass(
-        radius: 18,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

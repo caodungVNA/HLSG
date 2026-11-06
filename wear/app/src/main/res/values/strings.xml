@@ -36,7 +36,7 @@
     <string name="kind_shortest">Shortest</string>
     <string name="kind_alternative">Another route</string>
     <string name="credits">Credits</string>
-    <string name="credits_text">© A final project (term I) of group 8 – Soft Skills course, school year 2026/2027. Members:</string>
+    <string name="credits_text">© A final project (term I) of Group 8 – University of Science, VNU-HCM, Soft Skills course, school year 2026/2027. Members:</string>
     <string name="credits_data">Map data © OpenStreetMap contributors · Tiles © Esri · Traffic © TomTom</string>
     <string name="type_speed_camera">Enforcement camera</string>
     <string name="theme_light">Light background</string>

@@ -117,12 +117,12 @@ class _EditorScreenState extends State<EditorScreen> {
     final active = _reports.values.where((r) => r.status == 'active').toList();
     final pending = _reports.values.where((r) => r.status != 'active').toList();
 
-    final panel = Glass(
-      radius: 28,
-      child: ConstrainedBox(
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+
+    final panelBody = ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * (wide ? 0.8 : 0.55)),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -205,7 +205,6 @@ class _EditorScreenState extends State<EditorScreen> {
             ],
           ),
         ),
-      ),
     );
 
     return Stack(
@@ -240,22 +239,22 @@ class _EditorScreenState extends State<EditorScreen> {
           ),
         ),
         Positioned(
-          left: 8,
-          right: wide ? null : 8,
+          left: wide ? 12 : 0,
+          right: wide ? null : 0,
           width: wide ? 420 : null,
           top: wide ? pad.top + 12 : null,
-          bottom: wide ? null : pad.bottom + 100,
-          child: panel,
+          // on the tab bar, or on the keyboard while typing (the tab bar hides then, and the shell has already made room)
+          bottom: wide ? null : (keyboard > 0 ? 0 : pad.bottom + kTabBarHeight),
+          child: wide ? Glass(radius: Radii.sheet, child: panelBody) : DockedSheet(child: panelBody),
         ),
         if (_focus != null)
           Positioned(
-            right: 8,
-            left: wide ? null : 8,
+            right: 12,
+            left: wide ? null : 12,
             width: wide ? 380 : null,
             top: wide ? null : pad.top + 12,
-            bottom: wide ? pad.bottom + 110 : null,
+            bottom: wide ? pad.bottom + kTabBarHeight + 12 : null,
             child: Glass(
-              radius: 26,
               child: ReportCard(
                 report: _reports[_focus!.id] ?? _focus!,
                 myPos: services.location.fix.value?.point,

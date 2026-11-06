@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:latlong2/latlong.dart' hide Path;
@@ -685,62 +686,47 @@ class LiveMapScreenState extends State<LiveMapScreen> {
         if (_mode != MapMode.navigate) _topBar(s, pad),
         if (_mode != MapMode.navigate && (cfg?.trafficLayers ?? const <TrafficOverlayInfo>[]).any((o) => services.settings.trafficOverlayOn(o.id)))
           Positioned(
-            top: pad.top + 76,
-            left: wide ? 420 : 10,
-            right: wide ? null : 10,
+            top: pad.top + kTopBarHeight + 8,
+            left: wide ? 424 : 12,
+            right: wide ? null : 12,
             child: Align(
                 alignment: wide ? Alignment.centerLeft : Alignment.center, child: _TrafficLegend(s: s)),
           ),
         if (_mode == MapMode.navigate && _tracker != null) ..._navOverlay(s, pad),
         if (_mode != MapMode.navigate)
-          Positioned(
-            left: 8,
-            right: wide ? null : 8,
-            top: wide ? pad.top + 84 : null,
-            // above the keyboard while typing (the tab bar hides then), above the tab bar otherwise
-            bottom: wide ? null : (kb > 0 ? kb + 8 : pad.bottom + 100),
-            width: wide ? 400 : null,
-            child: _panel(s, wide),
-          ),
-        // Phone: the map buttons step aside whenever the panel, a report card or the keyboard needs the room.
-        if (wide || _mode == MapMode.navigate || (kb == 0 && !_panelOpen && _mode == MapMode.explore && _focus == null))
-        Positioned(
-          right: 12,
-          bottom: (_mode == MapMode.navigate ? 120 : (wide ? 110 : 330)) + pad.bottom,
-          child: Glass(
-            radius: 999,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_mode != MapMode.navigate)
-                  GlassIconButton(
-                    glyph: const MetroProgressIcon(size: 26),
-                    tooltip: s.vi ? 'Tiến độ các tuyến metro' : 'Metro construction progress',
-                    onPressed: () => showGlassSheet<void>(context,
-                        title: s.vi ? 'Tiến độ các tuyến metro' : 'Metro construction progress', builder: (_) => MetroProgress(onShow: _showMetroLine)),
-                  ),
-                GlassIconButton(icon: Icons.layers_rounded, tooltip: s.t('mapSource'), onPressed: _showLayers),
-                GlassIconButton(icon: Icons.my_location_rounded, tooltip: s.t('myLocation'), onPressed: _locate, active: _follow),
-                if (_mode != MapMode.navigate)
-                  GlassIconButton(
-                    icon: Icons.forum_rounded,
-                    tooltip: s.t('feedback'),
-                    onPressed: () => showGlassSheet<void>(context,
-                        title: s.t('feedback'), builder: (ctx) => FeedbackForm(at: _me, onDone: () => Navigator.of(ctx).pop())),
-                  ),
-              ],
+          if (wide)
+            Positioned(left: 12, width: 400, top: pad.top + kTopBarHeight + 12, child: _panel(s, wide))
+          else
+            Positioned(
+              left: 0,
+              right: 0,
+              // on the tab bar, or on the keyboard while typing (the tab bar hides then)
+              bottom: kb > 0 ? kb : pad.bottom + kTabBarHeight,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  // the map buttons ride on the panel, and step aside whenever it, a report card or the keyboard needs the room
+                  if (kb == 0 && !_panelOpen && _mode == MapMode.explore && _focus == null)
+                    Padding(padding: const EdgeInsets.fromLTRB(0, 0, 12, 12), child: _mapButtons(s)),
+                  SizedBox(width: double.infinity, child: _panel(s, wide)),
+                ],
+              ),
             ),
+        if (wide || _mode == MapMode.navigate)
+          Positioned(
+            right: 12,
+            bottom: pad.bottom + (_mode == MapMode.navigate ? 104 : kTabBarHeight + 16),
+            child: _mapButtons(s),
           ),
-        ),
         if (_focus != null)
           Positioned(
-            left: wide ? 420 : 8,
-            right: wide ? null : 8,
+            left: wide ? 424 : 0,
+            right: wide ? null : 0,
             width: wide ? 380 : null,
-            bottom: pad.bottom + (wide ? 24 : 100),
-            child: Glass(
-              radius: 26,
-              child: ReportCard(
+            bottom: pad.bottom + (_mode == MapMode.navigate ? 88 : kTabBarHeight) + (wide ? 12 : 0),
+            child: () {
+              final card = ReportCard(
                 report: _reports[_focus!.id] ?? _focus!,
                 myPos: _me,
                 onClose: () => setState(() => _focus = null),
@@ -748,36 +734,81 @@ class LiveMapScreenState extends State<LiveMapScreen> {
                   r.status == 'active' ? _reports[r.id] = r : _reports.remove(r.id);
                   _focus = r.status == 'active' ? r : null;
                 }),
-              ),
-            ),
+              );
+              return wide ? Glass(child: card) : DockedSheet(child: card);
+            }(),
           ),
       ],
     );
   }
 
-  Widget _topBar(S s, EdgeInsets pad) {
-    return Positioned(
-      top: pad.top + 10,
-      left: 10,
-      right: 10,
-      child: Glass(
-        radius: 999,
-        padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
-        child: Row(
+  /// The map's buttons: one card, a hairline between them.
+  Widget _mapButtons(S s) {
+    final line = Divider(height: 1, thickness: 1, color: Theme.of(context).colorScheme.outlineVariant);
+    return Glass(
+      radius: Radii.fab,
+      child: SizedBox(
+        width: 48,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const _Logo(),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('HLSG', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, letterSpacing: -0.3)),
-                  Text(s.t('appTagline'), style: TextStyle(fontSize: 11.5, color: Theme.of(context).hintColor)),
-                ],
+            if (_mode != MapMode.navigate) ...[
+              GlassIconButton(
+                glyph: const MetroProgressIcon(size: 24),
+                tooltip: s.vi ? 'Tiến độ các tuyến metro' : 'Metro construction progress',
+                onPressed: () => showGlassSheet<void>(context,
+                    title: s.vi ? 'Tiến độ các tuyến metro' : 'Metro construction progress', builder: (_) => MetroProgress(onShow: _showMetroLine)),
               ),
-            ),
+              line,
+            ],
+            GlassIconButton(icon: Icons.layers_rounded, tooltip: s.t('mapSource'), onPressed: _showLayers),
+            line,
+            GlassIconButton(icon: Icons.my_location_rounded, tooltip: s.t('myLocation'), onPressed: _locate, active: _follow),
+            if (_mode != MapMode.navigate) ...[
+              line,
+              GlassIconButton(
+                icon: Icons.forum_rounded,
+                tooltip: s.t('feedback'),
+                onPressed: () => showGlassSheet<void>(context,
+                    title: s.t('feedback'), builder: (ctx) => FeedbackForm(at: _me, onDone: () => Navigator.of(ctx).pop())),
+              ),
+            ],
           ],
+        ),
+      ),
+    );
+  }
+
+  /// Docked to the top edge, behind the status bar.
+  Widget _topBar(S s, EdgeInsets pad) {
+    final cs = Theme.of(context).colorScheme;
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: cs.surface, border: Border(bottom: BorderSide(color: cs.outlineVariant))),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(12, pad.top, 12, 0),
+          child: SizedBox(
+            height: kTopBarHeight,
+            child: Row(
+              children: [
+                const _Logo(),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text('HLSG', maxLines: 1, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, letterSpacing: -0.3, height: 1.2)),
+                      Text(s.t('appTagline'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: Theme.of(context).hintColor)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -791,46 +822,45 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     final mq = MediaQuery.of(context);
     final kb = mq.viewInsets.bottom;
     // While typing the panel opens and takes the room left above the keyboard, so the field and its results stay visible.
-    var maxH = mq.size.height * (wide ? 0.78 : (_panelOpen || kb > 0 ? 0.62 : 0.2));
+    var maxH = wide ? mq.size.height * 0.78 : (_panelOpen || kb > 0 ? mq.size.height * 0.62 : math.max(mq.size.height * 0.2, 140.0));
     if (kb > 0) maxH = math.max(140.0, mq.size.height - kb - mq.padding.top - (wide ? 100 : 24));
-    return Glass(
-      radius: 28,
-      child: AnimatedSize(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: maxH),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!wide)
-                  Center(
-                    child: GestureDetector(
-                      onTap: () => setState(() => _panelOpen = !_panelOpen),
-                      onVerticalDragEnd: (d) => setState(() => _panelOpen = (d.primaryVelocity ?? 0) < 0),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 40),
-                        child: Container(
-                            width: 44,
-                            height: 5,
-                            decoration: BoxDecoration(color: Colors.grey.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(9))),
-                      ),
+    final body = AnimatedSize(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.bottomCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxH),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(16, wide ? 14 : 4, 16, wide ? 14 : 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!wide)
+                Center(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => _panelOpen = !_panelOpen),
+                    onVerticalDragEnd: (d) => setState(() => _panelOpen = (d.primaryVelocity ?? 0) < 0),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8, horizontal: 48),
+                      child: SheetGrip(),
                     ),
                   ),
-                if (_mode == MapMode.explore) ..._explorePanel(s) else ..._directionsPanel(s),
-              ],
-            ),
+                ),
+              if (_mode == MapMode.explore) ..._explorePanel(s, wide) else ..._directionsPanel(s),
+            ],
           ),
         ),
       ),
     );
+    return wide ? Glass(radius: Radii.sheet, child: body) : DockedSheet(child: body);
   }
 
-  List<Widget> _explorePanel(S s) {
+  List<Widget> _explorePanel(S s, bool wide) {
     final me = _me;
     final list = _reports.values.toList();
+    // Phone, closed: the search and the count, never a row cut in half. The list comes with the open panel.
+    final listShown = wide || _panelOpen || MediaQuery.viewInsetsOf(context).bottom > 0;
     if (me != null) {
       const d = Distance();
       list.sort((a, b) => d.as(LengthUnit.Meter, me, a.point).compareTo(d.as(LengthUnit.Meter, me, b.point)));
@@ -855,25 +885,43 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             onPressed: () => openDirections(),
             icon: const Icon(Icons.directions_rounded),
             tooltip: s.t('directions'),
-            style: IconButton.styleFrom(backgroundColor: Brand.amber, foregroundColor: Brand.amberInk, minimumSize: const Size(50, 50)),
+            style: IconButton.styleFrom(backgroundColor: Brand.accent, foregroundColor: Colors.white, minimumSize: const Size(50, 50)),
           ),
         ],
       ),
-      const SizedBox(height: 12),
-      Text('${s.t('nearby').toUpperCase()}  ${list.length}',
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: Theme.of(context).hintColor)),
-      const SizedBox(height: 6),
-      if (list.isEmpty)
+      const SizedBox(height: 4),
+      InkWell(
+        borderRadius: BorderRadius.circular(Radii.row),
+        onTap: wide ? null : () => setState(() => _panelOpen = !_panelOpen),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            children: [
+              Text(s.t('nearby').toUpperCase(),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: Theme.of(context).hintColor)),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+                decoration: BoxDecoration(color: Brand.accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(Radii.pill)),
+                child: Text('${list.length}',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Brand.accent, fontFeatures: [FontFeature.tabularFigures()])),
+              ),
+              const Spacer(),
+              if (!wide) Icon(_panelOpen ? Icons.expand_more_rounded : Icons.expand_less_rounded, size: 20, color: Theme.of(context).hintColor),
+            ],
+          ),
+        ),
+      ),
+      if (listShown && list.isEmpty)
         Padding(padding: const EdgeInsets.all(18), child: Text(s.t('noAlerts'), textAlign: TextAlign.center))
-      else
+      else if (listShown)
         for (final r in list.take(30))
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             leading: Container(
               width: 40,
               height: 40,
-              decoration: BoxDecoration(color: Brand.typeColor(r.type).withValues(alpha: 0.16), borderRadius: BorderRadius.circular(13)),
+              decoration: BoxDecoration(color: Brand.typeColor(r.type).withValues(alpha: 0.16), borderRadius: BorderRadius.circular(Radii.control)),
               child: Icon(Brand.typeIcon(r.type), color: Brand.typeColor(r.type), size: 20),
             ),
             title: Text(r.titleFor(s.lang), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -886,7 +934,10 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             trailing: r.severity == 'high' ? const Icon(Icons.circle, size: 9, color: Brand.danger) : null,
             onTap: () {
               _map.move(r.point, 16.5);
-              setState(() => _focus = r);
+              setState(() {
+                _focus = r;
+                _panelOpen = false;
+              });
             },
           ),
     ];
@@ -977,8 +1028,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
               child: Text(s.t('suggestedWhy'), style: const TextStyle(color: Brand.blue, fontSize: 13))),
         const SizedBox(height: 10),
         FilledButton.icon(
-          style:
-              FilledButton.styleFrom(backgroundColor: Brand.amber, foregroundColor: Brand.amberInk, minimumSize: const Size.fromHeight(52)),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           onPressed: startNav,
           icon: const Icon(Icons.navigation_rounded),
           label: Text(s.t('start')),
@@ -1002,7 +1052,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(Radii.card),
         onTap: () {
           setState(() => _selected = i);
           _fitRoute(r);
@@ -1011,7 +1061,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
           duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(Radii.card),
             color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.55),
             border: Border.all(color: on ? Brand.blue : Colors.grey.withValues(alpha: 0.25), width: on ? 2 : 1),
           ),
@@ -1045,8 +1095,14 @@ class LiveMapScreenState extends State<LiveMapScreen> {
                 if (r.cameras.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Text('📷 ${r.cameras.length} ${s.t('camerasOnRoute')}',
-                        style: TextStyle(fontSize: 12.5, color: Theme.of(context).hintColor, fontWeight: FontWeight.w600)),
+                    child: Row(children: [
+                      Icon(Icons.photo_camera_rounded, size: 14, color: Theme.of(context).hintColor),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text('${r.cameras.length} ${s.t('camerasOnRoute')}',
+                            style: TextStyle(fontSize: 12.5, color: Theme.of(context).hintColor, fontWeight: FontWeight.w600)),
+                      ),
+                    ]),
                   ),
               ],
               Wrap(
@@ -1082,97 +1138,111 @@ class LiveMapScreenState extends State<LiveMapScreen> {
           child: Center(
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(color: cam.$1.kind == 'speed' ? const Color(0xFFB91C1C) : const Color(0xFF111827), borderRadius: BorderRadius.circular(999)),
-              child: Text(
-                '📷 ${s.t('camAhead').replaceAll('{kind}', _camLabel(s, cam.$1.kind)).replaceAll('{d}', fmtDistance(cam.$2, s.lang))}${cam.$1.maxspeed != null ? ' · ${s.t('camLimit').replaceAll('{n}', '${cam.$1.maxspeed}')}' : ''}',
+              decoration: BoxDecoration(color: cam.$1.kind == 'speed' ? const Color(0xFFB91C1C) : const Color(0xFF111827), borderRadius: BorderRadius.circular(Radii.pill)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.photo_camera_rounded, size: 16, color: Colors.white),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                '${s.t('camAhead').replaceAll('{kind}', _camLabel(s, cam.$1.kind)).replaceAll('{d}', fmtDistance(cam.$2, s.lang))}${cam.$1.maxspeed != null ? ' · ${s.t('camLimit').replaceAll('{n}', '${cam.$1.maxspeed}')}' : ''}',
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-              ),
+                  ),
+                ),
+              ]),
             ),
           ),
         ),
+      // Both bands are docked to the edges of the screen, like the bars they replace while navigating.
       Positioned(
-        top: pad.top + 10,
-        left: 10,
-        right: 10,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Glass(
-              radius: 28,
-              tint: const Color(0xFF0B1220),
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  Container(
-                    width: 62,
-                    height: 62,
-                    decoration: BoxDecoration(color: Brand.blue, borderRadius: BorderRadius.circular(18)),
-                    child: Icon(Brand.maneuverIcon(step?.maneuver ?? 'straight'), color: Colors.white, size: 40),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(p == null ? '—' : fmtDistance(p.distToManeuver, s.lang),
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 28,
-                                fontWeight: FontWeight.w800,
-                                fontFeatures: [FontFeature.tabularFigures()])),
-                        Text(step?.instruction ?? '',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
-                      ],
+        top: 0,
+        left: 0,
+        right: 0,
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Glass(
+                corners: Radii.sheetBottom,
+                hairline: false,
+                tint: const Color(0xFF0B1220),
+                padding: EdgeInsets.fromLTRB(14, pad.top + 12, 14, 14),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 62,
+                      height: 62,
+                      decoration: BoxDecoration(color: Brand.blue, borderRadius: BorderRadius.circular(Radii.field)),
+                      child: Icon(Brand.maneuverIcon(step?.maneuver ?? 'straight'), color: Colors.white, size: 40),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(p == null ? '—' : fmtDistance(p.distToManeuver, s.lang),
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.w800,
+                                  fontFeatures: [FontFeature.tabularFigures()])),
+                          Text(step?.instruction ?? '',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
       Positioned(
-        left: 10,
-        right: 10,
-        bottom: pad.bottom + 14,
+        left: 0,
+        right: 0,
+        bottom: 0,
         child: Center(
+          heightFactor: 1,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
-            child: Glass(
-              radius: 30, // a full pill clipped the first letters of the two-line text
-              padding: const EdgeInsets.fromLTRB(22, 10, 10, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(fmtDuration(remaining, s.lang),
-                            style: const TextStyle(
-                                fontSize: 23, fontWeight: FontWeight.w800, color: Brand.ok, fontFeatures: [FontFeature.tabularFigures()])),
-                        Text(
-                          '${fmtDistance(p?.remainingDistance ?? route.distance, s.lang)} · ${s.t('arrive')} ${fmtClock(DateTime.now().add(Duration(seconds: remaining.round())))}',
-                          style: TextStyle(color: Theme.of(context).hintColor),
-                        ),
-                      ],
+            child: DockedSheet(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(20, 12, 12, 12 + pad.bottom),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(fmtDuration(remaining, s.lang),
+                              style: const TextStyle(
+                                  fontSize: 23, fontWeight: FontWeight.w800, color: Brand.ok, fontFeatures: [FontFeature.tabularFigures()])),
+                          Text(
+                            '${fmtDistance(p?.remainingDistance ?? route.distance, s.lang)} · ${s.t('arrive')} ${fmtClock(DateTime.now().add(Duration(seconds: remaining.round())))}',
+                            style: TextStyle(color: Theme.of(context).hintColor),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  IconButton.filledTonal(
-                    onPressed: () => _services.settings.voice = !_services.settings.voice,
-                    icon: Icon(_services.settings.voice ? Icons.volume_up_rounded : Icons.volume_off_rounded),
-                    tooltip: s.t('voice'),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: Brand.danger, foregroundColor: Colors.white),
-                    onPressed: stopNav,
-                    child: Text(s.t('end')),
-                  ),
-                ],
+                    IconButton.filledTonal(
+                      onPressed: () => _services.settings.voice = !_services.settings.voice,
+                      icon: Icon(_services.settings.voice ? Icons.volume_up_rounded : Icons.volume_off_rounded),
+                      tooltip: s.t('voice'),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: Brand.danger, foregroundColor: Colors.white),
+                      onPressed: stopNav,
+                      child: Text(s.t('end')),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -1224,7 +1294,8 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: services.settings.showMetro,
-              title: Text('🚇 ${s.t('transitMetro')}'),
+              secondary: const Icon(Icons.subway_rounded),
+              title: Text(s.t('transitMetro')),
               subtitle: Text(s.t('transitMetroHint')),
               onChanged: (v) {
                 services.settings.showMetro = v;
@@ -1236,7 +1307,8 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: services.settings.showBus,
-              title: Text('🚌 ${s.t('transitBus')}'),
+              secondary: const Icon(Icons.directions_bus_rounded),
+              title: Text(s.t('transitBus')),
               subtitle: Text(s.t('transitBusHint')),
               onChanged: (v) {
                 services.settings.showBus = v;
@@ -1249,7 +1321,8 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: services.settings.showSigns,
-              title: Text('⛔ ${s.t('signsLayer')}'),
+              secondary: const Icon(Icons.speed_rounded),
+              title: Text(s.t('signsLayer')),
               subtitle: Text(s.t('signsLayerHint')),
               onChanged: (v) {
                 services.settings.showSigns = v;
@@ -1262,7 +1335,8 @@ class LiveMapScreenState extends State<LiveMapScreen> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: services.settings.showCityCameras,
-                title: Text('📷 ${s.t('cityCamLayer')}'),
+                secondary: const Icon(Icons.photo_camera_rounded),
+              title: Text(s.t('cityCamLayer')),
                 subtitle: Text(s.t('cityCamLayerHint')),
                 onChanged: (v) {
                   services.settings.showCityCameras = v;
@@ -1275,6 +1349,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: services.settings.trafficOverlayOn(o.id),
+                secondary: const Icon(Icons.traffic_rounded),
                 title: Text(o.name),
                 subtitle: Text(o.attribution),
                 onChanged: (v) {
@@ -1352,7 +1427,7 @@ class _Logo extends StatelessWidget {
     // the HLSG mark (web/scripts/hlsg-mark.mjs): Ben Thanh Market in coral, on its paper tile –
     // the same picture as the launcher icon
     return ClipRRect(
-      borderRadius: BorderRadius.circular(11),
+      borderRadius: BorderRadius.circular(Radii.control),
       child: Image.asset('assets/icon.png', width: 36, height: 36, filterQuality: FilterQuality.medium),
     );
   }
@@ -1411,31 +1486,27 @@ class _TrafficLegend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Label may wrap instead of being cut off (large text size, long English labels, narrow phones).
     Widget item(Color c, String label) => Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 18, height: 5, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3))),
-          const SizedBox(width: 6),
-          Flexible(
-            // a little room on the right: bold glyphs (the last "d") are drawn slightly wider than measured
-            child: Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: Text(label,
-                  softWrap: true, maxLines: 2, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, height: 1.25)),
-            ),
-          ),
+          Container(width: 14, height: 4, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(Radii.pill))),
+          const SizedBox(width: 5),
+          Text(label, maxLines: 1, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, height: 1.25)),
         ]);
+    // Always one line: on a narrow phone or with large text it shrinks a little, it never wraps into an uneven second row.
     return Glass(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 14,
-        runSpacing: 4,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          item(FlowSegment.colors[0], s.t('flowGreen')),
-          item(FlowSegment.colors[1], s.t('flowYellow')),
-          item(FlowSegment.colors[2], s.t('flowRed')),
-        ],
+      radius: Radii.pill,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            item(FlowSegment.colors[0], s.t('flowGreen')),
+            const SizedBox(width: 12),
+            item(FlowSegment.colors[1], s.t('flowYellow')),
+            const SizedBox(width: 12),
+            item(FlowSegment.colors[2], s.t('flowRed')),
+          ],
+        ),
       ),
     );
   }

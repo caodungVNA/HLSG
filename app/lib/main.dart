@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -118,8 +119,18 @@ class _HomeShellState extends State<HomeShell> {
     final pad = MediaQuery.of(context).padding;
     final wide = MediaQuery.of(context).size.width >= 900;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final cs = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
 
-    return Scaffold(
+    // The bars reach the edges of the screen, so the system's own bars take their colour and its icons stay readable.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: cs.surface,
+        systemNavigationBarDividerColor: Colors.transparent,
+        systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+      ),
+      child: Scaffold(
       extendBody: true,
       resizeToAvoidBottomInset: false,
       body: ValueListenableBuilder(
@@ -168,38 +179,53 @@ class _HomeShellState extends State<HomeShell> {
                 builder: (_, nav, __) => nav || keyboard > 0
                     ? const Positioned(left: 0, top: 0, child: SizedBox.shrink())
                     : Positioned(
-                        left: 12,
-                        right: 12,
-                        bottom: pad.bottom + 12,
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: wide ? 620 : 560),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: GlassTabBar(
-                                    index: _index,
-                                    onTap: (i) => setState(() => _index = i),
-                                    items: [
-                                      (icon: Icons.map_rounded, label: s.t('liveMap')),
-                                      (icon: Icons.edit_road_rounded, label: s.t('editor')),
-                                      (icon: Icons.person_rounded, label: s.vi ? 'Hồ sơ' : 'Profile'),
-                                      (icon: Icons.tune_rounded, label: s.t('settings')),
-                                    ],
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        // docked to the bottom edge, square at the screen's corners whatever their shape
+                        child: Material(
+                          color: cs.surface,
+                          shape: Border(top: BorderSide(color: cs.outlineVariant)),
+                          child: Padding(
+                            padding: EdgeInsets.only(bottom: pad.bottom),
+                            child: Center(
+                              heightFactor: 1,
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(maxWidth: wide ? 620 : 560),
+                                child: SizedBox(
+                                  height: kTabBarHeight,
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(6, 6, 8, 6),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: GlassTabBar(
+                                            index: _index,
+                                            onTap: (i) => setState(() => _index = i),
+                                            items: [
+                                              (icon: Icons.map_rounded, label: s.t('liveMap')),
+                                              (icon: Icons.edit_road_rounded, label: s.t('editor')),
+                                              (icon: Icons.person_rounded, label: s.vi ? 'Hồ sơ' : 'Profile'),
+                                              (icon: Icons.tune_rounded, label: s.t('settings')),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        GlassCircleButton(
+                                          icon: Icons.add_alert_rounded,
+                                          tooltip: s.t('report'),
+                                          tint: Brand.accent,
+                                          iconColor: Colors.white,
+                                          onPressed: () {
+                                            setState(() => _index = 0);
+                                            _mapKey.currentState?.openReport();
+                                          },
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(width: 10),
-                                GlassCircleButton(
-                                  icon: Icons.add_alert_rounded,
-                                  tooltip: s.t('report'),
-                                  tint: Brand.accent,
-                                  iconColor: Colors.white,
-                                  onPressed: () {
-                                    setState(() => _index = 0);
-                                    _mapKey.currentState?.openReport();
-                                  },
-                                ),
-                              ],
+                              ),
                             ),
                           ),
                         ),
@@ -209,6 +235,7 @@ class _HomeShellState extends State<HomeShell> {
           ),
           );
         },
+      ),
       ),
     );
   }
