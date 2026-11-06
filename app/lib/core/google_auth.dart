@@ -15,9 +15,17 @@ class GoogleAuth {
     try {
       return await _channel.invokeMethod<String>('signIn', {'clientId': clientId});
     } on PlatformException catch (e) {
-      if (e.code == 'cancelled') return null;
+      if (e.code == 'cancelled' && closedByPerson(e.message)) return null;
       rethrow;
     }
+  }
+
+  /// Google reports more than a closed sheet as "cancelled" (for example "[16] Account reauth failed"), and those failures
+  /// must not end in silence: only the wordings of a sheet the person closed count as closed.
+  static bool closedByPerson(String? message) {
+    if (message == null) return true;
+    final m = message.toLowerCase();
+    return m.contains('cancel') && m.contains('user');
   }
 
   /// The profile tab is open and nobody is signed in: Android 14+ prepares the account sheet, so a tap opens it at once.

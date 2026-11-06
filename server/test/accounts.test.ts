@@ -84,6 +84,7 @@ test('Google sign-in links the device; contributions earn points, rank and a pub
     assert.equal(keyFetches, 1);
     assert.equal(acc.accountStats().signIns.app, 3);
     assert.equal(acc.accountStats().signIns.web, 1);
+    assert.equal(acc.accountStats().signIns.rejected, 1, 'the token for another client');
   } finally {
     globalThis.fetch = realFetch;
   }

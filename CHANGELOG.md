@@ -6,6 +6,17 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+## [1.0.39] – 2026-11-06
+
+### Sửa – Đăng nhập Google trên Android
+- **Không còn dừng im lặng**: mọi lỗi Google báo là "cancelled" trước đây đều bị coi như người dùng tự đóng bảng chọn, kể cả lỗi thật như
+  `[16] Account reauth failed`, nên app đứng yên, không báo gì và không mở trang đăng nhập. Giờ chỉ khi người dùng thật sự đóng thì app mới
+  dừng; lỗi khác chuyển sang trang đăng nhập web.
+- **Luôn có lối ra**: nút "Đăng nhập trên trang web" nằm ngay dưới nút chính, bấm được cả khi bảng chọn của Google chưa trả lời.
+- **Lý do lỗi nằm trên thẻ đăng nhập**, không còn thoáng qua rồi bị trang web che mất.
+- Gửi token lên máy chủ bị lỗi mạng: app không còn hiện như đã đăng nhập.
+- `/api/health` → `accounts.signIns.rejected`: số token máy chủ từ chối, để biết lỗi nằm ở phía Google hay phía máy chủ.
+
 ### Công cụ
 - `scripts/release-local.sh` thử lại bước GitHub tối đa 4 lần và báo lỗi rõ nếu vẫn hỏng: bước này từng hỏng ở 1.0.37 và 1.0.38.
 

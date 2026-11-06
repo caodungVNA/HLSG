@@ -76,8 +76,8 @@ export class AccountError extends Error {
   }
 }
 
-/** Sign-ins since the server started, by where they came from (an Android OAuth client, or the website). */
-const signIns = { app: 0, web: 0 };
+/** Sign-ins since the server started, by where they came from (an Android OAuth client, or the website), and tokens turned down. */
+const signIns = { app: 0, web: 0, rejected: 0 };
 export const accountStats = () => ({ accounts: byId.size, signIns: { ...signIns } });
 
 /** Google ID token (from Sign in with Google) checked with Google's keys (google-id-token.ts); only our client id is accepted. */
@@ -90,7 +90,10 @@ async function verifyGoogle(credential: string): Promise<{ sub: string; name: st
     console.warn('[accounts] Google keys unavailable:', (err as Error).message);
     throw new AccountError(503, 'GOOGLE_UNREACHABLE');
   }
-  if (!t) throw new AccountError(401, 'BAD_TOKEN');
+  if (!t) {
+    signIns.rejected++;
+    throw new AccountError(401, 'BAD_TOKEN');
+  }
   signIns[t.azp && t.azp !== t.aud ? 'app' : 'web']++;
   // public name: first name + initial of the family name ("Dũng C."), never the e-mail
   const given = (t.given_name ?? t.name ?? 'Người đóng góp').trim();

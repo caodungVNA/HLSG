@@ -49,6 +49,7 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
   bool _started = false;
   // the profile comes from Google's answer; the server's (points, rank) is on its way
   bool _syncing = false;
+  String? _signInNote;
   String? _error;
   // the newest load (or sign-in / sign-out) wins: a load answered after it must not bring back the old state
   int _loads = 0;
@@ -108,6 +109,7 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
       setState(() {
         _assign(board['top'], me);
         _error = null;
+        if (me is Map) _signInNote = null;
       });
       services.settings.profileCache = jsonEncode({'device': services.settings.deviceId, 'top': board['top'], 'me': me});
       if (me is! Map) _warmUpSignIn();
@@ -122,6 +124,10 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
 
   Future<void> _signIn() async {
     if (await _signInHere()) return;
+    await _signInOnWebsite();
+  }
+
+  Future<void> _signInOnWebsite() async {
     if (!mounted) return;
     final api = ServicesScope.of(context).api;
     setState(() => _busy = true);
@@ -155,7 +161,10 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
     final clientId = services.config.value?.googleClientId;
     if (!GoogleAuth.available || clientId == null) return false;
     final vi = services.settings.s.vi;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _signInNote = null;
+    });
     try {
       final token = await GoogleAuth.idToken(clientId);
       if (token == null) return true; // the sheet was closed
@@ -180,17 +189,27 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
       }
       return true;
     } on ApiException catch (e) {
-      if (mounted) setState(() => _me = null);
-      _snack(e.code == 'BAD_TOKEN'
-          ? (vi ? 'Google chưa xác nhận được tài khoản, thử lại nhé.' : 'Google could not confirm the account, please try again.')
-          : e.message);
+      if (mounted) {
+        setState(() {
+          _me = null;
+          _signInNote = e.code == 'BAD_TOKEN'
+              ? (vi ? 'Google chưa xác nhận được tài khoản, thử lại nhé.' : 'Google could not confirm the account, please try again.')
+              : e.message;
+        });
+      }
       return true;
     } catch (e) {
       final why = e is PlatformException ? e.message : null;
       debugPrint('[sign-in] in-app sign-in unavailable: $e');
-      _snack(vi
-          ? 'Chưa đăng nhập ngay trong ứng dụng được${why == null ? '' : ' ($why)'}. Mở trang đăng nhập…'
-          : 'In-app sign-in is not available on this phone${why == null ? '' : ' ($why)'}. Opening the sign-in page…');
+      // stays on the card: the sign-in page opens over the app right away, so a passing message would never be read
+      if (mounted) {
+        setState(() {
+          _me = null;
+          _signInNote = vi
+              ? 'Chưa đăng nhập ngay trong ứng dụng được${why == null ? '' : ' ($why)'}. Hãy đăng nhập trên trang web.'
+              : 'In-app sign-in did not work${why == null ? '' : ' ($why)'}. Please sign in on the website.';
+        });
+      }
       return false;
     } finally {
       if (mounted) {
@@ -344,6 +363,13 @@ class _ProfileScreenState extends State<ProfileScreen> with WidgetsBindingObserv
               label: Text(vi ? 'Đăng nhập Google' : 'Sign in with Google'),
               onPressed: _busy ? null : _signIn,
             ),
+            // always there, even while Google's sheet is pending: nobody is stuck if that sheet fails or never answers
+            if (GoogleAuth.available)
+              TextButton(
+                onPressed: _signInOnWebsite,
+                child: Text(vi ? 'Đăng nhập trên trang web' : 'Sign in on the website'),
+              ),
+            if (_signInNote != null) Text(_signInNote!, style: Theme.of(context).textTheme.bodySmall),
           ]),
         ),
       );

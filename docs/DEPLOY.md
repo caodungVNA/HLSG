@@ -144,8 +144,10 @@ chạy **trong cùng dự án đó** (an toàn: database không lộ ra Internet
    | AAB ký bằng upload key cài thẳng (thử nội bộ, không cần cho người dùng) | `0B:48:41:F0:50:25:03:F3:90:25:87:26:56:9F:0C:FC:DF:D4:2B:2D` |
 
    Không cần biến môi trường mới hay bản app mới: app lấy client web từ `/api/config`, Google nhận client mới sau vài phút.
-   Thiếu client Android thì app ghi lý do (ví dụ "Developer console is not set up correctly") rồi mở trang đăng nhập web như
-   cũ. Lấy lại SHA-1: `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android` (APK),
+   Thiếu client Android thì app ghi lý do trên thẻ đăng nhập (ví dụ "Developer console is not set up correctly") rồi mở trang
+   đăng nhập web; nút "Đăng nhập trên trang web" luôn có sẵn. Kiểm tra: `GET /api/health` → `accounts.signIns`: `app` = đăng nhập trong
+   app, `web` = qua trang web, `rejected` = token bị máy chủ từ chối (đếm từ lần khởi động). Tài khoản ngoài danh sách test bị Google chặn
+   thì xem *Google Auth Platform → Audience*: trạng thái phải là *In production*. Lấy lại SHA-1: `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android` (APK),
    `keytool -printcert -jarfile <file>.aab` (upload key).
 
    Dữ liệu đường của toàn thành phố đã được đóng gói sẵn trong nhánh `deploy` (CI build từ bản OSM Geofabrik mỗi lần
