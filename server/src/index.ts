@@ -23,7 +23,7 @@ import { syncOfficialFeed } from './official.js';
 import { setCommunityCamera, setCustomCameras, syncCameraFeed, type Camera } from './cameras.js';
 import { syncTomtomIncidents } from './incidents.js';
 import { bus } from './events.js';
-import { maintenance } from './maintenance.js';
+import { endOfLife, endOfLifeRedirect, maintenance } from './maintenance.js';
 import { siteSettings } from './site-settings.js';
 import { traffic } from './routing/traffic.js';
 import { securityHeaders } from './security.js';
@@ -53,6 +53,9 @@ app.get('/uploads/:name', async (req, res) => {
     res.status(404).end();
   }
 });
+
+// The service has stopped (switched from /mod): pages go to the notice, before anything below can answer them.
+app.use(endOfLifeRedirect);
 
 // Flutter web build of the cross-platform app (same features as the mobile/desktop apps) under /app/.
 if (fs.existsSync(path.join(config.flutterWebDist, 'index.html'))) {
@@ -128,7 +131,8 @@ async function main() {
   await loadAccounts();
   // Google's keys ready before the first sign-in
   if (config.googleClientId) refreshGoogleKeys().catch((err) => console.warn('[accounts] Google keys:', (err as Error).message));
-  if (maintenance.on) console.log('[maintenance] ON – public site shows /maintenance until a moderator turns it off');
+  if (endOfLife.on) console.log('[end of life] ON – public pages go to /tam-dung until a moderator turns it off');
+  else if (maintenance.on) console.log('[maintenance] ON – public site shows /maintenance until a moderator turns it off');
 
   setupRealtime(server);
   // photos that only exist on this disk (before the durable store) are copied to it in the background

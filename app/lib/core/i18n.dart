@@ -130,6 +130,11 @@ class S {
     'geoTryAgain': {'vi': 'Thử lại', 'en': 'Try again'},
     'maintenance': {'vi': 'Bảo trì', 'en': 'Maintenance'},
     'maintenanceTitle': {'vi': 'HLSG đang bảo trì', 'en': 'HLSG is under maintenance'},
+    'eolTitle': {'vi': 'HLSG tạm dừng hoạt động', 'en': 'HLSG has paused its service'},
+    'eolDefault': {
+      'vi': 'Bản đồ và ứng dụng HLSG hiện đã tạm dừng hoạt động. Cảm ơn bạn đã đồng hành cùng chúng tôi.',
+      'en': 'The HLSG map and apps are paused for now. Thank you for travelling with us.',
+    },
     'maintenanceDefault': {
       'vi': 'Chúng tôi đang nâng cấp hệ thống để bản đồ chạy nhanh và chính xác hơn. Vui lòng quay lại sau ít phút.',
       'en': 'We are upgrading the system to make the map faster and more accurate. Please check back in a few minutes.'
@@ -145,7 +150,7 @@ class S {
     'maintenanceStateOff': {'vi': 'Đang hoạt động bình thường', 'en': 'Running normally'},
     'maintenanceMessage': {'vi': 'Thông báo cho người dùng (tuỳ chọn)', 'en': 'Message for users (optional)'},
     'maintenanceEnd': {'vi': 'Dự kiến xong lúc (tuỳ chọn)', 'en': 'Expected end (optional)'},
-    'perm_site_maintenance': {'vi': 'Bật / tắt bảo trì', 'en': 'Maintenance mode'},
+    'perm_site_maintenance': {'vi': 'Bật / tắt bảo trì và tạm dừng hoạt động', 'en': 'Maintenance and stopping the service'},
     'roadUnnamed': {'vi': 'Đoạn đường', 'en': 'Road'},
     'roadMeasured': {'vi': 'đo trực tiếp', 'en': 'measured now'},
     'roadUsual': {'vi': 'thường lệ giờ này', 'en': 'usual at this hour'},

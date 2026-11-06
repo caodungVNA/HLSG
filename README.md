@@ -36,6 +36,7 @@ Tài liệu: [CHANGELOG](CHANGELOG.md) · [Kiến trúc](docs/ARCHITECTURE.md) �
 - **Camera giao thông**: 591 camera của thành phố có icon trên bản đồ; bấm một camera là xem hình ngay trong popup (trang của
   Cổng thông tin giao thông TP.HCM, máy bạn tải trực tiếp, không đi qua HLSG).
 - **Bảo trì**: kiểm duyệt viên bật / tắt trong `/mod`, mọi nền tảng chuyển sang trang bảo trì.
+- **Tạm dừng hoạt động (end of life)**: công tắc riêng trong `/mod`, mọi trang tự chuyển tới thông báo `/tam-dung`; xoá dữ liệu vẫn dùng được.
 - **Quyền riêng tư** theo Nghị định 13/2023: ảnh xoá EXIF/GPS, [chính sách](https://incident404.com/privacy),
   [xoá dữ liệu](https://incident404.com/delete-data).
 

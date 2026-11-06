@@ -240,6 +240,13 @@ API công khai trả **503** + trạng thái bảo trì (trừ `/api/health`, `/
 `/team`, `/mod`); server phát sự kiện `maintenance` tới mọi socket → web chuyển sang `/maintenance`, app Flutter hiện màn
 hình bảo trì; cả hai kiểm tra lại mỗi 30 s và tự quay về bản đồ khi tắt. Quyền `site.maintenance` (owner luôn có).
 
+**Tạm dừng hoạt động (end of life)** là công tắc riêng (khoá `endOfLife`, cùng quyền, `PUT /api/mod/end-of-life`). Với client, nó đi qua đúng đường của bảo trì: `maintenance.public()` trả
+`on: true` kèm `endOfLife: true`, nên app đã cài hiện lời nhắn trên màn hình bảo trì mà không cần cập nhật. Khác với bảo trì ở hai điểm:
+
+- **Tự trỏ ở máy chủ**: `endOfLifeRedirect` trả 302 `no-store` về `/tam-dung` cho mọi trang (kể cả người chưa từng tải app web, và qua service worker), trừ `/mod`, `/info`, `/privacy`,
+  `/delete-data`, `/xep-hang/toi` và các file tĩnh. Danh sách trang mở phải giống `MaintenanceGate` ở web.
+- **Không chặn xoá dữ liệu**: API vẫn mở `/account/*` và `DELETE /device/data`, vì dịch vụ có thể dừng lâu mà Google Play vẫn yêu cầu xoá được dữ liệu.
+
 ## 9. Realtime
 
 Socket.IO, phòng theo vùng (ô 0,1°) → mỗi client chỉ nhận cảnh báo/giao thông nơi đang xem. Sự kiện:

@@ -6,6 +6,16 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Thêm – Công tắc tạm dừng hoạt động (end of life) trong /mod
+- `/mod` → *Bảo trì* → *Tạm dừng hoạt động*. Mặc định tắt, hỏi xác nhận trước khi bật, tự giữ nguyên qua các lần deploy cho tới khi tắt.
+- Khi bật: mọi trang tự chuyển tới thông báo `/tam-dung` với lời nhắn soạn được, trang đang mở chuyển ngay không cần tải lại, API công khai dừng.
+- App Android và đồng hồ đang cài hiện lời nhắn đó ngay trên màn hình bảo trì, không cần cập nhật. Từ bản app sau, tiêu đề mới là "HLSG tạm dừng hoạt động".
+- Vẫn mở: `/mod` (để tắt lại), `/info`, `/privacy`, `/delete-data`, và trang tài khoản để xoá tài khoản. Xoá dữ liệu vẫn chạy được theo yêu cầu của Google Play, kể cả nút xoá
+  ngay trên trang thông báo.
+
+### Đổi – Trang /info
+- Thêm **Thầy Bùi Thanh Lâm** vào phần giảng viên.
+
 ### Sửa – Chỉ đường không còn đi xuyên tường, xuyên cổng
 Áp dụng ngay cho web, app Android và đồng hồ vì tuyến được tính trên máy chủ, không cần cập nhật app.
 

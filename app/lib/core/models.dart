@@ -341,16 +341,18 @@ class ReportTypeMeta {
   String localized(String lang) => lang == 'vi' ? label : labelEn;
 }
 
-/// Maintenance mode switched on from the moderator area.
+/// Maintenance mode switched on from the moderator area, or the service stopped altogether ([endOfLife]).
 class MaintenanceInfo {
-  const MaintenanceInfo({required this.on, this.message, this.until});
+  const MaintenanceInfo({required this.on, this.message, this.until, this.endOfLife = false});
   MaintenanceInfo.fromJson(Map<String, dynamic> j)
       : on = j['on'] == true,
         message = (j['message'] as String?)?.trim().isEmpty ?? true ? null : (j['message'] as String).trim(),
-        until = j['until'] is num ? DateTime.fromMillisecondsSinceEpoch((j['until'] as num).toInt()) : null;
+        until = j['until'] is num ? DateTime.fromMillisecondsSinceEpoch((j['until'] as num).toInt()) : null,
+        endOfLife = j['endOfLife'] == true;
   final bool on;
   final String? message;
   final DateTime? until;
+  final bool endOfLife;
 }
 
 class AppConfig {

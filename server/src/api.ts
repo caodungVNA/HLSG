@@ -19,7 +19,7 @@ import { geocode, geocoderStats, reverseGeocode, tileProviders, trafficOverlays,
 import { calibration, MIN_SAMPLES } from './moderation/learning.js';
 import { aiRetryQueue, HttpError, modDecision, review, submitReport, vote } from './moderation/pipeline.js';
 import { aiKeyCheck, aiStatus } from './moderation/ai-compat.js';
-import { maintenance } from './maintenance.js';
+import { endOfLife, maintenance } from './maintenance.js';
 import { siteSettings } from './site-settings.js';
 import { groupSchema, groupSite } from './group-site.js';
 import { persistPhotos, validateAndStore } from './moderation/photos.js';
@@ -221,6 +221,11 @@ export function apiRouter() {
   r.use((req, res, next) => {
     // read-only pages outside the map stay up: /info (group content, leaderboard, metro progress) and /xep-hang
     if (!maintenance.on || /^\/(auth|team|mod|group|leaderboard|metro\/projects)(\/|$)/.test(req.path)) return next();
+    if (endOfLife.on) {
+      // A pause for an upgrade can make people wait a few minutes; a stopped service must still let them erase their data.
+      if (/^\/(account|device\/data)(\/|$)/.test(req.path)) return next();
+      return res.status(503).json({ error: pick(langOf(req), MSG.endOfLife), maintenance: maintenance.public() });
+    }
     res.status(503).set('Retry-After', '120').json({ error: pick(langOf(req), MSG.maintenance), maintenance: maintenance.public() });
   });
 
@@ -997,6 +1002,18 @@ export function apiRouter() {
         .parse(req.body);
       const s = await maintenance.set({ on: b.on, message: b.message ?? null, until: b.until ?? null, by: actor(req) });
       await store.audit.log(actor(req), b.on ? 'maintenance.on' : 'maintenance.off', null, { message: s.message, until: s.until }, req.ip ?? null);
+      res.json(s);
+    }),
+  );
+
+  mod.get('/end-of-life', requirePerm('site.maintenance'), (_req, res) => res.json(endOfLife.state));
+  mod.put(
+    '/end-of-life',
+    requirePerm('site.maintenance'),
+    wrap(async (req, res) => {
+      const b = z.object({ on: z.boolean(), message: z.string().max(500).nullish() }).strict().parse(req.body);
+      const s = await endOfLife.set({ on: b.on, message: b.message ?? null, by: actor(req) });
+      await store.audit.log(actor(req), b.on ? 'endOfLife.on' : 'endOfLife.off', null, { message: s.message }, req.ip ?? null);
       res.json(s);
     }),
   );

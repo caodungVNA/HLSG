@@ -10,7 +10,7 @@ import { I18nProvider } from './lib/i18n';
 import { preloadVectorMap } from './components/MapView';
 import { preloadMotion } from './lib/motion';
 import LiveMap, { BootScreen } from './pages/LiveMap';
-import MaintenancePage, { MaintenanceGate } from './pages/Maintenance';
+import MaintenancePage, { EndOfLifePage, MaintenanceGate } from './pages/Maintenance';
 import './styles.css';
 import './theme.css';
 
@@ -25,7 +25,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 }
 
 // the map library downloads while React starts (not after the first map render); pages without a map do not pay for it
-if (!/^\/(maintenance|xep-hang|u\/)/.test(location.pathname)) preloadVectorMap();
+if (!/^\/(maintenance|tam-dung|xep-hang|u\/)/.test(location.pathname)) preloadVectorMap();
 // the sign-in page: Google's script alongside the app, not after it
 if (location.pathname.startsWith('/xep-hang/toi')) preloadGsi();
 // GSAP for the small UI animations, fetched when the browser is idle after start-up
@@ -51,6 +51,7 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="/xep-hang/toi" element={<Leaderboard tab="me" />} />
                   <Route path="/u/:id" element={<Leaderboard tab="user" />} />
                   <Route path="/maintenance" element={<MaintenancePage />} />
+                  <Route path="/tam-dung" element={<EndOfLifePage />} />
                   <Route path="*" element={<LiveMap />} />
                 </Routes>
               </MaintenanceGate>

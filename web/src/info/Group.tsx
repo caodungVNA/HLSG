@@ -233,7 +233,9 @@ export function GroupSection({ c, t, lang }: Ctx) {
           <p className="ed__meta">
             {c.group.course}
             <br />
-            {c.group.school} · {c.group.lecturer}
+            {c.group.school}
+            <br />
+            {c.group.lecturer}
           </p>
         </div>
       </header>

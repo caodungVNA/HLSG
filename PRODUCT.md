@@ -49,8 +49,10 @@ giờ mà không phải lạc vào đoạn bị chặn, và cảnh báo trên b�
 - Song ngữ **Tiếng Việt / English** và **sáng / tối** trên mọi bề mặt; có cài đặt cỡ chữ.
 - Có **chế độ bảo trì** do kiểm duyệt viên bật / tắt trong `/mod`; khi bật, bản đồ và API công khai tạm dừng, trang giới
   thiệu và website nhóm vẫn xem được.
+- Có công tắc **tạm dừng hoạt động (end of life)** trong `/mod`, mặc định tắt: khi bật, mọi trang tự chuyển tới thông báo
+  `/tam-dung`; `/mod`, `/info`, quyền riêng tư và xoá dữ liệu vẫn mở.
 - Bối cảnh học thuật: đồ án Kỹ năng mềm, Nhóm 8, Trường ĐH Khoa học Tự nhiên – ĐHQG-HCM, học kỳ I năm học 2026/2027, giảng
-  viên Thầy Đặng Hoài Thương. Mã nguồn trên GitLab (`cttdung2620/TrackerRT`), bản sao trên GitHub.
+  viên Thầy Đặng Hoài Thương và Thầy Bùi Thanh Lâm. Mã nguồn trên GitLab (`cttdung2620/TrackerRT`), bản sao trên GitHub.
 
 ## Capabilities and Constraints
 

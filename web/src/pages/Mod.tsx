@@ -19,6 +19,7 @@ import {
   type AuthStep,
   type Camera,
   type CustomPlace,
+  type EndOfLife,
   type PlaceSuggestion,
   type AvatarMeta,
   type AvatarQuota,
@@ -190,7 +191,7 @@ export default function Mod() {
         <main className="mod__main" ref={mainRef}>
           {maintenance?.on && (
             <button className="banner banner--warn mod__maint" onClick={() => can('site.maintenance') && setView('maintenance')}>
-              {t('maintenanceOnBanner')}
+              {maintenance.endOfLife ? t('eolOnBanner') : t('maintenanceOnBanner')}
             </button>
           )}
           {canLive && <StatsRow stats={stats} />}
@@ -1647,7 +1648,74 @@ function MaintenanceView() {
           </div>
         </div>
       </article>
+      <EndOfLifeCard />
     </div>
+  );
+}
+
+/** End of life: every page goes to the notice at /tam-dung until it is turned off here. Off by default, and asks before going on. */
+function EndOfLifeCard() {
+  const { t, lang } = useI18n();
+  const toast = useToast();
+  const [state, setState] = useState<EndOfLife | null>(null);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api.mod
+      .endOfLife()
+      .then((s) => {
+        setState(s);
+        // written out, not left empty: apps already installed only know their own "under maintenance" text otherwise
+        setMessage(s.message ?? t('eolDefault'));
+      })
+      .catch((e) => toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error'));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!state) return <Spinner size={22} />;
+  const save = async (on: boolean) => {
+    if (on && !state.on && !confirm(t('eolConfirm'))) return;
+    setBusy(true);
+    try {
+      setState(await api.mod.setEndOfLife({ on, message: message.trim() || null }));
+      toast(on ? t('eolStateOn') : t('eolStateOff'), on ? 'warn' : 'ok');
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <article className={`card maint ${state.on ? 'maint--on' : ''}`}>
+      <h3>
+        {t('eolCard')} <span className={`chip ${state.on ? 'chip--needs_review' : 'chip--active'}`}>{state.on ? t('eolStateOn') : t('eolStateOff')}</span>
+      </h3>
+      <p className="hint">{t('eolHint')}</p>
+      {state.by && state.at > 0 && <p className="muted tiny">{t('maintenanceBy', { who: state.by, ago: fmtAgo(state.at, lang) })}</p>}
+      <div className="form">
+        <div className="field">
+          <label htmlFor="eol-msg">{t('maintenanceMessage')}</label>
+          <textarea id="eol-msg" rows={3} maxLength={500} placeholder={t('eolDefault')} value={message} onChange={(e) => setMessage(e.target.value)} />
+        </div>
+        <div className="maint__actions">
+          {state.on ? (
+            <>
+              <button className="btn btn--primary" disabled={busy} onClick={() => void save(false)}>
+                {busy && <Spinner />} {t('eolTurnOff')}
+              </button>
+              <button className="btn btn--ghost" disabled={busy} onClick={() => void save(true)}>
+                {t('maintenanceUpdate')}
+              </button>
+            </>
+          ) : (
+            <button className="btn btn--danger" disabled={busy} onClick={() => void save(true)}>
+              {busy && <Spinner />} {t('eolTurnOn')}
+            </button>
+          )}
+          <a className="btn btn--ghost" href="/tam-dung?preview=1" target="_blank" rel="noreferrer">
+            /tam-dung ↗
+          </a>
+        </div>
+      </div>
+    </article>
   );
 }
 

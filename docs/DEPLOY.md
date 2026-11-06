@@ -72,6 +72,10 @@ Có shell trên server: `npm run admin:create`, `npm run admin -- unlock|reset-2
 *Bật bảo trì*. Người dùng web thấy `/maintenance`, app thấy màn hình bảo trì; `/mod` và đăng nhập vẫn hoạt động. Trạng thái
 lưu trong database nên giữ nguyên qua các lần deploy lại; nhớ *Tắt bảo trì* khi xong. Xem trước: `/maintenance?preview=1`.
 
+**Tạm dừng hoạt động (end of life)**: `/mod` → *Bảo trì* → *Tạm dừng hoạt động*, cùng quyền với bảo trì. Soạn lời nhắn → *Bật tạm dừng hoạt động* → xác nhận. Mọi trang tự chuyển tới
+`/tam-dung`, app hiện lời nhắn, API công khai dừng; `/mod`, `/info`, `/privacy`, `/delete-data` và `/xep-hang/toi` vẫn mở. Trạng thái giữ nguyên qua các lần deploy; *Tắt, cho hoạt động lại* có tác
+dụng ngay. Xem trước khi bật: `/tam-dung?preview=1`.
+
 **Địa điểm tìm kiếm**: `/mod` → *Địa điểm* (quyền *Thêm địa điểm tìm kiếm*): nhập tên, tên khác / viết tắt, địa chỉ, bấm
 lên bản đồ để chọn vị trí → *Thêm địa điểm*. Dùng cho nơi OpenStreetMap còn thiếu (vd. một cơ sở mới của trường).
 

@@ -4184,6 +4184,20 @@ button.banner {
   font-weight: 700;
   color: var(--amber);
 }
+.maint-page__art--eol {
+  width: 96px;
+  height: 96px;
+  color: var(--accent);
+}
+.maint-page__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.maint-page__card a.btn {
+  text-decoration: none;
+}
 .maint-page .site-footer {
   position: static;
   width: 100%;

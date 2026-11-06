@@ -44,6 +44,7 @@ export const MSG = {
     en: 'HLSG currently serves Ho Chi Minh City only (incl. former Binh Duong and Ba Ria – Vung Tau).',
   },
   maintenance: { vi: 'HLSG đang bảo trì, vui lòng quay lại sau.', en: 'HLSG is under maintenance, please come back later.' },
+  endOfLife: { vi: 'HLSG đã tạm dừng hoạt động.', en: 'HLSG has paused its service.' },
   placeAlreadySuggested: { vi: 'Địa điểm này đã được gửi và đang chờ duyệt.', en: 'This place was already suggested and is waiting for review.' },
   rateLimited: { vi: 'Bạn thao tác quá nhanh, thử lại sau.', en: 'Too many requests, please try again later.' },
 } satisfies Record<string, Msg>;

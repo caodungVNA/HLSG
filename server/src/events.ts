@@ -8,7 +8,7 @@ export interface BusEvents {
   /** The automatic review of a report finished: its sender is told the outcome at once. */
   'report:reviewed': [Report];
   'feedback:new': [];
-  maintenance: [{ on: boolean; message: string | null; until: number | null; at: number }];
+  maintenance: [{ on: boolean; message: string | null; until: number | null; at: number; endOfLife: boolean }];
 }
 
 class Bus extends EventEmitter<BusEvents> {}

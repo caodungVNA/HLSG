@@ -67,12 +67,16 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   // the icon alone, no round background (minimal look)
-                  const Icon(Icons.construction_rounded, size: 72, color: Brand.amber),
+                  if (info.endOfLife)
+                    const Icon(Icons.pause_circle_outline_rounded, size: 72, color: Brand.accent)
+                  else
+                    const Icon(Icons.construction_rounded, size: 72, color: Brand.amber),
                   const SizedBox(height: 16),
-                  Text(s.t('maintenanceTitle'),
+                  Text(s.t(info.endOfLife ? 'eolTitle' : 'maintenanceTitle'),
                       textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 10),
-                  Text(info.message ?? s.t('maintenanceDefault'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, height: 1.5)),
+                  Text(info.message ?? s.t(info.endOfLife ? 'eolDefault' : 'maintenanceDefault'),
+                      textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, height: 1.5)),
                   if (until != null) ...[
                     const SizedBox(height: 10),
                     Text(
@@ -80,8 +84,10 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
                       style: const TextStyle(fontWeight: FontWeight.w700, color: Brand.amber),
                     ),
                   ],
-                  const SizedBox(height: 10),
-                  Text(s.t('maintenanceAuto'), textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).hintColor)),
+                  if (!info.endOfLife) ...[
+                    const SizedBox(height: 10),
+                    Text(s.t('maintenanceAuto'), textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).hintColor)),
+                  ],
                   const SizedBox(height: 18),
                   Wrap(
                     spacing: 10,

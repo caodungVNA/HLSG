@@ -165,11 +165,21 @@ export interface ContributorProfile {
   joinedAt: number;
 }
 
+/** The end-of-life switch as /mod sees it. */
+export interface EndOfLife {
+  on: boolean;
+  message: string | null;
+  by: string | null;
+  at: number;
+}
+
 export interface Maintenance {
   on: boolean;
   message: string | null;
   /** expected end (epoch ms) */
   until: number | null;
+  /** the service has stopped, rather than pausing for an upgrade: the notice at /tam-dung */
+  endOfLife?: boolean;
   at: number;
 }
 
@@ -544,6 +554,8 @@ export const api = {
     removePlace: (id: string) => request<{ ok: boolean }>(`/api/mod/places/${id}`, { method: 'DELETE' }),
     setMaintenance: (body: { on: boolean; message?: string | null; until?: number | null }) =>
       request<Maintenance & { by: string | null }>('/api/mod/maintenance', { method: 'PUT', body: json(body) }),
+    endOfLife: () => request<EndOfLife>('/api/mod/end-of-life'),
+    setEndOfLife: (body: { on: boolean; message?: string | null }) => request<EndOfLife>('/api/mod/end-of-life', { method: 'PUT', body: json(body) }),
     stats: () => request<Record<string, number>>('/api/mod/stats'),
     reports: (status: string) => request<{ reports: ModReport[] }>(`/api/mod/reports?status=${status}`),
     decide: (id: string, decision: 'approve' | 'reject', note?: string, patch?: Record<string, unknown>) =>
