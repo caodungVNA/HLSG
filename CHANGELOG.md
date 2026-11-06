@@ -6,6 +6,21 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Thêm – Quản lý báo cáo trong /mod
+- **Tìm kiếm trong "Tất cả báo cáo"**: theo tên, mô tả, loại, mã, người gửi, không cần gõ dấu. Tìm trên máy chủ nên thấy cả báo cáo cũ ngoài 300 báo cáo mới nhất mà danh sách đang hiện.
+- **Kéo rộng danh sách**: tay nắm giữa danh sách và chi tiết, kéo bằng chuột hoặc phím mũi tên, bấm đúp để về mặc định, độ rộng được nhớ trên máy. Tên báo cáo hiện tối đa 2 dòng, rê chuột
+  xem đủ; nhãn trạng thái chuyển xuống dòng phụ để nhường chỗ cho tên.
+- **Nút xoá ngay trên từng dòng**, và cả nút xoá trong chi tiết, đều hỏi xác nhận trước khi xoá. Cần quyền `reports.delete`.
+- **Báo cáo đã gỡ không tự quay lại trong 14 ngày**: trước đây xoá xong, đợt đồng bộ TomTom kế tiếp (30 phút) tạo lại ngay. Giờ nguồn đăng lại, kể cả bằng mã mới ở cùng vị trí, sẽ tự động bị
+  từ chối kèm lý do, xem được ở mục *Bị từ chối*; bấm *Duyệt* nếu muốn hiện lại. Từ chối tay một báo cáo do nguồn tự đăng cũng được tính. Hết 14 ngày, nếu nguồn vẫn còn đăng thì nó hiện lại.
+- Người gửi đăng lại đúng báo cáo đã gỡ cũng bị tự từ chối. Người khác báo cùng chỗ vẫn được xét bình thường, vì đường có thể bị chặn thật.
+
+### Sửa – /mod
+- Đổi bộ lọc hoặc tìm kiếm ngay sau khi có báo cáo mới không còn bị lần tải lại cũ đè lên, làm danh sách lẫn trạng thái khác.
+- Xoá báo cáo không còn để lại dòng "Bị từ chối" giả trong danh sách.
+- Thanh nút Duyệt/Từ chối có nền riêng, không còn đè lên ô nhập khi cuộn.
+- Hết lỗi `getZoom` khi bản đồ trong chi tiết bị đóng ngay sau khi đổi cỡ.
+
 ### Thêm – Công tắc tạm dừng hoạt động (end of life) trong /mod
 - `/mod` → *Bảo trì* → *Tạm dừng hoạt động*. Mặc định tắt, hỏi xác nhận trước khi bật, tự giữ nguyên qua các lần deploy cho tới khi tắt.
 - Khi bật: mọi trang tự chuyển tới thông báo `/tam-dung` với lời nhắn soạn được, trang đang mở chuyển ngay không cần tải lại, API công khai dừng.

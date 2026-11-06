@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { z } from 'zod';
 import { config } from './config.js';
 import { bus } from './events.js';
+import { AUTO_DECLINED, declinedNote, removedReports } from './moderation/removed.js';
 import { inRegion } from './region.js';
 import { store } from './store/index.js';
 import { REPORT_TYPES, type Report, type ReportType } from './types.js';
@@ -91,6 +92,20 @@ export async function syncOfficialFeed(): Promise<number> {
   return items.length;
 }
 
+const newFeedReport = (now: number) => ({
+  deviceId: 'official-feed',
+  photos: [],
+  photoHashes: [],
+  ai: null,
+  flags: [],
+  upvotes: 0,
+  downvotes: 0,
+  score: 0,
+  reporterLat: null,
+  reporterLng: null,
+  createdAt: now,
+});
+
 /**
  * Publishes the items of one trusted feed (ids start with [prefix]) straight to the map, updating them in place;
  * items of that feed that are no longer listed are finished and expire.
@@ -101,26 +116,36 @@ export async function publishFeedItems(items: OfficialItem[], prefix: string, re
   for (const it of items) {
     seen.add(it.id);
     const prev = await store.reports.get(it.id);
+    // Declined only because it repeated a removed report: that lapses after 14 days, unlike a moderator's own decision.
+    const autoDeclined = prev?.reviewedBy === AUTO_DECLINED;
     // A moderator already decided on this item (declined it, or approved / edited it): their decision stands, the feed
     // never flips it back – a declined closure stays declined even though the source keeps listing it.
-    if (prev && (prev.status === 'rejected' || (prev.reviewedBy && prev.reviewedBy !== reviewer))) continue;
+    if (prev && !autoDeclined && (prev.status === 'rejected' || (prev.reviewedBy && prev.reviewedBy !== reviewer))) continue;
+    // A moderator removed this, or the same thing at the same place under another id, in the last 14 days: it stays off the map.
+    const removed = removedReports.matchFeed(it, now);
+    if (removed) {
+      if (autoDeclined) continue;
+      const declined = {
+        ...(prev ?? newFeedReport(now)),
+        ...it,
+        status: 'rejected',
+        verifiedBy: null,
+        reviewedBy: AUTO_DECLINED,
+        reviewNote: declinedNote(removed),
+        source: 'official',
+        updatedAt: now,
+      } as Report;
+      if (prev) await store.reports.save(declined);
+      else await store.reports.insert(declined);
+      bus.emit('report:remove', declined);
+      bus.emit('queue:changed');
+      continue;
+    }
     const status = it.expiresAt !== null && it.expiresAt < now ? 'expired' : 'active';
     // unchanged and still active: nothing to write or broadcast (feeds are polled every 30 minutes)
     if (prev && prev.status === status && prev.title === it.title && prev.description === it.description && prev.expiresAt === it.expiresAt && JSON.stringify(prev.i18n ?? null) === JSON.stringify(it.i18n ?? null)) continue;
     const report: Report = {
-      ...(prev ?? {
-        deviceId: 'official-feed',
-        photos: [],
-        photoHashes: [],
-        ai: null,
-        flags: [],
-        upvotes: 0,
-        downvotes: 0,
-        score: 0,
-        reporterLat: null,
-        reporterLng: null,
-        createdAt: now,
-      }),
+      ...(prev ?? newFeedReport(now)),
       ...it,
       status,
       verifiedBy: 'mod',

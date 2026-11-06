@@ -557,7 +557,7 @@ export const api = {
     endOfLife: () => request<EndOfLife>('/api/mod/end-of-life'),
     setEndOfLife: (body: { on: boolean; message?: string | null }) => request<EndOfLife>('/api/mod/end-of-life', { method: 'PUT', body: json(body) }),
     stats: () => request<Record<string, number>>('/api/mod/stats'),
-    reports: (status: string) => request<{ reports: ModReport[] }>(`/api/mod/reports?status=${status}`),
+    reports: (status: string, q = '') => request<{ reports: ModReport[] }>(`/api/mod/reports?status=${status}${q ? `&q=${encodeURIComponent(q)}` : ''}`),
     decide: (id: string, decision: 'approve' | 'reject', note?: string, patch?: Record<string, unknown>) =>
       request<{ report: Report }>(`/api/mod/reports/${id}/decision?d=${decision}`, { method: 'POST', body: json({ decision, note, patch }) }),
     reanalyze: (id: string) => request<{ report: Report }>(`/api/mod/reports/${id}/reanalyze`, { method: 'POST' }),

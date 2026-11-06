@@ -286,6 +286,8 @@ figure {
 .ed__meta {
   font-weight: 700;
   color: var(--ink) !important;
+  /* never one word alone on a last line ("Thầy Bùi Thanh / Lâm") */
+  text-wrap: pretty;
 }
 .ed__h {
   font-family: var(--label, inherit);

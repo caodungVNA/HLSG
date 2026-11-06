@@ -24,6 +24,7 @@ import { setCommunityCamera, setCustomCameras, syncCameraFeed, type Camera } fro
 import { syncTomtomIncidents } from './incidents.js';
 import { bus } from './events.js';
 import { endOfLife, endOfLifeRedirect, maintenance } from './maintenance.js';
+import { removedReports } from './moderation/removed.js';
 import { siteSettings } from './site-settings.js';
 import { traffic } from './routing/traffic.js';
 import { securityHeaders } from './security.js';
@@ -127,6 +128,7 @@ async function main() {
   console.log(`[store] ${store.kind}${store.kind === 'mongodb' ? ` (db "${config.mongoDb}")` : ` (${config.dbPath})`}`);
   await prepareFirstRunSetup();
   await maintenance.load();
+  await removedReports.load();
   await siteSettings.load();
   await loadAccounts();
   // Google's keys ready before the first sign-in

@@ -10,6 +10,7 @@ import { aiReview, aiVerify } from './ai.js';
 import { COMMUNITY_EXPIRE_SCORE, decide, TRAFFIC_CHECKABLE, voteWeight, type Corroboration, type Decision, type DecisionInput } from './decide.js';
 import { calibration, formatPrecedents, precedentsFor, recordFeedback, recordOutcome } from './learning.js';
 import { loadStoredPhoto, persistPhotos, validateAndStore } from './photos.js';
+import { AUTO_DECLINED, declinedNote, removedReports } from './removed.js';
 import { credit } from '../accounts.js';
 
 export class HttpError extends Error {
@@ -106,9 +107,17 @@ export async function submitReport(device: Device, input: SubmitInput, files: { 
     reviewNote: null,
     source: 'user',
   };
+  // The same person sending again what a moderator took down in the last 14 days: declined without the AI review, and no penalty.
+  const removed = removedReports.matchDevice(device.id, report, now);
+  if (removed) {
+    report.status = 'rejected';
+    report.reviewedBy = AUTO_DECLINED;
+    report.reviewNote = declinedNote(removed);
+  }
   await store.reports.insert(report);
   for (const p of photos) await store.photoHashes.add(p.hash, report.id);
   bus.emit('queue:changed');
+  if (removed) return { merged: false, report };
 
   // Review asynchronously; the client gets an immediate "pending" response and a realtime update later.
   void review(report.id).catch((err) => console.error('[review]', err));

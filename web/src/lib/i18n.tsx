@@ -445,6 +445,15 @@ const dict = {
     en: 'Blocks the right-click menu and DevTools / view-source shortcuts on public pages (not /mod). A deterrent only: the server protects every API on its own.',
   },
   maintenanceBy: { vi: 'Thay đổi bởi {who}, {ago}', en: 'Changed by {who}, {ago}' },
+  searchReports: { vi: 'Tìm theo tên, mô tả, loại, mã…', en: 'Search by name, description, type, id…' },
+  searchCount: { vi: '{n} kết quả', en: '{n} results' },
+  searchCountMax: { vi: '{n} kết quả đầu tiên, gõ thêm để thu hẹp', en: 'First {n} results, type more to narrow them' },
+  listResize: { vi: 'Kéo để đổi độ rộng danh sách, bấm đúp để về mặc định', en: 'Drag to resize the list, double-click to reset' },
+  deleteReportAsk: {
+    vi: 'Xoá báo cáo "{title}"? Không hoàn tác được. Trong 14 ngày tới, nếu nguồn dữ liệu hoặc người gửi đăng lại đúng báo cáo này, nó sẽ tự động bị từ chối.',
+    en: 'Delete the report "{title}"? This cannot be undone. For the next 14 days, if its source or sender posts the same report again, it is declined automatically.',
+  },
+  reportDeleted: { vi: 'Đã xoá báo cáo', en: 'Report deleted' },
   eolCard: { vi: 'Tạm dừng hoạt động (end of life)', en: 'Stop the service (end of life)' },
   eolTitle: { vi: 'HLSG tạm dừng hoạt động', en: 'HLSG has paused its service' },
   eolDefault: {

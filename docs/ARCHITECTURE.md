@@ -123,6 +123,14 @@ AI: `AI_API_KEY` (Google Gemini, miễn phí, endpoint tương thích OpenAI; `A
 chuyển khi Google ngừng model cũ) hoặc `ANTHROPIC_API_KEY` (trả phí). Không có khoá nào → hệ thống **không bao giờ tự duyệt**
 báo cáo cần ảnh; tất cả chờ moderator (an toàn mặc định). AI trả lời sai định dạng → coi như lỗi, không tự đăng.
 
+**Báo cáo đã gỡ** (`moderation/removed.ts`, khoá `removedReports` trong `settings`, tối đa 1.000): khi kiểm duyệt viên xoá một báo cáo, hoặc từ chối báo cáo do nguồn tự đăng, hệ thống nhớ loại, vị
+trí và đường của nó trong 14 ngày. `publishFeedItems` so mỗi mục từ nguồn với danh sách này: trùng mã, hoặc cùng loại và cùng chỗ (trong 40 m, hai đường trùng nhau ≥ 60%) thì lưu với trạng thái
+`rejected`, `reviewedBy = AUTO_DECLINED` và lý do. Trạng thái này khác quyết định của người: hết 14 ngày nó tự hết hiệu lực, còn quyết định của kiểm duyệt viên thì giữ mãi. So cả vị trí vì TomTom có
+thể cấp mã mới cho cùng một công trình. Với người gửi, chỉ chặn đúng thiết bị đã gửi báo cáo bị gỡ; người khác báo cùng chỗ vẫn qua quy trình thường. Duyệt một báo cáo sẽ xoá dấu vết ở chỗ đó.
+
+**Tìm kiếm báo cáo** (`moderation/find.ts`, `GET /api/mod/reports?q=`): quét 5.000 báo cáo mới nhất ở máy chủ, trả tối đa 300 kết quả, không phân biệt dấu. Trang web lọc ngay trên danh sách đã tải
+trong lúc chờ câu trả lời (sau 300 ms ngừng gõ).
+
 ## 6. Màu giao thông
 
 Từ 1.0.38 web và Android **không vẽ** các màu này nữa: giao thông trên bản đồ là lớp TomTom. Mô hình dưới đây vẫn nuôi chỉ đường; `/mod` xem

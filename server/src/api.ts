@@ -19,6 +19,8 @@ import { geocode, geocoderStats, reverseGeocode, tileProviders, trafficOverlays,
 import { calibration, MIN_SAMPLES } from './moderation/learning.js';
 import { aiRetryQueue, HttpError, modDecision, review, submitReport, vote } from './moderation/pipeline.js';
 import { aiKeyCheck, aiStatus } from './moderation/ai-compat.js';
+import { reportMatches } from './moderation/find.js';
+import { removedReports } from './moderation/removed.js';
 import { endOfLife, maintenance } from './maintenance.js';
 import { siteSettings } from './site-settings.js';
 import { groupSchema, groupSite } from './group-site.js';
@@ -781,7 +783,10 @@ export function apiRouter() {
       const allowed: ReportStatus[] = ['pending', 'needs_review', 'active', 'rejected', 'expired'];
       const status = String(req.query.status ?? 'needs_review');
       const statuses = (status === 'all' ? allowed : status.split(',').filter((s): s is ReportStatus => allowed.includes(s as ReportStatus))) as ReportStatus[];
-      let list = await store.reports.list({ statuses, bbox: parseBbox(req.query.bbox), limit: Math.min(Number(req.query.limit) || 300, 1000) });
+      // A search looks through far more than the page shows: an old report must be findable, not only the newest few hundred.
+      const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 120) : '';
+      let list = await store.reports.list({ statuses, bbox: parseBbox(req.query.bbox), limit: q ? 5000 : Math.min(Number(req.query.limit) || 300, 1000) });
+      if (q) list = list.filter((rep) => reportMatches(rep, q)).slice(0, 300);
       if (statuses.includes('needs_review') && !statuses.includes('active')) {
         // Active reports disputed by the community also belong in the review queue.
         const disputed = (await store.reports.list({ statuses: ['active'], limit: 300 })).filter((x) => x.flags.includes('community_disputed'));
@@ -838,6 +843,9 @@ export function apiRouter() {
         .strict()
         .parse(body);
       const rep = await modDecision(idParam(req), actor(req), b.decision, b.note, b.patch as Parameters<typeof modDecision>[4], req.ip);
+      // Approving lifts the 14 days for that spot. Declining something a feed posted starts them: the feed may reissue it under a new id.
+      if (b.decision === 'approve') await removedReports.forget(rep);
+      else if (rep.source === 'official') await removedReports.remember(rep, actor(req));
       res.json({ report: toPublic(rep) });
     }),
   );
@@ -864,6 +872,7 @@ export function apiRouter() {
       const rep = await store.reports.get(idParam(req));
       if (rep) {
         await store.reports.delete(rep.id);
+        await removedReports.remember(rep, actor(req));
         await store.audit.log(actor(req), 'report.delete', rep.id, { title: rep.title }, req.ip);
         bus.emit('report:remove', rep);
         bus.emit('queue:changed');

@@ -230,6 +230,8 @@ type GLLayer = {
   options: { padding: number };
   _zooming: boolean;
   _roundPoint: (p: L.Point) => L.Point;
+  _resizeContainer: () => void;
+  _zoomEnd: () => void;
   _z0?: number;
   _c0?: L.Point;
   _s0?: L.Point;
@@ -315,11 +317,21 @@ function smoothZoomPatch() {
     this._pending = false;
     redraw(this);
   };
-  // the zoom transition end is handled by zoomend above; a container resize still needs the full re-layout
-  const relayout = proto._transitionEnd;
+  // the zoom transition end is handled by zoomend above; a container resize still needs the full re-layout. This is the library's
+  // own, except that it waits a frame and then assumed the map was still there: a report's detail can close during that frame.
   proto._transitionEnd = function () {};
-  proto._resize = function (this: unknown, e: unknown) {
-    relayout.call(this, e);
+  proto._resize = function (this: GLLayer) {
+    L.Util.requestAnimFrame(() => {
+      const m = this._map;
+      if (!m) return;
+      const center = m.getCenter();
+      const zoom = m.getZoom();
+      const offset = m.latLngToContainerPoint(m.getBounds().getNorthWest());
+      this._resizeContainer();
+      L.DomUtil.setTransform(this._glMap._actualCanvas, offset, 1);
+      this._glMap.once('moveend', () => this._zoomEnd());
+      this._glMap.jumpTo({ center: [center.lng, center.lat], zoom: zoom - 1 });
+    });
   };
 }
 

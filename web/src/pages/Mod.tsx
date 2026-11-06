@@ -890,24 +890,110 @@ function StatsRow({ stats }: { stats: Record<string, number> }) {
   );
 }
 
+const LIST_WIDTH_KEY = 'trt.mod.listWidth';
+const LIST_WIDTH = { min: 280, normal: 340, step: 24 };
+/** What the detail beside the list needs, plus the grip: the same 484 px as .review in styles.css. */
+const DETAIL_ROOM = 484;
+/** The server returns at most this many search results. */
+const SEARCH_MAX = 300;
+
+/** The report list's width, dragged on the grip beside it (long names need room) and remembered on this device. */
+function useListWidth() {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem(LIST_WIDTH_KEY));
+      return saved >= LIST_WIDTH.min ? saved : LIST_WIDTH.normal;
+    } catch {
+      return LIST_WIDTH.normal; // private mode
+    }
+  });
+  const dragging = useRef(false);
+  const fit = (w: number) => Math.round(Math.max(LIST_WIDTH.min, Math.min(w, (box.current?.clientWidth ?? Infinity) - DETAIL_ROOM)));
+  const keep = (w: number) => {
+    const v = fit(w);
+    setWidth(v);
+    try {
+      localStorage.setItem(LIST_WIDTH_KEY, String(v));
+    } catch {
+      /* private mode: it just will not be remembered */
+    }
+  };
+  const under = (e: React.PointerEvent) => e.clientX - (box.current?.getBoundingClientRect().left ?? 0);
+  const stop = (e: React.PointerEvent) => {
+    if (!dragging.current) return;
+    dragging.current = false;
+    box.current?.classList.remove('is-resizing');
+    keep(under(e));
+  };
+  const grip = {
+    onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      dragging.current = true;
+      box.current?.classList.add('is-resizing');
+    },
+    // straight on the element while dragging: no React render per mouse move, with a map in the detail
+    onPointerMove: (e: React.PointerEvent) => {
+      if (dragging.current) box.current?.style.setProperty('--list-w', `${fit(under(e))}px`);
+    },
+    onPointerUp: stop,
+    onPointerCancel: stop,
+    onDoubleClick: () => keep(LIST_WIDTH.normal),
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') keep(width - LIST_WIDTH.step);
+      else if (e.key === 'ArrowRight') keep(width + LIST_WIDTH.step);
+      else if (e.key === 'Home') keep(LIST_WIDTH.normal);
+      else return;
+      e.preventDefault();
+    },
+  };
+  return { box, width, grip };
+}
+
+/** Lower case without Vietnamese marks, for narrowing the loaded list while the server's search is on its way. */
+const foldMarks = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/đ/g, 'd')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '');
+
 function ReviewList({ statuses }: { statuses: string }) {
   const { t, lang } = useI18n();
   const { config, provider } = useApp();
+  const can = useCan();
   const toast = useToast();
   const [items, setItems] = useState<ModReport[] | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [filter, setFilter] = useState<ReportType | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState(statuses);
+  const { box, width, grip } = useListWidth();
+  // what is typed, what the server was asked (a moment later), and what the list on screen answers
+  const [query, setQuery] = useState('');
+  const [asked, setAsked] = useState('');
+  const [answered, setAnswered] = useState('');
+  useEffect(() => {
+    const id = setTimeout(() => setAsked(query.trim()), 300);
+    return () => clearTimeout(id);
+  }, [query]);
 
-  const loading = useRef(false);
+  const inFlight = useRef<string | null>(null);
+  const latest = useRef(0);
   const hasItems = useRef(false);
   hasItems.current = items !== null && items.length > 0;
   const load = useCallback(() => {
-    if (loading.current) return; // a reload is already on its way
-    loading.current = true;
+    const key = `${statusFilter}|${asked}`;
+    if (inFlight.current === key) return; // this very reload is already on its way
+    inFlight.current = key;
+    const mine = ++latest.current;
     api.mod
-      .reports(statusFilter)
-      .then((r) => setItems(r.reports))
+      .reports(statusFilter, asked)
+      .then((r) => {
+        if (mine !== latest.current) return; // a slower answer to an older search must not replace a newer one
+        setItems(r.reports);
+        setAnswered(asked);
+      })
       // keep showing the last list on a hiccup; only say something when there is nothing to show yet
       .catch((e) => {
         if (!hasItems.current) {
@@ -915,8 +1001,10 @@ function ReviewList({ statuses }: { statuses: string }) {
           setItems([]);
         }
       })
-      .finally(() => (loading.current = false));
-  }, [statusFilter, toast]);
+      .finally(() => {
+        if (inFlight.current === key) inFlight.current = null;
+      });
+  }, [statusFilter, asked, toast]);
 
   useEffect(load, [load]);
   useEffect(() => {
@@ -929,13 +1017,39 @@ function ReviewList({ statuses }: { statuses: string }) {
     s.on('queue:changed', onChange);
     s.on('report:upsert', onChange);
     return () => {
+      // a reload still waiting here would run with the old filter and search, and replace the list just asked for
+      if (timer) clearTimeout(timer);
       s.off('queue:changed', onChange);
       s.off('report:upsert', onChange);
     };
   }, [load]);
 
-  const list = useMemo(() => (items ?? []).filter((r) => filter === 'all' || r.type === filter), [items, filter]);
+  const list = useMemo(() => {
+    // Typed but not answered yet: narrow what is loaded at once. The server's answer then counts as it is: it looks further.
+    const words = query.trim() === answered ? [] : foldMarks(query).split(/\s+/).filter(Boolean);
+    return (items ?? []).filter((r) => {
+      if (filter !== 'all' && r.type !== filter) return false;
+      if (!words.length) return true;
+      const hay = foldMarks(`${reportText(r, lang).title} ${r.title} ${r.description} ${r.id}`);
+      return words.every((w) => hay.includes(w));
+    });
+  }, [items, filter, query, answered, lang]);
   const current = list.find((r) => r.id === sel) ?? list[0] ?? null;
+
+  const removeReport = async (r: ModReport) => {
+    if (!window.confirm(t('deleteReportAsk', { title: reportText(r, lang).title }))) return;
+    try {
+      await api.mod.remove(r.id);
+      if (current?.id === r.id) {
+        const at = list.findIndex((x) => x.id === r.id);
+        setSel(list[at + 1]?.id ?? list[at - 1]?.id ?? null);
+      }
+      setItems((prev) => (prev ?? []).filter((x) => x.id !== r.id));
+      toast(t('reportDeleted'), 'ok');
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : t('errorGeneric'), 'error');
+    }
+  };
 
   // Keyboard: J/K to move, A approve, R reject
   const actRef = useRef<(d: 'approve' | 'reject') => void>(() => {});
@@ -955,8 +1069,19 @@ function ReviewList({ statuses }: { statuses: string }) {
   if (!config) return null;
 
   return (
-    <div className="review">
+    <div className="review" ref={box} style={{ ['--list-w' as string]: `${width}px` }}>
       <div className="review__list">
+        {statuses === 'all' && (
+          <input
+            className="review__search"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('searchReports')}
+            aria-label={t('searchReports')}
+            maxLength={120}
+          />
+        )}
         <div className="review__filters">
           {statuses === 'all' && (
             <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
@@ -980,31 +1105,47 @@ function ReviewList({ statuses }: { statuses: string }) {
             <IconRefresh size={18} />
           </button>
         </div>
+        {query.trim() && items && (
+          <p className="review__count" aria-live="polite">
+            {t(list.length >= SEARCH_MAX ? 'searchCountMax' : 'searchCount', { n: String(list.length) })}
+          </p>
+        )}
         {!items ? (
           <Spinner size={22} />
         ) : list.length === 0 ? (
           <p className="empty">{t('emptyQueue')}</p>
         ) : (
           <ul>
-            {list.map((r) => (
-              <li key={r.id}>
-                <button className={`qitem ${current?.id === r.id ? 'is-on' : ''}`} onClick={() => setSel(r.id)} style={{ ['--c' as string]: TYPE_COLOR[r.type] }}>
-                  <span className="qitem__icon">
-                    <ReportGlyph type={r.type} size={18} />
-                  </span>
-                  <span className="qitem__text">
-                    <b>{reportText(r, lang).title}</b>
-                    <small>
-                      {fmtAgo(r.createdAt, lang)} · {r.ai ? `AI ${t(`aiDecision_${r.ai.decision}` as DictKey)} ${Math.round(r.ai.confidence * 100)}%` : t('status_pending')}
-                    </small>
-                  </span>
-                  <span className={`chip chip--${r.status}`}>{t(`status_${r.status}` as DictKey)}</span>
-                </button>
-              </li>
-            ))}
+            {list.map((r) => {
+              const name = reportText(r, lang).title;
+              return (
+                <li key={r.id} className="qrow">
+                  <button className={`qitem ${current?.id === r.id ? 'is-on' : ''}`} onClick={() => setSel(r.id)} style={{ ['--c' as string]: TYPE_COLOR[r.type] }} title={name}>
+                    <span className="qitem__icon">
+                      <ReportGlyph type={r.type} size={18} />
+                    </span>
+                    <span className="qitem__text">
+                      <b>{name}</b>
+                      <span className="qitem__meta">
+                        <span className={`chip chip--${r.status}`}>{t(`status_${r.status}` as DictKey)}</span>
+                        <small>
+                          {fmtAgo(r.createdAt, lang)} · {r.ai ? `AI ${t(`aiDecision_${r.ai.decision}` as DictKey)} ${Math.round(r.ai.confidence * 100)}%` : t('status_pending')}
+                        </small>
+                      </span>
+                    </span>
+                  </button>
+                  {can('reports.delete') && (
+                    <button className="icon-btn qrow__del" onClick={() => void removeReport(r)} aria-label={`${t('delete')}: ${name}`} title={t('delete')}>
+                      <IconTrash size={16} />
+                    </button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
+      <div className="review__grip" role="separator" aria-orientation="vertical" aria-label={t('listResize')} aria-valuenow={width} aria-valuemin={LIST_WIDTH.min} tabIndex={0} title={t('listResize')} {...grip} />
       <div className="review__detail">
         {current ? (
           <ReviewDetail
@@ -1017,6 +1158,7 @@ function ReviewList({ statuses }: { statuses: string }) {
               const idx = list.findIndex((x) => x.id === current.id);
               setSel(list[idx + 1]?.id ?? null);
             }}
+            onRemove={() => void removeReport(current)}
             registerAct={(fn) => (actRef.current = fn)}
           />
         ) : (
@@ -1031,11 +1173,13 @@ function ReviewDetail({
   report,
   provider,
   onDone,
+  onRemove,
   registerAct,
 }: {
   report: ModReport;
   provider: ReturnType<typeof useApp>['provider'];
   onDone: (r: Report) => void;
+  onRemove: () => void;
   registerAct: (fn: (d: 'approve' | 'reject') => void) => void;
 }) {
   const { t, lang } = useI18n();
@@ -1194,6 +1338,7 @@ function ReviewDetail({
         </section>
 
         {report.description && <p className="rd__desc">“{report.description}”</p>}
+        {report.reviewNote && <p className="rd__note">{report.reviewNote}</p>}
 
         <section className="form">
           <div className="grid2">
@@ -1267,18 +1412,7 @@ function ReviewDetail({
             <IconRefresh size={16} /> {t('reanalyze')}
           </button>
           {can('reports.delete') && (
-            <button
-              className="btn btn--ghost"
-              disabled={busy}
-              onClick={async () => {
-                try {
-                  await api.mod.remove(report.id);
-                  onDone({ ...report, status: 'rejected' });
-                } catch (e) {
-                  setErr(e instanceof ApiError ? e.message : t('errorGeneric'));
-                }
-              }}
-            >
+            <button className="btn btn--ghost" disabled={busy} onClick={onRemove}>
               <IconTrash size={16} /> {t('delete')}
             </button>
           )}
