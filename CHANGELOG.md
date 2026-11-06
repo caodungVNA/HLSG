@@ -23,10 +23,10 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 |---|---|---|
 | Đường nhỏ cắt qua nhà hoặc tường | 6 chuyến | 0 |
 | Đi qua cổng đóng | 11 chuyến | 4, cả 4 đều do điểm đi/đến nằm ngay sau cổng |
-| Rẽ vào hướng bị cấm | 40 chuyến | 0 |
-| Đến đúng đường trong địa chỉ (2.500 địa điểm) | 1.547 | 2.017 |
-| Đến nhầm đường khác dù đúng đường ở rất gần | 497 | 28 |
-| Số lần rẽ mỗi km (xe máy) | 1,33 | 1,11 |
+| Rẽ vào hướng bị cấm | 39 chuyến | 0 |
+| Đến đúng đường trong địa chỉ (2.500 địa điểm) | 1.545 | 2.003 |
+| Đến nhầm đường khác dù đúng đường ở trong vòng 150 m | 499 | 42 |
+| Số lần rẽ mỗi km (xe máy) | 1,33 | 1,10 |
 
 ### Đổi – Chỉ đường nhanh hơn
 - Tính tuyến nhanh hơn 3–7 lần: xe máy từ 104 ms xuống 13–22 ms, ô tô từ 138 ms xuống 32–49 ms (trung vị trên máy phát triển, cả 3 phương án). Tuyến chậm hơn tối ưu 0,5–1,6%.

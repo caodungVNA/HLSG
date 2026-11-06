@@ -64,7 +64,7 @@ Website React tự phát hiện bản deploy mới (`/version.json`) và hiện 
 ```bash
 cd server
 npm ci
-npm test            # 133 test: A*, định tuyến, kiểm duyệt
+npm test            # 134 test: A*, định tuyến, kiểm duyệt
 npm run build       # dist/
 npm start           # production
 ```

@@ -559,14 +559,17 @@ interface Found {
 /** What a plan was built from, so it can be scored again with fresh traffic without searching the whole graph again. */
 const planInputs = new WeakMap<PlanResult, { found: Found[]; s1: Snap; s2: Snap; near?: Near; ends: Near; noRules?: boolean }>();
 
-/** Is this road the street in the address? "Đường Nguyễn Văn Cừ" and "Nguyễn Văn Cừ" are; "Trần Văn Cừ" is not. */
+/**
+ * Is this road the street in the address? "Đường Nguyễn Văn Cừ" and "Đại lộ Nguyễn Văn Cừ" are; "Trần Văn Cừ" is not, and neither is
+ * "Hẻm 459 Nguyễn Văn Cừ": a lane named after the street is exactly the wrong place for 503 Nguyễn Văn Cừ.
+ */
 function streetMatcher(street: string) {
   const memo = new Map<string, boolean>();
   return (road: string) => {
     let hit = memo.get(road);
     if (hit === undefined) {
       const r = normalize(road);
-      hit = r === street || r === `duong ${street}` || r === `pho ${street}` || (street.length >= 8 && r.endsWith(` ${street}`));
+      hit = r === street || r === `duong ${street}` || r === `pho ${street}` || (street.length >= 8 && r.endsWith(` ${street}`) && !/^(hem|ngo|ngach|kiet)\s/.test(r));
       memo.set(road, hit);
     }
     return hit;

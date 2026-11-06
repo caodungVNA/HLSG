@@ -598,6 +598,11 @@ test('the street in the address wins over a nearer named road', () => {
   assert.ok(onStreet(planShop(ways, { street: 'tran hung dao', alley: false })));
 });
 
+test('a lane named after the street is not the street', () => {
+  const ways = shopWays('Hẻm 459 Trần Hưng Đạo');
+  assert.ok(onStreet(planShop(ways, { street: 'tran hung dao', alley: false })), '503 Trần Hưng Đạo is on the street, not in Hẻm 459');
+});
+
 test('an address down an alley stays in the alley', () => {
   assert.ok(!onStreet(planShop(shopWays(), { street: 'tran hung dao', alley: true })), '87/4 Trần Hưng Đạo is off the street, not on it');
 });
