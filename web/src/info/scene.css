@@ -1325,7 +1325,8 @@
   font-weight: 700;
   text-transform: uppercase;
   font-size: clamp(30px, 4.3vw, 62px);
-  line-height: 1.16;
+  /* a stacked mark on the second row (Ớ) must not touch the first row's letters */
+  line-height: 1.24;
   letter-spacing: 0.035em;
 }
 .ch__row {
@@ -1334,13 +1335,16 @@
 .ch__row--hl {
   color: var(--coral);
 }
-/* every word in its own slot (room above for the marks over Vietnamese capitals: Ế, Ở, Ữ) */
+/*
+ * every word in its own slot. Vietnamese capitals reach 1.12em above the baseline (Ế, Ớ, Ắ) and 0.25em below (Ộ); the padding gives them
+ * that room inside the clip, and the margin takes it back so the layout does not move.
+ */
 .ch__w {
   display: inline-block;
   vertical-align: top;
   overflow: hidden;
-  padding: 0.07em 0.03em 0.09em;
-  margin: -0.07em -0.03em -0.09em;
+  padding: 0.2em 0.03em 0.09em;
+  margin: -0.2em -0.03em -0.09em;
 }
 .ch__w > span {
   display: inline-block;
@@ -1356,14 +1360,15 @@
 .ch__copy.is-swapping .ch__h .ch__w > span {
   animation: word-out 0.34s cubic-bezier(0.55, 0, 1, 0.45) calc(var(--k) * 24ms) forwards;
 }
+/* far enough that no mark shows through the slot's taller padding before the word rises */
 @keyframes word-up {
   from {
-    transform: translate3d(0, 118%, 0) rotate(5deg);
+    transform: translate3d(0, 135%, 0) rotate(5deg);
   }
 }
 @keyframes word-out {
   to {
-    transform: translate3d(0, -118%, 0) rotate(-3deg);
+    transform: translate3d(0, -135%, 0) rotate(-3deg);
   }
 }
 .ch__sub {

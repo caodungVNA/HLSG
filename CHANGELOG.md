@@ -15,6 +15,9 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
   từ chối kèm lý do, xem được ở mục *Bị từ chối*; bấm *Duyệt* nếu muốn hiện lại. Từ chối tay một báo cáo do nguồn tự đăng cũng được tính. Hết 14 ngày, nếu nguồn vẫn còn đăng thì nó hiện lại.
 - Người gửi đăng lại đúng báo cáo đã gỡ cũng bị tự từ chối. Người khác báo cùng chỗ vẫn được xét bình thường, vì đường có thể bị chặn thật.
 
+### Sửa – Tiêu đề lớn trên /info
+- Tiêu đề hero không còn mất dấu: "BIẾT", "CHẮN", "ĐỒ" từng bị cắt tới 6,7 px phần dấu phía trên. Đã đo mọi chữ trên trang ở 3 cỡ màn hình: không còn chỗ nào bị cắt. Hai hàng tiêu đề giãn ra một chút để dấu không chạm hàng trên.
+
 ### Sửa – /mod
 - Đổi bộ lọc hoặc tìm kiếm ngay sau khi có báo cáo mới không còn bị lần tải lại cũ đè lên, làm danh sách lẫn trạng thái khác.
 - Xoá báo cáo không còn để lại dòng "Bị từ chối" giả trong danh sách.
