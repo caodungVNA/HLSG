@@ -357,7 +357,9 @@ test('a long trip that only has lanes still routes (no main road to keep to)', (
   assert.ok(res.routes[0].distance > 12_000);
 });
 
-test('replanning with fresh traffic keeps the options and follows a new jam', () => {
+test('replanning with fresh traffic keeps the options and follows a new jam', (ctx) => {
+  // an ordinary mid-morning: at rush hour a full plan's other candidates can beat the one search a replan does
+  ctx.mock.method(Date, 'now', () => Date.UTC(2026, 10, 10, 3, 0, 0));
   const g = buildGraph(gridWays(8, { primaryRow: 3 }));
   const t = new TrafficState();
   t.attach(g);
