@@ -3,6 +3,8 @@
 // once the group saves its own content it is shown as authored. Anything unknown is null / empty and shows as
 // "(nhóm cập nhật)" – never made up.
 
+import { DEFAULT_ACTIVITIES, DEFAULT_PROGRESS, DEFAULT_SESSIONS, type Progress, type Session } from './minutes';
+
 export type Lang = 'vi' | 'en';
 
 export interface Member {
@@ -33,6 +35,9 @@ export interface GroupContent {
   page?: { stats: { v: string; label: string }[]; statsSub: string; endTitle: string };
   /** documents and links under the sessions */
   links?: { title: string; url: string }[];
+  /** meeting minutes (/bbhn) and progress (/tiendo) */
+  sessions?: Session[];
+  progress?: Progress;
 }
 
 /** The product the group built (not editable: it is the project itself). */
@@ -68,8 +73,8 @@ export const DEFAULT_CONTENT: GroupContent = {
         'Đề xuất các ý tưởng bổ sung ngoài mindmap: dùng ẩn danh, thuật toán A*, tìm kiếm viết tắt, Wear OS…',
       ],
       photo: null,
-      studentId: null,
-      contact: null,
+      studentId: '26127089',
+      contact: 'caodungbrvt@gmail.com',
       strengths: null,
       accent: MEMBER_ACCENTS[0],
     },
@@ -80,8 +85,8 @@ export const DEFAULT_CONTENT: GroupContent = {
       part: 'Phần "Ý nghĩa": tác động với người dùng và với xã hội; tổng hợp, proofread, định dạng báo cáo.',
       did: ['Đề xuất cấu trúc báo cáo nhóm và phân công các phần.', 'Tổng hợp, rà soát và định dạng báo cáo cuối cùng.'],
       photo: null,
-      studentId: null,
-      contact: null,
+      studentId: '26127392',
+      contact: 'tldquynh07@gmail.com',
       strengths: null,
       accent: MEMBER_ACCENTS[1],
     },
@@ -92,8 +97,8 @@ export const DEFAULT_CONTENT: GroupContent = {
       part: 'Phần "Giải pháp": tính năng chính, định hướng phát triển.',
       did: ['Xây dựng nhánh "Giải pháp" của mindmap.', 'Đề xuất "khởi động nhẹ": mở app là bản đồ chạy ngay, các lớp phụ bật sau (bản 1.0.24).'],
       photo: null,
-      studentId: null,
-      contact: null,
+      studentId: '26127357',
+      contact: 'lamgiaphu1204@gmail.com',
       strengths: null,
       accent: MEMBER_ACCENTS[2],
     },
@@ -104,8 +109,8 @@ export const DEFAULT_CONTENT: GroupContent = {
       part: 'Phần "Tính sáng tạo & tính mới": ưu điểm vượt trội, so sánh với Google Maps và Waze.',
       did: ['Xây dựng nhánh "Tính sáng tạo & tính mới" của mindmap.'],
       photo: null,
-      studentId: null,
-      contact: null,
+      studentId: '26127260',
+      contact: 'kevinloc1811@gmail.com',
       strengths: null,
       accent: MEMBER_ACCENTS[3],
     },
@@ -116,16 +121,17 @@ export const DEFAULT_CONTENT: GroupContent = {
       part: 'Phần "Đặt vấn đề": hệ thống metro, thực trạng, các giải pháp hiện có và nhược điểm.',
       did: ['Xây dựng nhánh "Đặt vấn đề" của mindmap: số liệu metro, trọng điểm thi công.'],
       photo: null,
-      studentId: null,
-      contact: null,
+      studentId: '26127435',
+      contact: 'thinhphuc2k8@gmail.com',
       strengths: null,
       accent: MEMBER_ACCENTS[4],
     },
   ],
   video: { url: null, caption: '' },
   photos: [],
-  // left empty on purpose: the group fills in its own practice / team-work sessions in /mod
-  activities: [],
+  activities: DEFAULT_ACTIVITIES,
+  sessions: DEFAULT_SESSIONS,
+  progress: DEFAULT_PROGRESS,
   rules: [
     'Hoàn thành phần việc được giao đúng hạn nhóm đã thống nhất; nếu trễ, báo trước ít nhất 24 giờ và đề xuất cách bù.',
     'Trả lời tin nhắn của nhóm trong vòng 24 giờ (trừ trường hợp đã báo bận).',
@@ -175,7 +181,9 @@ export const DEFAULT_CONTENT_EN: GroupContent = {
   })),
   video: { url: null, caption: '' },
   photos: [],
-  activities: [],
+  activities: DEFAULT_ACTIVITIES,
+  sessions: DEFAULT_SESSIONS,
+  progress: DEFAULT_PROGRESS,
   rules: [
     'Finish your assigned work by the deadline the group agreed on; if late, warn at least 24 hours ahead and propose how to make up for it.',
     'Reply to group messages within 24 hours (unless you said you were busy).',
@@ -257,7 +265,6 @@ export const UI = {
   otherMembers: { vi: 'Các thành viên khác', en: 'Other members' },
   todo: { vi: '(nhóm cập nhật)', en: '(to be added)' },
   contractTitle: { vi: 'Hợp đồng thành lập nhóm', en: 'Group founding contract' },
-  draft: { vi: 'Bản dự thảo – các thành viên đọc, chỉnh sửa và ký xác nhận trước khi nộp.', en: 'Draft – members read, edit and sign before submitting.' },
   cl1: { vi: '1. Thành lập', en: '1. Formation' },
   cl1Body: {
     vi: '{name} được thành lập để thực hiện đồ án cuối kỳ môn {course}, {school}. Mục tiêu: hoàn thành sản phẩm {product} và báo cáo đúng hạn, đúng yêu cầu của giảng viên.',

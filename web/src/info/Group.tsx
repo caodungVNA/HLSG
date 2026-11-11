@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { MinutesRows } from './Minutes';
 import { HlsgMark } from '../components/HlsgMark';
 import { media, useSavedContent } from '../team/content';
 import { defaultContent, initials, PRODUCT, UI, videoEmbed, type GroupContent, type Lang, type Member } from '../team/data';
@@ -18,7 +19,7 @@ export function useRoute() {
     const on = () => {
       const r = get();
       setRoute(r);
-      if (!r.startsWith('thanh-vien/') && r !== 'hop-dong') return;
+      if (!r.startsWith('thanh-vien/') && r !== 'hop-dong' && r !== 'bbhn' && r !== 'tiendo') return;
       window.scrollTo(0, 0);
       requestAnimationFrame(() => {
         const h = document.querySelector<HTMLElement>('main h1');
@@ -35,7 +36,7 @@ export function useRoute() {
 }
 
 /** Fades blocks in the first time they scroll into view. */
-export function useReveal(dep: unknown) {
+export function useReveal(...deps: unknown[]) {
   useEffect(() => {
     const els = [...document.querySelectorAll<HTMLElement>('[data-reveal]:not(.is-in)')];
     if (!('IntersectionObserver' in window) || reduced()) {
@@ -54,7 +55,8 @@ export function useReveal(dep: unknown) {
     );
     els.forEach((e) => io.observe(e));
     return () => io.disconnect();
-  }, [dep]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
 }
 
 /* ---------- icons and marks ---------- */
@@ -136,7 +138,22 @@ export function useGroup(lang: Lang): Ctx {
     const s = (UI[k] as { vi: string; en: string })[lang];
     return vars ? s.replace(/\{(\w+)\}/g, (_, n) => String(vars[n] ?? '')) : s;
   };
-  return { c: saved ?? defaultContent(lang), t, lang };
+  // saved content wins; what the group has not saved yet (minutes, progress, ids, activities) falls back to the built-in text
+  const c = useMemo<GroupContent>(() => {
+    const d = defaultContent(lang);
+    if (!saved) return d;
+    return {
+      ...saved,
+      members: saved.members.map((m) => {
+        const dm = d.members.find((x) => x.slug === m.slug);
+        return dm ? { ...m, studentId: m.studentId ?? dm.studentId, contact: m.contact ?? dm.contact } : m;
+      }),
+      activities: saved.activities.length ? saved.activities : d.activities,
+      sessions: saved.sessions ?? d.sessions,
+      progress: saved.progress ?? d.progress,
+    };
+  }, [saved, lang]);
+  return { c, t, lang };
 }
 
 type T = <K extends keyof typeof UI>(k: K, vars?: Record<string, string | number>) => string;
@@ -259,6 +276,7 @@ export function GroupSection({ c, t, lang }: Ctx) {
       </ol>
       <RowCard list={rows} members={c.members} />
 
+      <MinutesRows c={c} t={t} lang={lang} />
       <Video c={c} t={t} lang={lang} />
       <Photos c={c} t={t} lang={lang} />
       <Activities c={c} t={t} lang={lang} />
@@ -382,6 +400,16 @@ function Activities({ c, t }: Ctx) {
 }
 
 export function MemberPage({ c, t, m }: Ctx & { m: Member }) {
+  // the page slides in from the side the member sits on in the list (next = from the right, previous = from the left)
+  const prev = useRef<string | null>(null);
+  const at = c.members.findIndex((x) => x.slug === m.slug);
+  const was = prev.current ? c.members.findIndex((x) => x.slug === prev.current) : -1;
+  const dir = was < 0 ? 'in' : at > was ? 'next' : 'prev';
+  useEffect(() => {
+    prev.current = m.slug;
+  }, [m.slug]);
+  const before = c.members[(at - 1 + c.members.length) % c.members.length];
+  const after = c.members[(at + 1) % c.members.length];
   const todo = <span className="todo">{t('todo')}</span>;
   const facts: [string, ReactNode][] = [
     [t('partInReport'), m.part || todo],
@@ -390,7 +418,7 @@ export function MemberPage({ c, t, m }: Ctx & { m: Member }) {
     [t('strengths'), m.strengths || todo],
   ];
   return (
-    <section className="profile" style={{ '--a': m.accent } as CSSProperties}>
+    <section key={m.slug} className={`profile profile--${dir}`} style={{ '--a': m.accent } as CSSProperties}>
       <a className="back" href="#nhom">
         <ArrowLeft /> {t('back').replace('← ', '')}
       </a>
@@ -423,6 +451,14 @@ export function MemberPage({ c, t, m }: Ctx & { m: Member }) {
       ) : (
         <p className="muted">{t('contributionsEmpty')}</p>
       )}
+      <nav className="pn" aria-label={t('otherMembers')} data-reveal>
+        <a href={`#/thanh-vien/${before.slug}`} className="pn__a" style={{ '--a': before.accent } as CSSProperties}>
+          <ArrowLeft /> <span>{before.name}</span>
+        </a>
+        <a href={`#/thanh-vien/${after.slug}`} className="pn__a pn__a--r" style={{ '--a': after.accent } as CSSProperties}>
+          <span>{after.name}</span> <ArrowRight />
+        </a>
+      </nav>
       <h2 className="block__title block__title--sm" data-reveal>
         {t('otherMembers')}
       </h2>
@@ -523,7 +559,6 @@ export function ContractPage({ c, t }: Ctx) {
         <ArrowLeft /> {t('back').replace('← ', '')}
       </a>
       <h1 className="doc__title">{t('contractTitle')}</h1>
-      <p className="doc__draft">{t('draft')}</p>
       {clauses.map(([title, body]) => (
         <div className="clause" key={title} data-reveal>
           <h2>{title}</h2>

@@ -28,3 +28,13 @@ test('the HTML export carries the saved content, cannot close its own script, an
   assert.ok(html.includes('"id":"m1"'), 'the metro list is in');
   assert.ok(!html.includes('<!--HLSG_SNAPSHOT-->'));
 });
+
+test('the built-in minutes, progress and the bundled meeting photo pass the schema; a bad status is refused', () => {
+  const ok = content();
+  assert.ok((ok.sessions?.length ?? 0) >= 5);
+  assert.ok(ok.sessions?.some((s) => s.photo === './team/hop-5.jpg'));
+  assert.ok(ok.members.every((m) => m.studentId && m.contact));
+  const items = ok.progress!.items;
+  assert.throws(() => content({ progress: { asOf: '', note: '', items: [{ ...items[0], status: 'maybe' }] } }));
+  assert.throws(() => content({ sessions: [{ ...ok.sessions![0], photo: './team/../x.jpg' }] }));
+});

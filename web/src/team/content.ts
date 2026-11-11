@@ -10,7 +10,7 @@ export const API_BASE =
   /\.gitlab\.io$/.test(window.location.hostname) || window.location.protocol === 'file:' || SNAPSHOT ? 'https://incident404.com' : '';
 
 /** Uploaded photos are stored as /uploads/…; the Pages copy needs the full address. */
-export const media = (src: string) => (src.startsWith('/uploads/') ? API_BASE + src : src);
+export const media = (src: string) => (src.startsWith('/uploads/') ? API_BASE + src : src.startsWith('./') && API_BASE ? `${API_BASE}/info/${src.slice(2)}` : src);
 
 const CACHE = 'hlsg.group';
 

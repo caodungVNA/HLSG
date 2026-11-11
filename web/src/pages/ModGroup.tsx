@@ -45,7 +45,18 @@ export default function ModGroup() {
     api.mod
       .group()
       .then((r) => {
-        const v = r.content ?? DEFAULT_CONTENT;
+        const base = r.content ?? DEFAULT_CONTENT;
+        // content saved before the minutes and progress pages existed gets the built-in text to edit
+        const v: GroupContent = {
+          ...base,
+          members: base.members.map((m) => {
+            const dm = DEFAULT_CONTENT.members.find((x) => x.slug === m.slug);
+            return dm ? { ...m, studentId: m.studentId ?? dm.studentId, contact: m.contact ?? dm.contact } : m;
+          }),
+          activities: base.activities.length ? base.activities : DEFAULT_CONTENT.activities,
+          sessions: base.sessions ?? DEFAULT_CONTENT.sessions,
+          progress: base.progress ?? DEFAULT_CONTENT.progress,
+        };
         setC(v);
         setSaved(JSON.stringify(v));
         setMeta({ at: r.updatedAt, by: r.updatedBy });
@@ -57,6 +68,10 @@ export default function ModGroup() {
   if (!c) return <Spinner />;
   const dirty = JSON.stringify(c) !== saved;
   const set = (patch: Partial<GroupContent>) => setC({ ...c, ...patch });
+  const sessions = c.sessions ?? [];
+  const progress = c.progress ?? DEFAULT_CONTENT.progress!;
+  const setSession = (i: number, patch: Partial<NonNullable<GroupContent['sessions']>[number]>) => set({ sessions: sessions.map((x, k) => (k === i ? { ...x, ...patch } : x)) });
+  const setProgress = (patch: Partial<NonNullable<GroupContent['progress']>>) => set({ progress: { ...progress, ...patch } });
   const setGroup = (patch: Partial<GroupContent['group']>) => set({ group: { ...c.group, ...patch } });
   const setMember = (i: number, patch: Partial<Member>) => set({ members: c.members.map((m, k) => (k === i ? { ...m, ...patch } : m)) });
 
@@ -332,6 +347,105 @@ export default function ModGroup() {
             + {L('Thêm hoạt động', 'Add session')}
           </button>
         )}
+      </Card>
+
+      <Card title={L(`Biên bản họp – trang /bbhn (${sessions.length})`, `Meeting minutes – /bbhn (${sessions.length})`)}>
+        {sessions.map((x, i) => (
+          <fieldset key={i} className="mg__item">
+            <legend>
+              {L('Buổi', 'Meeting')} {i + 1} {x.date && `· ${x.date}`}
+              <Tools n={sessions.length} i={i} min={0} onMove={(d) => set({ sessions: move(sessions, i, d) })} onRemove={() => set({ sessions: sessions.filter((_, k) => k !== i) })} L={L} />
+            </legend>
+            <div className="mg__grid">
+              <Field label={L('Ngày', 'Date')}>
+                <input placeholder="11/11/2026" value={x.date} maxLength={40} onChange={(e) => setSession(i, { date: e.target.value })} />
+              </Field>
+              <Field label={L('Giờ', 'Time')}>
+                <input placeholder="20:00 – 21:00" value={x.time} maxLength={40} onChange={(e) => setSession(i, { time: e.target.value })} />
+              </Field>
+              <Field label={L('Địa điểm', 'Place')}>
+                <input value={x.place} maxLength={160} onChange={(e) => setSession(i, { place: e.target.value })} />
+              </Field>
+              <Field label={L('Hình thức', 'Mode')}>
+                <select value={x.online ? 'on' : 'off'} onChange={(e) => setSession(i, { online: e.target.value === 'on' })}>
+                  <option value="on">Online</option>
+                  <option value="off">{L('Trực tiếp', 'In person')}</option>
+                </select>
+              </Field>
+            </div>
+            <Field label={L('Mục tiêu', 'Goal')}>
+              <input value={x.goal} maxLength={500} onChange={(e) => setSession(i, { goal: e.target.value })} />
+            </Field>
+            <Field label={L('Kết quả (mỗi dòng một ý)', 'Outcome (one per line)')}>
+              <textarea rows={4} defaultValue={x.results.join('\n')} onBlur={(e) => setSession(i, { results: lines(e.target.value).slice(0, 12) })} />
+            </Field>
+            <Field label={L('Phân công (mỗi dòng: Người | Việc | Thời gian | Kết quả)', 'Tasks (one per line: Who | Task | Time | Result)')}>
+              <textarea
+                rows={4}
+                defaultValue={x.tasks.map((t) => [t.who, t.what, t.when, t.result].join(' | ')).join('\n')}
+                onBlur={(e) =>
+                  setSession(i, {
+                    tasks: lines(e.target.value)
+                      .slice(0, 14)
+                      .map((l) => {
+                        const [who = '', what = '', when = '', result = ''] = l.split('|').map((p) => p.trim());
+                        return { who, what, when, result };
+                      }),
+                  })
+                }
+              />
+            </Field>
+            <div className="mg__grid">
+              <Field label={L('Ảnh buổi họp', 'Meeting photo')}>
+                <PhotoPick src={x.photo} onPick={async (f) => setSession(i, { photo: (await upload(f))[0] ?? x.photo })} onClear={() => setSession(i, { photo: null })} L={L} />
+              </Field>
+              <Field label={L('Chú thích ảnh', 'Photo caption')}>
+                <input value={x.caption} maxLength={200} onChange={(e) => setSession(i, { caption: e.target.value })} />
+              </Field>
+            </div>
+          </fieldset>
+        ))}
+        {sessions.length < 24 && (
+          <button className="btn btn--ghost" onClick={() => set({ sessions: [...sessions, { date: '', time: '', place: '', online: true, goal: '', results: [], tasks: [], photo: null, caption: '' }] })}>
+            + {L('Thêm buổi họp', 'Add meeting')}
+          </button>
+        )}
+      </Card>
+
+      <Card title={L('Tiến độ – trang /tiendo', 'Progress – /tiendo')}>
+        <div className="mg__grid">
+          <Field label={L('Tính đến ngày', 'As of')}>
+            <input value={progress.asOf} maxLength={40} onChange={(e) => setProgress({ asOf: e.target.value })} />
+          </Field>
+          <Field label={L('Ghi chú', 'Note')}>
+            <input value={progress.note} maxLength={300} onChange={(e) => setProgress({ note: e.target.value })} />
+          </Field>
+        </div>
+        <div className="table">
+          <table>
+            <tbody>
+              {progress.items.map((x, i) => (
+                <tr key={x.stt + x.name}>
+                  <td>{x.stt}</td>
+                  <td>{x.name}</td>
+                  <td>{x.owner}</td>
+                  <td>
+                    <select
+                      aria-label={x.name}
+                      value={x.status}
+                      onChange={(e) => setProgress({ items: progress.items.map((y, k) => (k === i ? { ...y, status: e.target.value as 'done' | 'doing' | 'todo' } : y)) })}
+                    >
+                      <option value="done">{L('Đã xong', 'Done')}</option>
+                      <option value="doing">{L('Đang làm', 'In progress')}</option>
+                      <option value="todo">{L('Chưa bắt đầu', 'Not started')}</option>
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="hint">{L('Đổi trạng thái từng hạng mục; thanh tiến độ trên /info tự tính lại.', 'Change each task status; the bar on /info recalculates.')}</p>
       </Card>
 
       <Card title={L('Hợp đồng nhóm', 'Group contract')}>

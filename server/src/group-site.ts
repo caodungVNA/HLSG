@@ -14,7 +14,7 @@ const photo = z
   .string()
   .trim()
   .max(600)
-  .refine((u) => /^\/uploads\/[a-f0-9]{32}\.(jpg|png|webp)$/.test(u) || /^https:\/\/[^\s"'<>]+$/.test(u), 'uploaded photo or https link');
+  .refine((u) => /^\/uploads\/[a-f0-9]{32}\.(jpg|png|webp)$/.test(u) || /^\.\/team\/[\w-]{1,40}\.jpg$/.test(u) || /^https:\/\/[^\s"'<>]+$/.test(u), 'uploaded photo or https link');
 /** the prototype video: a YouTube / Google Drive link or a direct https video file */
 const videoLink = z.string().trim().max(600).regex(/^https:\/\/[^\s"'<>]+$/, 'https link');
 
@@ -59,6 +59,39 @@ export const groupSchema = z
     /** the product page's own texts; an empty value keeps the built-in text */
     page: z.object({ stats: z.array(z.object({ v: line(12), label: line(90) }).strict()).max(8), statsSub: line(500), endTitle: line(120) }).strict().optional(),
     /** documents and links shown under the sessions (https only) */
+    /** meeting minutes (/bbhn) and progress (/tiendo) */
+    sessions: z
+      .array(
+        z
+          .object({
+            date: line(40),
+            time: line(40),
+            place: line(160),
+            online: z.boolean(),
+            goal: line(500),
+            results: z.array(line(600)).max(12),
+            tasks: z.array(z.object({ who: line(60), what: line(200), when: line(40), result: line(200) }).strict()).max(14),
+            photo: photo.nullable(),
+            caption: line(200),
+          })
+          .strict(),
+      )
+      .max(24)
+      .optional(),
+    progress: z
+      .object({
+        asOf: line(40),
+        note: line(300),
+        items: z
+          .array(
+            z
+              .object({ group: line(100), stt: line(10), name: line(160), owner: line(60), support: line(60), start: line(20), end: line(20), status: z.enum(['done', 'doing', 'todo']) })
+              .strict(),
+          )
+          .max(80),
+      })
+      .strict()
+      .optional(),
     links: z.array(z.object({ title: line(100).min(1), url: videoLink }).strict()).max(12).optional(),
   })
   .strict();

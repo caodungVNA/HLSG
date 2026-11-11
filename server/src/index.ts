@@ -101,6 +101,7 @@ if (fs.existsSync(path.join(config.webDist, 'index.html'))) {
   // /info: product page + group website in one (web/info → dist/info). The old addresses move there; the browser
   // keeps a #/thanh-vien/… fragment across the redirect, so old member links still open the right page.
   app.get(/^\/(nhom|gioi-thieu|about)(\/.*)?$/, (_req, res) => res.redirect(301, '/info/'));
+  app.get(['/bbhn', '/tiendo'], (req, res) => res.redirect(302, `/info/#/${req.path.slice(1)}`));
   app.get(['/info', '/info/'], (req, res) => {
     if (req.path !== '/info/') return res.redirect(301, '/info/');
     res.setHeader('Cache-Control', 'no-cache');

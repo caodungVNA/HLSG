@@ -8,6 +8,7 @@ import { SNAPSHOT } from '../lib/snapshot';
 import { BenThanh, clockText, useSaigonTime } from './BenThanh';
 import { Flaps } from './Board';
 import { startMagnets, startScrollFallback, startSmoothScroll, startTilt } from './fx';
+import { BbhnPage, TiendoPage } from './Minutes';
 import { ContractPage, GroupSection, MemberPage, useGroup, useReveal, useRoute } from './Group';
 import { Intro, introWanted } from './Intro';
 import { MapHero } from './MapHero';
@@ -549,7 +550,7 @@ export default function Info() {
   const g = useGroup(lang);
   const route = useRoute();
   const member = route.startsWith('thanh-vien/') ? g.c.members.find((m) => m.slug === route.slice('thanh-vien/'.length)) : undefined;
-  const page = member ? `m:${member.slug}` : route === 'hop-dong' ? 'contract' : 'home';
+  const page = member ? `m:${member.slug}` : route === 'hop-dong' ? 'contract' : route === 'bbhn' ? 'bbhn' : route === 'tiendo' ? 'tiendo' : 'home';
   const now = useSaigonTime();
   // the opening: playing (the market builds), opening (the face opens, the page's entrance starts), off
   const [intro, setIntro] = useState<'play' | 'open' | 'off'>(() => (page === 'home' && introWanted() ? 'play' : 'off'));
@@ -557,7 +558,7 @@ export default function Info() {
   // with the opening, everything below the first screen is built only as the face opens: that work then runs while the
   // visible motion is on the compositor (the iris, the camera zoom), instead of stalling the market being built
   const [rest, setRest] = useState(intro === 'off');
-  useReveal(`${page}|${lang}|${JSON.stringify(g.c).length}|${rest}`);
+  useReveal(`${page}|${lang}|${rest}`, g.c);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -565,6 +566,8 @@ export default function Info() {
       ? `${member.name} – ${g.c.group.name}`
       : page === 'contract'
         ? `${g.t('contract')} – ${g.c.group.name}`
+        : page === 'bbhn' || page === 'tiendo'
+          ? `${page === 'bbhn' ? (lang === 'en' ? 'Meeting minutes' : 'Biên bản họp') : lang === 'en' ? 'Progress' : 'Tiến độ'} – ${g.c.group.name}`
         : lang === 'en'
           ? 'HLSG – Cut through the clutter. Simplify.'
           : 'HLSG – Bỏ qua sự phức tạp. Đơn giản hoá.';
@@ -706,6 +709,8 @@ export default function Info() {
           <div className="grp grp--page">
             <MemberPage {...g} m={member} />
           </div>
+        ) : page === 'bbhn' || page === 'tiendo' ? (
+          <div className="grp grp--page">{page === 'bbhn' ? <BbhnPage {...g} /> : <TiendoPage {...g} />}</div>
         ) : page === 'contract' ? (
           <div className="grp grp--page">
             <ContractPage {...g} />
