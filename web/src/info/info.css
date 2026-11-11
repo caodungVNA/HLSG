@@ -253,7 +253,7 @@ figure {
 }
 .ed__head {
   display: grid;
-  grid-template-columns: 1fr 300px;
+  grid-template-columns: 1fr minmax(300px, 380px);
   gap: 32px 48px;
   align-items: end;
   padding-bottom: 28px;
@@ -283,11 +283,42 @@ figure {
 .ed__note p + p {
   margin-top: 12px;
 }
-.ed__meta {
-  font-weight: 700;
-  color: var(--ink) !important;
-  /* never one word alone on a last line ("Thầy Bùi Thanh / Lâm") */
+.ed__note p {
   text-wrap: pretty;
+}
+/* one line each for the course, the school and every lecturer, so no name is cut in the middle */
+.ed__meta {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--rule);
+  display: grid;
+  gap: 3px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  font-weight: 700;
+  color: var(--ink);
+}
+.ed__meta li {
+  text-wrap: balance;
+}
+.links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.links a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule);
+  font-weight: 600;
+  color: var(--ink);
+}
+.links a svg {
+  flex: none;
 }
 .ed__h {
   font-family: var(--label, inherit);

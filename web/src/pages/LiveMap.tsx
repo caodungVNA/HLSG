@@ -41,7 +41,7 @@ import { LanguageSheet, LANGUAGES, SettingsSheet } from '../components/Settings'
 import { Segmented, Sheet, Spinner, useMediaQuery, useToast } from '../components/ui';
 import { Link } from 'react-router-dom';
 import { preloadGsi } from '../lib/gsi';
-import { api, ApiError, reportText, type CityCamera, type ContributorProfile, type LatLng, type PlanResult, type Profile, type Report, type TrafficOverlay, type Camera, type TransitLine, type TransitStop, type SpeedSign } from '../lib/api';
+import { api, ApiError, reportText, type CityCamera, type ContributorProfile, type LatLng, type PlanResult, type PlannedRoute, type Profile, type Report, type TrafficOverlay, type Camera, type TransitLine, type TransitStop, type SpeedSign } from '../lib/api';
 import { useApp } from '../lib/app';
 import { fmtAgo, fmtClock, fmtDistance, fmtDuration, haversine } from '../lib/format';
 import { getOnce, useGeolocation, useGeoPermission, type GeoProblem } from '../lib/geo';
@@ -56,6 +56,9 @@ type Endpoint = { text: string; pos: LatLng | null; isMe?: boolean };
 
 /** Stable empty list (a new [] on every render would redraw the overlay tiles). */
 const NO_OVERLAYS: TrafficOverlay[] = [];
+// the same empty arrays every render: a new [] each time redrew the route and camera layers on every GPS fix
+const NO_ROUTES: PlannedRoute[] = [];
+const NO_CAMERAS: Camera[] = [];
 
 export default function LiveMap() {
   const { t, lang } = useI18n();
@@ -287,13 +290,13 @@ export default function LiveMap() {
   // ---------- routing ----------
   const routeAbort = useRef<AbortController | null>(null);
   const computeRoute = useCallback(
-    async (origin: LatLng, dest: LatLng, prof: Profile, opts: { fit?: boolean; silent?: boolean; keepSelection?: boolean } = {}) => {
+    async (origin: LatLng, dest: LatLng, prof: Profile, opts: { fit?: boolean; silent?: boolean; keepSelection?: boolean; alternatives?: number } = {}) => {
       routeAbort.current?.abort();
       const ctrl = new AbortController();
       routeAbort.current = ctrl;
       setRouting(true);
       try {
-        const res = await api.route(origin, dest, prof, ctrl.signal);
+        const res = await api.route(origin, dest, prof, ctrl.signal, opts.alternatives);
         setPlan(res);
         if (!opts.keepSelection) setSelected(res.recommendedIndex);
         else setSelected((cur) => (cur < res.routes.length ? cur : res.recommendedIndex));
@@ -333,18 +336,25 @@ export default function LiveMap() {
 
 
   // ---------- navigation ----------
+  // One reroute at a time, and it is left to finish: asking again every 8 s aborted the request still in flight, so on a slow
+  // answer the new route never arrived. Triggers during the wait are ignored; a failed one may be tried again after 4 s.
   const lastReroute = useRef(0);
+  const rerouting = useRef(false);
   const reroute = useCallback(
     async (reason: 'off' | 'hazard') => {
-      if (!me || !to.pos || Date.now() - lastReroute.current < 8000) return;
+      if (!me || !to.pos || rerouting.current || Date.now() - lastReroute.current < 4000) return;
+      rerouting.current = true;
       lastReroute.current = Date.now();
       toast(reason === 'off' ? t('offRoute') : t('rerouteHazard'), 'warn');
-      const res = await computeRoute(me, to.pos, profile, {
-        fit: false,
-        silent: true,
-      });
-      const r = res?.routes[res.recommendedIndex];
-      if (r) getSocket().emit('nav:start', r.id);
+      try {
+        const res = await computeRoute(me, to.pos, profile, { fit: false, silent: true, alternatives: 1 });
+        const r = res?.routes[res.recommendedIndex];
+        if (r) getSocket().emit('nav:start', r.id);
+        else if (res === null) toast(t('routeFailed'), 'error');
+      } finally {
+        rerouting.current = false;
+        lastReroute.current = Date.now();
+      }
     },
     [me, to.pos, profile, computeRoute, toast, t],
   );
@@ -528,9 +538,9 @@ export default function LiveMap() {
         provider={provider}
         initial={config.defaultCenter}
         reports={reportList}
-        cameras={mode === 'navigate' ? (activeRoute?.cameras ?? []) : []}
+        cameras={mode === 'navigate' ? (activeRoute?.cameras ?? NO_CAMERAS) : NO_CAMERAS}
         overlays={warm ? overlays : NO_OVERLAYS}
-        routes={mode === 'explore' ? [] : (plan?.routes ?? [])}
+        routes={mode === 'explore' ? NO_ROUTES : (plan?.routes ?? NO_ROUTES)}
         selectedRoute={selected}
         navigating={mode === 'navigate'}
         user={userMarker}

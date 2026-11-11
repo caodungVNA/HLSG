@@ -23,7 +23,7 @@ import { reportMatches } from './moderation/find.js';
 import { removedReports } from './moderation/removed.js';
 import { endOfLife, maintenance } from './maintenance.js';
 import { siteSettings } from './site-settings.js';
-import { groupSchema, groupSite } from './group-site.js';
+import { groupSchema, groupSite, infoExportHtml } from './group-site.js';
 import { persistPhotos, validateAndStore } from './moderation/photos.js';
 import { inRegion, regionForClients } from './region.js';
 import { AccountError, accountOf, accountOfDevice, accountStats, createLinkCode, deleteAccount, deviceProfile, linkWithCode, leaderboard, POINTS, profile, rename, setAccountCookie, signInWithGoogle, signOut, unlinkDevice } from './accounts.js';
@@ -966,6 +966,24 @@ export function apiRouter() {
       const g = await groupSite.set(content, actor(req));
       await store.audit.log(actor(req), 'group.update', null, { members: content.members.length, photos: content.photos.length, activities: content.activities.length, video: !!content.video.url }, req.ip ?? null);
       res.json({ content: g.content, updatedAt: g.updatedAt, updatedBy: g.updatedBy });
+    }),
+  );
+  // The /info page as one HTML file that opens from a disk or an e-mail: the page built at deploy time (web/dist/info-export.tpl.html)
+  // with the SAVED content and the metro list baked in, and the uploaded photos folded in as data: addresses.
+  mod.get(
+    '/group/export',
+    requirePerm('site.group'),
+    limiter(60_000, 10),
+    wrap(async (_req, res) => {
+      let tpl: string;
+      try {
+        tpl = await fs.promises.readFile(path.join(config.webDist, 'info-export.tpl.html'), 'utf8');
+      } catch {
+        return res.status(404).json({ error: 'The export template is not part of this build.' });
+      }
+      const html = await infoExportHtml(tpl, METRO_PROJECTS);
+      res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Content-Disposition': 'attachment; filename="hlsg-info.html"', 'Cache-Control': 'no-store' });
+      res.send(html);
     }),
   );
   mod.post(

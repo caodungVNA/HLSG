@@ -29,6 +29,10 @@ export interface GroupContent {
   rules: string[];
   violations: string[];
   channels: { channel: string; known: boolean; use: string }[];
+  /** the product page's own texts (empty = the built-in text) */
+  page?: { stats: { v: string; label: string }[]; statsSub: string; endTitle: string };
+  /** documents and links under the sessions */
+  links?: { title: string; url: string }[];
 }
 
 /** The product the group built (not editable: it is the project itself). */
@@ -44,12 +48,12 @@ const MEMBER_ACCENTS = ['#f0533c', '#2f9e5b', '#3478f6', '#9b51e0', '#e8890c'];
 export const DEFAULT_CONTENT: GroupContent = {
   group: {
     name: 'Nhóm 8',
-    course: 'Kỹ năng mềm · Học kỳ I, năm học 2026/2027',
-    school: 'Trường Đại học Khoa học Tự nhiên – ĐHQG-HCM',
-    lecturer: 'Thầy Đặng Hoài Thương và Thầy Bùi Thanh Lâm',
+    course: 'Kỹ năng mềm · HK I, 2026/2027',
+    school: 'ĐH Khoa học Tự nhiên – ĐHQG-HCM',
+    lecturer: 'Thầy Đặng Hoài Thương, Thầy Bùi Thanh Lâm',
     motto: 'Bỏ qua sự phức tạp – Đơn giản hoá.',
     intro:
-      'Nhóm 8 gồm 5 sinh viên cùng thực hiện đồ án cuối kỳ môn Kỹ năng mềm. Sản phẩm của nhóm là HLSG – Hết Lạc Sài Gòn: bản đồ giao thông cho TP. HCM, dự đoán và liên tục cập nhật chỗ nào đang rào chắn do thi công metro, gợi ý đường né và tránh dồn mọi người vào cùng một tuyến.',
+      'Nhóm 8 gồm 5 sinh viên làm đồ án cuối kỳ môn Kỹ năng mềm. Sản phẩm là HLSG – Hết Lạc Sài Gòn: bản đồ giao thông TP. HCM báo chỗ rào chắn do thi công metro và gợi ý đường né.',
     groupPhoto: null,
   },
   members: [
@@ -145,10 +149,10 @@ export const DEFAULT_CONTENT_EN: GroupContent = {
     name: 'Group 8',
     course: 'Soft Skills · Semester I, 2026/2027',
     school: 'University of Science – VNU-HCM',
-    lecturer: 'Mr. Đặng Hoài Thương and Mr. Bùi Thanh Lâm',
+    lecturer: 'Mr. Đặng Hoài Thương, Mr. Bùi Thanh Lâm',
     motto: 'Cut through the clutter – simplify.',
     intro:
-      'Group 8 is five students doing the final project for the Soft Skills course. Our product is HLSG – HCMC Line Smart Guide: a traffic map for Ho Chi Minh City that predicts and keeps up with where metro construction has closed roads, suggests detours, and spreads traffic so everyone is not funnelled onto one route.',
+      'Group 8 is five students doing the Soft Skills final project. Our product is HLSG – HCMC Line Smart Guide: a traffic map of Ho Chi Minh City that shows where metro works block roads and suggests detours.',
     groupPhoto: null,
   },
   members: DEFAULT_CONTENT.members.map((m, i) => ({
@@ -224,6 +228,7 @@ export const UI = {
   videoPlay: { vi: 'Phát video prototype', en: 'Play the prototype video' },
   videoOpen: { vi: 'Xem video prototype ↗', en: 'Watch the prototype video ↗' },
   photos: { vi: 'Ảnh hoạt động', en: 'Activity photos' },
+  links: { vi: 'Tài liệu & liên kết', en: 'Documents & links' },
   photosEmpty: { vi: 'Ảnh các buổi làm nhóm, thực hành và thuyết trình – nhóm sẽ cập nhật sau.', en: 'Photos from team work, practice and presentations – coming soon.' },
   activities: { vi: 'Hoạt động thực hành / làm nhóm', en: 'Practice / team-work sessions' },
   activitiesEmpty: { vi: 'Các buổi họp, thực hành và làm việc nhóm – nhóm sẽ cập nhật sau.', en: 'Meetings, practice and team work – coming soon.' },

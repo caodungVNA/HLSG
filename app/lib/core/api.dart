@@ -133,12 +133,13 @@ class Api {
     return (j['reports'] as List).map((r) => Report.fromJson(r as Map<String, dynamic>)).toList();
   }
 
-  Future<PlanResult> route(LatLng from, LatLng to, String profile) async {
+  /// [alternatives]: 3 for the options screen; a reroute on the move asks for 1, which answers faster.
+  Future<PlanResult> route(LatLng from, LatLng to, String profile, {int alternatives = 3}) async {
     final j = await post('/api/route', {
       'from': {'lat': from.latitude, 'lng': from.longitude},
       'to': {'lat': to.latitude, 'lng': to.longitude},
       'profile': profile,
-      'alternatives': 3,
+      'alternatives': alternatives,
     }) as Map<String, dynamic>;
     return PlanResult.fromJson(j);
   }

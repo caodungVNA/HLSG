@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 import ClickSpark from '../components/reactbits/ClickSpark';
 import { HlsgMark } from '../components/HlsgMark';
 import { API_BASE } from '../team/content';
+import type { GroupContent } from '../team/data';
 import { PLAY_URL } from '../lib/links';
 import { SNAPSHOT } from '../lib/snapshot';
 import { BenThanh, clockText, useSaigonTime } from './BenThanh';
@@ -276,7 +277,7 @@ function Line({ text, delay = 0 }: { text: string; delay?: number }) {
  * The numbers on a split-flap departure board, beside the Bến Thành mark (Saigon cut in its silhouette) ringed by the
  * stations of metro line 1, slowly turning; on a desktop the mark leans towards the pointer.
  */
-function Stats({ lang }: { lang: Lang }) {
+function Stats({ lang, over }: { lang: Lang; over?: GroupContent['page'] }) {
   const ref = useRef<HTMLElement>(null);
   const tilt = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
@@ -303,6 +304,8 @@ function Stats({ lang }: { lang: Lang }) {
     };
   }, []);
   const title = T.statsTitle[lang];
+  // numbers written in /mod replace the built-in board, in both languages
+  const rows = over?.stats?.length ? over.stats : STATS.map((s) => ({ v: s.v[lang], label: s[lang] }));
   const ring = LINE1.map((s) => s.toUpperCase()).join('  ·  ') + '  ·  ';
   return (
     <section ref={ref} className={`stats ${inView ? 'is-in' : ''}`} id="so-lieu" data-dark>
@@ -313,14 +316,14 @@ function Stats({ lang }: { lang: Lang }) {
             <Line text={title[1]} delay={120} />
           </span>
         </h2>
-        <p className="stats__sub">{T.statsSub[lang]}</p>
+        <p className="stats__sub">{over?.statsSub || T.statsSub[lang]}</p>
         <dl className="board">
-          {STATS.map((s, i) => (
-            <div className="board__row" key={s.vi} style={{ '--i': i } as CSSProperties}>
-              <dt aria-label={s.v[lang]}>
-                <Flaps text={s.v[lang]} go={inView} delay={380 + i * 160} />
+          {rows.map((s, i) => (
+            <div className="board__row" key={s.label + i} style={{ '--i': i } as CSSProperties}>
+              <dt aria-label={s.v}>
+                <Flaps text={s.v} go={inView} delay={380 + i * 160} />
               </dt>
-              <dd>{s[lang]}</dd>
+              <dd>{s.label}</dd>
             </div>
           ))}
         </dl>
@@ -634,7 +637,7 @@ export default function Info() {
       store.set('hlsg.theme', next);
       return next;
     });
-  const endLines = t('endTitle').split('\n');
+  const endLines = (g.c.page?.endTitle || t('endTitle')).split('\n');
   const endRef = useAway<HTMLElement>();
 
   return (
@@ -727,7 +730,7 @@ export default function Info() {
             {rest && (
               <>
                 <StreetBand />
-                <Stats lang={lang} />
+                <Stats lang={lang} over={g.c.page} />
                 <Showcase lang={lang} t={t} />
                 <div className="light">
                   <Live lang={lang} t={t} />

@@ -54,6 +54,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
   NavProgress? _progress;
   Report? _focus;
   DateTime _lastReroute = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _rerouting = false; // one reroute at a time: a second request on top of a slow one only piles up
   LatLng? _lastPanelPos;
 
   final _subs = <StreamSubscription<dynamic>>[];
@@ -459,12 +460,13 @@ class LiveMapScreenState extends State<LiveMapScreen> {
 
   Future<void> _reroute({bool hazard = false}) async {
     final me = _me;
-    if (me == null || _to == null || DateTime.now().difference(_lastReroute).inSeconds < 8) return;
+    if (me == null || _to == null || _rerouting || DateTime.now().difference(_lastReroute).inSeconds < 4) return;
+    _rerouting = true;
     _lastReroute = DateTime.now();
     final s = _services.settings.s;
     toast(context, hazard ? s.t('rerouteHazard') : s.t('offRoute'));
     try {
-      final res = await _services.api.route(me, _to!, _profile);
+      final res = await _services.api.route(me, _to!, _profile, alternatives: 1);
       if (!mounted || res.routes.isEmpty) return;
       final r = res.routes[res.recommendedIndex];
       setState(() {
@@ -474,7 +476,10 @@ class LiveMapScreenState extends State<LiveMapScreen> {
       });
       _services.realtime.startNav(r.id);
     } catch (_) {
-      // keep the current route if rerouting fails
+      // keep the current route if rerouting fails; the next off-route check tries again after 4 s
+    } finally {
+      _rerouting = false;
+      _lastReroute = DateTime.now();
     }
   }
 

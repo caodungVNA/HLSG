@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { loadStoredPhoto } from './moderation/photos.js';
 import { store } from './store/index.js';
 
 /**
@@ -55,6 +56,10 @@ export const groupSchema = z
     rules: z.array(line(400)).max(20),
     violations: z.array(line(400)).max(10),
     channels: z.array(z.object({ channel: line(80), known: z.boolean(), use: line(200) }).strict()).max(12),
+    /** the product page's own texts; an empty value keeps the built-in text */
+    page: z.object({ stats: z.array(z.object({ v: line(12), label: line(90) }).strict()).max(8), statsSub: line(500), endTitle: line(120) }).strict().optional(),
+    /** documents and links shown under the sessions (https only) */
+    links: z.array(z.object({ title: line(100).min(1), url: videoLink }).strict()).max(12).optional(),
   })
   .strict();
 
@@ -83,3 +88,19 @@ export const groupSite = {
     return next;
   },
 };
+
+/**
+ * The /info page as one HTML file: `template` is the page built at deploy time (it holds <!--HLSG_SNAPSHOT-->), filled with the
+ * saved content and the metro list. Uploaded photos are folded in as data: addresses so the file stands on its own.
+ */
+export async function infoExportHtml(template: string, metro: unknown): Promise<string> {
+  const saved = await groupSite.get();
+  let data = JSON.stringify({ at: new Date().toISOString(), group: saved?.content ?? null, metro });
+  for (const url of new Set(data.match(/\/uploads\/[a-f0-9]{32}\.(?:jpg|png|webp)/g) ?? [])) {
+    const p = await loadStoredPhoto(url).catch(() => null);
+    if (p) data = data.split(url).join(`data:${p.mime};base64,${p.data.toString('base64')}`);
+  }
+  // nothing inside the data may close the script element
+  const snap = `<script>window.__HLSG_SNAPSHOT__=${data.replace(/</g, '\\u003c')};</script>`;
+  return template.replace('<!--HLSG_SNAPSHOT-->', () => snap);
+}

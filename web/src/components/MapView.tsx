@@ -440,6 +440,16 @@ const MAX_ZOOM = 21;
 const heatColor = (c: HeatCell) => (c.jam ? '#ef4444' : c.avgSpeed < 12 ? '#f97316' : c.avgSpeed < 25 ? '#eab308' : '#22c55e');
 
 // memo: a parent re-rendering for unrelated state (typing, live stats) does not redraw the map layers
+// The callbacks come in as new functions on every render of the page, but the map reads them through `cb` and they only call
+// state setters, so a change of callback alone never redraws it: only data, position and mode do (a GPS fix moves one pin).
+const sameProps = (a: Props, b: Props) => {
+  for (const k of Object.keys(b) as (keyof Props)[]) {
+    if (a[k] === b[k] || (typeof a[k] === 'function' && typeof b[k] === 'function')) continue;
+    if (k === 'user' && a.user && b.user && a.user.lat === b.user.lat && a.user.lng === b.user.lng && a.user.heading === b.user.heading && a.user.accuracy === b.user.accuracy) continue;
+    return false;
+  }
+  return true;
+};
 export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(props, ref) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
@@ -970,4 +980,4 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
   }, [props.draft]);
 
   return <div ref={el} className="map" role="application" aria-label="Map" />;
-}));
+}), sameProps);

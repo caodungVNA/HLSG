@@ -39,6 +39,7 @@ export default function ModGroup() {
   const [meta, setMeta] = useState<{ at: number; by: string | null }>({ at: 0, by: null });
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(0);
+  const [exporting, setExporting] = useState(false);
 
   const load = () =>
     api.mod
@@ -99,6 +100,25 @@ export default function ModGroup() {
   };
 
   const v = videoEmbed(c.video.url);
+  const page = c.page ?? { stats: [], statsSub: '', endTitle: '' };
+  const setPage = (p: Partial<NonNullable<GroupContent['page']>>) => set({ page: { ...page, ...p } });
+  const links = c.links ?? [];
+  const setLinks = (l: NonNullable<GroupContent['links']>) => set({ links: l });
+  const download = async () => {
+    setExporting(true);
+    try {
+      const blob = await api.mod.exportInfo();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `hlsg-info-${new Date().toISOString().slice(0, 10)}.html`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    } catch (e) {
+      toast(String((e as Error).message), 'error');
+    } finally {
+      setExporting(false);
+    }
+  };
   return (
     <div className="mg" key={saved}>
       <div className="mg__bar">
@@ -111,6 +131,9 @@ export default function ModGroup() {
         <a className="btn btn--ghost" href="/info/#nhom" target="_blank" rel="noreferrer">
           /info ↗
         </a>
+        <button className="btn btn--ghost" disabled={exporting} onClick={() => void download()} title={L('Tải trang /info (bản đã lưu) thành một file HTML mở được khi không có mạng', 'Download the saved /info page as one HTML file that opens offline')}>
+          {exporting && <Spinner />} {L('Xuất HTML', 'Export HTML')}
+        </button>
         <button className="btn btn--ghost" disabled={!dirty || busy} onClick={() => void load()}>
           {L('Hoàn tác', 'Discard')}
         </button>
@@ -146,6 +169,47 @@ export default function ModGroup() {
         <Field label={L('Ảnh cả nhóm', 'Group photo')}>
           <PhotoPick src={c.group.groupPhoto} onPick={async (f) => setGroup({ groupPhoto: (await upload(f))[0] ?? c.group.groupPhoto })} onClear={() => setGroup({ groupPhoto: null })} L={L} />
         </Field>
+      </Card>
+
+      <Card title={L('Trang /info (phần sản phẩm)', '/info page (product part)')}>
+        <p className="hint">{L('Để trống thì dùng chữ có sẵn. Chữ nhập ở đây hiện cho cả hai ngôn ngữ.', 'Leave empty to keep the built-in text. Text entered here shows in both languages.')}</p>
+        <Field label={L('Mô tả dưới "Một bản đồ cho mùa metro"', 'Text under "One map for the metro years"')}>
+          <textarea rows={3} value={page.statsSub} maxLength={500} onChange={(e) => setPage({ statsSub: e.target.value })} />
+        </Field>
+        <Field label={L('Câu kết cuối trang (xuống dòng để tách hai dòng)', 'Closing line (a line break splits it in two)')}>
+          <textarea rows={2} value={page.endTitle} maxLength={120} onChange={(e) => setPage({ endTitle: e.target.value })} />
+        </Field>
+        <p className="hint">{L(`Bảng số liệu (${page.stats.length}/8) – để trống thì dùng bảng có sẵn`, `Numbers board (${page.stats.length}/8) – empty keeps the built-in board`)}</p>
+        {page.stats.map((s, i) => (
+          <div key={i} className="mg__row">
+            <input style={{ maxWidth: 110 }} placeholder="180K+" value={s.v} maxLength={12} onChange={(e) => setPage({ stats: page.stats.map((x, k) => (k === i ? { ...x, v: e.target.value } : x)) })} />
+            <input placeholder={L('Ý nghĩa của con số', 'What the number counts')} value={s.label} maxLength={90} onChange={(e) => setPage({ stats: page.stats.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)) })} />
+            <button type="button" className="btn btn--ghost btn--sm" disabled={i === 0} onClick={() => setPage({ stats: move(page.stats, i, -1) })} aria-label={L('Lên', 'Up')}>↑</button>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setPage({ stats: page.stats.filter((_, k) => k !== i) })} aria-label="✕">✕</button>
+          </div>
+        ))}
+        {page.stats.length < 8 && (
+          <button className="btn btn--ghost" onClick={() => setPage({ stats: [...page.stats, { v: '', label: '' }] })}>
+            + {L('Thêm số liệu', 'Add number')}
+          </button>
+        )}
+      </Card>
+
+      <Card title={L(`Tài liệu & liên kết (${links.length})`, `Documents & links (${links.length})`)}>
+        <p className="hint">{L('Báo cáo, slide, thư mục Drive… (link https). Hiện dưới phần hoạt động trên /info; trống thì không hiện.', 'Report, slides, a Drive folder… (https links). Shown under the sessions on /info; hidden while empty.')}</p>
+        {links.map((l, i) => (
+          <div key={i} className="mg__row">
+            <input placeholder={L('Tên', 'Title')} value={l.title} maxLength={100} onChange={(e) => setLinks(links.map((x, k) => (k === i ? { ...x, title: e.target.value } : x)))} />
+            <input type="url" placeholder="https://…" value={l.url} maxLength={600} onChange={(e) => setLinks(links.map((x, k) => (k === i ? { ...x, url: e.target.value.trim() } : x)))} />
+            <button type="button" className="btn btn--ghost btn--sm" disabled={i === 0} onClick={() => setLinks(move(links, i, -1))} aria-label={L('Lên', 'Up')}>↑</button>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setLinks(links.filter((_, k) => k !== i))} aria-label="✕">✕</button>
+          </div>
+        ))}
+        {links.length < 12 && (
+          <button className="btn btn--ghost" onClick={() => setLinks([...links, { title: '', url: '' }])}>
+            + {L('Thêm liên kết', 'Add link')}
+          </button>
+        )}
       </Card>
 
       <Card title={L('Video prototype', 'Prototype video')}>

@@ -76,6 +76,8 @@ function release() {
   running--;
   waiting.shift()?.();
 }
+/** Nothing is with the AI and nothing waits for it: the moment for background work. */
+export const aiQuiet = () => running === 0 && waiting.length === 0;
 
 /** What the moderator page shows about the AI: model in use, last error, totals, how long a call takes. */
 export const aiStatus = { model: '', lastOk: 0, lastError: '', lastErrorAt: 0, ok: 0, failed: 0, fallbacks: 0, lastMs: 0, avgMs: 0 };
@@ -135,6 +137,7 @@ export async function compatJson(opts: {
   schema: object;
   images: { mime: ImageMime; data: Buffer }[];
   text: string;
+  timeoutMs?: number;
 }): Promise<{ text: string; model: string }> {
   await slot();
   const started = Date.now();
@@ -163,6 +166,7 @@ async function compatJsonNow(opts: {
   schema: object;
   images: { mime: ImageMime; data: Buffer }[];
   text: string;
+  timeoutMs?: number;
 }): Promise<{ text: string; model: string }> {
   let model = await resolveModel(opts.model);
   let fallbacks: string[] | null = null;
@@ -200,8 +204,8 @@ async function compatJsonNow(opts: {
   for (let attempt = 0; attempt < 10; attempt++) {
     let res: Response;
     try {
-      // a photo check with a short think answers in a few seconds; 30 s means the model is stuck
-      res = await fetch(`${base()}/chat/completions`, { method: 'POST', headers: headers(), body: bodyFor(model), signal: AbortSignal.timeout(30_000) });
+      // a photo check with a short think answers in a few seconds; 30 s means the model is stuck (long text asks for more)
+      res = await fetch(`${base()}/chat/completions`, { method: 'POST', headers: headers(), body: bodyFor(model), signal: AbortSignal.timeout(opts.timeoutMs ?? 30_000) });
     } catch (err) {
       if (attempt >= 5) throw new CompatAiError(`Không kết nối được AI: ${(err as Error).message}`);
       if ((err as Error).name === 'TimeoutError') {

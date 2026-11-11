@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && vite build -c vite.info.config.ts",
+    "build": "tsc -b && vite build && vite build -c vite.info.config.ts && vite build -c vite.info-export.config.ts && node scripts/export-info-html.mjs --template",
     "build:team": "vite build -c vite.team.config.ts",
     "preview": "vite preview",
     "typecheck": "tsc -b",

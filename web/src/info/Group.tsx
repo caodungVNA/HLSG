@@ -230,13 +230,11 @@ export function GroupSection({ c, t, lang }: Ctx) {
         </h2>
         <div className="ed__note">
           <p>{c.group.intro}</p>
-          <p className="ed__meta">
-            {c.group.course}
-            <br />
-            {c.group.school}
-            <br />
-            {c.group.lecturer}
-          </p>
+          <ul className="ed__meta">
+            {[c.group.course, c.group.school, ...c.group.lecturer.split(/\s*(?:,|;|\svà\s|\sand\s)\s*/)].filter(Boolean).map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
         </div>
       </header>
 
@@ -264,6 +262,7 @@ export function GroupSection({ c, t, lang }: Ctx) {
       <Video c={c} t={t} lang={lang} />
       <Photos c={c} t={t} lang={lang} />
       <Activities c={c} t={t} lang={lang} />
+      <Links c={c} t={t} lang={lang} />
 
       <a className="ed__contract" href="#/hop-dong" data-reveal>
         <span>
@@ -315,6 +314,26 @@ function Video({ c, t }: Ctx) {
         )}
       </div>
       {v && c.video.caption && <p className="caption">{c.video.caption}</p>}
+    </section>
+  );
+}
+
+/** Documents and links the group added in /mod; the block is not there until there is one. */
+function Links({ c, t }: Ctx) {
+  if (!c.links?.length) return null;
+  return (
+    <section className="ed__block" id="tai-lieu" data-reveal>
+      <h3 className="ed__h">{t('links')}</h3>
+      <ul className="links">
+        {c.links.map((l) => (
+          <li key={l.url}>
+            <a href={l.url} target="_blank" rel="noreferrer noopener">
+              <span>{l.title}</span>
+              <ArrowRight />
+            </a>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

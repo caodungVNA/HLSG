@@ -467,8 +467,9 @@ export const api = {
   transit: (modes: TransitMode[]) => request<{ lines: TransitLine[]; stops: TransitStop[] }>(`/api/transit?modes=${modes.join(',')}`),
   reports: (bbox: string, status: 'active' | 'community' = 'active') =>
     request<{ reports: Report[] }>(`/api/reports?bbox=${bbox}&status=${status}`),
-  route: (from: LatLng, to: LatLng, profile: Profile, signal?: AbortSignal) =>
-    request<PlanResult>('/api/route', { method: 'POST', body: json({ from, to, profile, alternatives: 3 }), signal }),
+  /** `alternatives`: 3 for the options screen; a reroute on the move asks for 1, which answers faster. */
+  route: (from: LatLng, to: LatLng, profile: Profile, signal?: AbortSignal, alternatives = 3) =>
+    request<PlanResult>('/api/route', { method: 'POST', body: json({ from, to, profile, alternatives }), signal }),
   /** fast: the offline index only (instant); without it the server also asks online geocoders (up to ~2.5 s). */
   geocode: (q: string, near?: LatLng, signal?: AbortSignal, fast = false) =>
     request<{ results: Place[] }>(
@@ -532,6 +533,18 @@ export const api = {
     site: () => request<{ devtoolsGuard: boolean; cityCameras: boolean }>('/api/mod/site'),
     group: () => request<{ content: GroupContent | null; updatedAt: number; updatedBy: string | null }>('/api/mod/group'),
     setGroup: (body: GroupContent) => request<{ content: GroupContent; updatedAt: number; updatedBy: string | null }>('/api/mod/group', { method: 'PUT', body: json(body) }),
+    /** the /info page as one HTML file, with the saved content baked in */
+    exportInfo: async (): Promise<Blob> => {
+      const res = await fetch(API_BASE + '/api/mod/group/export', {
+        credentials: 'same-origin',
+        headers: { 'X-TRT-CSRF': '1', 'X-Device-Id': deviceId(), 'X-Platform': 'web', 'X-Lang': currentLang() },
+      });
+      if (!res.ok) {
+        const j = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new ApiError(res.status, j.error ?? res.statusText);
+      }
+      return res.blob();
+    },
     groupPhoto: (file: Blob) => {
       const fd = new FormData();
       fd.append('photo', file, 'photo.jpg');

@@ -6,6 +6,16 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Thêm – /info chỉnh được trong /mod, xuất HTML
+- **/mod → Website nhóm** có thêm: chỉnh phần sản phẩm của /info (mô tả dưới "Một bản đồ cho mùa metro", bảng số liệu tối đa 8 dòng, câu kết cuối trang) và **Tài liệu & liên kết** (link https, hiện dưới phần hoạt động; trống thì không hiện). Để trống thì giữ chữ có sẵn.
+- **Nút "Xuất HTML"**: tải trang /info (bản đã lưu, kèm danh sách metro và ảnh đã tải lên) thành một file HTML mở được khi không có mạng. Cần quyền `site.group`. Mẫu trang được dựng cùng lúc với `npm run build` (`web/dist/info-export.tpl.html`).
+- **Khối giới thiệu nhóm** gọn hơn: đoạn giới thiệu ngắn lại, môn học, trường và từng giảng viên mỗi dòng một mục (không còn bị cắt giữa tên), cột bên phải rộng hơn. Nội dung đã lưu trong /mod giữ nguyên; muốn dùng chữ ngắn mới thì sửa trong /mod hoặc bấm Hoàn tác về mặc định.
+
+### Sửa – Chỉ đường lại và bản đồ
+- **Chỉ đường lại giờ xong được** (web và Android): trước đây cứ 8 giây lại hủy yêu cầu đang chờ rồi hỏi lại, nên khi máy chủ trả chậm thì tuyến mới không bao giờ về. Giờ mỗi lần chỉ một yêu cầu, để nó chạy xong; lỗi thì thử lại sau 4 giây. Chỉ đường lại xin 1 phương án thay vì 3 nên nhanh hơn.
+- **Bản đồ web ít vẽ lại**: mỗi lần GPS cập nhật, các lớp tuyến và camera không còn bị xoá rồi vẽ lại, và bản đồ không dựng lại chỉ vì hàm gọi lại là bản mới.
+- Bản Android cần phát hành bản mới (`scripts/release-local.sh`) mới có phần sửa chỉ đường lại.
+
 ### Thêm – Quản lý báo cáo trong /mod
 - **Tìm kiếm trong "Tất cả báo cáo"**: theo tên, mô tả, loại, mã, người gửi, không cần gõ dấu. Tìm trên máy chủ nên thấy cả báo cáo cũ ngoài 300 báo cáo mới nhất mà danh sách đang hiện.
 - **Kéo rộng danh sách**: tay nắm giữa danh sách và chi tiết, kéo bằng chuột hoặc phím mũi tên, bấm đúp để về mặc định, độ rộng được nhớ trên máy. Tên báo cáo hiện tối đa 2 dòng, rê chuột

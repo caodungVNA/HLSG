@@ -61,14 +61,23 @@ const get = async (p) => {
     return null;
   }
 };
-const [group, metro] = await Promise.all([get('/api/group'), get('/api/metro/projects')]);
-if (!group || !metro) console.warn(`export: ${LIVE} did not answer – the file shows the built-in group text and no metro list`);
+// --template: for the server, which bakes in the saved content when a moderator downloads the page (no network here)
+const TEMPLATE = process.argv.includes('--template');
+const [group, metro] = TEMPLATE ? [null, null] : await Promise.all([get('/api/group'), get('/api/metro/projects')]);
+if (!TEMPLATE && (!group || !metro)) console.warn(`export: ${LIVE} did not answer – the file shows the built-in group text and no metro list`);
 const snapshot = { at: new Date().toISOString(), group: group?.content ?? null, metro: metro?.projects ?? [] };
 const snap = `<script>window.__HLSG_SNAPSHOT__=${JSON.stringify(snapshot).replace(/</g, '\\u003c')};</script>`;
-html = html.replace('<script type="module">', () => `${snap}\n    <script type="module">`);
+html = html.replace('<script type="module">', () => `${TEMPLATE ? '<!--HLSG_SNAPSHOT-->' : snap}\n    <script type="module">`);
 
 const left = html.match(/(?:src|href)="\.\/[^"]+"/g);
 if (left) throw new Error(`export: still pointing at local files: ${left.join(', ')}`);
-fs.mkdirSync(path.dirname(OUT), { recursive: true });
-fs.writeFileSync(OUT, html);
-console.log(`${path.relative(ROOT, OUT)}: ${(html.length / 1048576).toFixed(2)} MB, data of ${snapshot.at}`);
+if (TEMPLATE) {
+  const tpl = path.join(WEB, 'dist', 'info-export.tpl.html');
+  fs.writeFileSync(tpl, html);
+  fs.rmSync(DIST, { recursive: true, force: true }); // the loose pieces are inside the file now; none of it needs deploying
+  console.log(`${path.relative(ROOT, tpl)}: ${(html.length / 1048576).toFixed(2)} MB (template)`);
+} else {
+  fs.mkdirSync(path.dirname(OUT), { recursive: true });
+  fs.writeFileSync(OUT, html);
+  console.log(`${path.relative(ROOT, OUT)}: ${(html.length / 1048576).toFixed(2)} MB, data of ${snapshot.at}`);
+}
