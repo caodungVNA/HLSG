@@ -53,6 +53,7 @@ export default function ModGroup() {
             const dm = DEFAULT_CONTENT.members.find((x) => x.slug === m.slug);
             return dm ? { ...m, studentId: m.studentId ?? dm.studentId, contact: m.contact ?? dm.contact } : m;
           }),
+          photos: base.photos.length ? base.photos : DEFAULT_CONTENT.photos,
           activities: base.activities.length ? base.activities : DEFAULT_CONTENT.activities,
           sessions: base.sessions ?? DEFAULT_CONTENT.sessions,
           progress: base.progress ?? DEFAULT_CONTENT.progress,

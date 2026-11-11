@@ -3,7 +3,7 @@
 // once the group saves its own content it is shown as authored. Anything unknown is null / empty and shows as
 // "(nhóm cập nhật)" – never made up.
 
-import { DEFAULT_ACTIVITIES, DEFAULT_PROGRESS, DEFAULT_SESSIONS, type Progress, type Session } from './minutes';
+import { DEFAULT_ACTIVITIES, DEFAULT_PHOTOS, DEFAULT_PROGRESS, DEFAULT_SESSIONS, type Progress, type Session } from './minutes';
 
 export type Lang = 'vi' | 'en';
 
@@ -128,7 +128,7 @@ export const DEFAULT_CONTENT: GroupContent = {
     },
   ],
   video: { url: null, caption: '' },
-  photos: [],
+  photos: DEFAULT_PHOTOS,
   activities: DEFAULT_ACTIVITIES,
   sessions: DEFAULT_SESSIONS,
   progress: DEFAULT_PROGRESS,
@@ -180,7 +180,7 @@ export const DEFAULT_CONTENT_EN: GroupContent = {
     ][i],
   })),
   video: { url: null, caption: '' },
-  photos: [],
+  photos: DEFAULT_PHOTOS,
   activities: DEFAULT_ACTIVITIES,
   sessions: DEFAULT_SESSIONS,
   progress: DEFAULT_PROGRESS,

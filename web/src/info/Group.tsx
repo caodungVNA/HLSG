@@ -148,6 +148,7 @@ export function useGroup(lang: Lang): Ctx {
         const dm = d.members.find((x) => x.slug === m.slug);
         return dm ? { ...m, studentId: m.studentId ?? dm.studentId, contact: m.contact ?? dm.contact } : m;
       }),
+      photos: saved.photos.length ? saved.photos : d.photos,
       activities: saved.activities.length ? saved.activities : d.activities,
       sessions: saved.sessions ?? d.sessions,
       progress: saved.progress ?? d.progress,

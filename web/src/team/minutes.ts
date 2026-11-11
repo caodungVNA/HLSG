@@ -114,7 +114,7 @@ export const DEFAULT_SESSIONS: Session[] = [
     results: [],
     tasks: [],
     photo: './team/hop-5.jpg',
-    caption: 'Cả nhóm ở phòng học nhóm thư viện, ngày báo cáo tiến độ.',
+    caption: 'Buổi họp nhóm thứ 5, 11/11/2026, phòng học nhóm thư viện ĐH Khoa học Tự nhiên.',
   },
 ];
 
@@ -125,7 +125,14 @@ export const DEFAULT_ACTIVITIES: { date: string; title: string; text: string; ph
   { date: '30/10 – 10/11', title: 'Làm prototype và website', text: 'Dũng lập trình app (web, Android, Wear OS), kiểm thử và làm website thông tin nhóm; cả nhóm thử app và báo lỗi.' },
   { date: '03/11/2026', title: 'Họp online duyệt Gantt', text: 'Rà soát tiến độ, Lộc thêm phần khảo sát người dùng; app có thêm nguồn camera giao thông.' },
   { date: '10/11/2026', title: 'Họp online phân công thuyết trình', text: 'Xong slide, video demo và Gantt; Lộc, Quỳnh viết thêm các chương báo cáo, Thịnh lên ý tưởng poster.' },
-  { date: '11/11/2026', title: 'Báo cáo tiến độ', text: 'Cả nhóm họp ở phòng học nhóm thư viện rồi trình bày tiến độ trước giảng viên (10% điểm), kèm demo trực tiếp.', photo: './team/hop-5.jpg' },
+  { date: '11/11/2026', title: 'Báo cáo tiến độ', text: 'Cả nhóm họp ở phòng học nhóm thư viện rồi trình bày tiến độ trước giảng viên (10% điểm), kèm demo trực tiếp.' },
+];
+
+export const DEFAULT_PHOTOS: { src: string; caption: string }[] = [
+  {
+    src: './team/hop-5.jpg',
+    caption: 'Buổi họp nhóm thứ 5 · 11/11/2026 · phòng học nhóm, thư viện ĐH Khoa học Tự nhiên. Đủ 5 thành viên (Dũng, Quỳnh, Phú, Lộc, Thịnh) trước buổi báo cáo tiến độ.',
+  },
 ];
 
 const G = {
