@@ -118,14 +118,14 @@ export const DEFAULT_SESSIONS: Session[] = [
   },
 ];
 
-export const DEFAULT_ACTIVITIES: { date: string; title: string; text: string }[] = [
+export const DEFAULT_ACTIVITIES: { date: string; title: string; text: string; photo?: string | null }[] = [
   { date: '14/10/2026', title: 'Họp online chọn ý tưởng', text: 'Mỗi người nêu thực trạng giao thông, bỏ phiếu và chốt đề tài: bản đồ cảnh báo thi công metro.' },
   { date: '16/10/2026', title: 'Họp trực tiếp ở thư viện, vẽ mind map', text: 'So sánh mind map giấy và online, chốt dùng bản online; chia nhau các nhánh Đặt vấn đề, Giải pháp, Kỹ thuật, Sáng tạo, Ý nghĩa.' },
   { date: '28/10/2026', title: 'Lập nhóm, nộp báo cáo ý tưởng', text: 'Quỳnh làm biên bản thành lập nhóm; cả nhóm nộp báo cáo ý tưởng đúng hạn và lập thư mục Drive chung.' },
   { date: '30/10 – 10/11', title: 'Làm prototype và website', text: 'Dũng lập trình app (web, Android, Wear OS), kiểm thử và làm website thông tin nhóm; cả nhóm thử app và báo lỗi.' },
   { date: '03/11/2026', title: 'Họp online duyệt Gantt', text: 'Rà soát tiến độ, Lộc thêm phần khảo sát người dùng; app có thêm nguồn camera giao thông.' },
   { date: '10/11/2026', title: 'Họp online phân công thuyết trình', text: 'Xong slide, video demo và Gantt; Lộc, Quỳnh viết thêm các chương báo cáo, Thịnh lên ý tưởng poster.' },
-  { date: '11/11/2026', title: 'Báo cáo tiến độ', text: 'Cả nhóm trình bày tiến độ trước giảng viên (10% điểm), kèm demo trực tiếp.' },
+  { date: '11/11/2026', title: 'Báo cáo tiến độ', text: 'Cả nhóm họp ở phòng học nhóm thư viện rồi trình bày tiến độ trước giảng viên (10% điểm), kèm demo trực tiếp.', photo: './team/hop-5.jpg' },
 ];
 
 const G = {

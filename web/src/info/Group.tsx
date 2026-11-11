@@ -390,6 +390,7 @@ function Activities({ c, t }: Ctx) {
               <div>
                 <b>{a.title}</b>
                 {a.text && <p>{a.text}</p>}
+                {a.photo && <img className="timeline__img" src={media(a.photo)} alt={a.title} loading="lazy" decoding="async" />}
               </div>
             </li>
           ))}

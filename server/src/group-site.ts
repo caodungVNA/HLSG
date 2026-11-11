@@ -52,7 +52,7 @@ export const groupSchema = z
       .max(8),
     video: z.object({ url: videoLink.nullable(), caption: line(300) }).strict(),
     photos: z.array(z.object({ src: photo, caption: line(200) }).strict()).max(24),
-    activities: z.array(z.object({ date: line(40), title: line(140), text: line(800) }).strict()).max(40),
+    activities: z.array(z.object({ date: line(40), title: line(140), text: line(800), photo: photo.nullable().optional() }).strict()).max(40),
     rules: z.array(line(400)).max(20),
     violations: z.array(line(400)).max(10),
     channels: z.array(z.object({ channel: line(80), known: z.boolean(), use: line(200) }).strict()).max(12),

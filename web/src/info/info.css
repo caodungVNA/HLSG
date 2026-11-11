@@ -1570,3 +1570,12 @@ th {
 @media (prefers-reduced-motion: reduce) {
   .profile--next, .profile--prev, .profile--in { animation: none; }
 }
+.timeline__img {
+  display: block;
+  width: 100%;
+  max-width: 520px;
+  max-height: 340px;
+  object-fit: cover;
+  margin-top: 12px;
+  border-radius: 14px;
+}

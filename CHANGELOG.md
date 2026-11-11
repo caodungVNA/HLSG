@@ -9,7 +9,7 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 ### Website nhóm (/info)
 - Trang **/bbhn** (biên bản họp: 5 buổi, mục tiêu, kết quả, phân công, ảnh từng buổi) và **/tiendo** (27 hạng mục theo Gantt, đã xong / đang làm / chưa); /info có hai thẻ tóm tắt. Cả hai sửa được trong /mod → Website nhóm (có tải ảnh từng buổi họp).
 - Thành viên có sẵn MSSV và email; mục Hoạt động có sẵn 7 mốc; chuyển giữa các thành viên có hiệu ứng trượt kèm nút trước/sau; bỏ dòng "Bản dự thảo" ở hợp đồng nhóm.
-- Tài liệu: poster cho người xem video (`docs/poster/`), kịch bản báo cáo tiến độ (`docs/thuyet-trinh/`).
+- Tài liệu: poster A3 giới thiệu HLSG (`docs/poster/`), kịch bản báo cáo tiến độ (`docs/thuyet-trinh/`).
 
 ## [1.0.41] – 2026-11-11
 

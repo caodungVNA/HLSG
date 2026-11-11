@@ -340,6 +340,17 @@ export default function ModGroup() {
             <Field label={L('Nội dung', 'Details')}>
               <textarea rows={2} value={a.text} maxLength={800} onChange={(e) => set({ activities: c.activities.map((x, k) => (k === i ? { ...x, text: e.target.value } : x)) })} />
             </Field>
+            <Field label={L('Ảnh', 'Photo')}>
+              <PhotoPick
+                src={a.photo ?? null}
+                onPick={async (f) => {
+                  const url = (await upload(f))[0];
+                  if (url) setC((cur) => (cur ? { ...cur, activities: cur.activities.map((x, k) => (k === i ? { ...x, photo: url } : x)) } : cur));
+                }}
+                onClear={() => set({ activities: c.activities.map((x, k) => (k === i ? { ...x, photo: null } : x)) })}
+                L={L}
+              />
+            </Field>
           </fieldset>
         ))}
         {c.activities.length < 40 && (

@@ -27,7 +27,7 @@ export interface GroupContent {
   /** prototype video: YouTube / Google Drive link or a direct video file */
   video: { url: string | null; caption: string };
   photos: { src: string; caption: string }[];
-  activities: { date: string; title: string; text: string }[];
+  activities: { date: string; title: string; text: string; photo?: string | null }[];
   rules: string[];
   violations: string[];
   channels: { channel: string; known: boolean; use: string }[];
