@@ -6,6 +6,8 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+## [1.0.41] – 2026-11-11
+
 ### Thêm – /info chỉnh được trong /mod, xuất HTML
 - **/mod → Website nhóm** có thêm: chỉnh phần sản phẩm của /info (mô tả dưới "Một bản đồ cho mùa metro", bảng số liệu tối đa 8 dòng, câu kết cuối trang) và **Tài liệu & liên kết** (link https, hiện dưới phần hoạt động; trống thì không hiện). Để trống thì giữ chữ có sẵn.
 - **Nút "Xuất HTML"**: tải trang /info (bản đã lưu, kèm danh sách metro và ảnh đã tải lên) thành một file HTML mở được khi không có mạng. Cần quyền `site.group`. Mẫu trang được dựng cùng lúc với `npm run build` (`web/dist/info-export.tpl.html`).
