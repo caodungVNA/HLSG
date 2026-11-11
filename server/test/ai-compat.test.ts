@@ -153,3 +153,27 @@ test('a model that just answered "busy" is skipped by the next reviews (no waste
     globalThis.fetch = realFetch;
   }
 });
+
+test('every model refusing: work that can wait is turned away, and stops asking until the pause is over', async () => {
+  const { config } = await import('../src/config.ts');
+  Object.assign(config, { aiApiKey: 'test-key', aiModel: 'gemini-main-flash', aiEnabled: true });
+  let chat = 0;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string | URL) => {
+    if (String(url).endsWith('/models')) return new Response(JSON.stringify({ data: [{ id: 'models/gemini-main-flash' }, { id: 'models/gemini-b-flash' }, { id: 'models/gemini-c-flash' }] }));
+    chat++;
+    return new Response('quota', { status: 429, headers: { 'retry-after': '0' } });
+  }) as typeof fetch;
+  try {
+    const { compatJson } = await import('../src/moderation/ai-compat.ts');
+    const ask = () => compatJson({ model: 'gemini-main-flash', system: 's', schema: {}, images: [], text: 't', lowPriority: true });
+    await assert.rejects(ask(), /quá tải/);
+    const used = chat;
+    assert.ok(used <= 3, `one pass over the models, not a retry storm (${used})`);
+    await assert.rejects(ask(), /quá tải/);
+    await assert.rejects(ask(), /quá tải/);
+    assert.equal(chat, used, 'while the AI is overloaded the next requests are not even sent');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

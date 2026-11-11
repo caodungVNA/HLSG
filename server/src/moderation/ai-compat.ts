@@ -90,6 +90,13 @@ const busyUntil = new Map<string, number>();
 const BUSY_SKIP_MS = 10 * 60_000;
 const markBusy = (m: string) => busyUntil.set(m, Date.now() + BUSY_SKIP_MS);
 const isBusy = (m: string) => (busyUntil.get(m) ?? 0) > Date.now();
+/**
+ * Every model refused within one call: the key or the provider is overloaded, and trying the next model only adds requests to
+ * the pile. Until this time nothing urgent asks again, and work that can wait is turned away at once.
+ */
+let allBusyUntil = 0;
+const ALL_BUSY_MS = 30_000;
+const OVERLOADED = 'AI đang quá tải – hệ thống sẽ tự duyệt lại sau ít phút';
 
 /** Result of the last AI key check (shown in /api/health; the key itself never appears). */
 export const aiKeyCheck = { checkedAt: 0, ok: null as boolean | null, status: 0, detail: '' };
@@ -138,6 +145,8 @@ export async function compatJson(opts: {
   images: { mime: ImageMime; data: Buffer }[];
   text: string;
   timeoutMs?: number;
+  /** work that can wait: turned away at once while the AI is overloaded, so it never competes with the review of reports */
+  lowPriority?: boolean;
 }): Promise<{ text: string; model: string }> {
   await slot();
   const started = Date.now();
@@ -167,7 +176,14 @@ async function compatJsonNow(opts: {
   images: { mime: ImageMime; data: Buffer }[];
   text: string;
   timeoutMs?: number;
+  /** work that can wait: turned away at once while the AI is overloaded, so it never competes with the review of reports */
+  lowPriority?: boolean;
 }): Promise<{ text: string; model: string }> {
+  const cooling = allBusyUntil - Date.now();
+  if (cooling > 0) {
+    if (opts.lowPriority) throw new CompatAiError(OVERLOADED);
+    await sleep(cooling); // a report's review waits out the pause instead of adding to the pile
+  }
   let model = await resolveModel(opts.model);
   let fallbacks: string[] | null = null;
   if (isBusy(model)) {
@@ -231,7 +247,7 @@ async function compatJsonNow(opts: {
       if (busyOnModel >= 1) {
         // overloaded: move to another model of the same provider
         fallbacks ??= await fallbackModels([...tried]);
-        const next = fallbacks.find((m) => !tried.has(m) && !isBusy(m)) ?? fallbacks.find((m) => !tried.has(m));
+        const next = fallbacks.find((m) => !tried.has(m) && !isBusy(m));
         if (next) {
           console.warn(`[ai] "${model}" busy (${res.status}), using "${next}" for this review`);
           aiStatus.fallbacks++;
@@ -241,7 +257,10 @@ async function compatJsonNow(opts: {
           continue;
         }
       }
+      // no other model left to ask: pause everyone's requests for a while, then wait here and ask this one again
       const wait = Math.min(20, Number(res.headers.get('retry-after')) || [2, 5, 10, 20][Math.min(3, busyOnModel - 1)]);
+      allBusyUntil = Date.now() + Math.max(ALL_BUSY_MS, wait * 1000);
+      if (opts.lowPriority) throw new CompatAiError(OVERLOADED);
       await sleep(wait * 1000);
       continue;
     }
@@ -252,14 +271,15 @@ async function compatJsonNow(opts: {
         continue;
       }
       // Retired model ("no longer available ... use models/X"): switch to the suggested / newest model and retry.
+      if (res.status === 404 && /model/i.test(errText)) busyUntil.set(model, Date.now() + 24 * 3_600_000); // retired: never asked again today
       if (!switchedModel && /model/i.test(errText)) {
         switchedModel = true;
         const suggested = /use (?:models\/)?([\w.-]*flash[\w.-]*)/i.exec(errText)?.[1];
         const next = suggested ?? (await newestFlash([model]));
         if (next && next !== model) {
           console.warn(`[ai] model "${model}" unavailable, switching to "${next}"`);
+          if (resolved?.model === model) resolved = { wanted: opts.model, model: next }; // only the main model's replacement is kept
           model = next;
-          resolved = { wanted: opts.model, model: next };
           continue;
         }
       }
@@ -271,7 +291,8 @@ async function compatJsonNow(opts: {
     if (choice?.finish_reason === 'content_filter') throw new CompatAiError('AI từ chối đánh giá nội dung này');
     const text = (choice?.message?.content ?? '').trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
     if (!text) throw new CompatAiError('AI không trả về kết quả');
+    allBusyUntil = 0;
     return { text, model: j.model ?? model };
   }
-  throw new CompatAiError('AI đang quá tải – hệ thống sẽ tự duyệt lại sau ít phút');
+  throw new CompatAiError(OVERLOADED);
 }
