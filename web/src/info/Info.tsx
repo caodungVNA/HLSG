@@ -9,6 +9,7 @@ import { BenThanh, clockText, useSaigonTime } from './BenThanh';
 import { Flaps } from './Board';
 import { startMagnets, startScrollFallback, startSmoothScroll, startTilt } from './fx';
 import { BbhnPage, TiendoPage } from './Minutes';
+import { Zoom } from './Zoom';
 import { ContractPage, GroupSection, MemberPage, useGroup, useReveal, useRoute } from './Group';
 import { Intro, introWanted } from './Intro';
 import { MapHero } from './MapHero';
@@ -770,6 +771,7 @@ export default function Info() {
         )}
       </main>
 
+      <Zoom lang={lang} />
       <footer className="foot">
         <span>{t('foot')}</span>
         <span className="foot__links">

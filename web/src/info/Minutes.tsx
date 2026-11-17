@@ -85,7 +85,7 @@ export function BbhnPage({ c, lang }: Ctx) {
             </header>
             {s.photo && (
               <figure className="sess__photo">
-                <img src={media(s.photo)} alt={s.caption || `${en ? 'Meeting' : 'Buổi họp'} ${s.date}`} loading="lazy" decoding="async" />
+                <img src={media(s.photo)} alt={s.caption || `${en ? 'Meeting' : 'Buổi họp'} ${s.date}`} data-zoom="bbhn" data-caption={s.caption || `${s.date} · ${s.place}`} loading="lazy" decoding="async" />
                 {s.caption && <figcaption>{s.caption}</figcaption>}
               </figure>
             )}

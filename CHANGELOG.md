@@ -6,6 +6,8 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+- Website nhóm: bấm vào ảnh (ảnh hoạt động, biên bản họp, dòng thời gian, ảnh thành viên) để xem to kèm chú thích; mũi tên, vuốt hoặc phím ←/→ để chuyển ảnh, Esc để đóng.
+
 ### Website nhóm (/info)
 - Trang **/bbhn** (biên bản họp: 5 buổi, mục tiêu, kết quả, phân công, ảnh từng buổi) và **/tiendo** (27 hạng mục theo Gantt, đã xong / đang làm / chưa); /info có hai thẻ tóm tắt. Cả hai sửa được trong /mod → Website nhóm (có tải ảnh từng buổi họp).
 - Thành viên có sẵn MSSV và email; mục Hoạt động có sẵn 7 mốc; chuyển giữa các thành viên có hiệu ứng trượt kèm nút trước/sau; bỏ dòng "Bản dự thảo" ở hợp đồng nhóm.

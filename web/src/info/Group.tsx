@@ -367,7 +367,7 @@ function Photos({ c, t }: Ctx) {
         <div className="photos">
           {c.photos.map((p, i) => (
             <figure key={p.src + i} className="photo">
-              <img src={media(p.src)} alt={p.caption || `${t('photos')} ${i + 1}`} loading="lazy" decoding="async" />
+              <img src={media(p.src)} alt={p.caption || `${t('photos')} ${i + 1}`} data-zoom="photos" loading="lazy" decoding="async" />
               {p.caption && <figcaption>{p.caption}</figcaption>}
             </figure>
           ))}
@@ -391,7 +391,7 @@ function Activities({ c, t }: Ctx) {
               <div>
                 <b>{a.title}</b>
                 {a.text && <p>{a.text}</p>}
-                {a.photo && <img className="timeline__img" src={media(a.photo)} alt={a.title} loading="lazy" decoding="async" />}
+                {a.photo && <img className="timeline__img" src={media(a.photo)} alt={a.title} data-zoom="timeline" data-caption={`${a.date} · ${a.title}`} loading="lazy" decoding="async" />}
               </div>
             </li>
           ))}
@@ -426,7 +426,7 @@ export function MemberPage({ c, t, m }: Ctx & { m: Member }) {
       </a>
       <header className="profile__head">
         <div className="profile__art" aria-hidden="true">
-          {m.photo ? <img src={media(m.photo)} alt="" decoding="async" /> : <span>{initials(m.name)}</span>}
+          {m.photo ? <img src={media(m.photo)} alt={m.name} data-zoom="member" decoding="async" /> : <span>{initials(m.name)}</span>}
         </div>
         <div className="profile__id">
           <h1>{m.name}</h1>
