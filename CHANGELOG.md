@@ -8,7 +8,13 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ### Giao diện mới "Hướng A · Bản đồ tràn màn hình" (web, /mod, app Android)
 - Bản đồ là nền, giao diện là các thẻ trắng nổi trên bản đồ: bỏ viền mảnh, bóng mềm và sâu hơn, xám trung tính lạnh thay cho nền giấy ấm, nút bản đồ tròn, nút Báo cáo bo tròn hẳn, bo góc lớn hơn (thẻ 24px, bảng nổi 26px). Một màu nhấn san hô `#c73a22` (đậm hơn san hô của logo để chữ trắng đủ tương phản; `#ff6a4d` khi tối). Phông Inter.
-- Bố cục, nội dung và tính năng giữ nguyên; logo không đổi. /mod và app Android dùng cùng bảng màu.
+- Bố cục bản đồ theo hướng A:
+  - Hàng **"Đi nhanh"** dưới ô tìm kiếm với 4 nút tròn: Nhà, Trường, Sân bay (mở chỉ đường tới Tân Sơn Nhất) và Báo cáo. Lần bấm đầu tiên vào Nhà hoặc Trường lưu chỗ bản đồ đang hiện; bấm chuột phải hoặc giữ lâu để xoá. Chỉ lưu trên máy này.
+  - Danh sách cảnh báo đổi tên thành **"Gần bạn"**: các dòng ngăn bằng vạch mảnh, có mũi tên bên phải.
+  - **Thẻ tuyến**: số phút cỡ lớn, tuyến đang chọn có viền và chữ màu san hô.
+  - Nút **"Báo cáo trên đường"** trên máy tính là viên thuốc san hô có chữ; trên điện thoại là nút tròn.
+  - Trên điện thoại, tấm thẻ dưới cùng khi thu gọn hiện cả ô tìm kiếm và hàng "Đi nhanh".
+- Nội dung, tính năng và logo giữ nguyên. /mod và app Android dùng cùng bảng màu.
 - Ảnh chụp app trong /info (bản đồ, chỉ đường, báo cáo, tiến độ metro) chụp lại theo giao diện mới. Bộ ảnh chụp web (máy tính) và app lưu ở `docs/screenshots/`.
 
 ### Ổn định khi đổi tên miền

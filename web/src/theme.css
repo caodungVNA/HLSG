@@ -660,3 +660,170 @@
   background: var(--surface);
   box-shadow: var(--shadow-sm);
 }
+
+/* ---------- Hướng A · layout pieces (2026-11-19) ---------- */
+/* "Đi nhanh": four round buttons under the search field */
+.qp {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 2px 4px;
+}
+.qp__title,
+.panel .section-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+.qp__row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.qp__tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  border-radius: 16px;
+  transition: transform 0.15s var(--ease-out);
+}
+.qp__tile:active {
+  transform: scale(0.95);
+}
+.qp__tile b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.qp__tile small {
+  margin-top: -3px;
+  font-size: 12px;
+  color: var(--muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qp__icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  transition: filter 0.15s;
+}
+.qp__tile:hover .qp__icon {
+  filter: brightness(0.96);
+}
+.qp--home .qp__icon {
+  background: #e8eeff;
+  color: #2f5bd8;
+}
+.qp--school .qp__icon {
+  background: #fff1d6;
+  color: #b45309;
+}
+.qp--air .qp__icon {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.qp--report .qp__icon {
+  background: var(--surface-2);
+  color: var(--text);
+}
+:root[data-theme='dark'] .qp--home .qp__icon {
+  background: rgba(96, 135, 255, 0.18);
+  color: #9db4ff;
+}
+:root[data-theme='dark'] .qp--school .qp__icon {
+  background: rgba(245, 165, 36, 0.18);
+  color: #ffc46b;
+}
+
+/* "Gần bạn": rows separated by hairlines, a chevron on the right */
+.panel .alert-row {
+  border-radius: 12px;
+}
+.panel .alert-list li + li .alert-row {
+  border-top: 1px solid var(--surface-2);
+  border-radius: 0;
+}
+.panel .alert-row::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-right: 2px solid var(--line-strong);
+  border-top: 2px solid var(--line-strong);
+  transform: rotate(45deg);
+}
+
+/* route cards: the minutes are the headline, the chosen route is outlined in coral */
+.route-card,
+:root[data-theme='dark'] .route-card {
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 2px solid var(--line);
+}
+.route-card.is-on,
+:root[data-theme='dark'] .route-card.is-on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  box-shadow: none;
+}
+.route-card__time {
+  font-size: 28px;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+.route-card.is-on .route-card__time,
+:root[data-theme='dark'] .route-card.is-on .route-card__time {
+  color: var(--accent);
+}
+.route-card__top {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+/* the Report button: a coral pill with words on a desktop, a round button on phones */
+@media (min-width: 900px) {
+  .fabs .fab--report {
+    height: 54px;
+    padding: 0 24px 0 18px;
+    font-size: 16.5px;
+    font-weight: 700;
+  }
+}
+@media (max-width: 899px) {
+  .fab--report,
+  .fabs .fab--report {
+    border-radius: 50%;
+  }
+}
+
+/* phones: the closed sheet shows the search field and the "Đi nhanh" row (direction A), the map buttons sit above it */
+@media (max-width: 899px) {
+  .mode-explore .panel:not(.is-open) {
+    max-height: calc(236px + var(--safe-b)) !important;
+  }
+  .screen.mode-explore .fabs {
+    bottom: calc(276px + var(--safe-b));
+  }
+  .qp {
+    gap: 8px;
+  }
+  .qp__icon {
+    width: 52px;
+    height: 52px;
+  }
+}

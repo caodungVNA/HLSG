@@ -30,6 +30,7 @@ import { SearchBox } from '../components/SearchBox';
 import { SheetGrip } from '../components/SheetGrip';
 import { PlaceSuggestForm } from '../components/PlaceSuggestForm';
 import { MetroProgress } from '../components/MetroProgress';
+import { QuickPlaces } from '../components/QuickPlaces';
 import { PLAY_URL } from '../lib/links';
 // the report button's sparkle (React Bits) loads after start-up; the plain button shows until then
 const ReportButtonFx = lazy(() => import('../components/ReportButtonFx'));
@@ -527,7 +528,7 @@ export default function LiveMap() {
       aria-label={t('report')}
     >
       <IconPlus size={26} />
-      <span>{t('report')}</span>
+      <span>{narrow ? t('report') : t('reportOnRoad')}</span>
     </button>
   );
 
@@ -598,6 +599,17 @@ export default function LiveMap() {
                 <AppMenu onFeedback={() => setShowFeedback(true)} onAddPlace={() => setPlaceAt(mapRef.current?.getCenter() ?? me ?? config.defaultCenter)} />
               </div>
               <div className="panel__results" ref={setSearchHost} />
+              {!query && (
+                <QuickPlaces
+                  here={() => mapRef.current?.getCenter() ?? me ?? config.defaultCenter}
+                  onGo={(d) => openDirections(d)}
+                  onReport={() => {
+                    setReportAt(me ?? mapRef.current?.getCenter() ?? null);
+                    setShowReport(true);
+                  }}
+                  onSaved={(m) => toast(m, 'info')}
+                />
+              )}
               {!narrow && (
                 <button className="panel__collapse" onClick={() => setPanelHidden((h) => !h)} aria-expanded={!panelHidden}>
                   {panelHidden ? t('showPanel') : t('hidePanel')}
