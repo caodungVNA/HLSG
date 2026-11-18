@@ -1,7 +1,7 @@
 name: trackerrt
 description: "TrackerRT – live traffic map, metro-works alerts, A* routing with crowd balancing, community reports and moderation."
 publish_to: "none"
-version: 1.0.41+39
+version: 1.0.42+40
 
 environment:
   sdk: ">=3.4.0 <4.0.0"

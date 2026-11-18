@@ -6,6 +6,8 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+## [1.0.42] – 2026-11-19
+
 ### Giao diện mới "Hướng A · Bản đồ tràn màn hình" (web, /mod, app Android)
 - Bản đồ là nền, giao diện là các thẻ trắng nổi trên bản đồ: bỏ viền mảnh, bóng mềm và sâu hơn, xám trung tính lạnh thay cho nền giấy ấm, nút bản đồ tròn, nút Báo cáo bo tròn hẳn, bo góc lớn hơn (thẻ 24px, bảng nổi 26px). Một màu nhấn san hô `#c73a22` (đậm hơn san hô của logo để chữ trắng đủ tương phản; `#ff6a4d` khi tối). Phông Inter.
 - Bố cục bản đồ theo hướng A:
