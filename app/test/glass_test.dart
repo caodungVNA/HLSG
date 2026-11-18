@@ -26,6 +26,6 @@ void main() {
   });
 
   testWidgets('the corner scale follows DESIGN.md', (t) async {
-    expect([Radii.row, Radii.control, Radii.field, Radii.fab, Radii.card, Radii.sheet], [10, 12, 14, 16, 18, 22]);
+    expect([Radii.row, Radii.control, Radii.field, Radii.fab, Radii.card, Radii.sheet], [10, 14, 14, 14, 22, 26]);
   });
 }
