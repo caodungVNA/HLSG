@@ -6,6 +6,15 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Giao diện mới "Hướng A · Bản đồ tràn màn hình" (web, /mod, app Android)
+- Bản đồ là nền, giao diện là các thẻ trắng nổi trên bản đồ: bỏ viền mảnh, bóng mềm và sâu hơn, xám trung tính lạnh thay cho nền giấy ấm, nút bản đồ tròn, nút Báo cáo bo tròn hẳn, bo góc lớn hơn (thẻ 24px, bảng nổi 26px). Một màu nhấn san hô `#c73a22` (đậm hơn san hô của logo để chữ trắng đủ tương phản; `#ff6a4d` khi tối). Phông Inter.
+- Bố cục, nội dung và tính năng giữ nguyên; logo không đổi. /mod và app Android dùng cùng bảng màu.
+- Ảnh chụp app trong /info (bản đồ, chỉ đường, báo cáo, tiến độ metro) chụp lại theo giao diện mới. Bộ ảnh chụp web (máy tính) và app lưu ở `docs/screenshots/`.
+
+### Ổn định khi đổi tên miền
+- /info: nút "Mở bản đồ" và link quyền riêng tư trỏ về chính máy chủ đang phục vụ trang (trước đây cố định incident404.com), nên trang vẫn đúng khi gắn tên miền mới. Bản HTML xuất ra (mở từ file) vẫn trỏ về incident404.com.
+- App Android: khi địa chỉ máy chủ đang dùng không trả lời `/api/config` (ví dụ tên miền bị gỡ), app tự thử các địa chỉ khác của cùng máy chủ (incident404.com, trackerrt.n1.tinhgon.xyz) và nhớ địa chỉ trả lời được. Địa chỉ gõ tay trong Cài đặt thì không bị đổi. Cần phát hành bản Android mới để có phần này.
+
 - Website nhóm: bấm vào ảnh (ảnh hoạt động, biên bản họp, dòng thời gian, ảnh thành viên) để xem to kèm chú thích; mũi tên, vuốt hoặc phím ←/→ để chuyển ảnh, Esc để đóng.
 
 ### Website nhóm (/info)
