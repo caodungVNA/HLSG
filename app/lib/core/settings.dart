@@ -24,6 +24,23 @@ class AppSettings extends ChangeNotifier {
 
   String get deviceId => _prefs.getString('deviceId')!;
 
+  /// "Đi nhanh" places (Home, School) as [lat, lng], kept on this device only.
+  List<double>? quickPlace(String key) {
+    final v = _prefs.getStringList('quick.$key');
+    if (v == null || v.length != 2) return null;
+    final lat = double.tryParse(v[0]), lng = double.tryParse(v[1]);
+    return lat == null || lng == null ? null : [lat, lng];
+  }
+
+  void setQuickPlace(String key, List<double>? latLng) {
+    if (latLng == null) {
+      _prefs.remove('quick.$key');
+    } else {
+      _prefs.setStringList('quick.$key', [latLng[0].toString(), latLng[1].toString()]);
+    }
+    notifyListeners();
+  }
+
   /// After "Delete my data": start over with a fresh anonymous id.
   Future<void> resetDeviceId() async {
     await _prefs.setString('deviceId', const Uuid().v4().replaceAll('-', ''));

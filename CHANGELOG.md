@@ -14,6 +14,10 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
   - **Thẻ tuyến**: số phút cỡ lớn, tuyến đang chọn có viền và chữ màu san hô.
   - Nút **"Báo cáo trên đường"** trên máy tính là viên thuốc san hô có chữ; trên điện thoại là nút tròn.
   - Trên điện thoại, tấm thẻ dưới cùng khi thu gọn hiện cả ô tìm kiếm và hàng "Đi nhanh".
+- **Tự ẩn bảng khi dùng bản đồ** (web và app): kéo, phóng to (lăn chuột, chụm hai ngón, bấm đúp, nút +/−) hoặc chạm vào bản đồ thì bảng thu lại. Trên máy tính chỉ còn hàng tìm kiếm, bấm "Hiện bảng bên" để mở lại. Trên điện thoại tấm thẻ dưới cùng hạ xuống còn ô tìm kiếm, chạm vào thẻ là hiện lại hàng "Đi nhanh". Khi đang dẫn đường thì không ẩn.
+- **Xếp hạng và hồ sơ**: thanh trên cùng mỏng màu trắng, tiêu đề lớn, cả bảng nằm trong một thẻ trắng với các dòng ngăn bằng vạch mảnh, top 3 màu san hô, dòng của bạn tô nền san hô nhạt; thẻ hồ sơ và đăng nhập thành thẻ trắng nổi.
+- **/mod**: mục đang chọn ở thanh bên màu san hô nhạt (thay cho nền đen), số đếm màu san hô, thẻ và danh sách bo 22px không viền, báo cáo đang chọn trong hàng chờ tô san hô nhạt.
+- **App Android**: cùng hàng "Đi nhanh" (Nhà, Trường lưu trên máy, giữ lâu để xoá; Sân bay; Báo cáo), tiêu đề "Gần bạn", thẻ tuyến số phút 28 và viền san hô, tự hạ tấm thẻ khi kéo hay phóng to bản đồ. Cần phát hành bản Android mới để có trên điện thoại.
 - Nội dung, tính năng và logo giữ nguyên. /mod và app Android dùng cùng bảng màu.
 - Ảnh chụp app trong /info (bản đồ, chỉ đường, báo cáo, tiến độ metro) chụp lại theo giao diện mới. Bộ ảnh chụp web (máy tính) và app lưu ở `docs/screenshots/`.
 

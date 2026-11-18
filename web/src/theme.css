@@ -827,3 +827,141 @@
     height: 52px;
   }
 }
+
+/* phones: after the map is dragged, zoomed or tapped the closed sheet drops to the search row (direction A); touching
+   the sheet brings the "Đi nhanh" row back */
+@media (max-width: 899px) {
+  .map-active.mode-explore .panel:not(.is-open) {
+    max-height: calc(92px + var(--safe-b)) !important;
+  }
+  .map-active.mode-directions .panel:not(.is-open) {
+    max-height: 132px !important;
+  }
+  .screen.map-active.mode-explore .fabs {
+    bottom: calc(132px + var(--safe-b));
+  }
+  .screen.map-active.mode-directions .fabs {
+    bottom: calc(172px + var(--safe-b));
+  }
+  .panel,
+  .screen .fabs {
+    transition: max-height 0.25s var(--ease-out), bottom 0.25s var(--ease-out);
+  }
+}
+/* desktop: the panel tucks to the search row with a short slide */
+@media (min-width: 900px) {
+  .panel-hidden .panel > :not(.panel__search):not(.panel__collapse) {
+    animation: none;
+  }
+}
+
+/* ---------- Hướng A · leaderboard and profile (W5, W6) ---------- */
+.lb-topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  box-shadow: none;
+}
+.lb-main {
+  max-width: 880px;
+  padding-top: 36px;
+  gap: 20px;
+}
+.lb-head h1,
+.lb-hero .lb-head {
+  font-size: clamp(30px, 4vw, 40px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+.lb-hero .lead {
+  color: var(--muted);
+  font-size: 16px;
+}
+/* one white card holding every row, rows split by hairlines */
+.lb-list {
+  gap: 0;
+  padding: 6px 20px;
+  background: var(--surface);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+}
+.lb-list .lb-item,
+.lb-list .lb-top--1 .lb-item {
+  padding: 12px 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.lb-list li + li .lb-item {
+  border-top: 1px solid var(--surface-2);
+}
+.lb-list .lb-item:hover {
+  transform: none;
+  background: transparent;
+}
+.lb-list .lb-item:hover .lb-name {
+  color: var(--accent);
+}
+.lb-list li.is-me {
+  margin: 0 -20px;
+  padding: 0 20px;
+  background: var(--accent-soft);
+}
+.lb-top .lb-rank,
+.lb-top--1 .lb-rank {
+  color: var(--accent);
+  font-size: 22px;
+}
+.lb-profile,
+.lb-signin {
+  padding: 26px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.lb-stats div {
+  background: var(--bg);
+  border: 0;
+  border-radius: 16px;
+}
+
+/* ---------- Hướng A · /mod (W8) ---------- */
+.mod__link {
+  border-radius: 12px;
+  color: var(--text-2);
+}
+.mod__link.is-on,
+:root[data-theme='dark'] .mod__link.is-on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.mod__link.is-on .badge,
+.mod__link .badge {
+  background: var(--accent);
+  color: #fff;
+}
+.mod__main {
+  padding: 26px 32px;
+}
+.card,
+.review__list {
+  border-color: transparent;
+  border-radius: 22px;
+  box-shadow: var(--shadow-sm);
+}
+:root[data-theme='dark'] .card,
+:root[data-theme='dark'] .review__list {
+  border-color: var(--line);
+}
+.review__list {
+  background: var(--bg);
+  box-shadow: none;
+}
+.qitem {
+  padding: 11px 12px;
+  border-radius: 16px;
+}
+.qitem.is-on {
+  background: var(--accent-soft);
+  box-shadow: none;
+}

@@ -72,6 +72,9 @@ export default function LiveMap() {
   const [zoom, setZoom] = useState(0);
   const [mode, setMode] = useState<Mode>('explore');
   const [sheetOpen, setSheetOpen] = useState(false);
+  // direction A: handling the map tucks the panel away (desktop: only the search row stays; phones: the sheet drops to
+  // the search row); touching the panel or "Hiện bảng" brings it back
+  const [mapActive, setMapActive] = useState(false);
   const [follow, setFollow] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
   const [panelHidden, setPanelHidden] = useState(false);
@@ -533,7 +536,7 @@ export default function LiveMap() {
   );
 
   return (
-    <div className={`screen mode-${mode} ${sheetOpen ? 'sheet-open' : ''} ${panelHidden && !narrow ? 'panel-hidden' : ''} ${layersOpen ? 'layers-open' : ''}`}>
+    <div className={`screen mode-${mode} ${sheetOpen ? 'sheet-open' : ''} ${panelHidden && !narrow ? 'panel-hidden' : ''} ${layersOpen ? 'layers-open' : ''} ${mapActive && narrow && !sheetOpen ? 'map-active' : ''}`}>
       <MapView
         ref={mapRef}
         provider={provider}
@@ -554,6 +557,13 @@ export default function LiveMap() {
           setZoom(z);
         }}
         onUserPan={() => setFollow(false)}
+        onUserGesture={() => {
+          if (mode === 'navigate') return;
+          if (narrow) {
+            setSheetOpen(false);
+            setMapActive(true);
+          } else if (mode === 'explore') setPanelHidden(true);
+        }}
         onReportClick={(r) => setFocus(r)}
         transit={mode === 'navigate' ? null : transit}
         busStops={busStops}
@@ -562,6 +572,10 @@ export default function LiveMap() {
         labels={mapLabels}
         onRouteClick={(i) => setSelected(i)}
         onMapClick={() => {
+          if (narrow && mode !== 'navigate') {
+            setSheetOpen(false);
+            setMapActive(true);
+          }
           setCtxMenu(null);
           setLayersOpen(false);
         }}
@@ -569,7 +583,7 @@ export default function LiveMap() {
       />
 
       {mode !== 'navigate' && (
-        <aside ref={panelRef} className={`panel ${sheetOpen ? 'is-open' : ''}`}>
+        <aside ref={panelRef} className={`panel ${sheetOpen ? 'is-open' : ''}`} onPointerDown={() => setMapActive(false)}>
           {narrow && <SheetGrip open={sheetOpen} onChange={setSheetOpen} label={t(sheetOpen ? 'hidePanel' : 'showPanel')} />}
           {mode === 'explore' ? (
             <>

@@ -39,6 +39,8 @@ class LiveMapScreenState extends State<LiveMapScreen> {
   String? _bbox;
   MapMode _mode = MapMode.explore;
   bool _panelOpen = false;
+  // direction A: dragging, zooming or tapping the map tucks the panel down to the search row; touching it brings it back
+  bool _mapActive = false;
   bool _follow = false;
 
   LatLng? _from; // null = my location
@@ -683,7 +685,16 @@ class LiveMapScreenState extends State<LiveMapScreen> {
             from: _mode == MapMode.directions ? (_from ?? _me) : null,
             to: _mode == MapMode.explore ? null : _to,
             onMoved: _onMoved,
-            onUserGesture: () => _follow ? setState(() => _follow = false) : null,
+            onUserGesture: () {
+              if (_mode == MapMode.navigate) return;
+              if (_follow || !_mapActive || _panelOpen) {
+                setState(() {
+                  _follow = false;
+                  _mapActive = true;
+                  _panelOpen = false;
+                });
+              }
+            },
             onReportTap: (r) => setState(() => _focus = r),
             onLongPress: (p) => _showPointMenu(p),
           ),
@@ -820,14 +831,19 @@ class LiveMapScreenState extends State<LiveMapScreen> {
   }
 
   void _openPanel() {
-    if (!_panelOpen && mounted) setState(() => _panelOpen = true);
+    if ((!_panelOpen || _mapActive) && mounted) {
+      setState(() {
+        _panelOpen = true;
+        _mapActive = false;
+      });
+    }
   }
 
   Widget _panel(S s, bool wide) {
     final mq = MediaQuery.of(context);
     final kb = mq.viewInsets.bottom;
     // While typing the panel opens and takes the room left above the keyboard, so the field and its results stay visible.
-    var maxH = wide ? mq.size.height * 0.78 : (_panelOpen || kb > 0 ? mq.size.height * 0.62 : math.max(mq.size.height * 0.2, 140.0));
+    var maxH = wide ? mq.size.height * 0.78 : (_panelOpen || kb > 0 ? mq.size.height * 0.62 : (_mapActive ? 140.0 : math.max(mq.size.height * 0.2, 260.0)));
     if (kb > 0) maxH = math.max(140.0, mq.size.height - kb - mq.padding.top - (wide ? 100 : 24));
     final body = AnimatedSize(
       duration: const Duration(milliseconds: 220),
@@ -858,14 +874,80 @@ class LiveMapScreenState extends State<LiveMapScreen> {
         ),
       ),
     );
-    return wide ? Glass(radius: Radii.sheet, child: body) : DockedSheet(child: body);
+    final panel = wide ? Glass(radius: Radii.sheet, child: body) : DockedSheet(child: body);
+    // a touch on the panel brings back what handling the map tucked away
+    return Listener(onPointerDown: (_) => _mapActive ? setState(() => _mapActive = false) : null, child: panel);
+  }
+
+  /// "Đi nhanh" (direction A): Home and School are saved on this device (the first tap saves where the map is, a long
+  /// press forgets it), Airport opens directions to Tân Sơn Nhất, Report opens the report form.
+  Widget _quickPlaces(S s) {
+    final st = _services.settings;
+    Widget tile(String label, String sub, IconData icon, Color bg, Color fg, VoidCallback onTap, [VoidCallback? onLong]) => Expanded(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(Radii.card),
+            onTap: onTap,
+            onLongPress: onLong,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+                  child: Icon(icon, color: fg, size: 26),
+                ),
+                const SizedBox(height: 6),
+                Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
+                Text(sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
+              ]),
+            ),
+          ),
+        );
+    Widget own(String key, String label, IconData icon, Color bg, Color fg) {
+      final saved = st.quickPlace(key);
+      return tile(label, s.t(saved == null ? 'quickSetHere' : 'quickSaved'), icon, bg, fg, () {
+        if (saved != null) return openDirections(to: LatLng(saved[0], saved[1]), toText: label);
+        final c = _map.camera.center;
+        st.setQuickPlace(key, [c.latitude, c.longitude]);
+        setState(() {});
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.t('quickSavedMsg').replaceAll('{p}', label))));
+      }, saved == null
+          ? null
+          : () {
+              st.setQuickPlace(key, null);
+              setState(() {});
+              ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.t('quickForgot').replaceAll('{p}', label))));
+            });
+    }
+
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
+        child: Text(s.t('quickGo'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Theme.of(context).hintColor)),
+      ),
+      Row(children: [
+        own('home', s.t('quickHome'), Icons.home_rounded, dark ? const Color(0x2E6087FF) : const Color(0xFFE8EEFF),
+            dark ? const Color(0xFF9DB4FF) : const Color(0xFF2F5BD8)),
+        own('school', s.t('quickSchool'), Icons.school_rounded, dark ? const Color(0x2EF5A524) : const Color(0xFFFFF1D6),
+            dark ? const Color(0xFFFFC46B) : const Color(0xFFB45309)),
+        tile(s.t('quickAirport'), 'Tân Sơn Nhất', Icons.flight_rounded, cs.primary.withValues(alpha: 0.14), cs.primary,
+            () => openDirections(to: const LatLng(10.8148, 106.6636), toText: s.t('quickAirportName'))),
+        tile(s.t('report'), s.t('quickReportSub'), Icons.add_rounded, cs.surfaceContainer, cs.onSurface, () => openReport()),
+      ]),
+    ]);
   }
 
   List<Widget> _explorePanel(S s, bool wide) {
     final me = _me;
     final list = _reports.values.toList();
     // Phone, closed: the search and the count, never a row cut in half. The list comes with the open panel.
-    final listShown = wide || _panelOpen || MediaQuery.viewInsetsOf(context).bottom > 0;
+    final listShown = (wide && !_mapActive) || _panelOpen || MediaQuery.viewInsetsOf(context).bottom > 0;
     if (me != null) {
       const d = Distance();
       list.sort((a, b) => d.as(LengthUnit.Meter, me, a.point).compareTo(d.as(LengthUnit.Meter, me, b.point)));
@@ -894,6 +976,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
           ),
         ],
       ),
+      if (!_mapActive) _quickPlaces(s),
       const SizedBox(height: 4),
       InkWell(
         borderRadius: BorderRadius.circular(Radii.row),
@@ -902,8 +985,8 @@ class LiveMapScreenState extends State<LiveMapScreen> {
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
             children: [
-              Text(s.t('nearby').toUpperCase(),
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: Theme.of(context).hintColor)),
+              Text(s.t('nearby'),
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Theme.of(context).hintColor)),
               const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
@@ -1067,8 +1150,8 @@ class LiveMapScreenState extends State<LiveMapScreen> {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(Radii.card),
-            color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.55),
-            border: Border.all(color: on ? Brand.blue : Colors.grey.withValues(alpha: 0.25), width: on ? 2 : 1),
+            color: on ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.05) : null,
+            border: Border.all(color: on ? Theme.of(context).colorScheme.primary : Colors.grey.withValues(alpha: 0.25), width: 2),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1077,9 +1160,11 @@ class LiveMapScreenState extends State<LiveMapScreen> {
                 children: [
                   Text(fmtDuration(r.duration, s.lang),
                       style: TextStyle(
-                          fontSize: 21,
+                          fontSize: 28,
+                          height: 1.05,
+                          letterSpacing: -0.6,
                           fontWeight: FontWeight.w800,
-                          color: on ? Brand.blue : null,
+                          color: on ? Theme.of(context).colorScheme.primary : null,
                           fontFeatures: const [FontFeature.tabularFigures()])),
                   const SizedBox(width: 10),
                   Text(fmtDistance(r.distance, s.lang), style: TextStyle(color: Theme.of(context).hintColor, fontWeight: FontWeight.w600)),

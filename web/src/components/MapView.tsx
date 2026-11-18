@@ -78,6 +78,8 @@ interface Props {
   onReportClick?: (r: Report) => void;
   onRouteClick?: (index: number) => void;
   onUserPan?: () => void;
+  /** the user handles the map: drags, zooms (wheel, pinch, double-click, the +/- buttons) or taps it */
+  onUserGesture?: () => void;
 }
 
 /** The few MapLibre map methods used here (to switch label language). */
@@ -605,7 +607,17 @@ export const MapView = memo(forwardRef<MapViewHandle, Props>(function MapView(pr
     m.on('contextmenu', (e: L.LeafletMouseEvent) =>
       cb.current.onContextMenu?.({ lat: e.latlng.lat, lng: e.latlng.lng }, { x: e.containerPoint.x, y: e.containerPoint.y }),
     );
-    m.on('dragstart', () => cb.current.onUserPan?.());
+    m.on('dragstart', () => {
+      cb.current.onUserPan?.();
+      cb.current.onUserGesture?.();
+    });
+    // zooming by hand (not flyTo / fitBounds from the app): wheel, two fingers, double-click, the zoom buttons
+    const gesture = () => cb.current.onUserGesture?.();
+    const twoFingers = (e: TouchEvent) => e.touches.length > 1 && gesture();
+    el.current.addEventListener('wheel', gesture, { passive: true });
+    el.current.addEventListener('touchstart', twoFingers, { passive: true });
+    m.on('dblclick', gesture);
+    el.current.querySelector('.leaflet-control-zoom')?.addEventListener('click', gesture);
     // touch screens: pins and popups step aside while two fingers zoom (each one was moved on every frame)
     if (COARSE) {
       m.on('zoomstart', () => el.current?.classList.add('is-zooming'));
