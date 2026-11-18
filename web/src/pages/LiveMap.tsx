@@ -934,7 +934,7 @@ function DirectionsPanel(props: {
       <GooeyNav
         size="sm"
         theme={document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'}
-        colors={['#f0533c', '#ff8a70']}
+        colors={['#c73a22', '#f0533c']}
         activeIndex={PROFILES.indexOf(props.profile)}
         onChange={(i) => props.onProfile(PROFILES[i])}
         items={PROFILES.map((p) => ({ label: t(`profile_${p}`) }))}

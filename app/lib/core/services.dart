@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import 'api.dart';
 import 'location.dart';
@@ -56,6 +58,7 @@ class Services {
       } catch (_) {/* an older format: wait for the fresh one */}
     }
     var attempt = 0;
+    var searched = false;
     while (true) {
       try {
         api.onMaintenance ??= (m) => maintenance.value = m;
@@ -68,10 +71,33 @@ class Services {
         return;
       } catch (e) {
         configError.value = e.toString();
+        // the server did not answer at this address (domain moved or detached): look for it at the others it is known by
+        if (!searched) {
+          searched = true;
+          if (await _findServer()) continue;
+        }
         attempt++;
         await Future<void>.delayed(Duration(milliseconds: (500 * (1 << attempt.clamp(0, 5))).clamp(500, 10000)));
       }
     }
+  }
+
+  /// Tries the other known addresses of the server (native app only, never when one was typed in Settings). Each must
+  /// answer /api/config with the server's own JSON, also while it is in maintenance (503 with a maintenance body).
+  Future<bool> _findServer() async {
+    if (kIsWeb || settings.apiUrlIsManual) return false;
+    for (final url in settings.apiUrlFallbacks) {
+      try {
+        final res = await http.get(Uri.parse('$url/api/config'), headers: {'X-TRT-CSRF': '1'}).timeout(const Duration(seconds: 8));
+        final body = jsonDecode(utf8.decode(res.bodyBytes));
+        final ok = body is Map && (body['providers'] is List || body['maintenance'] is Map);
+        if (ok) {
+          settings.apiUrlAuto = url;
+          return true;
+        }
+      } catch (_) {/* not this one */}
+    }
+    return false;
   }
 
   TileProviderInfo? provider(Brightness b) {

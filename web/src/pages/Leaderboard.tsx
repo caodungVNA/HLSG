@@ -330,7 +330,7 @@ export default function Leaderboard({ tab = 'board' }: { tab?: 'board' | 'me' | 
           // React Bits GooeyNav: the two tabs
           <GooeyNav
             theme={theme}
-            colors={['#f0533c', '#ff8a70']}
+            colors={['#c73a22', '#f0533c']}
             activeIndex={tab === 'me' ? 1 : 0}
             onChange={(i) => nav(i === 1 ? '/xep-hang/toi' : '/xep-hang')}
             items={[{ label: t('leaderboard') }, { label: t('myProfile') }]}

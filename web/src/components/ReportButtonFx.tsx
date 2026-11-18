@@ -7,7 +7,7 @@ import ClickSpark from './reactbits/ClickSpark';
  */
 export default function ReportButtonFx({ children }: { children: ReactNode }) {
   return (
-    <ClickSpark sparkColor="#f0533c" sparkCount={8} sparkRadius={22} sparkSize={8} duration={420} style={{ width: 'auto', height: 'auto' }}>
+    <ClickSpark sparkColor="#c73a22" sparkCount={8} sparkRadius={22} sparkSize={8} duration={420} style={{ width: 'auto', height: 'auto' }}>
       {children}
     </ClickSpark>
   );

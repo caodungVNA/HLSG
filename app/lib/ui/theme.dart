@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 /// the map, so it looks right on phones with rounded and with square screen corners alike.
 class Radii {
   static const row = 10.0;
-  static const control = 12.0;
+  static const control = 14.0;
   static const field = 14.0;
-  static const fab = 16.0;
-  static const card = 18.0;
-  static const sheet = 22.0;
+  static const fab = 14.0;
+  static const card = 22.0;
+  static const sheet = 26.0;
   static const pill = 999.0;
   static const sheetTop = BorderRadius.vertical(top: Radius.circular(sheet));
   static const sheetBottom = BorderRadius.vertical(bottom: Radius.circular(sheet));
@@ -19,16 +19,17 @@ const kTopBarHeight = 56.0;
 const kTabBarHeight = 64.0;
 
 class Brand {
-  // "Paper Atlas" like the web: warm paper surfaces, near-black ink and one coral accent taken from the logo
-  static const ink = Color(0xFF0D0C0B);
-  static const paper = Color(0xFFF2F0EC);
-  static const paperDark = Color(0xFF0F0E0D);
-  static const card = Color(0xFFFBFAF7);
-  static const cardDark = Color(0xFF1A1917);
+  // "Hướng A · Bản đồ tràn màn hình" like the web (2026-11-18): cool neutral greys, white cards over the map and one
+  // coral accent (a deeper shade of the logo's coral, for contrast on white)
+  static const ink = Color(0xFF1C1C1E);
+  static const paper = Color(0xFFF2F2F7);
+  static const paperDark = Color(0xFF111113);
+  static const card = Color(0xFFFFFFFF);
+  static const cardDark = Color(0xFF1C1C1E);
   static const amber = Color(0xFFF5A524);
   static const amberInk = Color(0xFF2B1A00);
-  static const accent = Color(0xFFF0533C);
-  static const accentDark = Color(0xFFFF6A52);
+  static const accent = Color(0xFFC73A22);
+  static const accentDark = Color(0xFFFF6A4D);
   static const mint = Color(0xFF10B981);
   static const blue = Color(0xFF0B4EA2);
   static const blueDark = Color(0xFF3B7BE0);
@@ -85,13 +86,13 @@ ThemeData buildTheme(Brightness b) {
     brightness: b,
     surface: dark ? Brand.cardDark : Brand.card,
     onSurface: dark ? Brand.paper : Brand.ink,
-    outline: dark ? const Color(0xFF45413C) : const Color(0xFFD3CDC2),
-    outlineVariant: dark ? const Color(0xFF2D2A27) : const Color(0xFFE7E3DB),
+    outline: dark ? const Color(0xFF48484A) : const Color(0xFFD1D1D6),
+    outlineVariant: dark ? const Color(0xFF2C2C2E) : const Color(0xFFE5E5EA),
     surfaceContainerLowest: dark ? Brand.paperDark : Colors.white,
-    surfaceContainerLow: dark ? const Color(0xFF1F1E1B) : const Color(0xFFF7F5F1),
-    surfaceContainer: dark ? const Color(0xFF252321) : const Color(0xFFF0EEE9),
-    surfaceContainerHigh: dark ? const Color(0xFF2B2926) : const Color(0xFFEAE7E1),
-    surfaceContainerHighest: dark ? const Color(0xFF312E2B) : const Color(0xFFE6E3DC),
+    surfaceContainerLow: dark ? const Color(0xFF232325) : const Color(0xFFF7F7FA),
+    surfaceContainer: dark ? const Color(0xFF2C2C2E) : const Color(0xFFEFEFF2),
+    surfaceContainerHigh: dark ? const Color(0xFF333336) : const Color(0xFFE9E9EE),
+    surfaceContainerHighest: dark ? const Color(0xFF3A3A3C) : const Color(0xFFE5E5EA),
     primary: dark ? Brand.accentDark : Brand.accent,
     onPrimary: Colors.white,
     secondary: Brand.amber,
@@ -124,9 +125,9 @@ ThemeData buildTheme(Brightness b) {
       filled: true,
       fillColor: dark ? Brand.cardDark : Brand.card,
       border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(Radii.control), borderSide: BorderSide(color: dark ? const Color(0xFF45413C) : const Color(0xFFD3CDC2))),
+          borderRadius: BorderRadius.circular(Radii.control), borderSide: BorderSide(color: dark ? const Color(0xFF48484A) : const Color(0xFFD1D1D6))),
       enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(Radii.control), borderSide: BorderSide(color: dark ? const Color(0xFF45413C) : const Color(0xFFD3CDC2))),
+          borderRadius: BorderRadius.circular(Radii.control), borderSide: BorderSide(color: dark ? const Color(0xFF48484A) : const Color(0xFFD1D1D6))),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(

@@ -1,12 +1,13 @@
 /* =========================================================================================================
-   HLSG – minimal theme (loaded after styles.css), "Paper Atlas" (warm paper, ink, one coral).
-   Warm paper surfaces and near-black ink, ONE coral accent taken from the logo, hairline borders, very soft shadows,
-   no glows and no gradients on controls. Motion is short and subtle (transform / opacity only).
+   HLSG – theme (loaded after styles.css), "Hướng A · Bản đồ tràn màn hình" (2026-11-18).
+   The map fills the window; the interface is white cards floating over it with soft, deeper shadows, round map buttons,
+   cool neutral greys and ONE coral accent (a deeper shade of the logo's coral, for contrast on white). Inter.
+   No glows and no gradients on controls. Motion is short and subtle (transform / opacity only).
    ========================================================================================================= */
 :root {
-  --accent: #f0533c;
-  --accent-600: #d8432d;
-  --accent-soft: #fdece8;
+  --accent: #c73a22;
+  --accent-600: #a92f1a;
+  --accent-soft: #fde4df;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   --primary: var(--accent);
@@ -16,38 +17,38 @@
   --amber: #f5a524;
   --amber-600: #d48806;
   --amber-ink: #2b1a00;
-  --ink-900: #0d0c0b;
-  --bg: #f2f0ec;
-  --surface: #fbfaf7;
-  --surface-2: #f0eee9;
-  --surface-3: #e6e3dc;
-  --text: #0d0c0b;
-  --text-2: #36332f;
-  --muted: #6c675f;
-  --line: #e7e3db;
-  --line-strong: #d3cdc2;
-  --radius: 18px;
-  --radius-sm: 12px;
-  --shadow-sm: 0 1px 2px rgba(40, 30, 20, 0.06);
-  --shadow: 0 1px 2px rgba(40, 30, 20, 0.05), 0 6px 20px rgba(40, 30, 20, 0.08);
-  --shadow-lg: 0 2px 6px rgba(40, 30, 20, 0.05), 0 16px 40px rgba(40, 30, 20, 0.12);
+  --ink-900: #1c1c1e;
+  --bg: #f2f2f7;
+  --surface: #ffffff;
+  --surface-2: #efeff2;
+  --surface-3: #e5e5ea;
+  --text: #1c1c1e;
+  --text-2: #3a3a3c;
+  --muted: #6e6e73;
+  --line: #e5e5ea;
+  --line-strong: #d1d1d6;
+  --radius: 24px;
+  --radius-sm: 14px;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 6px 20px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 1px 3px rgba(0, 0, 0, 0.08), 0 8px 30px rgba(0, 0, 0, 0.12);
 }
 :root[data-theme='dark'] {
-  --accent: #ff6a52;
-  --accent-600: #ff806b;
-  --accent-soft: rgba(255, 106, 82, 0.14);
+  --accent: #ff6a4d;
+  --accent-600: #ff8466;
+  --accent-soft: rgba(255, 106, 77, 0.16);
   --primary: var(--accent);
   --primary-600: var(--accent-600);
   --primary-soft: var(--accent-soft);
-  --bg: #0f0e0d;
-  --surface: #1a1917;
-  --surface-2: #252321;
-  --surface-3: #312e2b;
-  --text: #f2f0ec;
-  --text-2: #d6d2ca;
-  --muted: #9d978d;
-  --line: #2d2a27;
-  --line-strong: #45413c;
+  --bg: #111113;
+  --surface: #1c1c1e;
+  --surface-2: #2c2c2e;
+  --surface-3: #3a3a3c;
+  --text: #f5f5f7;
+  --text-2: #d1d1d6;
+  --muted: #a1a1a6;
+  --line: #2c2c2e;
+  --line-strong: #48484a;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.45);
   --shadow-lg: 0 2px 8px rgba(0, 0, 0, 0.4), 0 20px 50px rgba(0, 0, 0, 0.55);
@@ -574,4 +575,88 @@
 .is-zooming .leaflet-shadow-pane,
 .is-zooming .leaflet-tooltip-pane {
   visibility: hidden;
+}
+
+/* =========================================================================================================
+   Hướng A · component shapes (2026-11-18): floating white cards, round map buttons, pill report button.
+   ========================================================================================================= */
+:root {
+  --font: 'Inter', 'Inter Tight', 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+@media (min-width: 900px) {
+  .panel,
+  .mode-explore .panel {
+    border-radius: 26px;
+    border-color: transparent;
+    box-shadow: var(--shadow-lg);
+  }
+}
+.search__field {
+  border-radius: 14px;
+}
+.btn {
+  border-radius: 14px;
+}
+.fab-stack {
+  border-radius: 14px;
+  border-color: transparent;
+  box-shadow: var(--shadow-lg);
+}
+.fab {
+  border-radius: 14px;
+}
+:root .fabs .fab--metro,
+:root[data-theme='dark'] .fabs .fab--metro {
+  border-radius: 50%;
+  border-color: transparent;
+  box-shadow: var(--shadow-lg);
+}
+.fab--report,
+.fabs .fab--report,
+:root[data-theme='dark'] .fab--report {
+  border-radius: 999px;
+  box-shadow: 0 10px 26px rgba(199, 58, 34, 0.36);
+}
+:root[data-theme='dark'] .fab--report {
+  color: #1c1c1e;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+}
+.leaflet-control-zoom.leaflet-bar,
+.leaflet-touch .leaflet-control-zoom.leaflet-bar {
+  border-color: transparent !important;
+  border-radius: 14px !important;
+  box-shadow: var(--shadow-lg) !important;
+}
+.legend {
+  border-color: transparent;
+  box-shadow: var(--shadow);
+}
+.menu__list,
+.popover,
+.popover--layers,
+.ctx,
+.sheet,
+.float-card .detail,
+.install-hint {
+  border-radius: 22px;
+  border-color: transparent;
+}
+:root[data-theme='dark'] .menu__list,
+:root[data-theme='dark'] .popover,
+:root[data-theme='dark'] .popover--layers,
+:root[data-theme='dark'] .ctx,
+:root[data-theme='dark'] .sheet,
+:root[data-theme='dark'] .float-card .detail,
+:root[data-theme='dark'] .install-hint {
+  border-color: var(--line);
+}
+.alert-row__icon {
+  border-radius: 10px;
+}
+.lb-item,
+.lb-profile,
+.lb-signin {
+  border-color: transparent;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
 }

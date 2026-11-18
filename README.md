@@ -42,6 +42,8 @@ Tài liệu: [CHANGELOG](CHANGELOG.md) · [Kiến trúc](docs/ARCHITECTURE.md) �
 
 Phạm vi: TP. HCM sau sáp nhập (gồm Bình Dương, Bà Rịa – Vũng Tàu); server từ chối yêu cầu ngoài ranh giới.
 
+Ảnh chụp màn hình web và app: [docs/screenshots/](docs/screenshots/).
+
 ## Thành phần
 
 | Thư mục | Nội dung |

@@ -30,15 +30,39 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Old server addresses (the site moved to incident404.com): a saved or built-in value pointing there is ignored.
-  static const _retired = {'https://trackerrt.n2.tinhgon.xyz', 'https://trackerrt.n1.tinhgon.xyz'};
+  /// Server addresses that no longer exist: a saved or built-in value pointing there is ignored.
+  static const _retired = {'https://trackerrt.n2.tinhgon.xyz'};
   static const _current = 'https://incident404.com';
+
+  /// Every address the same server has been reachable at, best first. When the one in use stops answering (a domain
+  /// detached or changed), the app tries these in turn and keeps the first that answers (see Services.loadConfig).
+  static const _known = ['https://incident404.com', 'https://trackerrt.n1.tinhgon.xyz'];
+
+  /// True when the address was typed in Settings: then it is used as is and never swapped for another one.
+  bool get apiUrlIsManual {
+    final saved = _prefs.getString('apiUrl');
+    return saved != null && saved.isNotEmpty && !_retired.contains(saved);
+  }
+
+  /// Addresses to try when the current one does not answer, without the current one.
+  List<String> get apiUrlFallbacks {
+    final all = <String>{if (kDefaultApiUrl.isNotEmpty && !_retired.contains(kDefaultApiUrl)) kDefaultApiUrl, ..._known};
+    return all.where((u) => u != apiUrl).toList();
+  }
+
+  /// The address found by the fallback search; stored so the next start goes straight there.
+  set apiUrlAuto(String v) {
+    _prefs.setString('apiUrlAuto', v);
+    notifyListeners();
+  }
 
   String get apiUrl {
     final saved = _prefs.getString('apiUrl');
     if (saved != null && saved.isNotEmpty && !_retired.contains(saved)) return saved;
     // The web build is served by the backend itself: talk to the server the page came from.
     if (kIsWeb) return Uri.base.origin;
+    final auto = _prefs.getString('apiUrlAuto');
+    if (auto != null && auto.isNotEmpty && !_retired.contains(auto)) return auto;
     if (kDefaultApiUrl.isNotEmpty) return _retired.contains(kDefaultApiUrl) ? _current : kDefaultApiUrl;
     // Android emulator reaches the host machine via 10.0.2.2.
     if (defaultTargetPlatform == TargetPlatform.android) return 'http://10.0.2.2:8080';

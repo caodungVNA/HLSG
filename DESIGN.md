@@ -1,13 +1,13 @@
 ---
 name: HLSG – Hết Lạc Sài Gòn
-description: Traffic map for Ho Chi Minh City during metro construction; map UI "Paper Atlas" (warm paper, ink, one coral), marketing pages "Bento" (pastel card mosaic).
+description: Traffic map for Ho Chi Minh City during metro construction; map UI "Hướng A · full-screen map" (white cards over the map, cool greys, one coral), marketing pages "Bento" (pastel card mosaic).
 colors:
-  accent: "#f0533c"
-  accent-deep: "#d8432d"
-  accent-soft: "#fdece8"
-  accent-dark: "#ff6a52"
-  accent-deep-dark: "#ff806b"
-  accent-soft-dark: "rgba(255, 106, 82, 0.14)"
+  accent: "#c73a22"
+  accent-deep: "#a92f1a"
+  accent-soft: "#fde4df"
+  accent-dark: "#ff6a4d"
+  accent-deep-dark: "#ff8466"
+  accent-soft-dark: "rgba(255, 106, 77, 0.16)"
   focus-blue: "#3478f6"
   rank-gold: "#e0a100"
   rank-gold-line: "#f2c94c"
@@ -17,25 +17,25 @@ colors:
   flow-free: "#16a34a"
   flow-slow: "#f59e0b"
   flow-jam: "#dc2626"
-  ink: "#0d0c0b"
-  bg: "#f2f0ec"
-  surface: "#fbfaf7"
-  surface-2: "#f0eee9"
-  surface-3: "#e6e3dc"
-  text: "#0d0c0b"
-  text-2: "#36332f"
-  muted: "#6c675f"
-  line: "#e7e3db"
-  line-strong: "#d3cdc2"
-  bg-dark: "#0f0e0d"
-  surface-dark: "#1a1917"
-  surface-2-dark: "#252321"
-  surface-3-dark: "#312e2b"
-  text-dark: "#f2f0ec"
-  text-2-dark: "#d6d2ca"
-  muted-dark: "#9d978d"
-  line-dark: "#2d2a27"
-  line-strong-dark: "#45413c"
+  ink: "#1c1c1e"
+  bg: "#f2f2f7"
+  surface: "#ffffff"
+  surface-2: "#efeff2"
+  surface-3: "#e5e5ea"
+  text: "#1c1c1e"
+  text-2: "#3a3a3c"
+  muted: "#6e6e73"
+  line: "#e5e5ea"
+  line-strong: "#d1d1d6"
+  bg-dark: "#111113"
+  surface-dark: "#1c1c1e"
+  surface-2-dark: "#2c2c2e"
+  surface-3-dark: "#3a3a3c"
+  text-dark: "#f5f5f7"
+  text-2-dark: "#d1d1d6"
+  muted-dark: "#a1a1a6"
+  line-dark: "#2c2c2e"
+  line-strong-dark: "#48484a"
   atlas-paper: "#f2f0ec"
   atlas-card: "#fbfaf7"
   atlas-ink: "#0d0c0b"
@@ -49,26 +49,26 @@ colors:
   brand-paper: "#faf4ec"
 typography:
   title:
-    fontFamily: "Inter Tight, Be Vietnam Pro, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    fontFamily: "Inter, Inter Tight, Be Vietnam Pro, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
     fontSize: "21px"
     fontWeight: 800
     letterSpacing: "-0.01em"
   headline:
-    fontFamily: "Inter Tight, Be Vietnam Pro, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    fontFamily: "Inter, Inter Tight, Be Vietnam Pro, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
     fontSize: "19px"
     fontWeight: 750
     letterSpacing: "-0.01em"
   body:
-    fontFamily: "Inter Tight, Be Vietnam Pro, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    fontFamily: "Inter, Inter Tight, Be Vietnam Pro, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
     fontSize: "16px"
     fontWeight: 400
     lineHeight: 1.5
   button:
-    fontFamily: "Inter Tight, Be Vietnam Pro, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    fontFamily: "Inter, Inter Tight, Be Vietnam Pro, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
     fontSize: "14.5px"
     fontWeight: 650
   label:
-    fontFamily: "Inter Tight, Be Vietnam Pro, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    fontFamily: "Inter, Inter Tight, Be Vietnam Pro, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
     fontSize: "13px"
     fontWeight: 700
     letterSpacing: "0.06em"
@@ -85,11 +85,11 @@ typography:
     lineHeight: 1.55
 rounded:
   row: "10px"
-  control: "12px"
+  control: "14px"
   field: "14px"
-  fab: "16px"
-  card: "18px"
-  panel: "22px"
+  fab: "14px"
+  card: "24px"
+  panel: "26px"
   pill: "99px"
   atlas-frame: "20px"
 spacing:
@@ -177,7 +177,11 @@ components:
 
 ## Overview
 
-**Creative North Star: "Paper Atlas"**
+**Creative North Star: "Hướng A · Bản đồ tràn màn hình"** (since 2026-11-18; before that "Paper Atlas", warm paper)
+
+The map fills the window and the interface is white cards floating over it: no hairline borders on floating cards, a softer and deeper shadow (`0 8px 30px rgba(0,0,0,.12)`), cool neutral greys in the Apple Maps family (`#f2f2f7` background, `#ffffff` cards, `#efeff2` fields, `#1c1c1e` ink, `#6e6e73` secondary text), round map buttons, a pill-shaped Report button and one coral accent, `#c73a22` (a deeper shade of the logo's coral so white text on it passes contrast; `#ff6a4d` on dark). Font: Inter. Layouts, copy and features did not change, and neither did the logo. The Android app (`app/lib/ui/theme.dart`) uses the same tokens. The /info marketing page keeps its own world (below). Screenshots of the result: [docs/screenshots/](docs/screenshots/).
+
+The text below describes the earlier "Paper Atlas" world; its structure still holds, only the colours, radii, shadows and font above replace it.
 
 Every HLSG surface is a sheet of a city atlas: warm paper (`#f2f0ec`), near-black ink (`#0d0c0b`) and one coral route, the colour of the logo. The map at incident404.com is an operating tool that people check on a phone right before or while riding a motorbike through metro works, so on the map the system serves that glance: solid paper cards with hairline borders and soft warm shadows float over the tiles, and the only saturated colour on any control is coral. Traffic green, amber and red belong to the map data, not to the chrome. Motion is short (0.12–0.2s) and moves only transform and opacity.
 
@@ -188,8 +192,8 @@ The marketing page **`/info`** (product page and group website in one; `/gioi-th
 **Key Characteristics:**
 - One accent (coral) on warm paper surfaces; status colours appear only on chips and on the map.
 - Solid cards with 1px hairline borders and soft, low-opacity shadows; no gradients or glows on controls.
-- Generous, Apple-like radii: 12px controls, 14px fields, 16px FABs, 18px cards, 22px panels and sheets.
-- Inter Tight, one variable file for every weight from 400 to 900, with full Vietnamese diacritics; Be Vietnam Pro is the fallback.
+- Generous, Apple-like radii: 14px controls, fields and FAB stacks, round single FABs, a pill Report button, 22px popovers and sheets, 24px cards, 26px floating panels.
+- Inter, one variable file for every weight from 400 to 900, with full Vietnamese diacritics; Inter Tight and Be Vietnam Pro are the fallbacks.
 - Text-size setting scales the controls with `zoom`, never the map.
 - Short, subtle motion; everything honours `prefers-reduced-motion`.
 
