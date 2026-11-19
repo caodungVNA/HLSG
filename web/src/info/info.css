@@ -730,24 +730,6 @@ figure {
 .end > * {
   position: relative;
 }
-/* the market's clock, keeping Saigon time: the hands glide on as the minutes pass */
-.end__clock {
-  width: 64px;
-  height: 64px;
-}
-.end__clock .bt__hand {
-  transition: transform 0.9s var(--ease);
-}
-.end__title .rise {
-  padding-bottom: 0.04em;
-}
-.foot__clock {
-  font-variant-numeric: tabular-nums;
-}
-.foot__clock time {
-  font-weight: 700;
-  color: var(--ink);
-}
 .end__ctas {
   display: flex;
   flex-wrap: wrap;

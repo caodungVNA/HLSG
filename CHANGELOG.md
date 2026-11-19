@@ -7,6 +7,12 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 ## [Chưa phát hành]
 
 ### Thay đổi
+- **/info:** khung kết có ảnh Sài Gòn về đêm làm mờ phía sau (chế độ sáng ảnh chuyển sang tông ngày), câu kết và hai nút căn giữa. Phần đầu chỉ còn một dòng mô tả ngắn; câu đầy đủ (sửa được trong /mod) chuyển xuống dưới hàng số liệu. Bỏ mục "Giờ Sài Gòn" ở chân trang.
+
+### Sửa lỗi
+- **/info:** chữ nghiêng và chữ có dấu trong tiêu đề không còn bị cắt nét (đuôi chữ g, dấu á…): khung che chữ khi chữ trượt lên chừa đủ chỗ mọi phía.
+
+### Thay đổi
 - **Trang /info mới theo mẫu #14 "Daybreak × Tách đôi"** (chọn từ 50 mẫu dựng theo 15 theme của Beautiful.ai): nền bình minh cam đào chuyển sang xanh trời (nền tối là hoàng hôn tím than), tiêu đề Fraunces với dòng thứ hai nghiêng màu san hô, chữ Be Vietnam Pro, nút bo tròn. Phần đầu chia đôi: tiêu đề, giới thiệu, hai nút "Tải trên Android" và "Mở bản đồ" bên trái; hai điện thoại chạy app thật nghiêng trên thẻ màu đào bên phải, kèm ghi chú cách kiểm chứng cảnh báo. Rồi hàng 5 con số kẻ vạch, 4 màn hình app kèm mô tả, tiến độ metro, Nhóm 8, video, ảnh, buổi họp, hợp đồng và thẻ kết màu đào.
 - Bỏ màn mở đầu tháp đồng hồ Bến Thành, bản đồ 3D Sài Gòn về đêm, dải tên đường, bảng lật số liệu và điện thoại cuộn: trang nhẹ hơn và hiện nội dung ngay. Nội dung, các trang thành viên / hợp đồng / biên bản / tiến độ, song ngữ, nền tối và logo giữ nguyên.
 

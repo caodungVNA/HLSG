@@ -5,7 +5,6 @@ import { API_BASE } from '../team/content';
 import type { GroupContent } from '../team/data';
 import { PLAY_URL } from '../lib/links';
 import { SNAPSHOT } from '../lib/snapshot';
-import { clockText, useSaigonTime } from './BenThanh';
 import { startMagnets, startScrollFallback, startSmoothScroll } from './fx';
 import { BbhnPage, TiendoPage } from './Minutes';
 import { Zoom } from './Zoom';
@@ -50,6 +49,10 @@ const T = {
   },
   platforms: { vi: 'Android · Wear OS · Ứng dụng web (cho thiết bị khác)', en: 'Android · Wear OS · Web-based app (for other devices)' },
   heroEyebrow: { vi: 'Hết Lạc Sài Gòn · bản đồ giao thông TP. HCM', en: 'HCMC Line Smart Guide · a traffic map of Ho Chi Minh City' },
+  heroLede: {
+    vi: 'Dự đoán đoạn sắp kẹt, né rào chắn metro, chỉ hiện cảnh báo đã được kiểm chứng.',
+    en: 'Forecasts the jams ahead, steers around metro barriers, shows only verified alerts.',
+  },
   heroChipTitle: { vi: 'Cảnh báo đã kiểm chứng', en: 'Verified alerts' },
   heroChip: { vi: 'Ảnh tại chỗ · AI kiểm tra hai lượt · cộng đồng xác nhận', en: 'A photo on the spot · two AI checks · community confirmation' },
   liveTitle: {
@@ -66,7 +69,6 @@ const T = {
     vi: 'Bỏ qua sự phức tạp.\nĐơn giản hoá.',
     en: 'Cut through the clutter.\nSimplify.',
   },
-  saigon: { vi: 'Giờ Sài Gòn', en: 'Saigon time' },
   privacy: { vi: 'Quyền riêng tư', en: 'Privacy' },
   foot: {
     vi: 'Đồ án Kỹ năng mềm · Nhóm 8 · ĐH Khoa học Tự nhiên – ĐHQG-HCM',
@@ -259,7 +261,7 @@ function Line({ text, delay = 0 }: { text: string; delay?: number }) {
  * Daybreak (lookbook #14, "Tách đôi"): the thesis on the left – the headline, what the map does, the two calls – and the
  * real app on the right, two phones leaning on a peach card, with a note on how an alert is checked.
  */
-function Hero({ lang, t, over }: { lang: Lang; t: (k: Key) => string; over?: GroupContent['page'] }) {
+function Hero({ lang, t }: { lang: Lang; t: (k: Key) => string }) {
   const title = T.statsTitle[lang];
   // the lines rise and the phones settle on the first frame after the page is drawn
   const [shown, setShown] = useState(false);
@@ -277,7 +279,7 @@ function Hero({ lang, t, over }: { lang: Lang; t: (k: Key) => string; over?: Gro
             <Line text={title[1]} delay={120} />
           </em>
         </h1>
-        <p className="db-hero__lede">{over?.statsSub || T.statsSub[lang]}</p>
+        <p className="db-hero__lede">{t('heroLede')}</p>
         <Sparks className="db-ctas">
           <a className="pill pill--lg pill--coral" href={PLAY_URL} target="_blank" rel="noopener noreferrer">
             <AndroidIcon /> {t('getAndroid')}
@@ -318,6 +320,9 @@ function Numbers({ lang, over }: { lang: Lang; over?: GroupContent['page'] }) {
           </div>
         ))}
       </dl>
+      <p className="db-nums__note" data-reveal>
+        {over?.statsSub || T.statsSub[lang]}
+      </p>
     </section>
   );
 }
@@ -428,7 +433,6 @@ export default function Info() {
   const route = useRoute();
   const member = route.startsWith('thanh-vien/') ? g.c.members.find((m) => m.slug === route.slice('thanh-vien/'.length)) : undefined;
   const page = member ? `m:${member.slug}` : route === 'hop-dong' ? 'contract' : route === 'bbhn' ? 'bbhn' : route === 'tiendo' ? 'tiendo' : 'home';
-  const now = useSaigonTime();
   useReveal(`${page}|${lang}`, g.c);
 
   useEffect(() => {
@@ -550,13 +554,15 @@ export default function Info() {
           </div>
         ) : (
           <>
-            <Hero lang={lang} t={t} over={g.c.page} />
+            <Hero lang={lang} t={t} />
             <Numbers lang={lang} over={g.c.page} />
             <Shots lang={lang} t={t} />
             <div className="light">
               <Live lang={lang} t={t} />
               <GroupSection {...g} />
               <section className="end" data-reveal>
+                {/* Saigon at night, out of focus behind the words */}
+                <img className="end__bg" src="./scenes/route-land.webp" alt="" aria-hidden="true" loading="lazy" decoding="async" />
                 <h2 className="end__title" aria-label={endLines.join(' ')}>
                   {endLines.map((l, i) => (
                     <Line key={l} text={l} delay={150 + i * 130} />
@@ -580,9 +586,6 @@ export default function Info() {
       <footer className="foot">
         <span>{t('foot')}</span>
         <span className="foot__links">
-          <span className="foot__clock">
-            {t('saigon')} <time>{clockText(now)}</time>
-          </span>
           <a href="#nhom">{t('navGroup')}</a>
           <a href={PLAY_URL} target="_blank" rel="noopener noreferrer">
             {t('android')}
