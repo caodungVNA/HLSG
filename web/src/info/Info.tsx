@@ -5,25 +5,18 @@ import { API_BASE } from '../team/content';
 import type { GroupContent } from '../team/data';
 import { PLAY_URL } from '../lib/links';
 import { SNAPSHOT } from '../lib/snapshot';
-import { BenThanh, clockText, useSaigonTime } from './BenThanh';
-import { Flaps } from './Board';
-import { startMagnets, startScrollFallback, startSmoothScroll, startTilt } from './fx';
+import { clockText, useSaigonTime } from './BenThanh';
+import { startMagnets, startScrollFallback, startSmoothScroll } from './fx';
 import { BbhnPage, TiendoPage } from './Minutes';
 import { Zoom } from './Zoom';
 import { ContractPage, GroupSection, MemberPage, useGroup, useReveal, useRoute } from './Group';
-import { Intro, introWanted } from './Intro';
-import { MapHero } from './MapHero';
-import { StreetBand } from './StreetBand';
-import './scene.css';
 
 /*
  * /info – the HLSG product page and the Nhóm 8 group website in one page.
- * Opening ("Giờ Bến Thành", once per session): the Bến Thành clock tower builds itself and its face opens onto Saigon
- * at night. Then Saigon in chapters (MapHero), Saigon's street names drifting with the scroll, the numbers on a
- * split-flap departure board beside the Bến Thành mark ringed by the metro line 1 stations, the real app on a phone
- * that settles flat as it arrives while a station line follows the steps, then the editorial light section (metro lines
- * on little tracks by status, the group, prototype video, activity photos and sessions, contract) and the closing card
- * under the market's clock, which keeps Saigon time.
+ * Daybreak (lookbook #14, "Tách đôi"): a dawn page, peach turning to sky (dusk in the dark theme), Fraunces over Be
+ * Vietnam Pro, one coral call. The headline and the calls on the left, the real app on two leaning phones on the right;
+ * the numbers in one ruled row; the four screens with what each does; then the metro lines on little tracks by status,
+ * the group, prototype video, activity photos and sessions, contract, and a closing card with the two calls.
  */
 
 type Lang = 'vi' | 'en';
@@ -56,6 +49,9 @@ const T = {
     en: 'Screenshots of HLSG on a phone.',
   },
   platforms: { vi: 'Android · Wear OS · Ứng dụng web (cho thiết bị khác)', en: 'Android · Wear OS · Web-based app (for other devices)' },
+  heroEyebrow: { vi: 'Hết Lạc Sài Gòn · bản đồ giao thông TP. HCM', en: 'HCMC Line Smart Guide · a traffic map of Ho Chi Minh City' },
+  heroChipTitle: { vi: 'Cảnh báo đã kiểm chứng', en: 'Verified alerts' },
+  heroChip: { vi: 'Ảnh tại chỗ · AI kiểm tra hai lượt · cộng đồng xác nhận', en: 'A photo on the spot · two AI checks · community confirmation' },
   liveTitle: {
     vi: ['Metro', 'đang lên', 'từng ngày'],
     en: ['The metro,', 'growing', 'day by day'],
@@ -86,23 +82,6 @@ const STATS: { v: { vi: string; en: string }; vi: string; en: string }[] = [
   { v: { vi: '168', en: '168' }, vi: 'tuyến xe buýt', en: 'bus routes' },
   { v: { vi: '4.500', en: '4,500' }, vi: 'trạm dừng', en: 'stops and stations' },
   { v: { vi: '5', en: '5' }, vi: 'phương án mỗi lần tìm đường', en: 'route options per search' },
-];
-/* metro line 1, Bến Thành – Suối Tiên: the stations that ring the mark */
-const LINE1 = [
-  'Bến Thành',
-  'Nhà hát Thành phố',
-  'Ba Son',
-  'Văn Thánh',
-  'Tân Cảng',
-  'Thảo Điền',
-  'An Phú',
-  'Rạch Chiếc',
-  'Phước Long',
-  'Bình Thái',
-  'Thủ Đức',
-  'Khu Công nghệ cao',
-  'Đại học Quốc gia',
-  'Suối Tiên',
 ];
 /* the phone showcase: one real screen per step */
 const SHOTS: { img: string; vi: [string, string]; en: [string, string] }[] = [
@@ -277,200 +256,96 @@ function Line({ text, delay = 0 }: { text: string; delay?: number }) {
 }
 
 /**
- * The numbers on a split-flap departure board, beside the Bến Thành mark (Saigon cut in its silhouette) ringed by the
- * stations of metro line 1, slowly turning; on a desktop the mark leans towards the pointer.
+ * Daybreak (lookbook #14, "Tách đôi"): the thesis on the left – the headline, what the map does, the two calls – and the
+ * real app on the right, two phones leaning on a peach card, with a note on how an alert is checked.
  */
-function Stats({ lang, over }: { lang: Lang; over?: GroupContent['page'] }) {
-  const ref = useRef<HTMLElement>(null);
-  const tilt = useRef<HTMLDivElement>(null);
-  const [inView, setInView] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    // off screen, the floating mark, its glow and the ring pause (class .is-away)
-    const away = new IntersectionObserver((e) => el.classList.toggle('is-away', !e[0].isIntersecting));
-    away.observe(el);
-    const io = new IntersectionObserver(
-      (e) => {
-        if (!e[0].isIntersecting) return;
-        setInView(true);
-        io.disconnect();
-      },
-      { rootMargin: '-100px' },
-    );
-    io.observe(el);
-    const stopTilt = tilt.current ? startTilt(tilt.current, el) : () => {};
-    return () => {
-      io.disconnect();
-      away.disconnect();
-      stopTilt();
-    };
-  }, []);
+function Hero({ lang, t, over }: { lang: Lang; t: (k: Key) => string; over?: GroupContent['page'] }) {
   const title = T.statsTitle[lang];
-  // numbers written in /mod replace the built-in board, in both languages
-  const rows = over?.stats?.length ? over.stats : STATS.map((s) => ({ v: s.v[lang], label: s[lang] }));
-  const ring = LINE1.map((s) => s.toUpperCase()).join('  ·  ') + '  ·  ';
+  // the lines rise and the phones settle on the first frame after the page is drawn
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const r = requestAnimationFrame(() => setShown(true));
+    return () => cancelAnimationFrame(r);
+  }, []);
   return (
-    <section ref={ref} className={`stats ${inView ? 'is-in' : ''}`} id="so-lieu" data-dark>
-      <div className="stats__copy">
-        <h2 className="stats__title">
-          <Line text={title[0]} />
-          <span className="hl">
+    <section className={`db-hero ${shown ? 'is-in' : ''}`} id="san-pham">
+      <div className="db-hero__copy">
+        <p className="db-eyebrow">{t('heroEyebrow')}</p>
+        <h1 className="db-hero__title">
+          <Line text={title[0]} />{' '}
+          <em>
             <Line text={title[1]} delay={120} />
-          </span>
-        </h2>
-        <p className="stats__sub">{over?.statsSub || T.statsSub[lang]}</p>
-        <dl className="board">
-          {rows.map((s, i) => (
-            <div className="board__row" key={s.label + i} style={{ '--i': i } as CSSProperties}>
-              <dt aria-label={s.v}>
-                <Flaps text={s.v} go={inView} delay={380 + i * 160} />
-              </dt>
-              <dd>{s.label}</dd>
-            </div>
-          ))}
-        </dl>
+          </em>
+        </h1>
+        <p className="db-hero__lede">{over?.statsSub || T.statsSub[lang]}</p>
+        <Sparks className="db-ctas">
+          <a className="pill pill--lg pill--coral" href={PLAY_URL} target="_blank" rel="noopener noreferrer">
+            <AndroidIcon /> {t('getAndroid')}
+          </a>
+          <a className="pill pill--lg pill--ghost" href={APP}>
+            {t('openMap')} <ArrowUpRight />
+          </a>
+        </Sparks>
+        <p className="db-hero__plat">{t('platforms')}</p>
       </div>
-      <div className="stats__art" aria-hidden="true">
-        <div ref={tilt} className="stats__tilt">
-          <svg className="ring" viewBox="0 0 400 400">
-            <defs>
-              <path id="ring-path" d="M22 200a178 178 0 1 1 356 0a178 178 0 1 1 -356 0" />
-            </defs>
-            <circle className="ring__track" cx="200" cy="200" r="194" />
-            <text className="ring__text">
-              <textPath href="#ring-path" textLength="1110" lengthAdjust="spacing">
-                {ring}
-              </textPath>
-            </text>
-          </svg>
-          {/* a train on the ring, the other way round */}
-          <div className="ring__orbit">
-            <i />
-          </div>
-          {/* baked by scripts/make-info-mark.mjs: the map in the mark's silhouette with its coral glow, one plain image */}
-          <img
-            src="./scenes/mark-720.webp"
-            srcSet="./scenes/mark-720.webp 720w, ./scenes/mark.webp 1360w"
-            sizes="(max-width: 900px) min(100vw, 520px), 50vw"
-            alt=""
-            width={1360}
-            height={1200}
-            decoding="async"
-            onLoad={predecode}
-          />
-        </div>
+      <div className="db-hero__art" aria-hidden="true">
+        <div className="db-hero__card" />
+        <figure className="db-phone db-phone--a">
+          <img src="./app/map.webp" alt="" width={390} height={844} decoding="async" fetchPriority="high" onLoad={predecode} />
+        </figure>
+        <figure className="db-phone db-phone--b">
+          <img src="./app/route.webp" alt="" width={390} height={844} decoding="async" onLoad={predecode} />
+        </figure>
+        <p className="db-hero__chip">
+          <b>{t('heroChipTitle')}</b>
+          {t('heroChip')}
+        </p>
       </div>
     </section>
   );
 }
 
-/** The phone's status bar: time, the punch-hole camera, signal and battery – above the screenshot, so it hides nothing. */
-const PhoneBar = () => (
-  <div className="phone__bar" aria-hidden="true">
-    <span>9:41</span>
-    <i className="phone__cam" />
-    <span className="phone__icons">
-      <svg viewBox="0 0 18 12" width="16" height="11">
-        <path d="M1 11h2V8H1zM5 11h2V6H5zM9 11h2V4H9zM13 11h2V1h-2z" fill="currentColor" />
-      </svg>
-      <svg viewBox="0 0 24 12" width="22" height="11">
-        <rect x="0.5" y="0.5" width="20" height="11" rx="3" fill="none" stroke="currentColor" />
-        <rect x="2.5" y="2.5" width="14" height="7" rx="1.5" fill="currentColor" />
-        <rect x="21.5" y="4" width="2" height="4" rx="1" fill="currentColor" />
-      </svg>
-    </span>
-  </div>
-);
+/** The numbers in one ruled row (on phones, two columns); numbers written in /mod replace them, in both languages. */
+function Numbers({ lang, over }: { lang: Lang; over?: GroupContent['page'] }) {
+  const rows = over?.stats?.length ? over.stats : STATS.map((s) => ({ v: s.v[lang], label: s[lang] }));
+  return (
+    <section className="db-nums" id="so-lieu" aria-label={lang === 'en' ? 'HLSG in numbers' : 'HLSG qua những con số'}>
+      <dl data-reveal>
+        {rows.map((s, i) => (
+          <div key={s.label + i}>
+            <dt>{s.v}</dt>
+            <dd>{s.label}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
 
-/**
- * The real app on a phone that settles flat as it arrives and stays in place while the steps scroll past beside it;
- * the step in the middle of the window is the station lit on a line, and the phone's screen slides to it. Phones:
- * each step shows its own screen.
- */
-function Showcase({ lang, t }: { lang: Lang; t: (k: Key) => string }) {
-  const [on, setOn] = useState(0);
-  const [was, setWas] = useState<number | null>(null);
-  const last = useRef(0);
-  const steps = useRef<(HTMLElement | null)[]>([]);
-  useEffect(() => {
-    const io = new IntersectionObserver(
-      (es) => {
-        for (const e of es) if (e.isIntersecting) setOn(Number((e.target as HTMLElement).dataset.i));
-      },
-      { rootMargin: '-45% 0px -45% 0px' },
-    );
-    steps.current.forEach((s) => s && io.observe(s));
-    return () => io.disconnect();
-  }, []);
-  // the screen that leaves sinks back while the new one slides up over it
-  useEffect(() => {
-    if (on === last.current) return;
-    setWas(last.current);
-    last.current = on;
-  }, [on]);
+/** The real app: four screens, each with what it does. */
+function Shots({ lang, t }: { lang: Lang; t: (k: Key) => string }) {
   const title = T.showTitle[lang];
   return (
-    <section className="show" id="ung-dung" data-dark>
-      <header className="show__head" data-reveal>
-        <h2 className="show__title">
-          <span>{title[0]}</span>
-          <span className="show__grey">{title[1]}</span>
+    <section className="db-shots" id="ung-dung">
+      <header className="db-shots__head" data-reveal>
+        <h2>
+          {title[0]} <em>{title[1]}</em>
         </h2>
-        <p className="show__note">
+        <p>
           {t('showNote')} <b>{t('platforms')}</b>
         </p>
       </header>
-      <div className="show__body">
-        <div className="show__track" style={{ '--p': on / (SHOTS.length - 1) } as CSSProperties}>
-          {/* the steps as stations on a line: the line fills up to the one in view */}
-          <span className="show__line" aria-hidden="true">
-            <i />
-          </span>
-          <ol className="show__steps">
-            {SHOTS.map((s, i) => (
-              <li
-                key={s.img}
-                ref={(el) => {
-                  steps.current[i] = el;
-                }}
-                data-i={i}
-                className={`step ${i === on ? 'is-on' : ''} ${i < on ? 'is-past' : ''}`}
-              >
-                <h3>{s[lang][0]}</h3>
-                <p>{s[lang][1]}</p>
-                <figure className="phone phone--inline">
-                  <PhoneBar />
-                  <div className="phone__shots">
-                    <img src={s.img} alt={s[lang][0]} loading="lazy" width={390} height={844} decoding="async" onLoad={predecode} />
-                  </div>
-                </figure>
-              </li>
-            ))}
-          </ol>
-        </div>
-        <div className="show__device" aria-hidden="true">
-          <figure className="phone">
-            <PhoneBar />
-            <div className="phone__shots">
-              {SHOTS.map((s, i) => (
-                <img
-                  key={s.img}
-                  src={s.img}
-                  alt=""
-                  width={390}
-                  height={844}
-                  decoding="async"
-                  onLoad={predecode}
-                  className={i === on ? 'is-on' : i === was ? 'was-on' : ''}
-                />
-              ))}
-            </div>
-            {/* light runs across the glass when the screen changes */}
-            {was !== null && <i className="phone__sheen" key={on} />}
-          </figure>
-        </div>
-      </div>
+      <ul className="db-shots__grid">
+        {SHOTS.map((s) => (
+          <li key={s.img} data-reveal>
+            <figure className="db-shot">
+              <img src={s.img} alt={s[lang][0]} loading="lazy" width={390} height={844} decoding="async" onLoad={predecode} />
+            </figure>
+            <h3>{s[lang][0]}</h3>
+            <p>{s[lang][1]}</p>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -554,13 +429,7 @@ export default function Info() {
   const member = route.startsWith('thanh-vien/') ? g.c.members.find((m) => m.slug === route.slice('thanh-vien/'.length)) : undefined;
   const page = member ? `m:${member.slug}` : route === 'hop-dong' ? 'contract' : route === 'bbhn' ? 'bbhn' : route === 'tiendo' ? 'tiendo' : 'home';
   const now = useSaigonTime();
-  // the opening: playing (the market builds), opening (the face opens, the page's entrance starts), off
-  const [intro, setIntro] = useState<'play' | 'open' | 'off'>(() => (page === 'home' && introWanted() ? 'play' : 'off'));
-  const [zoom, setZoom] = useState(false);
-  // with the opening, everything below the first screen is built only as the face opens: that work then runs while the
-  // visible motion is on the compositor (the iris, the camera zoom), instead of stalling the market being built
-  const [rest, setRest] = useState(intro === 'off');
-  useReveal(`${page}|${lang}|${rest}`, g.c);
+  useReveal(`${page}|${lang}`, g.c);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -576,7 +445,7 @@ export default function Info() {
   }, [lang, page, member, g.c.group.name]);
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0f1011' : '#e2dedd');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#1b1526' : '#ffe9dc');
   }, [theme]);
   // back on the home page from a member page (#nhom, #video…): the section exists only after this render
   useEffect(() => {
@@ -597,7 +466,7 @@ export default function Info() {
       stopMagnets();
       stopScroll();
     };
-  }, [page, rest]);
+  }, [page]);
 
   // local screenshots: /info/?y=1.5 scrolls 1.5 screens down after load (only in a 'vite build --mode shots' build)
   useEffect(() => {
@@ -605,31 +474,6 @@ export default function Info() {
     const y = Number(new URLSearchParams(window.location.search).get('y'));
     if (y) window.setTimeout(() => window.scrollTo(0, y * window.innerHeight), 1500);
   }, []);
-  // the top bar is cream while a dark section ([data-dark]: the 3D map, the street names, the numbers, the phone) is under it
-  const [onScene, setOnScene] = useState(page === 'home');
-  useEffect(() => {
-    if (page !== 'home') return setOnScene(false);
-    let raf = 0;
-    const check = () => {
-      raf = 0;
-      setOnScene(
-        [...document.querySelectorAll('[data-dark]')].some((el) => {
-          const r = el.getBoundingClientRect();
-          return r.top <= 36 && r.bottom >= 36;
-        }),
-      );
-    };
-    const on = () => void (raf ||= requestAnimationFrame(check));
-    check();
-    window.addEventListener('scroll', on, { passive: true });
-    window.addEventListener('resize', on);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener('scroll', on);
-      window.removeEventListener('resize', on);
-    };
-  }, [page]);
-
   const toggleLang = () =>
     setLang((v) => {
       const next = v === 'vi' ? 'en' : 'vi';
@@ -643,23 +487,10 @@ export default function Info() {
       return next;
     });
   const endLines = (g.c.page?.endTitle || t('endTitle')).split('\n');
-  const endRef = useAway<HTMLElement>();
 
   return (
     <>
-      {intro !== 'off' && (
-        <Intro
-          lang={lang}
-          onOpen={() => {
-            setZoom(true);
-            setIntro('open');
-            // a moment later, once the iris runs on the compositor: building the page then never holds the opening
-            window.setTimeout(() => setRest(true), 160);
-          }}
-          onDone={() => setIntro('off')}
-        />
-      )}
-      <header className={`top ${onScene ? 'top--scene' : ''} ${intro === 'play' ? 'top--hold' : ''}`}>
+      <header className="top">
         <a className="brand" href={page === 'home' ? APP : '#san-pham'} aria-label={page === 'home' ? `HLSG – ${t('openMap')}` : 'HLSG'}>
           <Mark /> <b>HLSG</b>
         </a>
@@ -719,55 +550,28 @@ export default function Info() {
           </div>
         ) : (
           <>
-            <MapHero
-              lang={lang}
-              ready={intro !== 'play'}
-              zoom={zoom}
-              actions={() => (
-                <Sparks className="ch__ctas">
-                  <a className="cta cta--coral" href={APP}>
+            <Hero lang={lang} t={t} over={g.c.page} />
+            <Numbers lang={lang} over={g.c.page} />
+            <Shots lang={lang} t={t} />
+            <div className="light">
+              <Live lang={lang} t={t} />
+              <GroupSection {...g} />
+              <section className="end" data-reveal>
+                <h2 className="end__title" aria-label={endLines.join(' ')}>
+                  {endLines.map((l, i) => (
+                    <Line key={l} text={l} delay={150 + i * 130} />
+                  ))}
+                </h2>
+                <Sparks className="end__ctas">
+                  <a className="pill pill--lg pill--coral" href={APP}>
                     {t('openMap')} <ArrowUpRight />
                   </a>
-                  <a className="cta cta--glass" href={PLAY_URL} target="_blank" rel="noopener noreferrer">
+                  <a className="pill pill--lg pill--ghost" href={PLAY_URL} target="_blank" rel="noopener noreferrer">
                     <AndroidIcon /> {t('getAndroid')}
                   </a>
                 </Sparks>
-              )}
-            />
-            {rest && (
-              <>
-                <StreetBand />
-                <Stats lang={lang} over={g.c.page} />
-                <Showcase lang={lang} t={t} />
-                <div className="light">
-                  <Live lang={lang} t={t} />
-                  <GroupSection {...g} />
-                  <section
-                    ref={endRef}
-                    className="end"
-                    data-reveal
-                    // an absolute address: a relative url() inside a custom property resolves against the stylesheet (assets/)
-                    style={{ '--end-bg': `url("${new URL('./scenes/route-land.webp', document.baseURI).href}")` } as CSSProperties}
-                  >
-                    {/* the market's clock again, keeping Saigon time */}
-                    <BenThanh time={now} street="#f4f1ea" className="end__clock" />
-                    <h2 className="end__title" aria-label={endLines.join(' ')}>
-                      {endLines.map((l, i) => (
-                        <Line key={l} text={l} delay={150 + i * 130} />
-                      ))}
-                    </h2>
-                    <Sparks className="end__ctas">
-                      <a className="pill pill--lg pill--coral" href={APP}>
-                        {t('openMap')} <ArrowUpRight />
-                      </a>
-                      <a className="pill pill--lg pill--ghost" href={PLAY_URL} target="_blank" rel="noopener noreferrer">
-                        <AndroidIcon /> {t('getAndroid')}
-                      </a>
-                    </Sparks>
-                  </section>
-                </div>
-              </>
-            )}
+              </section>
+            </div>
           </>
         )}
       </main>

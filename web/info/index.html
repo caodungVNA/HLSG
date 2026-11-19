@@ -3,16 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0a0b0c" />
+    <meta name="theme-color" content="#ffe9dc" />
     <meta name="description" content="HLSG – Hết Lạc Sài Gòn: bản đồ giao thông TP. HCM dự đoán đoạn sắp kẹt, cảnh báo rào chắn metro và gợi ý đường né. Đồ án Kỹ năng mềm của Nhóm 8, ĐH Khoa học Tự nhiên – ĐHQG-HCM." />
     <meta property="og:title" content="HLSG – Bỏ qua sự phức tạp. Đơn giản hoá." />
     <meta property="og:description" content="Bản đồ giao thông TP. HCM: dự đoán kẹt xe, né rào chắn metro, cảnh báo đã kiểm chứng. Nhóm 8 – Kỹ năng mềm." />
     <meta property="og:image" content="https://incident404.com/og-image.png" />
     <link rel="icon" href="./favicon.svg?v=bt" type="image/svg+xml" />
     <link rel="icon" href="./favicon-32.png?v=bt" sizes="32x32" type="image/png" />
-    <!-- the first view of the 3D map opening, for the screen's shape (pre-rendered, see web/scripts/render-info-scenes.mjs) -->
-    <link rel="preload" as="image" href="./scenes/ben-thanh-land.webp" media="(min-aspect-ratio: 85/100)" fetchpriority="high" />
-    <link rel="preload" as="image" href="./scenes/ben-thanh-port.webp" media="(max-aspect-ratio: 85/100)" fetchpriority="high" />
     <!-- sets data-theme before the first paint so dark-mode visitors never see a light flash -->
     <script src="./theme.js"></script>
     <title>HLSG – Bỏ qua sự phức tạp. Đơn giản hoá.</title>
@@ -20,7 +17,7 @@
   <body>
     <div id="root"></div>
     <noscript>
-      <p style="padding:24px;font:16px/1.5 sans-serif;color:#141516;background:#e2dedd">HLSG – Hết Lạc Sài Gòn: bản đồ giao thông TP. HCM, tránh rào chắn metro. <a href="https://incident404.com/" style="color:#c4381f">Mở bản đồ</a></p>
+      <p style="padding:24px;font:16px/1.5 sans-serif;color:#2a2440;background:#fff6ef">HLSG – Hết Lạc Sài Gòn: bản đồ giao thông TP. HCM, tránh rào chắn metro. <a href="https://incident404.com/" style="color:#c8402a">Mở bản đồ</a></p>
     </noscript>
     <script type="module" src="../src/info/main.tsx"></script>
   </body>

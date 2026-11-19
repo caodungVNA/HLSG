@@ -18,6 +18,9 @@ và bản đồ không có lớp màu giao thông). Thời gian đến trong ả
 | [08-tam-dung.webp](web/08-tam-dung.webp) | Thông báo tạm dừng `/tam-dung` (bản xem trước) |
 | [09-bao-tri.webp](web/09-bao-tri.webp) | Trang bảo trì (bản xem trước) |
 | [10-toi.webp](web/10-toi.webp) | Bản đồ, chế độ tối |
+| [11-info.webp](web/11-info.webp) | Trang giới thiệu `/info`, giao diện Daybreak (từ 19/11/2026) |
+| [12-info-toi.webp](web/12-info-toi.webp) | `/info`, chế độ tối (hoàng hôn) |
+| [13-info-dien-thoai.webp](web/13-info-dien-thoai.webp) | `/info` trên điện thoại (390 × 844 @2x) |
 
 ## Web trên điện thoại (390 × 844, @2x)
 

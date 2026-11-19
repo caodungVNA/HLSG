@@ -1,0 +1,510 @@
+/* /info in Daybreak (lookbook #14, "Tách đôi"): a dawn page – peach turning to sky – with Fraunces for the headlines
+   over Be Vietnam Pro, one coral call and a soft sky blue; in the dark theme the same page at dusk (plum turning to
+   night blue). Loaded after info.css: it re-points the shared tokens, then lays out the hero, the numbers and the four
+   screens. The group, member, contract and minutes pages keep their layout and take the new tokens. */
+
+:root {
+  --page: #fff6ef;
+  --dawn: linear-gradient(180deg, #ffe7d8 0, #fff4ec 520px, #fff8f3 58%, #eef3ff 100%);
+  --ink: #2a2440;
+  --ink-soft: rgba(42, 36, 64, 0.74);
+  --ink-faint: rgba(42, 36, 64, 0.46);
+  --grey-type: #8d86a0;
+  --rule: rgba(42, 36, 64, 0.14);
+  --white: #ffffff;
+  --card-edge: rgba(255, 255, 255, 0.8);
+  --card-shadow: 0 2px 18px rgba(120, 70, 50, 0.07);
+  --coral: #e8553a;
+  --coral-ink: #c8402a;
+  --sky: #5f86f0;
+  --peach: #ffe0d1;
+  --phone: #2a2440;
+  --pill-bg: #2a2440;
+  --pill-fg: #fff8f3;
+  --display: 'Fraunces', 'Georgia', serif;
+  --font: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --label: 'Be Vietnam Pro', system-ui, sans-serif;
+}
+:root[data-theme='dark'] {
+  --page: #1b1526;
+  --dawn: linear-gradient(180deg, #2a1a2c 0, #1d1628 520px, #17152a 58%, #111a33 100%);
+  --ink: #f6ece6;
+  --ink-soft: rgba(246, 236, 230, 0.74);
+  --ink-faint: rgba(246, 236, 230, 0.44);
+  --grey-type: #a197b0;
+  --rule: rgba(246, 236, 230, 0.13);
+  --white: #251d33;
+  --card-edge: rgba(255, 255, 255, 0.06);
+  --card-shadow: 0 2px 22px rgba(0, 0, 0, 0.35);
+  --coral: #ff7a5c;
+  --coral-ink: #ff9b82;
+  --sky: #93b0ff;
+  --peach: #34233a;
+  --phone: #0c0a12;
+  --pill-bg: #f6ece6;
+  --pill-fg: #1b1526;
+}
+
+/* the whole page sits on the dawn (dusk) sky */
+body,
+body:has(.light),
+body:has(.grp--page) {
+  background: var(--page) var(--dawn) no-repeat;
+  background-size: 100% max(100%, 100vh);
+}
+.light,
+body:has(.light) .foot,
+body:has(.grp--page) .foot {
+  background: transparent;
+}
+.top {
+  background: color-mix(in srgb, var(--page) 90%, transparent);
+}
+.brand b {
+  font-family: var(--font);
+}
+::selection {
+  background: var(--coral);
+}
+
+/* headlines in Fraunces, sentence case */
+.ed__title,
+.end__title,
+.block__title {
+  font-family: var(--display);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.ed__title {
+  font-size: clamp(34px, 4.4vw, 60px);
+}
+.ed__grey,
+.hl {
+  color: var(--coral);
+  font-style: italic;
+}
+
+/* calls: pills in sentence case */
+.pill {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 14px;
+}
+.pill--lg {
+  font-size: 16px;
+  font-weight: 600;
+}
+.pill--ghost {
+  background: transparent;
+  color: var(--ink);
+  -webkit-text-fill-color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--rule);
+}
+.pill--ghost:hover {
+  background: var(--ink);
+  color: var(--page);
+  -webkit-text-fill-color: var(--page);
+  box-shadow: none;
+}
+
+/* lines that slide up out of their own box once their block is in (.is-in) */
+.rise {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.1em;
+}
+.rise > span {
+  display: block;
+  transform: translate3d(0, 105%, 0);
+  transition: transform 0.9s var(--ease) var(--t, 0ms);
+}
+.is-in .rise > span {
+  transform: none;
+}
+
+.db-eyebrow {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+/* ---------- hero: the thesis on the left, the app on the right ---------- */
+.db-hero {
+  width: min(1200px, 100% - 64px);
+  margin: 0 auto;
+  padding: clamp(110px, 13vw, 150px) 0 clamp(48px, 6vw, 80px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: 32px;
+  align-items: center;
+  scroll-margin-top: 0;
+}
+.db-hero__copy {
+  display: grid;
+  gap: 24px;
+  justify-items: start;
+}
+.db-hero__title {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(50px, 8.2vw, 116px);
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  font-optical-sizing: auto;
+}
+.db-hero__title em {
+  display: block;
+  font-style: italic;
+  color: var(--coral);
+}
+.db-hero__lede {
+  max-width: 36ch;
+  font-size: clamp(17px, 1.5vw, 20px);
+  line-height: 1.6;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+.db-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.db-hero__plat {
+  font-size: 13.5px;
+  color: var(--ink-faint);
+}
+.db-hero__art {
+  position: relative;
+  height: clamp(460px, 48vw, 640px);
+}
+.db-hero__card {
+  position: absolute;
+  inset: 7% 0 5% 8%;
+  border-radius: 48px;
+  background: var(--peach);
+}
+.db-phone {
+  position: absolute;
+  width: clamp(190px, 19vw, 250px);
+  aspect-ratio: 9 / 19.5;
+  padding: 9px;
+  border-radius: 40px;
+  background: var(--phone);
+  box-shadow: 0 34px 60px -24px rgba(60, 30, 40, 0.5), inset 0 0 0 2px rgba(255, 255, 255, 0.08);
+}
+.db-phone img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 31px;
+}
+.db-phone--a {
+  left: 13%;
+  top: 4%;
+  rotate: -5deg;
+  z-index: 1;
+}
+.db-phone--b {
+  left: 50%;
+  top: 13%;
+  width: clamp(176px, 17.5vw, 230px);
+  rotate: 6deg;
+}
+.db-hero__chip {
+  position: absolute;
+  left: 0;
+  bottom: 7%;
+  z-index: 2;
+  max-width: 270px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: var(--white);
+  box-shadow: 0 18px 40px -14px rgba(60, 30, 40, 0.35);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.db-hero__chip b {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--coral);
+}
+/* the phones arrive leaning a little more, then settle */
+@media (prefers-reduced-motion: no-preference) {
+  .db-hero .db-phone,
+  .db-hero__chip {
+    transition:
+      translate 1.1s var(--ease),
+      opacity 0.9s var(--ease);
+  }
+  .db-hero:not(.is-in) .db-phone--a {
+    translate: -18px 40px;
+    opacity: 0;
+  }
+  .db-hero:not(.is-in) .db-phone--b {
+    translate: 24px 60px;
+    opacity: 0;
+  }
+  .db-hero:not(.is-in) .db-hero__chip {
+    translate: 0 20px;
+    opacity: 0;
+  }
+  .db-hero .db-phone--b {
+    transition-delay: 0.12s;
+  }
+  .db-hero .db-hero__chip {
+    transition-delay: 0.3s;
+  }
+}
+
+/* ---------- the numbers, one ruled row ---------- */
+.db-nums {
+  width: min(1200px, 100% - 64px);
+  margin: 0 auto;
+}
+.db-nums dl {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+  border-block: 1px solid var(--rule);
+}
+.db-nums dl > div {
+  padding: 28px 22px;
+  border-left: 1px solid var(--rule);
+}
+.db-nums dl > div:first-child {
+  border-left: 0;
+  padding-left: 0;
+}
+.db-nums dt {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(36px, 4.2vw, 58px);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.db-nums dd {
+  margin: 8px 0 0;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+/* ---------- the four screens ---------- */
+.db-shots {
+  width: min(1200px, 100% - 64px);
+  margin: 0 auto;
+  padding: clamp(64px, 8vw, 110px) 0 0;
+  scroll-margin-top: 40px;
+}
+.db-shots__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 360px);
+  gap: 20px 48px;
+  align-items: end;
+  margin-bottom: 30px;
+}
+.db-shots__head h2 {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(36px, 4.6vw, 62px);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.db-shots__head em {
+  font-style: italic;
+  color: var(--coral);
+}
+.db-shots__head p {
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+.db-shots__head b {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.db-shots__grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px;
+}
+.db-shots__grid li {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+.db-shots__grid li:nth-child(2) {
+  transition-delay: 0.08s;
+}
+.db-shots__grid li:nth-child(3) {
+  transition-delay: 0.16s;
+}
+.db-shots__grid li:nth-child(4) {
+  transition-delay: 0.24s;
+}
+.db-shot {
+  height: clamp(260px, 26vw, 330px);
+  border-radius: 24px;
+  overflow: hidden;
+  background: var(--peach);
+  box-shadow: var(--card-shadow);
+}
+.db-shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  transition: transform 0.6s var(--ease);
+}
+.db-shots__grid li:hover .db-shot img {
+  transform: scale(1.03);
+}
+.db-shots__grid h3 {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 23px;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.db-shots__grid p {
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+/* ---------- the closing card: dawn, not night ---------- */
+.end {
+  background: var(--peach);
+  color: var(--ink);
+  justify-items: start;
+  text-align: left;
+  border-radius: 40px;
+}
+.end::before {
+  content: none;
+}
+.end__title {
+  font-size: clamp(40px, 6.4vw, 92px);
+  text-shadow: none;
+}
+.end__title .rise:last-child {
+  color: var(--coral);
+  font-style: italic;
+}
+.end .pill--ghost {
+  color: var(--ink);
+  -webkit-text-fill-color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--rule);
+}
+.end .pill--ghost:hover {
+  background: var(--ink);
+  color: var(--page);
+  -webkit-text-fill-color: var(--page);
+}
+
+/* ---------- narrower screens ---------- */
+@media (max-width: 900px) {
+  .db-hero {
+    grid-template-columns: 1fr;
+    width: calc(100% - 40px);
+    padding-top: 96px;
+    gap: 12px;
+  }
+  .db-hero__art {
+    height: 470px;
+    max-width: 460px;
+    width: 100%;
+    justify-self: center;
+  }
+  .db-phone--a {
+    left: 10%;
+  }
+  .db-phone--b {
+    left: 48%;
+  }
+  .db-nums,
+  .db-shots {
+    width: calc(100% - 40px);
+  }
+  .db-nums dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .db-nums dl > div {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+    padding: 20px 14px 20px 0;
+  }
+  .db-nums dl > div:nth-child(-n + 2) {
+    border-top: 0;
+  }
+  .db-shots__head {
+    grid-template-columns: 1fr;
+  }
+  .db-shots__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px 16px;
+  }
+  .end {
+    width: calc(100% - 40px);
+    border-radius: 28px;
+  }
+}
+@media (max-width: 480px) {
+  .db-hero__art {
+    height: 420px;
+  }
+  .db-phone {
+    width: 170px;
+  }
+  .db-phone--b {
+    width: 158px;
+  }
+  .db-hero__chip {
+    max-width: 230px;
+    font-size: 13px;
+  }
+  .db-shot {
+    height: 250px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise > span {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* the top links and the contract title in sentence case, as everywhere on the page */
+.nav__link {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.ed__contract b {
+  font-family: var(--display);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: -0.02em;
+}
