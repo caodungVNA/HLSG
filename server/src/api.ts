@@ -23,6 +23,7 @@ import { reportMatches } from './moderation/find.js';
 import { removedReports } from './moderation/removed.js';
 import { endOfLife, maintenance } from './maintenance.js';
 import { siteSettings } from './site-settings.js';
+import { speech } from './tts.js';
 import { groupSchema, groupSite, infoExportHtml } from './group-site.js';
 import { persistPhotos, validateAndStore } from './moderation/photos.js';
 import { inRegion, regionForClients } from './region.js';
@@ -292,6 +293,23 @@ export function apiRouter() {
       const lng = Number(req.query.lng);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw new HttpError(400, MSG.badLatLng);
       res.json({ result: await reverseGeocode(lat, lng) });
+    }),
+  );
+
+  // Spoken directions as MP3 for devices without a Vietnamese voice (see tts.ts).
+  r.get(
+    '/tts',
+    limiter(60_000, 60),
+    wrap(async (req, res) => {
+      const text = String(req.query.q ?? '').trim();
+      const lang = req.query.lang === 'en' ? 'en' : 'vi';
+      if (!text) return res.status(400).json({ error: 'q' });
+      try {
+        const mp3 = await speech(text, lang);
+        res.set('Cache-Control', 'public, max-age=604800').type('audio/mpeg').send(mp3);
+      } catch {
+        res.status(502).json({ error: 'tts unavailable' });
+      }
     }),
   );
 

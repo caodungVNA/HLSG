@@ -48,7 +48,7 @@ import { fmtAgo, fmtClock, fmtDistance, fmtDuration, haversine } from '../lib/fo
 import { getOnce, useGeolocation, useGeoPermission, type GeoProblem } from '../lib/geo';
 import { useI18n } from '../lib/i18n';
 import { useLiveMap } from '../lib/live';
-import { speak, useNavigation } from '../lib/navigation';
+import { speak, stopSpeaking, useNavigation } from '../lib/navigation';
 import { announceOverlay, useExclusiveOverlay } from '../lib/overlay';
 import { getSocket } from '../lib/socket';
 
@@ -448,7 +448,7 @@ export default function LiveMap() {
     getSocket().emit('nav:stop');
     setMode('directions');
     setFollow(false);
-    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    stopSpeaking();
   }
 
   // ---------- actions ----------

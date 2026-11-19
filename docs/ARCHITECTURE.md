@@ -99,6 +99,8 @@ Chiếu vị trí GPS lên polyline tuyến → bước hiện tại, khoảng c
 Lệch tuyến > 45 m (+ sai số GPS) **3 lần liên tiếp** → tự tính lại. Thông báo giọng nói VI/EN ở 500 m, 150 m và tại chỗ rẽ
 (mỗi mốc một lần). Giữ màn hình sáng khi dẫn đường.
 
+**Giọng tiếng Việt (1.0.44).** Câu nói được đọc bằng giọng tiếng Việt cài trên máy nếu có (web ưu tiên giọng "Natural / Online / Google", ví dụ HoaiMy trên Edge; app Android chuyển sang bộ đọc Google khi bộ đọc mặc định như của Samsung không có tiếng Việt). Máy không có giọng Việt sẽ đọc chữ Việt bằng giọng Anh, nên khi đó client phát bản ghi MP3 từ `GET /api/tts?lang=vi&q=…` (`server/src/tts.ts`: lấy từ dịch vụ đọc văn bản công khai của Google Dịch, không cần khoá, chia câu dài thành đoạn ≤180 ký tự rồi nối lại, giữ 400 câu gần nhất trong bộ nhớ, giới hạn 60 lần/phút). Mất mạng thì quay về giọng của máy. "km/h" được đọc là "ki lô mét một giờ".
+
 ## 5. Kiểm duyệt đóng góp – tránh duyệt sai
 
 | Lớp | Cơ chế |

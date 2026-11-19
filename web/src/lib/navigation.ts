@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { PlannedRoute } from './api';
+import { API_BASE, type PlannedRoute } from './api';
 import { haversine, projectOnLine } from './format';
 import type { GeoFix } from './geo';
 import type { Lang } from './i18n';
@@ -119,13 +119,54 @@ function nearestOnSegment(p: { lat: number; lng: number }, a: [number, number], 
 
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
-export function speak(text: string, lang: Lang) {
-  if (!('speechSynthesis' in window)) return;
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang === 'vi' ? 'vi-VN' : 'en-US';
-  const voice = speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(lang === 'vi' ? 'vi' : 'en'));
-  if (voice) u.voice = voice;
-  u.rate = 1.02;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(u);
+// The device's voices load late in Chrome: keep the list fresh.
+let voices: SpeechSynthesisVoice[] = [];
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  const load = () => (voices = speechSynthesis.getVoices());
+  load();
+  speechSynthesis.addEventListener?.('voiceschanged', load);
+}
+
+/** The best installed voice for [lang]: natural / online voices first (Edge "HoaiMy", "Google …"), then any. */
+function deviceVoice(lang: Lang): SpeechSynthesisVoice | undefined {
+  const want = lang === 'vi' ? 'vi' : 'en';
+  const list = voices.filter((v) => v.lang.toLowerCase().replace('_', '-').split('-')[0] === want);
+  const score = (v: SpeechSynthesisVoice) => (/natural|neural|online|google|premium|enhanced/i.test(v.name) ? 2 : 0) + (v.lang.toLowerCase().replace('_', '-') === (lang === 'vi' ? 'vi-vn' : 'en-us') ? 1 : 0);
+  return list.sort((a, b) => score(b) - score(a))[0];
+}
+
+let playing: HTMLAudioElement | null = null;
+
+/** Stops whatever is being said. */
+export function stopSpeaking() {
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  playing?.pause();
+  playing = null;
+}
+
+/**
+ * Says [text] in [lang]. Uses the device's own voice for that language; a device with no Vietnamese voice (Chrome on
+ * Windows, many Android phones) would read Vietnamese with an English accent, so it plays the server's Vietnamese
+ * recording instead (/api/tts) and falls back to the device only when that fails.
+ */
+export function speak(raw: string, lang: Lang) {
+  // units read as words (a voice spells "km/h" out letter by letter)
+  const text = lang === 'vi' ? raw.replaceAll('km/h', 'ki lô mét một giờ') : raw;
+  const synth = 'speechSynthesis' in window;
+  const say = (voice?: SpeechSynthesisVoice) => {
+    if (!synth) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang === 'vi' ? 'vi-VN' : 'en-US';
+    if (voice) u.voice = voice;
+    u.rate = lang === 'vi' ? 1 : 1.02;
+    speechSynthesis.speak(u);
+  };
+  stopSpeaking();
+  const voice = deviceVoice(lang);
+  if (voice || (lang === 'en' && synth)) return say(voice);
+  const a = new Audio(`${API_BASE}/api/tts?lang=${lang}&q=${encodeURIComponent(text)}`);
+  playing = a;
+  a.play().catch(() => {
+    if (playing === a) say();
+  });
 }

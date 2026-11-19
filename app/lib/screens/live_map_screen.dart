@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_map/flutter_map.dart';
@@ -63,6 +65,8 @@ class LiveMapScreenState extends State<LiveMapScreen> {
   final _subs = <StreamSubscription<dynamic>>[];
   Timer? _resync;
   FlutterTts? _tts;
+  bool? _ttsHasVi; // whether this device can say Vietnamese itself (checked once)
+  AudioPlayer? _voicePlayer; // plays the server's Vietnamese recording when it cannot
   late Services _services;
   bool _ready = false;
 
@@ -112,6 +116,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     _navRefresh?.cancel();
     _reportsDebounce?.cancel();
     _streetDebounce?.cancel();
+    _voicePlayer?.dispose();
     _highlightTimer?.cancel();
     _services.location.fix.removeListener(_onFix);
     _services.config.removeListener(_onConfig);
@@ -158,10 +163,51 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     }
   }
 
+  /// Can the device's speech engine say Vietnamese? Samsung's own engine and many others cannot, and then reads
+  /// Vietnamese text with an English accent. On Android, Google's engine is tried when the default one has no Vietnamese.
+  Future<bool> _deviceSpeaksVi() async {
+    final known = _ttsHasVi;
+    if (known != null) return known;
+    final tts = _tts;
+    var ok = false;
+    if (tts != null) {
+      try {
+        ok = await tts.isLanguageAvailable('vi-VN') == true;
+        if (!ok && !kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+          final engines = ((await tts.getEngines) as List?)?.map((e) => '$e').toList() ?? const <String>[];
+          if (engines.contains('com.google.android.tts')) {
+            await tts.setEngine('com.google.android.tts');
+            ok = await tts.isLanguageAvailable('vi-VN') == true;
+          }
+        }
+      } catch (_) {
+        ok = false;
+      }
+    }
+    return _ttsHasVi = ok;
+  }
+
+  /// Says [text]: with the device's voice when it speaks the language, otherwise (Vietnamese on a device without a
+  /// Vietnamese voice) the server's recording (/api/tts); the device's voice is the last resort.
   Future<void> _speak(String text) async {
+    final vi = _services.settings.lang == 'vi';
+    final spoken = vi ? text.replaceAll('km/h', 'ki lô mét một giờ') : text;
     try {
-      await _tts?.setLanguage(_services.settings.lang == 'vi' ? 'vi-VN' : 'en-US');
-      await _tts?.speak(text);
+      await _voicePlayer?.stop();
+      await _tts?.stop();
+    } catch (_) {}
+    if (vi && !await _deviceSpeaksVi()) {
+      try {
+        final player = _voicePlayer ??= AudioPlayer();
+        await player.play(UrlSource('${_services.api.base}/api/tts?lang=vi&q=${Uri.encodeQueryComponent(spoken)}'));
+        return;
+      } catch (_) {
+        // offline: fall back to the device's voice
+      }
+    }
+    try {
+      await _tts?.setLanguage(vi ? 'vi-VN' : 'en-US');
+      await _tts?.speak(spoken);
     } catch (_) {
       // TTS unavailable on this platform
     }
@@ -554,6 +600,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     WakelockPlus.disable();
     try {
       _tts?.stop();
+      _voicePlayer?.stop();
     } catch (_) {}
     setState(() {
       _mode = MapMode.directions;

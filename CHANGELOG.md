@@ -6,6 +6,11 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+## [1.0.44] – 2026-11-19
+
+### Sửa lỗi
+- **Chỉ đường đọc đúng giọng tiếng Việt** (web và app): trước đây máy không cài giọng tiếng Việt (Chrome trên Windows, điện thoại Samsung, nhiều máy Android) đọc chữ Việt bằng giọng Anh. Giờ HLSG dùng giọng Việt của máy nếu có (web ưu tiên giọng tự nhiên như HoaiMy trên Edge; app Android tự chuyển sang bộ đọc Google khi bộ đọc mặc định không có tiếng Việt), còn không thì phát giọng Việt từ máy chủ (`/api/tts`). "km/h" đọc thành "ki lô mét một giờ".
+
 ## [1.0.43] – 2026-11-19
 
 ### Thay đổi
