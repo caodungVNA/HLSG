@@ -678,6 +678,53 @@
   text-transform: none;
   color: var(--muted);
 }
+.qp__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.qp__edit {
+  border: 0;
+  background: none;
+  padding: 4px 2px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+.qp__edit:hover {
+  text-decoration: underline;
+}
+.qp__tile small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* the Home / School editor */
+.qpe .seg {
+  display: flex;
+  align-self: stretch;
+}
+.qpe .seg__opt {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+}
+.qpe__spots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: -4px;
+}
+.qpe__chosen .hint {
+  margin-top: 6px;
+}
+.qpe__del {
+  margin-right: auto;
+  color: var(--danger, #c0362c);
+}
 .qp__row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -814,10 +861,10 @@
 /* phones: the closed sheet shows the search field and the "Đi nhanh" row (direction A), the map buttons sit above it */
 @media (max-width: 899px) {
   .mode-explore .panel:not(.is-open) {
-    max-height: calc(236px + var(--safe-b)) !important;
+    max-height: calc(248px + var(--safe-b)) !important;
   }
   .screen.mode-explore .fabs {
-    bottom: calc(276px + var(--safe-b));
+    bottom: calc(288px + var(--safe-b));
   }
   .qp {
     gap: 8px;

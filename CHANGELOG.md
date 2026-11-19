@@ -6,6 +6,10 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Thay đổi
+- **Nhà và Trường trong "Đi nhanh" nhập được địa chỉ** (web và app): bấm vào ô chưa có địa chỉ, nút "Sửa" cạnh tiêu đề, hoặc chuột phải / giữ lâu để mở hộp "Địa chỉ đi nhanh". Trong đó: chuyển qua lại Nhà / Trường, gõ địa chỉ có gợi ý (như ô tìm kiếm), hoặc lấy "Chỗ bản đồ đang hiện" / "Vị trí của tôi" (tự điền địa chỉ đường), đặt tên hiển thị, rồi Lưu, đổi hoặc Xoá. Ô hiện tên đã lưu thay cho chữ "Đã lưu". Vẫn chỉ lưu trên máy; các chỗ đã lưu từ 1.0.42 vẫn dùng được.
+- Tấm thẻ dưới cùng trên điện thoại (web) cao thêm 12px để dòng chữ nhỏ dưới các nút "Đi nhanh" không bị cắt.
+
 ## [1.0.42] – 2026-11-19
 
 ### Giao diện mới "Hướng A · Bản đồ tràn màn hình" (web, /mod, app Android)

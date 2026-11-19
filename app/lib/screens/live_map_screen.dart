@@ -22,6 +22,7 @@ import '../ui/theme.dart';
 import '../widgets/city_camera_view.dart';
 import '../widgets/forms.dart';
 import '../widgets/metro_progress.dart';
+import '../widgets/quick_place_editor.dart';
 import '../widgets/trt_map.dart';
 
 enum MapMode { explore, directions, navigate }
@@ -909,19 +910,14 @@ class LiveMapScreenState extends State<LiveMapScreen> {
         );
     Widget own(String key, String label, IconData icon, Color bg, Color fg) {
       final saved = st.quickPlace(key);
-      return tile(label, s.t(saved == null ? 'quickSetHere' : 'quickSaved'), icon, bg, fg, () {
-        if (saved != null) return openDirections(to: LatLng(saved[0], saved[1]), toText: label);
-        final c = _map.camera.center;
-        st.setQuickPlace(key, [c.latitude, c.longitude]);
-        setState(() {});
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.t('quickSavedMsg').replaceAll('{p}', label))));
-      }, saved == null
-          ? null
-          : () {
-              st.setQuickPlace(key, null);
-              setState(() {});
-              ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.t('quickForgot').replaceAll('{p}', label))));
-            });
+      final sub = saved == null ? s.t('quickAdd') : (saved.name.isNotEmpty ? saved.name : s.t('quickSaved'));
+      return tile(label, sub, icon, bg, fg, () {
+        if (saved == null) {
+          _editQuickPlace(key);
+          return;
+        }
+        openDirections(to: saved.point, toText: saved.name.isNotEmpty ? saved.name : label);
+      }, () => _editQuickPlace(key));
     }
 
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -929,7 +925,20 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
-        child: Text(s.t('quickGo'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Theme.of(context).hintColor)),
+        child: Row(children: [
+          Expanded(
+            child: Text(s.t('quickGo'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Theme.of(context).hintColor)),
+          ),
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => _editQuickPlace(st.quickPlace('home') != null || st.quickPlace('school') == null ? 'home' : 'school'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: Text(s.t('quickEdit'),
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+            ),
+          ),
+        ]),
       ),
       Row(children: [
         own('home', s.t('quickHome'), Icons.home_rounded, dark ? const Color(0x2E6087FF) : const Color(0xFFE8EEFF),
@@ -941,6 +950,14 @@ class LiveMapScreenState extends State<LiveMapScreen> {
         tile(s.t('report'), s.t('quickReportSub'), Icons.add_rounded, cs.surfaceContainer, cs.onSurface, () => openReport()),
       ]),
     ]);
+  }
+
+  /// Opens the Home / School editor; the tiles show the new name when it closes.
+  Future<void> _editQuickPlace(String key) async {
+    await showGlassSheet<void>(context,
+        title: _services.settings.s.t('quickEditTitle'),
+        builder: (_) => QuickPlaceEditor(initialKey: key, here: _map.camera.center, me: _me));
+    if (mounted) setState(() {});
   }
 
   List<Widget> _explorePanel(S s, bool wide) {

@@ -151,6 +151,13 @@ class Api {
     return (j['results'] as List).map((p) => Place.fromJson(p as Map<String, dynamic>)).toList();
   }
 
+  /// The street address of a point (null when the server knows none).
+  Future<Place?> reverse(LatLng p) async {
+    final j = await get('/api/reverse?lat=${p.latitude}&lng=${p.longitude}') as Map<String, dynamic>;
+    final r = j['result'];
+    return r is Map<String, dynamic> ? Place.fromJson(r) : null;
+  }
+
   Future<({bool merged, Report report})> submitReport(Map<String, dynamic> data, List<PhotoUpload> photos,
       {bool asModerator = false}) async {
     final req = http.MultipartRequest('POST', Uri.parse('$base${asModerator ? '/api/mod/reports' : '/api/reports'}'));

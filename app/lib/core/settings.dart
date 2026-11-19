@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:latlong2/latlong.dart';
+
 import 'i18n.dart';
+import 'models.dart';
 
 /// Default API base URL. Override at build time: --dart-define=API_URL=https://map.example.com
 const String kDefaultApiUrl = String.fromEnvironment('API_URL', defaultValue: '');
@@ -24,19 +27,21 @@ class AppSettings extends ChangeNotifier {
 
   String get deviceId => _prefs.getString('deviceId')!;
 
-  /// "Đi nhanh" places (Home, School) as [lat, lng], kept on this device only.
-  List<double>? quickPlace(String key) {
+  /// "Đi nhanh" places (Home, School): point, name and address, kept on this device only
+  /// (stored as [lat, lng, name, address]; 1.0.42 kept only [lat, lng]).
+  Place? quickPlace(String key) {
     final v = _prefs.getStringList('quick.$key');
-    if (v == null || v.length != 2) return null;
+    if (v == null || v.length < 2) return null;
     final lat = double.tryParse(v[0]), lng = double.tryParse(v[1]);
-    return lat == null || lng == null ? null : [lat, lng];
+    if (lat == null || lng == null) return null;
+    return Place(v.length > 2 ? v[2] : '', v.length > 3 ? v[3] : '', LatLng(lat, lng));
   }
 
-  void setQuickPlace(String key, List<double>? latLng) {
-    if (latLng == null) {
+  void setQuickPlace(String key, Place? p) {
+    if (p == null) {
       _prefs.remove('quick.$key');
     } else {
-      _prefs.setStringList('quick.$key', [latLng[0].toString(), latLng[1].toString()]);
+      _prefs.setStringList('quick.$key', [p.point.latitude.toString(), p.point.longitude.toString(), p.name, p.address]);
     }
     notifyListeners();
   }

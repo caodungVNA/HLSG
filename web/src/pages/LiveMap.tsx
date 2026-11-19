@@ -616,6 +616,7 @@ export default function LiveMap() {
               {!query && (
                 <QuickPlaces
                   here={() => mapRef.current?.getCenter() ?? me ?? config.defaultCenter}
+                  me={me}
                   onGo={(d) => openDirections(d)}
                   onReport={() => {
                     setReportAt(me ?? mapRef.current?.getCenter() ?? null);
