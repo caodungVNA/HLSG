@@ -53,8 +53,6 @@ const T = {
     vi: 'Dự đoán đoạn sắp kẹt, né rào chắn metro, chỉ hiện cảnh báo đã được kiểm chứng.',
     en: 'Forecasts the jams ahead, steers around metro barriers, shows only verified alerts.',
   },
-  heroChipTitle: { vi: 'Cảnh báo đã kiểm chứng', en: 'Verified alerts' },
-  heroChip: { vi: 'Ảnh tại chỗ · AI kiểm tra hai lượt · cộng đồng xác nhận', en: 'A photo on the spot · two AI checks · community confirmation' },
   liveTitle: {
     vi: ['Metro', 'đang lên', 'từng ngày'],
     en: ['The metro,', 'growing', 'day by day'],
@@ -258,8 +256,36 @@ function Line({ text, delay = 0 }: { text: string; delay?: number }) {
 }
 
 /**
+ * A phone as it really looks: a thin graphite bezel with side keys, and on the screen the status bar – time, the
+ * punch-hole camera, signal and battery – above the app's screenshot, so the camera never covers any of the app.
+ */
+function Phone({ className, src, priority }: { className: string; src: string; priority?: boolean }) {
+  return (
+    <figure className={`db-phone ${className}`}>
+      <div className="db-phone__screen">
+        <div className="db-phone__bar">
+          <span>9:41</span>
+          <i className="db-phone__cam" />
+          <span className="db-phone__icons">
+            <svg viewBox="0 0 18 12" width="15" height="10">
+              <path d="M1 11h2V8H1zM5 11h2V6H5zM9 11h2V4H9zM13 11h2V1h-2z" fill="currentColor" />
+            </svg>
+            <svg viewBox="0 0 24 12" width="21" height="10">
+              <rect x="0.5" y="0.5" width="20" height="11" rx="3" fill="none" stroke="currentColor" />
+              <rect x="2.5" y="2.5" width="14" height="7" rx="1.5" fill="currentColor" />
+              <rect x="21.5" y="4" width="2" height="4" rx="1" fill="currentColor" />
+            </svg>
+          </span>
+        </div>
+        <img src={src} alt="" width={390} height={844} decoding="async" fetchPriority={priority ? 'high' : undefined} onLoad={predecode} />
+      </div>
+    </figure>
+  );
+}
+
+/**
  * Daybreak (lookbook #14, "Tách đôi"): the thesis on the left – the headline, what the map does, the two calls – and the
- * real app on the right, two phones leaning on a peach card, with a note on how an alert is checked.
+ * real app on the right, on two leaning phones.
  */
 function Hero({ lang, t }: { lang: Lang; t: (k: Key) => string }) {
   const title = T.statsTitle[lang];
@@ -291,17 +317,8 @@ function Hero({ lang, t }: { lang: Lang; t: (k: Key) => string }) {
         <p className="db-hero__plat">{t('platforms')}</p>
       </div>
       <div className="db-hero__art" aria-hidden="true">
-        <div className="db-hero__card" />
-        <figure className="db-phone db-phone--a">
-          <img src="./app/map.webp" alt="" width={390} height={844} decoding="async" fetchPriority="high" onLoad={predecode} />
-        </figure>
-        <figure className="db-phone db-phone--b">
-          <img src="./app/route.webp" alt="" width={390} height={844} decoding="async" onLoad={predecode} />
-        </figure>
-        <p className="db-hero__chip">
-          <b>{t('heroChipTitle')}</b>
-          {t('heroChip')}
-        </p>
+        <Phone className="db-phone--a" src="./app/map.webp" priority />
+        <Phone className="db-phone--b" src="./app/route.webp" />
       </div>
     </section>
   );

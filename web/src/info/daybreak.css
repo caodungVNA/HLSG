@@ -19,7 +19,6 @@
   --coral-ink: #c8402a;
   --sky: #5f86f0;
   --peach: #ffe0d1;
-  --phone: #2a2440;
   --pill-bg: #2a2440;
   --pill-fg: #fff8f3;
   --end-ground: #2a2440;
@@ -46,7 +45,6 @@
   --coral-ink: #ff9b82;
   --sky: #93b0ff;
   --peach: #34233a;
-  --phone: #0c0a12;
   --pill-bg: #f6ece6;
   --pill-fg: #1b1526;
   --end-ground: #0c0a12;
@@ -204,67 +202,112 @@ body:has(.grp--page) .foot {
   position: relative;
   height: clamp(460px, 48vw, 640px);
 }
-.db-hero__card {
-  position: absolute;
-  inset: 7% 0 5% 8%;
-  border-radius: 48px;
-  background: var(--peach);
-}
+/* a real phone: graphite body, thin bezel, side keys, a punch-hole camera in the status bar above the screenshot */
 .db-phone {
   position: absolute;
   width: clamp(190px, 19vw, 250px);
   aspect-ratio: 9 / 19.5;
-  padding: 9px;
-  border-radius: 40px;
-  background: var(--phone);
-  box-shadow: 0 34px 60px -24px rgba(60, 30, 40, 0.5), inset 0 0 0 2px rgba(255, 255, 255, 0.08);
+  margin: 0;
+  /* every detail scales with the phone's width (cqw), so a small phone keeps the same proportions */
+  container-type: inline-size;
+  padding: 0;
+  /* the corner as a share of the phone's own width and height (cqw would read the parent's container here) */
+  border-radius: 16.8% / 7.75%;
+  background: linear-gradient(145deg, #3a3842, #16151b 40%, #0e0d12);
+  box-shadow:
+    0 40px 70px -28px rgba(40, 20, 40, 0.55),
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.14),
+    inset 0 0 0 3px #0b0a0e;
 }
-.db-phone img {
+/* the power key on the right, the volume keys on the left */
+.db-phone::before,
+.db-phone::after {
+  content: '';
+  position: absolute;
+  width: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #2c2a33, #15141a);
+}
+.db-phone::before {
+  right: -3px;
+  top: 24%;
+  height: 11%;
+}
+.db-phone::after {
+  left: -3px;
+  top: 17%;
+  height: 16%;
+}
+.db-phone__screen {
+  display: flex;
+  flex-direction: column;
+  /* the bezel: the screen sits 2.8% of the width in from the edge */
+  margin: 2.8cqw;
+  height: calc(100% - 5.6cqw);
+  overflow: hidden;
+  border-radius: 14cqw;
+  background: #f7f7f8;
+}
+.db-phone__bar {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 12cqw;
+  padding: 0.8cqw 8cqw 0 9.6cqw;
+  font-size: 4.8cqw;
+  font-weight: 600;
+  color: #111114;
+  font-variant-numeric: tabular-nums;
+}
+.db-phone__cam {
+  position: absolute;
+  left: 50%;
+  top: 3.6cqw;
+  width: 4.8cqw;
+  height: 4.8cqw;
+  margin-left: -2.4cqw;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #3b4a66 0 18%, #0a0a0d 30%);
+  box-shadow: 0 0 0 1.5px #000;
+}
+.db-phone__icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 2cqw;
+}
+.db-phone__icons svg:first-child {
+  width: 6cqw;
+  height: auto;
+}
+.db-phone__icons svg:last-child {
+  width: 8.4cqw;
+  height: auto;
+}
+.db-phone__screen img {
   display: block;
+  flex: 1;
+  min-height: 0;
   width: 100%;
-  height: 100%;
   object-fit: cover;
   object-position: top;
-  border-radius: 31px;
 }
 .db-phone--a {
-  left: 13%;
+  left: 14%;
   top: 4%;
   rotate: -5deg;
   z-index: 1;
 }
 .db-phone--b {
-  left: 50%;
-  top: 13%;
+  left: 51%;
+  top: 12%;
   width: clamp(176px, 17.5vw, 230px);
   rotate: 6deg;
 }
-.db-hero__chip {
-  position: absolute;
-  left: 0;
-  bottom: 7%;
-  z-index: 2;
-  max-width: 270px;
-  padding: 14px 18px;
-  border-radius: 18px;
-  background: var(--white);
-  box-shadow: 0 18px 40px -14px rgba(60, 30, 40, 0.35);
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--ink-soft);
-}
-.db-hero__chip b {
-  display: block;
-  margin-bottom: 2px;
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--coral);
-}
-/* the phones arrive leaning a little more, then settle */
+/* the phones arrive from a little lower, then settle */
 @media (prefers-reduced-motion: no-preference) {
-  .db-hero .db-phone,
-  .db-hero__chip {
+  .db-hero .db-phone {
     transition:
       translate 1.1s var(--ease),
       opacity 0.9s var(--ease);
@@ -277,15 +320,8 @@ body:has(.grp--page) .foot {
     translate: 24px 60px;
     opacity: 0;
   }
-  .db-hero:not(.is-in) .db-hero__chip {
-    translate: 0 20px;
-    opacity: 0;
-  }
   .db-hero .db-phone--b {
     transition-delay: 0.12s;
-  }
-  .db-hero .db-hero__chip {
-    transition-delay: 0.3s;
   }
 }
 
@@ -538,10 +574,6 @@ body:has(.grp--page) .foot {
   }
   .db-phone--b {
     width: 158px;
-  }
-  .db-hero__chip {
-    max-width: 230px;
-    font-size: 13px;
   }
   .db-shot {
     height: 250px;
