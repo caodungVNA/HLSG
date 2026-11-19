@@ -7,6 +7,7 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 ## [Chưa phát hành]
 
 ### Thay đổi
+- **/info, nền mới #11 "Cực quang"** (chọn từ 30 kiểu nền): ba dải sáng mềm màu san hô, tím nhạt và xanh trời vắt ngang phần đầu trang, cả ở chế độ tối.
 - **/info:** khung kết có ảnh Sài Gòn về đêm làm mờ phía sau (chế độ sáng ảnh chuyển sang tông ngày), câu kết và hai nút căn giữa. Phần đầu chỉ còn một dòng mô tả ngắn; câu đầy đủ (sửa được trong /mod) chuyển xuống dưới hàng số liệu. Bỏ mục "Giờ Sài Gòn" ở chân trang.
 
 ### Sửa lỗi

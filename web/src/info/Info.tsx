@@ -562,7 +562,7 @@ export default function Info() {
               <GroupSection {...g} />
               <section className="end" data-reveal>
                 {/* Saigon at night, out of focus behind the words */}
-                <img className="end__bg" src="./scenes/route-land.webp" alt="" aria-hidden="true" loading="lazy" decoding="async" />
+                <img className="end__bg" src="./scenes/ben-thanh-land.webp" alt="" aria-hidden="true" loading="lazy" decoding="async" />
                 <h2 className="end__title" aria-label={endLines.join(' ')}>
                   {endLines.map((l, i) => (
                     <Line key={l} text={l} delay={150 + i * 130} />

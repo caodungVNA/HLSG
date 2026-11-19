@@ -5,7 +5,8 @@
 
 :root {
   --page: #fff6ef;
-  --dawn: linear-gradient(180deg, #ffe7d8 0, #fff4ec 520px, #fff8f3 58%, #eef3ff 100%);
+  /* the aurora (lookbook of backgrounds #11): three soft ribbons, coral, lilac and sky, across the top of the page */
+  --aurora: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201280%201460%22%20preserveAspectRatio%3D%22none%22%3E%3Cfilter%20id%3D%22b%22%20x%3D%22-20%25%22%20y%3D%22-40%25%22%20width%3D%22140%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%2256%22%2F%3E%3C%2Ffilter%3E%3Cg%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20filter%3D%22url(%23b)%22%20opacity%3D%220.42%22%3E%3Cpath%20d%3D%22M-120%20280C320%2080%20760%20480%201400%20180%22%20stroke%3D%22%23e8553a%22%20stroke-width%3D%22140%22%2F%3E%3Cpath%20d%3D%22M-120%20460C320%20180%20760%20740%201400%20320%22%20stroke%3D%22%23d9ccff%22%20stroke-width%3D%22180%22%2F%3E%3Cpath%20d%3D%22M-120%20720C320%20560%20760%20880%201400%20640%22%20stroke%3D%22%235f86f0%22%20stroke-width%3D%22160%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
   --ink: #2a2440;
   --ink-soft: rgba(42, 36, 64, 0.74);
   --ink-faint: rgba(42, 36, 64, 0.46);
@@ -22,17 +23,17 @@
   --pill-bg: #2a2440;
   --pill-fg: #fff8f3;
   --end-ground: #2a2440;
-  --end-wash: linear-gradient(160deg, rgba(255, 224, 209, 0.7), rgba(255, 246, 239, 0.5) 55%, rgba(220, 230, 255, 0.66));
+  --end-wash: linear-gradient(160deg, rgba(255, 224, 209, 0.62), rgba(255, 246, 239, 0.38) 55%, rgba(220, 230, 255, 0.58));
   --end-ink: #2a2440;
   /* light: the night picture turned to day (inverted, hue kept), so the wash stays clear instead of grey */
-  --end-filter: blur(20px) invert(1) hue-rotate(180deg) saturate(1.4);
+  --end-filter: blur(7px) invert(1) hue-rotate(180deg) saturate(1.3) contrast(1.15);
   --display: 'Fraunces', 'Georgia', serif;
   --font: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --label: 'Be Vietnam Pro', system-ui, sans-serif;
 }
 :root[data-theme='dark'] {
   --page: #1b1526;
-  --dawn: linear-gradient(180deg, #2a1a2c 0, #1d1628 520px, #17152a 58%, #111a33 100%);
+  --aurora: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201280%201460%22%20preserveAspectRatio%3D%22none%22%3E%3Cfilter%20id%3D%22b%22%20x%3D%22-20%25%22%20y%3D%22-40%25%22%20width%3D%22140%25%22%20height%3D%22180%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%2256%22%2F%3E%3C%2Ffilter%3E%3Cg%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20filter%3D%22url(%23b)%22%20opacity%3D%220.5%22%3E%3Cpath%20d%3D%22M-120%20280C320%2080%20760%20480%201400%20180%22%20stroke%3D%22%23ff7a5c%22%20stroke-width%3D%22140%22%2F%3E%3Cpath%20d%3D%22M-120%20460C320%20180%20760%20740%201400%20320%22%20stroke%3D%22%233b2f66%22%20stroke-width%3D%22180%22%2F%3E%3Cpath%20d%3D%22M-120%20720C320%20560%20760%20880%201400%20640%22%20stroke%3D%22%2393b0ff%22%20stroke-width%3D%22160%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
   --ink: #f6ece6;
   --ink-soft: rgba(246, 236, 230, 0.74);
   --ink-faint: rgba(246, 236, 230, 0.44);
@@ -49,17 +50,26 @@
   --pill-bg: #f6ece6;
   --pill-fg: #1b1526;
   --end-ground: #0c0a12;
-  --end-wash: linear-gradient(160deg, rgba(42, 26, 44, 0.72), rgba(27, 21, 38, 0.6) 55%, rgba(17, 26, 51, 0.72));
+  --end-wash: linear-gradient(160deg, rgba(42, 26, 44, 0.62), rgba(27, 21, 38, 0.42) 55%, rgba(17, 26, 51, 0.62));
   --end-ink: #f6ece6;
-  --end-filter: blur(22px) saturate(1.2);
+  --end-filter: blur(7px) saturate(1.3) brightness(1.25);
 }
 
-/* the whole page sits on the dawn (dusk) sky */
+/* the page colour, with the aurora drifting across its first 1460px (one still picture, painted once) */
 body,
 body:has(.light),
 body:has(.grp--page) {
-  background: var(--page) var(--dawn) no-repeat;
-  background-size: 100% max(100%, 100vh);
+  position: relative;
+  background: var(--page);
+}
+body::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: max(1460px, 100vh);
+  z-index: -1;
+  pointer-events: none;
+  background: var(--aurora) top center / 100% 100% no-repeat;
 }
 .light,
 body:has(.light) .foot,
