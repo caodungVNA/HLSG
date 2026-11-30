@@ -1,6 +1,8 @@
 # Runtime-only image for TrackerRT: everything is already compiled by CI, so building this image only copies files
 # (a few seconds of CPU) – suitable for small shared plans such as MatBao Vibe Host Basic.
 FROM node:24-alpine
+# OS packages with security fixes newer than the base image (OpenSSL libcrypto3/libssl3, zlib): upgraded on every build
+RUN apk upgrade --no-cache libcrypto3 libssl3 zlib
 ENV NODE_ENV=production \
     PORT=8080 \
     DATA_DIR=/srv/trackerrt \

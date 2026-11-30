@@ -6,6 +6,12 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Bảo mật
+- **multer 1.4.5-lts.2 → 2.5.0** (server): vá các lỗi từ chối dịch vụ khi tải ảnh lên (CVE-2025-47935, CVE-2025-47944, CVE-2025-48997, CVE-2025-7338, CVE-2026-2359, CVE-2026-3304, CVE-2026-3520, CVE-2026-5079, CVE-2026-77078, CVE-2026-82333) và lỗi vượt giới hạn dung lượng (CVE-2026-77063). Cách dùng không đổi.
+- **body-parser 1.20.8 → 1.20.9** (kéo theo express, chỉ cập nhật lockfile trong khoảng express cho phép): vá CVE-2026-111181.
+- **Ảnh Docker** (`Dockerfile`, `deploy/bundle/Dockerfile`): nâng gói hệ điều hành libcrypto3, libssl3 (OpenSSL) và zlib ngay sau `FROM node:24-alpine` mỗi lần dựng ảnh.
+- Gói tải lên bị cắt dở hoặc sai định dạng giờ trả lỗi 400 "Lỗi tải ảnh" thay vì 500.
+
 ### Thay đổi
 - **/info, điện thoại như máy thật:** viền mỏng màu than chì, nút nguồn và âm lượng, camera đục lỗ nằm trong thanh trạng thái (giờ, sóng, pin) phía trên ảnh app, nên không che màn hình; tỉ lệ giữ nguyên trên điện thoại. Bỏ thẻ "Cảnh báo đã kiểm chứng" và tấm nền màu đào phía sau hai máy.
 - **/info, nền mới #11 "Cực quang"** (chọn từ 30 kiểu nền): ba dải sáng mềm màu san hô, tím nhạt và xanh trời vắt ngang phần đầu trang, cả ở chế độ tối.

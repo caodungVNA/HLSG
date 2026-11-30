@@ -1207,6 +1207,9 @@ export function apiRouter() {
       return res.status(400).json({ error: `${pick(lang, MSG.badData)}${fields ? ` (${fields})` : ''}`, details: err.issues.slice(0, 5) });
     }
     if (err instanceof multer.MulterError) return res.status(400).json({ error: `${lang === 'en' ? 'Upload error' : 'Lỗi tải ảnh'}: ${err.code}` });
+    // a cut-off or malformed upload (busboy, under multer): the client's fault, not a server error
+    if (err instanceof Error && /^(Unexpected end of (form|file)|Malformed part header|Multipart: Boundary not found)/.test(err.message))
+      return res.status(400).json({ error: `${lang === 'en' ? 'Upload error' : 'Lỗi tải ảnh'}: ${err.message}` });
     if (err instanceof SyntaxError) return res.status(400).json({ error: pick(lang, MSG.badJson) });
     console.error('[api]', err);
     res.status(500).json({ error: pick(lang, MSG.server) });

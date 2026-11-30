@@ -28,6 +28,8 @@ COPY server/ ./
 RUN npm run build && npm prune --omit=dev
 
 FROM node:24-alpine
+# OS packages with security fixes newer than the base image (OpenSSL libcrypto3/libssl3, zlib): upgraded on every build
+RUN apk upgrade --no-cache libcrypto3 libssl3 zlib
 ENV NODE_ENV=production \
     PORT=8080 \
     DATA_DIR=/data \
