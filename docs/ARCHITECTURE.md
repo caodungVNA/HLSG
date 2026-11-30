@@ -190,6 +190,9 @@ khi TomTom gỡ. Cùng cơ chế với `OFFICIAL_FEED_URL` (GeoJSON của cơ qu
 
 - `npm run build:transit`: quan hệ tuyến OSM (subway / light_rail / train / bus) → 2 tuyến metro, 168 tuyến buýt, ~4.500
   trạm; rút gọn đường bằng Douglas–Peucker. `/api/transit` (tuyến), `/api/transit/stops?bbox` (trạm ở mức đường phố).
+- Khi nạp, máy chủ nối các mảnh chạm nhau của cùng một tuyến thành đoạn dài (`chainSegs` trong `server/src/transit.ts`, 1.0.45): dữ liệu giữ
+  mỗi way OSM là một mảnh nên 168 tuyến buýt từng là ~31.000 mảnh 2–3 điểm; nay ~1.200 đoạn, cùng hình vẽ, `/api/transit?modes=bus`
+  nhẹ từ 1,5 MB còn 0,87 MB.
 - `/api/speed-limits?bbox`: một biển cho mỗi đoạn OSM có `maxspeed`, gộp biển cùng đường + cùng tốc độ trong 300 m và
   hai chiều đường tách riêng (≤ 120 m).
 
@@ -302,3 +305,11 @@ tuyến metro*; app: nút lớp bản đồ → *Tiến độ các tuyến metro
 - Lần đầu vào web: style, sprite, font và tile của khung nhìn đầu tải song song với thư viện bản đồ. Lần sau: khởi động từ bản config đã
   lưu, dữ liệu bản đồ lấy từ service worker, request của trang đi ngay nhờ navigation preload (`web/public/sw.js`). Android: tile nền lưu trên đĩa (`core/tile_cache_io.dart`), khởi động từ config và danh sách
   camera đã lưu.
+- App Flutter (APK và /app, 1.0.45): flutter_map 7 bỏ toạ độ đã chiếu của một lớp đường mỗi khi widget lớp đó được cập nhật, nên
+  mỗi `setState` của màn hình bản đồ từng chiếu lại hàng chục nghìn điểm xe buýt. `TrtMap` giữ nguyên widget của từng lớp khi dữ liệu
+  của nó không đổi (`keep`, so danh sách theo danh tính; màn hình giữ danh sách tuyến và báo cáo ổn định), các lớp gọi callback mới nhất
+  qua `_Live`. Lớp nặng ẩn khi chụm/zoom bằng `Offstage` (giữ trạng thái) thay vì gỡ ra, cờ "đang zoom" tự tắt sau 220 ms đứng yên.
+  Mạng xe buýt vẽ một lần: các đoạn nhiều tuyến dùng chung gộp làm một (~15.000 đoạn thay vì ~40.000), nối thành đường dài, giản lược
+  0,8 px, không kiểm tra chạm khi vẽ; chạm vào tuyến được dò lúc chạm (tuyến gần nhất trong 12 px, nhường metro nếu metro gần hơn).
+  Đo trên /app với CPU chậm 4 lần, bật xe buýt + metro, 8 lần kéo và lăn chuột: tổng thời gian khung giật 91 s → 12,8 s, khung lâu nhất
+  1,3 s → 0,23 s, không còn khung nào trên 250 ms (trước 125).

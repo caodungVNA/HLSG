@@ -75,13 +75,51 @@ export function withMetroStatus(lines: TransitLine[]): TransitLine[] {
   return out;
 }
 
+/**
+ * Joins the pieces of a line that touch end to end into longer runs (reversing a piece where needed). The data keeps
+ * every OpenStreetMap way as its own piece: 168 bus routes came to some 31,000 pieces of two or three points, and the
+ * maps drew each as a separate line on every frame of a drag. Joined: about 2,800, the same drawing.
+ */
+export function chainSegs(segs: [number, number][][]): [number, number][][] {
+  const key = (p: [number, number]) => `${p[0]},${p[1]}`;
+  const at = new Map<string, { i: number; end: 0 | 1 }[]>();
+  segs.forEach((s, i) => {
+    if (s.length < 2) return;
+    for (const end of [0, 1] as const) {
+      const k = key(end ? s[s.length - 1] : s[0]);
+      (at.get(k) ?? at.set(k, []).get(k)!).push({ i, end });
+    }
+  });
+  const used = new Array<boolean>(segs.length).fill(false);
+  const out: [number, number][][] = [];
+  const walk = (from: string) => {
+    let path: [number, number][] | null = null;
+    for (let k = from; ; ) {
+      const next = at.get(k)?.find((x) => !used[x.i]);
+      if (!next) break;
+      used[next.i] = true;
+      const s = segs[next.i];
+      const pts = next.end === 0 ? s : [...s].reverse();
+      if (path) path.push(...pts.slice(1));
+      else path = [...pts];
+      k = key(path[path.length - 1]);
+    }
+    if (path) out.push(path);
+  };
+  // start at loose ends first (an odd number of pieces meet there), then whatever loops are left
+  for (const [k, list] of at) if (list.length % 2 === 1) while (list.some((x) => !used[x.i])) walk(k);
+  for (const [k, list] of at) while (list.some((x) => !used[x.i])) walk(k);
+  return out;
+}
+
 let data: (TransitData & { box: Map<string, { s: number; w: number; n: number; e: number }> }) | null = null;
 
 function load() {
   if (data) return data;
   try {
     const d = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(config.graphSeedDir, 'transit.json.gz'))).toString('utf8')) as TransitData;
-    d.lines = withMetroStatus(d.lines);
+    // joined after the metro split (it sorts pieces by where they lie)
+    d.lines = withMetroStatus(d.lines).map((l) => ({ ...l, segs: chainSegs(l.segs) }));
     const box = new Map<string, { s: number; w: number; n: number; e: number }>();
     for (const l of d.lines) {
       let s = 90, n = -90, w = 180, e = -180;

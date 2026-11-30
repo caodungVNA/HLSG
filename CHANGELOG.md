@@ -6,6 +6,13 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+## [1.0.45] – 2026-11-30
+
+### Hiệu năng
+- **Bản đồ trong app (APK và /app) hết giật khi bật các lớp**, nhất là tuyến xe buýt: mỗi lần màn hình cập nhật (kéo xong bản đồ, tải trạm, đổi mức zoom…) app từng tính lại toạ độ của hàng chục nghìn điểm tuyến. Giờ mỗi lớp chỉ dựng lại khi dữ liệu của nó đổi; mạng xe buýt gộp các đoạn nhiều tuyến chạy chung làm một và vẽ một lần; các lớp nặng chỉ tạm ẩn khi phóng to chứ không bị gỡ ra rồi tính lại. Đo trên /app với CPU chậm 4 lần: thời gian giật giảm từ 91 giây xuống 12,8 giây, khung hình lâu nhất từ 1,3 giây còn 0,23 giây.
+- **Máy chủ nối các mảnh tuyến** liền nhau thành đoạn dài: 168 tuyến buýt từ ~31.000 mảnh còn ~1.200 đoạn, dữ liệu `/api/transit` nhẹ từ 1,5 MB còn 0,87 MB. Web và cả các bản app cũ cũng nhẹ hơn ngay.
+- Chạm vào tuyến xe buýt vẫn mở thông tin tuyến (tìm tuyến gần ngón tay nhất trong 12 px).
+
 ### Thay đổi
 - **Hợp đồng nhóm (/info):** bỏ chú thích "(nhóm cập nhật)" cạnh các kênh liên lạc và bỏ mục "6. Ký xác nhận". Trang chỉnh sửa trong /mod bỏ ô "đã có" của từng kênh (ô này chỉ dùng để hiện chú thích đó).
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -16,9 +18,36 @@ import '../ui/theme.dart';
 class _Gesture {
   final zooming = ValueNotifier<bool>(false);
   double zoom = -1;
+  Timer? _settle;
+
+  /// Zooming now; if no end event follows (a late position update can arrive after it), the layers come back anyway
+  /// once the camera has been still for a moment.
+  void moving() {
+    zooming.value = true;
+    _settle?.cancel();
+    _settle = Timer(const Duration(milliseconds: 220), () => zooming.value = false);
+  }
+
+  void ended() {
+    _settle?.cancel();
+    zooming.value = false;
+  }
 }
 
 final _gestures = Expando<_Gesture>();
+
+/// Layer widgets kept per map. Handing flutter_map the very same widget again skips its update: a polyline layer then
+/// keeps its projected and simplified points (flutter_map 7 throws them away on every update and recomputes thousands
+/// of bus-line points), and marker layers keep their markers. A layer is rebuilt only when its own data changes.
+final _memos = Expando<Map<String, (List<Object?>, Widget)>>();
+
+/// The latest TrtMap of a controller: kept layers call its callbacks, so a new closure from the screen never forces a
+/// layer to be rebuilt.
+class _Live {
+  TrtMap? map;
+}
+
+final _lives = Expando<_Live>();
 
 class TrtMap extends StatelessWidget {
   const TrtMap({
@@ -122,20 +151,115 @@ class TrtMap extends StatelessWidget {
   /// Bus lines thin. Metro in the colours of the progress panel (clear of the traffic colours), drawn by the status of its
   /// project: running = solid with a white casing; being built = dashes over a pale band of the same colour; planned =
   /// dots. A tap picks the line under the finger.
-  Widget _transitLayer() {
+  /// The bus network as drawn: a street that several routes share is one stretch, and the stretches are joined into long
+  /// runs. 168 routes cover about 15,000 distinct stretches but drew some 40,000; worked out once per set of lines.
+  static final _busNets = Expando<List<List<LatLng>>>();
+  static List<List<LatLng>> _busNetwork(List<TransitLine> lines) {
+    String k(LatLng p) => '${p.latitude},${p.longitude}';
+    final seen = <String>{};
+    final edges = <(LatLng, LatLng)>[];
+    for (final l in lines) {
+      if (l.mode != 'bus') continue;
+      for (final seg in l.segs) {
+        for (var i = 1; i < seg.length; i++) {
+          final a = k(seg[i - 1]), b = k(seg[i]);
+          if (a == b) continue;
+          if (seen.add(a.compareTo(b) < 0 ? '$a|$b' : '$b|$a')) edges.add((seg[i - 1], seg[i]));
+        }
+      }
+    }
+    // join the stretches into runs: start at loose ends, then whatever loops are left
+    final at = <String, List<int>>{};
+    for (var i = 0; i < edges.length; i++) {
+      (at[k(edges[i].$1)] ??= []).add(i);
+      (at[k(edges[i].$2)] ??= []).add(i);
+    }
+    final used = List<bool>.filled(edges.length, false);
+    final runs = <List<LatLng>>[];
+    void walk(String from) {
+      final run = <LatLng>[];
+      var key = from;
+      while (true) {
+        final list = at[key]!;
+        final i = list.firstWhere((x) => !used[x], orElse: () => -1);
+        if (i < 0) break;
+        used[i] = true;
+        final (a, b) = edges[i];
+        final forward = k(a) == key;
+        if (run.isEmpty) run.add(forward ? a : b);
+        run.add(forward ? b : a);
+        key = k(run.last);
+      }
+      if (run.length >= 2) runs.add(run);
+    }
+    for (final e in at.entries) {
+      if (e.value.length.isOdd) {
+        while (e.value.any((x) => !used[x])) {
+          walk(e.key);
+        }
+      }
+    }
+    for (final e in at.entries) {
+      while (e.value.any((x) => !used[x])) {
+        walk(e.key);
+      }
+    }
+    return runs;
+  }
+
+  /// The bus route nearest a tap (within a finger's reach), worked out only when the map is tapped.
+  TransitLine? _busLineAt(LatLng p) {
+    if (onLineTap == null) return null;
+    final cam = controller.camera;
+    final tap = cam.latLngToScreenPoint(p);
+    const reach = 12.0;
+    final b = cam.visibleBounds;
+    final mLat = (b.north - b.south) / cam.size.y * reach, mLng = (b.east - b.west) / cam.size.x * reach;
+    TransitLine? best;
+    var bestD = reach * reach;
+    // metro lines count too: a tap nearer a metro line belongs to the metro layer, which answers it itself
+    for (final l in transitLines) {
+      for (final seg in l.segs) {
+        for (var i = 1; i < seg.length; i++) {
+          final a = seg[i - 1], c = seg[i];
+          if (math.min(a.latitude, c.latitude) - mLat > p.latitude || math.max(a.latitude, c.latitude) + mLat < p.latitude) continue;
+          if (math.min(a.longitude, c.longitude) - mLng > p.longitude || math.max(a.longitude, c.longitude) + mLng < p.longitude) continue;
+          final pa = cam.latLngToScreenPoint(a), pc = cam.latLngToScreenPoint(c);
+          final dx = pc.x - pa.x, dy = pc.y - pa.y, len = dx * dx + dy * dy;
+          final t = len == 0 ? 0.0 : (((tap.x - pa.x) * dx + (tap.y - pa.y) * dy) / len).clamp(0.0, 1.0);
+          final ex = pa.x + t * dx - tap.x, ey = pa.y + t * dy - tap.y, d = ex * ex + ey * ey;
+          if (d < bestD) {
+            bestD = d;
+            best = l;
+          }
+        }
+      }
+    }
+    return best?.mode == 'bus' ? best : null;
+  }
+
+  /// The bus network: one thin layer without hit testing (taps are matched by [_busLineAt]); it steps aside during a pinch.
+  Widget _busLayer() => PolylineLayer(
+        // thin lines: a little more simplification than the default (0.4 px) is invisible
+        simplificationTolerance: 0.8,
+        polylines: [
+          for (final run in _busNets[transitLines] ??= _busNetwork(transitLines))
+            Polyline(points: run, strokeWidth: 2.5, color: const Color(0x730284C7)),
+        ],
+      );
+
+  /// Metro (and rail) lines; a tap picks the line under the finger.
+  Widget _metroLayer(_Live live) {
     final hit = ValueNotifier<LayerHitResult<TransitLine>?>(null);
     return GestureDetector(
       onTap: () {
         final r = hit.value;
-        if (r != null && r.hitValues.isNotEmpty) onLineTap?.call(r.hitValues.first);
+        if (r != null && r.hitValues.isNotEmpty) live.map?.onLineTap?.call(r.hitValues.first);
       },
       child: PolylineLayer<TransitLine>(
         hitNotifier: hit,
         minimumHitbox: 12,
         polylines: [
-          for (final l in transitLines)
-            if (l.mode == 'bus')
-              for (final seg in l.segs) Polyline(points: seg, strokeWidth: 2.5, color: const Color(0x730284C7), hitValue: l),
           for (final l in transitLines)
             if (l.mode != 'bus')
               for (final seg in l.segs) ..._metroLine(l, seg),
@@ -195,11 +319,23 @@ class TrtMap extends StatelessWidget {
     final regionBounds = cfg?.regionBounds;
     final outline = cfg?.regionOutline ?? const <List<LatLng>>[];
     final gesture = _gestures[controller] ??= _Gesture();
+    final live = (_lives[controller] ??= _Live())..map = this;
+    final memo = _memos[controller] ??= {};
+    // the same widget as last time while its data is the same (lists compare by identity)
+    Widget keep(String key, List<Object?> deps, Widget Function() make) {
+      final hit = memo[key];
+      if (hit != null && listEquals(hit.$1, deps)) return hit.$2;
+      final w = make();
+      memo[key] = (deps, w);
+      return w;
+    }
     // Thousands of traffic lines and the world-sized mask around the city were redrawn on every frame of a pinch; they
     // hide while two fingers zoom, with the report pins, cameras and signs (tiles, routes and your position stay), and come
     // back the moment the gesture ends.
+    // Offstage, not removed: the layer keeps its state (its projected points) and is only not painted, so it comes back
+    // at once instead of projecting thousands of points again after every pinch or wheel step.
     Widget calm(Widget layer) => ValueListenableBuilder<bool>(
-        valueListenable: gesture.zooming, builder: (_, zooming, child) => zooming ? const SizedBox.shrink() : child!, child: layer);
+        valueListenable: gesture.zooming, builder: (_, zooming, child) => Offstage(offstage: zooming, child: child), child: layer);
 
     return FlutterMap(
       mapController: controller,
@@ -220,12 +356,15 @@ class TrtMap extends StatelessWidget {
         maxZoom: 21,
         backgroundColor: brightness == Brightness.dark ? const Color(0xFF0E1525) : const Color(0xFFE8ECF4),
         interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
-        onTap: onTap == null && onCityCameraTap == null
+        onTap: onTap == null && onCityCameraTap == null && onLineTap == null
             ? null
             : (_, p) {
                 final cam = _cityCameraAt(p);
+                final bus = cam == null ? _busLineAt(p) : null;
                 if (cam != null) {
                   onCityCameraTap!(cam);
+                } else if (bus != null) {
+                  onLineTap!(bus);
                 } else {
                   onTap?.call(p);
                 }
@@ -235,12 +374,12 @@ class TrtMap extends StatelessWidget {
         onPositionChanged: (camera, hasGesture) {
           if (hasGesture) onUserGesture?.call();
           // a pinch or double-tap zoom in progress: the heavy layers step aside until it ends
-          if (hasGesture && gesture.zoom >= 0 && (lite || (camera.zoom - gesture.zoom).abs() > 0.001)) gesture.zooming.value = true;
+          if (hasGesture && gesture.zoom >= 0 && (lite || (camera.zoom - gesture.zoom).abs() > 0.001)) gesture.moving();
           gesture.zoom = camera.zoom;
         },
         onMapEvent: (e) {
           if (e is MapEventMoveEnd || e is MapEventFlingAnimationEnd || e is MapEventDoubleTapZoomEnd || e is MapEventScrollWheelZoom) {
-            gesture.zooming.value = false;
+            gesture.ended();
             onMoved?.call(bboxOf(e.camera));
           }
         },
@@ -279,59 +418,73 @@ class TrtMap extends StatelessWidget {
             tileDisplay: TileDisplay.instantaneous(opacity: o.opacity.clamp(0.0, 1.0)),
           ),
         if (outline.isNotEmpty)
-          calm(PolygonLayer(
-            polygons: [
-              Polygon(
-                points: const [LatLng(-85, -180), LatLng(-85, 180), LatLng(85, 180), LatLng(85, -180)],
-                holePointsList: outline,
-                color: const Color(0x470B1220),
-              ),
-            ],
-          )),
+          calm(keep(
+              'mask',
+              [outline],
+              () => PolygonLayer(
+                    polygons: [
+                      Polygon(
+                        points: const [LatLng(-85, -180), LatLng(-85, 180), LatLng(85, 180), LatLng(85, -180)],
+                        holePointsList: outline,
+                        color: const Color(0x470B1220),
+                      ),
+                    ],
+                  ))),
         if (outline.isNotEmpty)
-          calm(PolylineLayer(polylines: [for (final ring in outline) Polyline(points: ring, strokeWidth: 2, color: const Color(0xCCFFB020))])),
+          calm(keep('edge', [outline],
+              () => PolylineLayer(polylines: [for (final ring in outline) Polyline(points: ring, strokeWidth: 2, color: const Color(0xCCFFB020))]))),
         if (heat.isNotEmpty)
-          CircleLayer(
-            circles: [
-              for (final c in heat)
-                CircleMarker(
-                  point: c.point,
-                  radius: 90 + (c.count.clamp(0, 20) * 6).toDouble(),
-                  useRadiusInMeter: true,
-                  color: c.color.withValues(alpha: 0.28),
-                ),
-            ],
-          ),
+          keep(
+              'heat',
+              [heat],
+              () => CircleLayer(
+                    circles: [
+                      for (final c in heat)
+                        CircleMarker(
+                          point: c.point,
+                          radius: 90 + (c.count.clamp(0, 20) * 6).toDouble(),
+                          useRadiusInMeter: true,
+                          color: c.color.withValues(alpha: 0.28),
+                        ),
+                    ],
+                  )),
         if (highlight.isNotEmpty)
-          PolylineLayer(polylines: [
-            for (final seg in highlight) Polyline(points: seg, strokeWidth: 18, color: (highlightColour ?? metroColour).withValues(alpha: 0.35)),
-          ]),
-        if (transitLines.isNotEmpty) _transitLayer(),
+          keep(
+              'glow',
+              [highlight, highlightColour],
+              () => PolylineLayer(polylines: [
+                    for (final seg in highlight) Polyline(points: seg, strokeWidth: 18, color: (highlightColour ?? metroColour).withValues(alpha: 0.35)),
+                  ])),
+        if (transitLines.any((l) => l.mode == 'bus')) calm(keep('bus', [transitLines], _busLayer)),
+        if (transitLines.any((l) => l.mode != 'bus')) keep('metro', [transitLines], () => _metroLayer(live)),
         if (transitStops.isNotEmpty || busStops.isNotEmpty)
-          MarkerLayer(markers: [
-            for (final st in transitStops)
-              Marker(
-                point: st.point,
-                width: 28,
-                height: 28,
-                child: GestureDetector(
-                  onTap: onStopTap == null ? null : () => onStopTap!(st),
-                  child: const _StopBadge(metro: true),
-                ),
-              ),
-            for (final st in busStops)
-              if (st.mode == 'bus')
-                Marker(
-                  point: st.point,
-                  width: 24,
-                  height: 24,
-                  child: GestureDetector(
-                    onTap: onStopTap == null ? null : () => onStopTap!(st),
-                    child: const Center(child: _StopBadge(metro: false)),
-                  ),
-                ),
-          ]),
-        PolylineLayer(
+          keep(
+              'stops',
+              [transitStops, busStops],
+              () => MarkerLayer(markers: [
+                    for (final st in transitStops)
+                      Marker(
+                        point: st.point,
+                        width: 28,
+                        height: 28,
+                        child: GestureDetector(
+                          onTap: () => live.map?.onStopTap?.call(st),
+                          child: const _StopBadge(metro: true),
+                        ),
+                      ),
+                    for (final st in busStops)
+                      if (st.mode == 'bus')
+                        Marker(
+                          point: st.point,
+                          width: 24,
+                          height: 24,
+                          child: GestureDetector(
+                            onTap: () => live.map?.onStopTap?.call(st),
+                            child: const Center(child: _StopBadge(metro: false)),
+                          ),
+                        ),
+                  ])),
+        keep('lines', [reports, routes, selectedRoute, navigating, draftLine], () => PolylineLayer(
           polylines: [
             for (final r in reports)
               if (r.line != null && r.line!.length >= 2) Polyline(points: r.line!, strokeWidth: 6, color: Brand.typeColor(r.type).withValues(alpha: 0.8)),
@@ -359,7 +512,7 @@ class TrtMap extends StatelessWidget {
                   Polyline(points: run.points, strokeWidth: navigating ? 9 : 7, color: FlowSegment.colors[run.level]),
             if (draftLine.length >= 2) Polyline(points: draftLine, strokeWidth: 5, color: Brand.amber),
           ],
-        ),
+        )),
         // Street names on top of the traffic colours and routes (and of satellite imagery), below the markers.
         if (provider != null)
           for (final url in provider.labels)
@@ -371,22 +524,25 @@ class TrtMap extends StatelessWidget {
               maxNativeZoom: provider.maxZoom.clamp(1, 20).toInt(),
               retinaMode: url.contains('{r}') && RetinaMode.isHighDensity(context),
             ),
-        if (cityCameras.isNotEmpty) calm(_CityCameraLayer(cameras: cityCameras, big: cityCameraIconsBig)),
+        if (cityCameras.isNotEmpty) calm(keep('cityCams', [cityCameras, cityCameraIconsBig], () => _CityCameraLayer(cameras: cityCameras, big: cityCameraIconsBig))),
         if (speedSigns.isNotEmpty)
-          calm(MarkerLayer(markers: [
-            for (final sg in speedSigns)
-              Marker(
-                point: sg.point,
-                width: 26,
-                height: 26,
-                child: GestureDetector(
-                  onTap: onSignTap == null ? null : () => onSignTap!(sg),
-                  child: SpeedSignBadge(limit: sg.limit, size: 24),
-                ),
-              ),
-          ])),
+          calm(keep(
+              'signs',
+              [speedSigns],
+              () => MarkerLayer(markers: [
+                    for (final sg in speedSigns)
+                      Marker(
+                        point: sg.point,
+                        width: 26,
+                        height: 26,
+                        child: GestureDetector(
+                          onTap: () => live.map?.onSignTap?.call(sg),
+                          child: SpeedSignBadge(limit: sg.limit, size: 24),
+                        ),
+                      ),
+                  ]))),
         if (cameras.isNotEmpty)
-          calm(MarkerLayer(markers: [
+          calm(keep('cams', [cameras], () => MarkerLayer(markers: [
             for (final c in cameras)
               Marker(
                 point: c.point,
@@ -405,13 +561,16 @@ class TrtMap extends StatelessWidget {
                       : Icon(Icons.photo_camera_rounded, size: 14, color: c.kind == 'speed' ? const Color(0xFF111827) : Colors.white),
                 ),
               ),
-          ])),
+          ]))),
         // report pins (each with a shadow) step aside during a pinch too, as on the web
         if (reports.isNotEmpty || pending.isNotEmpty)
-          calm(MarkerLayer(markers: [
-            for (final r in pending) _reportMarker(r, pending: true),
-            for (final r in reports) _reportMarker(r),
-          ])),
+          calm(keep(
+              'pins',
+              [reports, pending],
+              () => MarkerLayer(markers: [
+                    for (final r in pending) _reportMarker(live, r, pending: true),
+                    for (final r in reports) _reportMarker(live, r),
+                  ]))),
         MarkerLayer(
           markers: [
             for (final p in draftLine)
@@ -458,13 +617,13 @@ class TrtMap extends StatelessWidget {
     );
   }
 
-  Marker _reportMarker(Report r, {bool pending = false}) => Marker(
+  Marker _reportMarker(_Live live, Report r, {bool pending = false}) => Marker(
         point: r.point,
         width: 40,
         height: 48,
         alignment: Alignment.topCenter,
         child: GestureDetector(
-          onTap: () => onReportTap?.call(r),
+          onTap: () => live.map?.onReportTap?.call(r),
           child: _Pin(color: pending ? const Color(0xFF94A3B8) : Brand.typeColor(r.type), icon: Brand.typeIcon(r.type), ring: r.severity == 'high'),
         ),
       );

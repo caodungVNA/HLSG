@@ -395,11 +395,37 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     }
   }
 
-  List<TransitLine> get _transitLines => [
-        if (_services.settings.showBus) ...?_transit['bus']?.lines,
-        if (_services.settings.showMetro) ...?_transit['metro']?.lines,
-      ];
-  List<TransitStop> get _transitStops => [if (_services.settings.showMetro) ...?_transit['metro']?.stops];
+  // The lists handed to the map keep their identity while nothing changed: the map then keeps its layers instead of
+  // projecting every bus and metro point again on each rebuild of this screen (see TrtMap).
+  (Object?, Object?, List<TransitLine>, List<TransitStop>)? _transitMemo;
+  void _transitLists() {
+    final bus = _services.settings.showBus ? _transit['bus'] : null, metro = _services.settings.showMetro ? _transit['metro'] : null;
+    final m = _transitMemo;
+    if (m != null && identical(m.$1, bus) && identical(m.$2, metro)) return;
+    _transitMemo = (bus, metro, [...?bus?.lines, ...?metro?.lines], [...?metro?.stops]);
+  }
+
+  List<TransitLine> get _transitLines {
+    _transitLists();
+    return _transitMemo!.$3;
+  }
+
+  List<TransitStop> get _transitStops {
+    _transitLists();
+    return _transitMemo!.$4;
+  }
+
+  // the reports as one list, rebuilt only when one of them was added, replaced or removed
+  List<Report> _reportList = const [];
+  int _reportSig = 0;
+  List<Report> get _reportsOnMap {
+    final sig = Object.hash(_reports.length, Object.hashAll(_reports.values.map(identityHashCode)));
+    if (sig != _reportSig) {
+      _reportSig = sig;
+      _reportList = _reports.values.toList(growable: false);
+    }
+    return _reportList;
+  }
 
     final _warnedCams = <String>{};
   Timer? _navRefresh;
@@ -697,7 +723,7 @@ class LiveMapScreenState extends State<LiveMapScreen> {
     final wide = MediaQuery.of(context).size.width >= 900;
     final pad = MediaQuery.of(context).padding;
     final kb = MediaQuery.viewInsetsOf(context).bottom;
-    final reports = _reports.values.toList();
+    final reports = _reportsOnMap;
 
     return Stack(
       children: [
