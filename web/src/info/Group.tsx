@@ -479,7 +479,6 @@ export function MemberPage({ c, t, m }: Ctx & { m: Member }) {
 }
 
 export function ContractPage({ c, t }: Ctx) {
-  const todo = <span className="todo">{t('todo')}</span>;
   const clauses: [string, ReactNode][] = [
     [
       t('cl1'),
@@ -544,9 +543,7 @@ export function ContractPage({ c, t }: Ctx) {
           <tbody>
             {c.channels.map((x) => (
               <tr key={x.channel}>
-                <td>
-                  {x.channel} {!x.known && todo}
-                </td>
+                <td>{x.channel}</td>
                 <td>{x.use}</td>
               </tr>
             ))}
@@ -567,18 +564,6 @@ export function ContractPage({ c, t }: Ctx) {
           {body}
         </div>
       ))}
-      <div className="clause" data-reveal>
-        <h2>{t('cl6')}</h2>
-        <div className="signs">
-          {c.members.map((m) => (
-            <div key={m.slug} className="sign">
-              <span className="sign__line" />
-              <b>{m.name}</b>
-              <small>{t('signDate')}</small>
-            </div>
-          ))}
-        </div>
-      </div>
     </section>
   );
 }

@@ -467,14 +467,11 @@ export default function ModGroup() {
         <Field label={L('Xử lý vi phạm (mỗi dòng một mức)', 'Handling violations (one per line)')}>
           <textarea rows={3} defaultValue={c.violations.join('\n')} onBlur={(e) => set({ violations: lines(e.target.value).slice(0, 10) })} />
         </Field>
-        <p className="hint">{L('Kênh liên lạc (bỏ chọn "đã có" để hiện "(nhóm cập nhật)")', 'Channels (untick "set up" to show "(to be updated)")')}</p>
+        <p className="hint">{L('Kênh liên lạc', 'Channels')}</p>
         {c.channels.map((x, i) => (
           <div key={i} className="mg__row">
             <input value={x.channel} maxLength={80} onChange={(e) => set({ channels: c.channels.map((y, k) => (k === i ? { ...y, channel: e.target.value } : y)) })} />
             <input value={x.use} maxLength={200} onChange={(e) => set({ channels: c.channels.map((y, k) => (k === i ? { ...y, use: e.target.value } : y)) })} />
-            <label className="mg__check">
-              <input type="checkbox" checked={x.known} onChange={(e) => set({ channels: c.channels.map((y, k) => (k === i ? { ...y, known: e.target.checked } : y)) })} /> {L('đã có', 'set up')}
-            </label>
             <button className="btn btn--ghost btn--sm" onClick={() => set({ channels: c.channels.filter((_, k) => k !== i) })} aria-label="✕">
               ✕
             </button>

@@ -6,6 +6,9 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Thay đổi
+- **Hợp đồng nhóm (/info):** bỏ chú thích "(nhóm cập nhật)" cạnh các kênh liên lạc và bỏ mục "6. Ký xác nhận". Trang chỉnh sửa trong /mod bỏ ô "đã có" của từng kênh (ô này chỉ dùng để hiện chú thích đó).
+
 ### Bảo mật
 - **multer 1.4.5-lts.2 → 2.5.0** (server): vá các lỗi từ chối dịch vụ khi tải ảnh lên (CVE-2025-47935, CVE-2025-47944, CVE-2025-48997, CVE-2025-7338, CVE-2026-2359, CVE-2026-3304, CVE-2026-3520, CVE-2026-5079, CVE-2026-77078, CVE-2026-82333) và lỗi vượt giới hạn dung lượng (CVE-2026-77063). Cách dùng không đổi.
 - **body-parser 1.20.8 → 1.20.9** (kéo theo express, chỉ cập nhật lockfile trong khoảng express cho phép): vá CVE-2026-111181.
