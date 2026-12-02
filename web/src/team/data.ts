@@ -44,7 +44,7 @@ export interface GroupContent {
 export const PRODUCT = {
   name: 'HLSG – Hết Lạc Sài Gòn',
   en: 'HCMC Line Smart Guide',
-  url: 'https://incident404.com',
+  url: 'https://trackerrt.n1.tinhgon.xyz',
   repo: 'https://gitlab.com/cttdung2620/TrackerRT',
 };
 

@@ -11,7 +11,7 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 - Ảnh buổi họp nhóm thứ 5: bỏ câu "Đủ 5 thành viên (Dũng, Quỳnh, Phú, Lộc, Thịnh) trước buổi báo cáo tiến độ."
 
 ### Sửa lỗi
-- **Bản /info xuất thành một file HTML** (nút tải trong /mod và `npm run export:info`) giờ chứa cả ảnh nhóm (`./team/…` và ảnh tải lên qua /mod); trước đây ảnh họp nhóm bị vỡ khi mở file từ máy. File mở từ máy và bản GitLab Pages lấy dữ liệu và nút "Mở bản đồ" từ trackerrt.n1.tinhgon.xyz (incident404.com đang ngừng).
+- **Bản /info xuất thành một file HTML** (nút tải trong /mod và `npm run export:info`) giờ chứa cả ảnh nhóm (`./team/…` và ảnh tải lên qua /mod); trước đây ảnh họp nhóm bị vỡ khi mở file từ máy. File mở từ máy và bản GitLab Pages lấy dữ liệu, nút "Mở bản đồ" và ảnh xem trước khi chia sẻ từ trackerrt.n1.tinhgon.xyz (incident404.com đang ngừng).
 
 ## [1.0.45] – 2026-11-30
 
