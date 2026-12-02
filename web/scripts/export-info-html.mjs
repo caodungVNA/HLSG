@@ -13,14 +13,15 @@ const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT = path.resolve(WEB, '..');
 const DIST = path.join(WEB, 'dist', 'info-export');
 const OUT = path.join(ROOT, 'exports', 'hlsg-info.html');
-const LIVE = process.env.HLSG_LIVE || 'https://incident404.com';
+const LIVE = process.env.HLSG_LIVE || 'https://trackerrt.n1.tinhgon.xyz';
 
 const MIME = { '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
 const dataUri = (rel) => `data:${MIME[path.extname(rel)]};base64,${fs.readFileSync(path.join(DIST, rel)).toString('base64')}`;
 
-// every public file the page names by a relative path: './scenes/…', './app/…', './favicon.svg', './favicon-32.png'
+// every public file the page names by a relative path: './scenes/…', './app/…', './team/…', './favicon.svg', './favicon-32.png'
 const files = [
   ...fs.readdirSync(path.join(DIST, 'scenes')).map((f) => `scenes/${f}`),
+  ...fs.readdirSync(path.join(DIST, 'team')).map((f) => `team/${f}`),
   ...fs.readdirSync(path.join(DIST, 'app')).map((f) => `app/${f}`),
   'favicon.svg',
   'favicon-32.png',
@@ -66,7 +67,17 @@ const TEMPLATE = process.argv.includes('--template');
 const [group, metro] = TEMPLATE ? [null, null] : await Promise.all([get('/api/group'), get('/api/metro/projects')]);
 if (!TEMPLATE && (!group || !metro)) console.warn(`export: ${LIVE} did not answer – the file shows the built-in group text and no metro list`);
 const snapshot = { at: new Date().toISOString(), group: group?.content ?? null, metro: metro?.projects ?? [] };
-const snap = `<script>window.__HLSG_SNAPSHOT__=${JSON.stringify(snapshot).replace(/</g, '\\u003c')};</script>`;
+// the photos in the saved content, inside the file: the group's own (./team/…) and those uploaded through /mod
+let snapJson = inlineFiles(JSON.stringify(snapshot));
+for (const url of new Set(snapJson.match(/\/uploads\/[a-f0-9]{32}\.(?:jpg|png|webp)/g) ?? [])) {
+  try {
+    const r = await fetch(LIVE + url, { signal: AbortSignal.timeout(15000) });
+    if (r.ok) snapJson = snapJson.split(url).join(`data:${r.headers.get('content-type') || 'image/jpeg'};base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}`);
+  } catch {
+    console.warn(`export: ${url} could not be fetched`);
+  }
+}
+const snap = `<script>window.__HLSG_SNAPSHOT__=${snapJson.replace(/</g, '\\u003c')};</script>`;
 html = html.replace('<script type="module">', () => `${TEMPLATE ? '<!--HLSG_SNAPSHOT-->' : snap}\n    <script type="module">`);
 
 const left = html.match(/(?:src|href)="\.\/[^"]+"/g);

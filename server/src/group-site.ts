@@ -1,6 +1,10 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { z } from 'zod';
+import { config } from './config.js';
 import { loadStoredPhoto } from './moderation/photos.js';
 import { store } from './store/index.js';
+import gantt20261201 from './group-progress.json' with { type: 'json' };
 
 /**
  * Content of the group website (the group part of /info) that moderators edit in /mod: group info, members, activity photos, the
@@ -106,13 +110,48 @@ export interface StoredGroup {
 const KEY = 'groupSite';
 let cached: StoredGroup | null | undefined;
 
+/**
+ * One-off updates of the saved copy, each run once (its key is kept in the settings). A moderator's own later edits are
+ * never touched: the progress table is replaced only while it is still the one of the progress report (11/11/2026).
+ */
+const UPDATES: { key: string; apply: (c: GroupContent) => GroupContent }[] = [
+  {
+    key: 'groupSite.update.2026-12-01',
+    apply: (c) => ({
+      ...c,
+      // the Gantt chart of the final hand-in (01/12/2026)
+      progress: c.progress?.asOf === '11/11/2026' ? groupSchema.shape.progress.unwrap().parse(gantt20261201) : c.progress,
+      photos: c.photos.map((p) => ({ ...p, caption: p.caption.replace(' Đủ 5 thành viên (Dũng, Quỳnh, Phú, Lộc, Thịnh) trước buổi báo cáo tiến độ.', '') })),
+    }),
+  },
+];
+async function applyUpdates(saved: StoredGroup | null): Promise<StoredGroup | null> {
+  let out = saved;
+  for (const u of UPDATES) {
+    if (await store.settings.get(u.key)) continue;
+    if (out) {
+      const next = groupSchema.parse(u.apply(out.content));
+      if (JSON.stringify(next) !== JSON.stringify(out.content)) {
+        out = { ...out, content: next, updatedAt: Date.now() };
+        await store.settings.set(KEY, out);
+      }
+    }
+    await store.settings.set(u.key, true);
+  }
+  return out;
+}
+
 export const groupSite = {
   /** The saved content, or null while nobody has edited the site yet. */
   async get(): Promise<StoredGroup | null> {
     if (cached !== undefined) return cached;
     const v = (await store.settings.get(KEY)) as StoredGroup | null;
-    cached = v && typeof v === 'object' && 'content' in v ? v : null;
+    cached = await applyUpdates(v && typeof v === 'object' && 'content' in v ? v : null);
     return cached;
+  },
+  /** Tests: read the saved copy (and run the pending updates) again. */
+  forget() {
+    cached = undefined;
   },
   async set(content: GroupContent, by: string | null): Promise<StoredGroup> {
     const next: StoredGroup = { content, updatedAt: Date.now(), updatedBy: by };
@@ -132,6 +171,11 @@ export async function infoExportHtml(template: string, metro: unknown): Promise<
   for (const url of new Set(data.match(/\/uploads\/[a-f0-9]{32}\.(?:jpg|png|webp)/g) ?? [])) {
     const p = await loadStoredPhoto(url).catch(() => null);
     if (p) data = data.split(url).join(`data:${p.mime};base64,${p.data.toString('base64')}`);
+  }
+  // the photos that ship with the page (./team/…): read from the /info build; opened from a disk, the file has no site to ask
+  for (const rel of new Set(data.match(/\.\/team\/[\w-]{1,40}\.jpg/g) ?? [])) {
+    const buf = await fs.promises.readFile(path.join(config.webDist, 'info', rel.slice(2))).catch(() => null);
+    if (buf) data = data.split(rel).join(`data:image/jpeg;base64,${buf.toString('base64')}`);
   }
   // nothing inside the data may close the script element
   const snap = `<script>window.__HLSG_SNAPSHOT__=${data.replace(/</g, '\\u003c')};</script>`;

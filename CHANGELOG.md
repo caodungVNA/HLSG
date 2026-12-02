@@ -6,6 +6,13 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 
 ## [Chưa phát hành]
 
+### Thay đổi
+- **/info – Tiến độ:** cập nhật theo Gantt ngày nộp sản phẩm cuối (01/12/2026): 22 việc đã hoàn thành, 5 việc đang tiến hành (slide báo cáo, tập dượt, hai phần cuốn báo cáo, tổng duyệt). Máy chủ tự cập nhật bản nội dung đã lưu một lần (chỉ khi bảng tiến độ vẫn là bản ngày 11/11), các nội dung khác nhóm đã sửa trong /mod được giữ nguyên.
+- Ảnh buổi họp nhóm thứ 5: bỏ câu "Đủ 5 thành viên (Dũng, Quỳnh, Phú, Lộc, Thịnh) trước buổi báo cáo tiến độ."
+
+### Sửa lỗi
+- **Bản /info xuất thành một file HTML** (nút tải trong /mod và `npm run export:info`) giờ chứa cả ảnh nhóm (`./team/…` và ảnh tải lên qua /mod); trước đây ảnh họp nhóm bị vỡ khi mở file từ máy. File mở từ máy và bản GitLab Pages lấy dữ liệu và nút "Mở bản đồ" từ trackerrt.n1.tinhgon.xyz (incident404.com đang ngừng).
+
 ## [1.0.45] – 2026-11-30
 
 ### Hiệu năng

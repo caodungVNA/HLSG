@@ -7,7 +7,7 @@ import type { GroupContent } from './data';
  * (opened from a disk) read it, and the uploaded photos, from the live site.
  */
 export const API_BASE =
-  /\.gitlab\.io$/.test(window.location.hostname) || window.location.protocol === 'file:' || SNAPSHOT ? 'https://incident404.com' : '';
+  /\.gitlab\.io$/.test(window.location.hostname) || window.location.protocol === 'file:' || SNAPSHOT ? 'https://trackerrt.n1.tinhgon.xyz' : '';
 
 /** Uploaded photos are stored as /uploads/…; the Pages copy needs the full address. */
 export const media = (src: string) => (src.startsWith('/uploads/') ? API_BASE + src : src.startsWith('./') && API_BASE ? `${API_BASE}/info/${src.slice(2)}` : src);
