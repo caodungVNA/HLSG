@@ -40,7 +40,7 @@ Danh sách này dùng cho mục **Tài liệu tham khảo** của báo cáo đ�
 | 18 | Anthropic. *Claude API*. https://docs.anthropic.com | Nhà cung cấp AI thay thế trong sản phẩm (khi không dùng Gemini) |
 | 19 | Anthropic. *Claude Code*. https://docs.anthropic.com/en/docs/claude-code | Công cụ lập trình AI dùng để làm sản phẩm (xem [`docs/MINH-CHUNG-DO-AN.md`](docs/MINH-CHUNG-DO-AN.md), mục 4) |
 | 20 | Google Dịch – chức năng đọc văn bản (text-to-speech) công khai, https://translate.google.com | Giọng đọc chỉ đường tiếng Việt cho máy không có sẵn giọng Việt (`/api/tts`, từ 1.0.44); máy có giọng Việt thì dùng giọng của máy. Dịch vụ công khai không có cam kết chính thức; khi không gọi được, app quay về giọng của máy |
-| 21 | W3C. *Web Speech API – SpeechSynthesis*. https://www.w3.org/TR/speech-api/ (bản nháp cộng đồng) | Đọc chỉ đường bằng giọng có sẵn trên trình duyệt |
+| 21 | W3C Audio Community Group. *Web Speech API – SpeechSynthesis*. https://webaudio.github.io/web-speech-api/ (bản nháp cộng đồng) | Đọc chỉ đường bằng giọng có sẵn trên trình duyệt |
 
 ## 4. Nền tảng và thư viện phần mềm
 
@@ -71,7 +71,7 @@ Danh sách này dùng cho mục **Tài liệu tham khảo** của báo cáo đ�
 | 44 | flutter_tts, audioplayers – đọc chỉ đường trong app | https://pub.dev/packages/flutter_tts · https://pub.dev/packages/audioplayers | MIT |
 | 45 | Kotlin, Jetpack Compose for Wear OS | https://developer.android.com/training/wearables | Apache-2.0 |
 | 46 | Osmium Tool | https://osmcode.org/osmium-tool/ | GPL-3.0 (công cụ dựng dữ liệu, không đóng gói vào sản phẩm) |
-| 47 | osm-pbf-parser | https://github.com/substack/osm-pbf-parser | MIT |
+| 47 | osm-pbf-parser | https://www.npmjs.com/package/osm-pbf-parser | MIT |
 | 48 | overturemaps-py | https://github.com/OvertureMaps/overturemaps-py | MIT |
 | 49 | Playwright – chụp ảnh màn hình và đo hiệu năng khi phát triển | https://playwright.dev | Apache-2.0 (không đóng gói vào sản phẩm) |
 
