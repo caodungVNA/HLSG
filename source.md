@@ -99,7 +99,7 @@ Danh sách này dùng cho mục **Tài liệu tham khảo** của báo cáo đ�
 |---|---|---|
 | 63 | GitLab. https://gitlab.com/cttdung2620/TrackerRT | Kho mã chính, Release, Wiki (CI/CD chỉ còn chạy việc dựng dữ liệu hằng tháng từ 30/10/2026) |
 | 64 | GitHub. https://github.com/caodungVNA/HLSG | Bản sao kho mã và trang Release (APK Android, APK Wear OS) |
-| 65 | Vibe Host (tinhgon.xyz). https://trackerrt.n1.tinhgon.xyz | Máy chủ chạy website, API và bản web của app (`/app`) |
+| 65 | Vibe Host (tinhgon.xyz) – tên miền https://incident404.com, địa chỉ phụ https://trackerrt.n1.tinhgon.xyz | Máy chủ chạy website, API và bản web của app (`/app`) |
 | 66 | Google Play Console. https://play.google.com/store/apps/details?id=vn.trackerrt.trackerrt | Phát hành app Android và Wear OS |
 | 67 | Android SDK, Gradle, Eclipse Temurin JDK 21. https://developer.android.com · https://adoptium.net | Dựng APK / AAB (máy phát triển không chạy giả lập Android) |
 | 68 | Beautiful.ai – bộ theme dựng sẵn. https://www.beautiful.ai | Cảm hứng cho 50 mẫu thiết kế trang /info; nhóm chọn mẫu "Daybreak × Tách đôi" (11/2026) |

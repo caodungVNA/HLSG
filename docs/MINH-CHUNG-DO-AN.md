@@ -4,8 +4,8 @@
 Sản phẩm: **HLSG – Hết Lạc Sài Gòn** (*HCMC Line Smart Guide*; tên cũ đến 28/10: TrackerRT) – bản đồ giao thông TP. HCM
 dự đoán đoạn sắp kẹt, cảnh báo rào chắn metro và gợi ý đường né.
 
-- Website và bản đồ: https://trackerrt.n1.tinhgon.xyz · trang giới thiệu và website nhóm: https://trackerrt.n1.tinhgon.xyz/info/
-  (tên miền cũ incident404.com đang tạm ngừng)
+- Website và bản đồ: https://incident404.com · trang giới thiệu và website nhóm: https://incident404.com/info/
+  (địa chỉ phụ trên Vibe Host: https://trackerrt.n1.tinhgon.xyz)
 - Mã nguồn: https://gitlab.com/cttdung2620/TrackerRT · bản sao: https://github.com/caodungVNA/HLSG
 - App Android / Wear OS: Google Play `vn.trackerrt.trackerrt` và trang Releases trên GitHub / GitLab
 
@@ -17,7 +17,7 @@ Thầy Đặng Hoài Thương đồng ý về chủ trương làm ứng dụng, 
 
 | # | Yêu cầu | Nhóm đáp ứng bằng |
 |---|---|---|
-| 1 | **Quy trình thực hiện**: minh chứng cụ thể về thời gian tiến hành và các bản phác thảo ban đầu cho đến khi hoàn thiện sản phẩm. | [Mục 3](#3-quy-trình-thực-hiện-và-dòng-thời-gian): phác thảo ban đầu (lưu trong [`docs/minh-chung/`](minh-chung/)), dòng thời gian theo lịch sử commit (189 commit, 16/10 → 02/12/2026) và 40 bản phát hành có tag (v1.0.0 → v1.0.45), [CHANGELOG](../CHANGELOG.md); tiến độ theo Gantt của nhóm trên trang [/info – Tiến độ](https://trackerrt.n1.tinhgon.xyz/info/#/tiendo). |
+| 1 | **Quy trình thực hiện**: minh chứng cụ thể về thời gian tiến hành và các bản phác thảo ban đầu cho đến khi hoàn thiện sản phẩm. | [Mục 3](#3-quy-trình-thực-hiện-và-dòng-thời-gian): phác thảo ban đầu (lưu trong [`docs/minh-chung/`](minh-chung/)), dòng thời gian theo lịch sử commit (189 commit, 16/10 → 02/12/2026) và 40 bản phát hành có tag (v1.0.0 → v1.0.45), [CHANGELOG](../CHANGELOG.md); tiến độ theo Gantt của nhóm trên trang [/info – Tiến độ](https://incident404.com/info/#/tiendo). |
 | 2 | **Tính minh bạch khi ứng dụng AI**: lưu trữ và truy vết toàn bộ lịch sử làm việc; ghi nhận rõ cá nhân / bên liên quan chịu trách nhiệm cho từng phần nội dung. | [Mục 4](#4-minh-bạch-khi-dùng-ai): công cụ AI đã dùng và vào việc gì, [nhật ký hội thoại với AI](ai-log/claude-code-conversation.md), commit ghi đồng tác giả AI; [mục 2](#2-phân-công) và [mục 5–6](#5-đối-chiếu-mindmap-với-sản-phẩm): việc nào của ai, ý tưởng nào của ai. |
 | 3 | Khi đến các buổi báo cáo mà **không hiển thị được** thì đồng nghĩa sẽ được đánh giá thấp. | [Mục 7](#7-chuẩn-bị-cho-buổi-báo-cáo): danh sách kiểm tra trước buổi báo cáo, phương án dự phòng (video, bản /info xuất thành một file HTML chạy không cần mạng). |
 
@@ -41,7 +41,7 @@ Theo cấu trúc báo cáo nhóm thống nhất (tin nhắn của Quỳnh trong 
 ### 2.2. Phân công cả đồ án theo Gantt (bản 01/12/2026)
 
 Bảng đầy đủ 27 hạng mục, người phụ trách, người hỗ trợ, thời gian và trạng thái: trang
-[/info – Tiến độ](https://trackerrt.n1.tinhgon.xyz/info/#/tiendo) (cùng dữ liệu với file Gantt của nhóm).
+[/info – Tiến độ](https://incident404.com/info/#/tiendo) (cùng dữ liệu với file Gantt của nhóm).
 
 | Nhóm việc | Phụ trách chính | Hỗ trợ | Thời gian | Trạng thái 01/12 |
 |---|---|---|---|---|
@@ -227,7 +227,7 @@ Claude Code thực hiện:
 
 Để chắc chắn **hiển thị được** sản phẩm:
 
-- [ ] Mở trước https://trackerrt.n1.tinhgon.xyz trên máy chiếu và điện thoại; kiểm tra `…/api/health` trả `"ok":true`.
+- [ ] Mở trước https://incident404.com trên máy chiếu và điện thoại; kiểm tra `…/api/health` trả `"ok":true`. Nếu tên miền chính có sự cố, dùng địa chỉ phụ https://trackerrt.n1.tinhgon.xyz (cùng máy chủ, cùng dữ liệu).
 - [ ] Cài sẵn APK Android 1.0.45 (và Wear OS nếu demo đồng hồ) từ trang Releases trên GitHub / GitLab; mở app một lần khi có mạng.
 - [ ] Chuẩn bị mạng dự phòng (4G / điểm phát của điện thoại).
 - [ ] Mở sẵn video giới thiệu của nhóm (YouTube) và bản tải về máy – dùng khi mạng hỏng.

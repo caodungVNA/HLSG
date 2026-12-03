@@ -13,7 +13,7 @@ const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT = path.resolve(WEB, '..');
 const DIST = path.join(WEB, 'dist', 'info-export');
 const OUT = path.join(ROOT, 'exports', 'hlsg-info.html');
-const LIVE = process.env.HLSG_LIVE || 'https://trackerrt.n1.tinhgon.xyz';
+const LIVE = process.env.HLSG_LIVE || 'https://incident404.com';
 
 const MIME = { '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
 const dataUri = (rel) => `data:${MIME[path.extname(rel)]};base64,${fs.readFileSync(path.join(DIST, rel)).toString('base64')}`;

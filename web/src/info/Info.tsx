@@ -21,7 +21,7 @@ import { ContractPage, GroupSection, MemberPage, useGroup, useReveal, useRoute }
 type Lang = 'vi' | 'en';
 type Theme = 'light' | 'dark';
 // the map lives on the same server as this page, whatever its domain; a saved copy opened from a file links to the public site
-const APP = /^https?:$/.test(location.protocol) ? `${location.origin}/` : 'https://trackerrt.n1.tinhgon.xyz/';
+const APP = /^https?:$/.test(location.protocol) ? `${location.origin}/` : 'https://incident404.com/';
 
 const T = {
   navProduct: { vi: 'Sản phẩm', en: 'Product' },
