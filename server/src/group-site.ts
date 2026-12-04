@@ -56,6 +56,8 @@ export const groupSchema = z
       .max(8),
     video: z.object({ url: videoLink.nullable(), caption: line(300) }).strict(),
     photos: z.array(z.object({ src: photo, caption: line(200) }).strict()).max(24),
+    /** the poster of the promotional video */
+    poster: z.object({ src: photo, caption: line(200) }).strict().nullable().optional(),
     activities: z.array(z.object({ date: line(40), title: line(140), text: line(800), photo: photo.nullable().optional() }).strict()).max(40),
     rules: z.array(line(400)).max(20),
     violations: z.array(line(400)).max(10),
@@ -122,6 +124,25 @@ const UPDATES: { key: string; apply: (c: GroupContent) => GroupContent }[] = [
       // the Gantt chart of the final hand-in (01/12/2026)
       progress: c.progress?.asOf === '11/11/2026' ? groupSchema.shape.progress.unwrap().parse(gantt20261201) : c.progress,
       photos: c.photos.map((p) => ({ ...p, caption: p.caption.replace(' Đủ 5 thành viên (Dũng, Quỳnh, Phú, Lộc, Thịnh) trước buổi báo cáo tiến độ.', '') })),
+    }),
+  },
+  {
+    // the project is done: every item of the Gantt chart finished; the promotional video and its poster
+    key: 'groupSite.update.2026-12-05',
+    apply: (c) => ({
+      ...c,
+      progress:
+        c.progress?.asOf === '01/12/2026'
+          ? {
+              asOf: '05/12/2026',
+              note: 'Theo Gantt chart của nhóm (kỳ 28/10 – 01/12/2026): tất cả hạng mục đã hoàn thành.',
+              items: c.progress.items.map((x) => ({ ...x, status: 'done' as const })),
+            }
+          : c.progress,
+      video: c.video.url
+        ? c.video
+        : { url: 'https://www.youtube.com/watch?v=yS0xhqTQFj4', caption: 'Phim ngắn "Nghìn giờ cô đơn" – video truyền thông sản phẩm HLSG của Nhóm 8 (lớp 26C09).' },
+      poster: c.poster ?? { src: './team/poster-nghin-gio-co-don.jpg', caption: 'Poster phim ngắn "Nghìn giờ cô đơn" – khởi chiếu chính thức 02/12/2026.' },
     }),
   },
 ];

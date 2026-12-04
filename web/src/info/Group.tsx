@@ -152,6 +152,7 @@ export function useGroup(lang: Lang): Ctx {
       activities: saved.activities.length ? saved.activities : d.activities,
       sessions: saved.sessions ?? d.sessions,
       progress: saved.progress ?? d.progress,
+      poster: saved.poster === undefined ? d.poster : saved.poster,
     };
   }, [saved, lang]);
   return { c, t, lang };
@@ -279,6 +280,7 @@ export function GroupSection({ c, t, lang }: Ctx) {
 
       <MinutesRows c={c} t={t} lang={lang} />
       <Video c={c} t={t} lang={lang} />
+      <Poster c={c} t={t} lang={lang} />
       <Photos c={c} t={t} lang={lang} />
       <Activities c={c} t={t} lang={lang} />
       <Links c={c} t={t} lang={lang} />
@@ -292,6 +294,20 @@ export function GroupSection({ c, t, lang }: Ctx) {
           {t('contractOpen')} <ArrowRight />
         </span>
       </a>
+    </section>
+  );
+}
+
+/** The poster of the promotional video; it opens full size like the activity photos. */
+function Poster({ c, t }: Ctx) {
+  if (!c.poster?.src) return null;
+  return (
+    <section className="ed__block" id="poster" data-reveal>
+      <h3 className="ed__h">{t('posterTitle')}</h3>
+      <figure className="poster">
+        <img src={media(c.poster.src)} alt={c.poster.caption || t('posterTitle')} data-zoom="poster" loading="lazy" decoding="async" />
+        {c.poster.caption && <figcaption className="caption">{c.poster.caption}</figcaption>}
+      </figure>
     </section>
   );
 }

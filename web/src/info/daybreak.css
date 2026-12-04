@@ -599,3 +599,19 @@ body:has(.grp--page) .foot {
   text-transform: none;
   letter-spacing: -0.02em;
 }
+
+/* the poster of the promotional video, beside the video: portrait, opens full size on a tap */
+.poster {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+  max-width: 420px;
+}
+.poster img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 18px;
+  box-shadow: var(--card-shadow), 0 24px 50px -30px rgba(40, 20, 40, 0.45);
+  cursor: zoom-in;
+}

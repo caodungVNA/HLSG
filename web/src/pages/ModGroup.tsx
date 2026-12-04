@@ -21,6 +21,8 @@ async function shrink(file: File): Promise<Blob> {
 }
 
 const lines = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean);
+/** Photos shipped with /info are stored as ./team/…, relative to /info/; this page lives at the site root. */
+const shown = (src: string) => (src.startsWith('./') ? `/info/${src.slice(2)}` : src);
 const move = <T,>(a: T[], i: number, d: -1 | 1) => {
   const j = i + d;
   if (j < 0 || j >= a.length) return a;
@@ -57,6 +59,7 @@ export default function ModGroup() {
           activities: base.activities.length ? base.activities : DEFAULT_CONTENT.activities,
           sessions: base.sessions ?? DEFAULT_CONTENT.sessions,
           progress: base.progress ?? DEFAULT_CONTENT.progress,
+          poster: base.poster === undefined ? DEFAULT_CONTENT.poster : base.poster,
         };
         setC(v);
         setSaved(JSON.stringify(v));
@@ -228,7 +231,7 @@ export default function ModGroup() {
         )}
       </Card>
 
-      <Card title={L('Video prototype', 'Prototype video')}>
+      <Card title={L('Video truyền thông', 'Promotional video')}>
         <Field label={L('Link video (YouTube, Google Drive hoặc file .mp4)', 'Video link (YouTube, Google Drive or an .mp4 file)')}>
           <input type="url" placeholder="https://youtu.be/…" value={c.video.url ?? ''} maxLength={600} onChange={(e) => set({ video: { ...c.video, url: e.target.value.trim() || null } })} />
         </Field>
@@ -241,6 +244,23 @@ export default function ModGroup() {
         <Field label={L('Chú thích', 'Caption')}>
           <input value={c.video.caption} maxLength={300} onChange={(e) => set({ video: { ...c.video, caption: e.target.value } })} />
         </Field>
+      </Card>
+
+      <Card title={L('Poster', 'Poster')}>
+        <PhotoPick
+          src={c.poster?.src ?? null}
+          onPick={async (f) => {
+            const url = (await upload(f))[0];
+            if (url) set({ poster: { src: url, caption: c.poster?.caption ?? '' } });
+          }}
+          onClear={() => set({ poster: null })}
+          L={L}
+        />
+        {c.poster && (
+          <Field label={L('Chú thích', 'Caption')}>
+            <input value={c.poster.caption} maxLength={200} onChange={(e) => set({ poster: { ...c.poster!, caption: e.target.value } })} />
+          </Field>
+        )}
       </Card>
 
       <Card title={L(`Thành viên (${c.members.length})`, `Members (${c.members.length})`)}>
@@ -298,7 +318,7 @@ export default function ModGroup() {
         <div className="mg__photos">
           {c.photos.map((p, i) => (
             <figure key={p.src + i}>
-              <img src={p.src} alt="" loading="lazy" />
+              <img src={shown(p.src)} alt="" loading="lazy" />
               <input placeholder={L('Chú thích', 'Caption')} value={p.caption} maxLength={200} onChange={(e) => set({ photos: c.photos.map((x, k) => (k === i ? { ...x, caption: e.target.value } : x)) })} />
               <Tools n={c.photos.length} i={i} min={0} onMove={(d) => set({ photos: move(c.photos, i, d) })} onRemove={() => set({ photos: c.photos.filter((_, k) => k !== i) })} L={L} />
             </figure>
@@ -521,7 +541,7 @@ function Tools({ n, i, min, onMove, onRemove, L }: { n: number; i: number; min: 
 function PhotoPick({ src, onPick, onClear, L }: { src: string | null; onPick: (f: FileList | null) => void; onClear: () => void; L: (vi: string, en: string) => string }) {
   return (
     <div className="mg__pick">
-      {src && <img src={src} alt="" />}
+      {src && <img src={shown(src)} alt="" />}
       <label className="btn btn--ghost btn--sm">
         {src ? L('Đổi ảnh', 'Change') : L('Chọn ảnh', 'Choose photo')}
         <input type="file" accept="image/*" hidden onChange={(e) => onPick(e.target.files)} />

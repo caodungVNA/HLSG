@@ -88,7 +88,7 @@ if (fs.existsSync(path.join(config.webDist, 'index.html'))) {
       dotfiles: 'deny',
       // Hashed assets are immutable; version.json/manifest must always be revalidated so clients see new deploys.
       setHeaders: (res, filePath) => {
-        if (/[\\/]assets[\\/]/.test(filePath)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        if (/[\\/]assets[\\/][^\\/]+-[\w-]{8}\.\w+$/.test(filePath)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         else res.setHeader('Cache-Control', 'no-cache');
       },
     }),
@@ -110,6 +110,14 @@ if (fs.existsSync(path.join(config.webDist, 'index.html'))) {
   app.get(['/delete-data', '/xoa-du-lieu'], (_req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(config.webDist, 'delete-data.html'));
+  });
+  // A folder of the web build that has its own index.html opens it (and /folder becomes /folder/)
+  app.get(/^\/([\w-]+)\/?$/, (req, res, next) => {
+    const page = path.join(config.webDist, req.params[0], 'index.html');
+    if (!fs.existsSync(page)) return next();
+    if (!req.path.endsWith('/')) return res.redirect(301, `${req.path}/`);
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(page);
   });
   app.get(/^\/(?!api|uploads|socket\.io).*/, (_req, res) => {
     res.setHeader('Cache-Control', 'no-cache');

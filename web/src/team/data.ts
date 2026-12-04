@@ -24,8 +24,10 @@ export interface Member {
 export interface GroupContent {
   group: { name: string; course: string; school: string; lecturer: string; motto: string; intro: string; groupPhoto: string | null };
   members: Member[];
-  /** prototype video: YouTube / Google Drive link or a direct video file */
+  /** the promotional video: YouTube / Google Drive link or a direct video file */
   video: { url: string | null; caption: string };
+  /** the poster of the promotional video (a photo uploaded in /mod or one shipped with the page) */
+  poster?: { src: string; caption: string } | null;
   photos: { src: string; caption: string }[];
   activities: { date: string; title: string; text: string; photo?: string | null }[];
   rules: string[];
@@ -127,7 +129,8 @@ export const DEFAULT_CONTENT: GroupContent = {
       accent: MEMBER_ACCENTS[4],
     },
   ],
-  video: { url: null, caption: '' },
+  video: { url: 'https://www.youtube.com/watch?v=yS0xhqTQFj4', caption: 'Phim ngắn "Nghìn giờ cô đơn" – video truyền thông sản phẩm HLSG của Nhóm 8 (lớp 26C09).' },
+  poster: { src: './team/poster-nghin-gio-co-don.jpg', caption: 'Poster phim ngắn "Nghìn giờ cô đơn" – khởi chiếu chính thức 02/12/2026.' },
   photos: DEFAULT_PHOTOS,
   activities: DEFAULT_ACTIVITIES,
   sessions: DEFAULT_SESSIONS,
@@ -179,7 +182,8 @@ export const DEFAULT_CONTENT_EN: GroupContent = {
       ['Built the "Problem statement" branch of the mindmap: metro figures, construction hotspots.'],
     ][i],
   })),
-  video: { url: null, caption: '' },
+  video: { url: 'https://www.youtube.com/watch?v=yS0xhqTQFj4', caption: 'Short film "Nghìn giờ cô đơn" (A Thousand Lonely Hours) – Group 8\'s promotional video for HLSG.' },
+  poster: { src: './team/poster-nghin-gio-co-don.jpg', caption: 'Poster of the short film "Nghìn giờ cô đơn" – premiered on 02/12/2026.' },
   photos: DEFAULT_PHOTOS,
   activities: DEFAULT_ACTIVITIES,
   sessions: DEFAULT_SESSIONS,
@@ -231,10 +235,11 @@ export const UI = {
   members: { vi: 'Thành viên', en: 'Members' },
   membersNote: { vi: 'Bấm vào từng người để xem trang chi tiết.', en: 'Tap a person to open their page.' },
   seeDetail: { vi: 'Xem chi tiết →', en: 'See details →' },
-  videoTitle: { vi: 'Video prototype', en: 'Prototype video' },
-  videoEmpty: { vi: 'Video prototype của HLSG – nhóm sẽ cập nhật sau.', en: 'HLSG prototype video – coming soon.' },
-  videoPlay: { vi: 'Phát video prototype', en: 'Play the prototype video' },
-  videoOpen: { vi: 'Xem video prototype ↗', en: 'Watch the prototype video ↗' },
+  videoTitle: { vi: 'Video truyền thông', en: 'Promotional video' },
+  posterTitle: { vi: 'Poster', en: 'Poster' },
+  videoEmpty: { vi: 'Video truyền thông của HLSG – nhóm sẽ cập nhật sau.', en: 'HLSG promotional video – coming soon.' },
+  videoPlay: { vi: 'Phát video truyền thông', en: 'Play the promotional video' },
+  videoOpen: { vi: 'Xem video truyền thông ↗', en: 'Watch the promotional video ↗' },
   photos: { vi: 'Ảnh hoạt động', en: 'Activity photos' },
   links: { vi: 'Tài liệu & liên kết', en: 'Documents & links' },
   photosEmpty: { vi: 'Ảnh các buổi làm nhóm, thực hành và thuyết trình – nhóm sẽ cập nhật sau.', en: 'Photos from team work, practice and presentations – coming soon.' },
@@ -288,7 +293,7 @@ export const UI = {
   productTitle: { vi: 'Sản phẩm của nhóm', en: 'What we built' },
   contractRow: { vi: '{n} quy tắc làm việc, cách xử lý vi phạm và kế hoạch giao tiếp của nhóm.', en: '{n} working rules, how violations are handled, and the group’s communication plan.' },
   contractOpen: { vi: 'Đọc hợp đồng', en: 'Read the contract' },
-  videoSoon: { vi: 'Video demo HLSG sẽ được nhóm đăng tại đây.', en: 'The HLSG demo video will be posted here.' },
+  videoSoon: { vi: 'Video truyền thông HLSG sẽ được nhóm đăng tại đây.', en: 'The HLSG promotional video will be posted here.' },
 } as const;
 
 /** Last two words' initials ("Cao Trần Tiến Dũng" → "TD"). */

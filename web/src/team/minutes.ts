@@ -157,8 +157,8 @@ const it = (group: string, stt: string, name: string, owner: string, support: st
 });
 
 export const DEFAULT_PROGRESS: Progress = {
-  asOf: '01/12/2026',
-  note: 'Theo Gantt chart của nhóm (kỳ 28/10 – 01/12/2026), cập nhật ngày nộp sản phẩm cuối.',
+  asOf: '05/12/2026',
+  note: 'Theo Gantt chart của nhóm (kỳ 28/10 – 01/12/2026): tất cả hạng mục đã hoàn thành.',
   items: [
     it(G.I, '1.1', 'Báo cáo ý tưởng', 'Cả nhóm', '', '28/10', '28/10', 'done'),
     it(G.I, '1.2', 'Báo cáo tiến độ', 'Cả nhóm', '', '11/11', '11/11', 'done'),
@@ -180,13 +180,13 @@ export const DEFAULT_PROGRESS: Progress = {
     it(G.IV, '4.5', 'Duyệt nội bộ, chỉnh sửa, đăng YouTube', 'Quỳnh', 'Cả nhóm', '25/11', '27/11', 'done'),
     it(G.V, '5.1', 'Thiết kế poster quảng cáo video', 'Thịnh', 'Phú', '13/11', '20/11', 'done'),
     it(G.V, '5.2', 'Góp ý, chỉnh sửa và chốt poster', 'Thịnh', 'Quỳnh', '21/11', '24/11', 'done'),
-    it(G.VI, '6.1', 'Soạn slide báo cáo cuối cùng', 'Quỳnh', 'Lộc', '24/11', '28/11', 'doing'),
-    it(G.VI, '6.2', 'Tập dượt trình bày và chỉnh sửa slide', 'Cả nhóm', 'Quỳnh', '29/11', '30/11', 'doing'),
+    it(G.VI, '6.1', 'Soạn slide báo cáo cuối cùng', 'Quỳnh', 'Lộc', '24/11', '28/11', 'done'),
+    it(G.VI, '6.2', 'Tập dượt trình bày và chỉnh sửa slide', 'Cả nhóm', 'Quỳnh', '29/11', '30/11', 'done'),
     it(G.VII, '7.1', 'Thực hiện các khảo sát', 'Lộc, Quỳnh', 'Cả nhóm', '05/11', '11/11', 'done'),
-    it(G.VII, '7.2', 'Đặt vấn đề → Sản phẩm (website, thư mục chia sẻ)', 'Lộc, Quỳnh', 'Phú, Thịnh', '05/11', '15/11', 'doing'),
+    it(G.VII, '7.2', 'Đặt vấn đề → Sản phẩm (website, thư mục chia sẻ)', 'Lộc, Quỳnh', 'Phú, Thịnh', '05/11', '15/11', 'done'),
     it(G.VII, '7.3', 'Sản phẩm (video, poster) → Kết luận', 'Lộc, Quỳnh', 'Phú, Thịnh', '16/11', '28/11', 'done'),
-    it(G.VII, '7.4', 'Hoàn thiện định dạng và các phần phụ của cuốn báo cáo', 'Lộc, Quỳnh', 'Thịnh', '26/11', '30/11', 'doing'),
-    it(G.VIII, '8.1', 'Tổng duyệt sản phẩm, đối chiếu yêu cầu đề bài', 'Quỳnh', 'Cả nhóm', '30/11', '01/12', 'doing'),
+    it(G.VII, '7.4', 'Hoàn thiện định dạng và các phần phụ của cuốn báo cáo', 'Lộc, Quỳnh', 'Thịnh', '26/11', '30/11', 'done'),
+    it(G.VIII, '8.1', 'Tổng duyệt sản phẩm, đối chiếu yêu cầu đề bài', 'Quỳnh', 'Cả nhóm', '30/11', '01/12', 'done'),
   ],
 };
 

@@ -7,6 +7,9 @@ Mọi thay đổi đáng chú ý của TrackerRT. Định dạng theo [Keep a Ch
 ## [Chưa phát hành]
 
 ### Thay đổi
+- **/info – Tiến độ:** tất cả 27 hạng mục trong Gantt đã hoàn thành (tính đến 05/12/2026).
+- **/info – Video truyền thông** thay cho khung "Video prototype": phim ngắn "Nghìn giờ cô đơn" của Nhóm 8 (YouTube, chỉ tải trình phát khi bấm). Thêm khối **Poster** của phim ngay bên dưới (bấm để xem cỡ lớn); /mod có thẻ "Poster" để đổi ảnh và chú thích. Máy chủ cập nhật bản nội dung đã lưu một lần (chỉ điền video khi chưa có link, chỉ thêm poster khi chưa có).
+- **/mod – Website nhóm:** ảnh đi kèm trang /info (ảnh họp nhóm, poster) giờ hiện đúng trong trang chỉnh sửa; trước đây đường dẫn `./team/…` bị hiểu theo gốc site nên ảnh vỡ.
 - **Tài liệu đồ án:** `docs/MINH-CHUNG-DO-AN.md` cập nhật tới 03/12/2026 (tên HLSG, tên miền incident404.com và địa chỉ phụ trên Vibe Host, 189 commit và 40 bản phát hành, phân công theo Gantt cuối, mốc thời gian và ý tưởng đến v1.0.45, nhật ký AI và dòng đồng tác giả ghi đúng phạm vi, danh sách chuẩn bị báo cáo có bản HTML chạy không cần mạng); `source.md` đánh số liên tục 1–82 và bổ sung các nguồn mới (giọng đọc tiếng Việt, Mapbox / Google Map Tiles tuỳ chọn, camera giao thông thành phố, font, thư viện app, GitHub, Google Play, Trivy, Braess).
 - **/info – Tiến độ:** cập nhật theo Gantt ngày nộp sản phẩm cuối (01/12/2026): 22 việc đã hoàn thành, 5 việc đang tiến hành (slide báo cáo, tập dượt, hai phần cuốn báo cáo, tổng duyệt). Máy chủ tự cập nhật bản nội dung đã lưu một lần (chỉ khi bảng tiến độ vẫn là bản ngày 11/11), các nội dung khác nhóm đã sửa trong /mod được giữ nguyên.
 - Ảnh buổi họp nhóm thứ 5: bỏ câu "Đủ 5 thành viên (Dũng, Quỳnh, Phú, Lộc, Thịnh) trước buổi báo cáo tiến độ."

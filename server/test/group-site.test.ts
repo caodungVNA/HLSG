@@ -39,22 +39,27 @@ test('the built-in minutes, progress and the bundled meeting photo pass the sche
   assert.throws(() => content({ sessions: [{ ...ok.sessions![0], photo: './team/../x.jpg' }] }));
 });
 
-test('the saved copy is brought up to the final Gantt once, and the meeting photo loses the attendance line', async () => {
+test('the saved copy is brought up to date once: final Gantt then all done, no attendance line, the promotional video and poster', async () => {
   const { store } = await import('../src/store/index.ts');
   const old = content();
   await groupSite.set(
     {
       ...old,
       progress: { ...old.progress!, asOf: '11/11/2026', items: old.progress!.items.map((x) => ({ ...x, status: 'todo' as const })) },
+      video: { url: null, caption: '' },
+      poster: undefined,
       photos: [{ src: './team/hop-5.jpg', caption: 'Buổi họp nhóm thứ 5 · 11/11/2026. Đủ 5 thành viên (Dũng, Quỳnh, Phú, Lộc, Thịnh) trước buổi báo cáo tiến độ.' }],
     },
     'test',
   );
   await store.settings.set('groupSite.update.2026-12-01', null);
+  await store.settings.set('groupSite.update.2026-12-05', null);
   groupSite.forget();
   const g = (await groupSite.get())!.content;
-  assert.equal(g.progress?.asOf, '01/12/2026');
-  assert.equal(g.progress?.items.filter((x) => x.status === 'done').length, 22);
+  assert.equal(g.progress?.asOf, '05/12/2026');
+  assert.ok(g.progress?.items.every((x) => x.status === 'done'));
+  assert.equal(g.video.url, 'https://www.youtube.com/watch?v=yS0xhqTQFj4');
+  assert.equal(g.poster?.src, './team/poster-nghin-gio-co-don.jpg');
   assert.equal(g.photos[0].caption, 'Buổi họp nhóm thứ 5 · 11/11/2026.');
   // once only: a moderator's later table is kept
   await groupSite.set({ ...g, progress: { ...g.progress!, asOf: '05/12/2026' } }, 'test');
